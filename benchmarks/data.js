@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1795946609849,
+  "lastUpdate": 1796551577291,
   "repoUrl": "https://github.com/dowdiness/js_engine",
   "entries": {
     "Benchmark": [
@@ -7006,6 +7006,256 @@ window.BENCHMARK_DATA = {
             "value": 0.42396060466661584,
             "unit": "ms",
             "extra": "category=workflow, cv=3.0%, noisy=false"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Ishimoto Koji",
+            "username": "dowdiness",
+            "email": "koji.ishimoto@gmail.com"
+          },
+          "committer": {
+            "name": "GitHub",
+            "username": "web-flow",
+            "email": "noreply@github.com"
+          },
+          "id": "8f517429415ff74453fc09b3b72c43dd67388e56",
+          "message": "fix: reject invalid catch declarations before execution (#1096)",
+          "timestamp": "2026-10-13T14:48:08Z",
+          "url": "https://github.com/dowdiness/js_engine/commit/8f517429415ff74453fc09b3b72c43dd67388e56"
+        },
+        "date": 1796551575494,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "startup/startup/tiny_program",
+            "value": 0.9826185919999998,
+            "unit": "ms",
+            "extra": "category=regression, cv=16.9%, noisy=true"
+          },
+          {
+            "name": "frontend/lexer/small",
+            "value": 0.019734107799999994,
+            "unit": "ms",
+            "extra": "category=regression, cv=33.0%, noisy=true"
+          },
+          {
+            "name": "frontend/lexer/large",
+            "value": 0.15948288520000004,
+            "unit": "ms",
+            "extra": "category=regression, cv=15.1%, noisy=true"
+          },
+          {
+            "name": "execution/exec/fibonacci_30",
+            "value": 12370.578493200004,
+            "unit": "ms",
+            "extra": "category=regression, cv=0.5%, noisy=false"
+          },
+          {
+            "name": "execution/exec/property_chain",
+            "value": 15.517410624999684,
+            "unit": "ms",
+            "extra": "category=regression, cv=10.9%, noisy=false"
+          },
+          {
+            "name": "frontend/startup/phase/parse_tiny",
+            "value": 0.0015505090739998551,
+            "unit": "ms",
+            "extra": "category=component, cv=3.1%, noisy=false"
+          },
+          {
+            "name": "startup/startup/phase/new_interpreter",
+            "value": 0.9422591540000574,
+            "unit": "ms",
+            "extra": "category=component, cv=18.5%, noisy=true"
+          },
+          {
+            "name": "execution/startup/phase/execute_preparsed_tiny",
+            "value": 0.001035166511000003,
+            "unit": "ms",
+            "extra": "category=component, cv=4.1%, noisy=false"
+          },
+          {
+            "name": "startup/startup/phase/event_loop_drain_empty",
+            "value": 0.00008094101279999596,
+            "unit": "ms",
+            "extra": "category=component, cv=13.6%, noisy=false"
+          },
+          {
+            "name": "execution/startup/phase/result_stringify_output",
+            "value": 0.000014181908820001989,
+            "unit": "ms",
+            "extra": "category=component, cv=5.8%, noisy=false"
+          },
+          {
+            "name": "execution/exec/array_map_filter",
+            "value": 17.97877580000204,
+            "unit": "ms",
+            "extra": "category=component, cv=18.1%, noisy=true"
+          },
+          {
+            "name": "execution/exec/closure_factory",
+            "value": 22.358662083333666,
+            "unit": "ms",
+            "extra": "category=component, cv=6.2%, noisy=false"
+          },
+          {
+            "name": "execution/baseline/closure_legacy/closure_factory",
+            "value": 15.800152466666864,
+            "unit": "ms",
+            "extra": "category=component, cv=5.0%, noisy=false"
+          },
+          {
+            "name": "execution/baseline/bytecode/closure_factory",
+            "value": 12.852149083333401,
+            "unit": "ms",
+            "extra": "category=component, cv=6.8%, noisy=false"
+          },
+          {
+            "name": "execution/isolate/bytecode/dispatch_stack",
+            "value": 70.03429826666704,
+            "unit": "ms",
+            "extra": "category=component, cv=2.9%, noisy=false"
+          },
+          {
+            "name": "execution/isolate/bytecode/local_access",
+            "value": 66.94801262222238,
+            "unit": "ms",
+            "extra": "category=component, cv=2.9%, noisy=false"
+          },
+          {
+            "name": "execution/isolate/bytecode/env_access",
+            "value": 66.32685604444542,
+            "unit": "ms",
+            "extra": "category=component, cv=2.7%, noisy=false"
+          },
+          {
+            "name": "execution/isolate/bytecode/captured_access",
+            "value": 76.47709275555616,
+            "unit": "ms",
+            "extra": "category=component, cv=2.7%, noisy=false"
+          },
+          {
+            "name": "execution/isolate/bytecode/plain_call_control",
+            "value": 28.505329599999502,
+            "unit": "ms",
+            "extra": "category=component, cv=2.3%, noisy=false"
+          },
+          {
+            "name": "execution/isolate/bytecode/plain_call",
+            "value": 82.23294235555642,
+            "unit": "ms",
+            "extra": "category=component, cv=3.7%, noisy=false"
+          },
+          {
+            "name": "execution/isolate/bytecode/runtime_helpers",
+            "value": 26.056361066666437,
+            "unit": "ms",
+            "extra": "category=component, cv=3.4%, noisy=false"
+          },
+          {
+            "name": "execution/isolate/bytecode/property_get",
+            "value": 95.50651464444495,
+            "unit": "ms",
+            "extra": "category=component, cv=1.4%, noisy=false"
+          },
+          {
+            "name": "execution/isolate/bytecode/property_set",
+            "value": 83.33532162222222,
+            "unit": "ms",
+            "extra": "category=component, cv=1.8%, noisy=false"
+          },
+          {
+            "name": "execution/isolate/bytecode/method_call",
+            "value": 20.77210726666704,
+            "unit": "ms",
+            "extra": "category=component, cv=2.0%, noisy=false"
+          },
+          {
+            "name": "execution/isolate/bytecode/object_literal",
+            "value": 20.246830422224267,
+            "unit": "ms",
+            "extra": "category=component, cv=4.4%, noisy=false"
+          },
+          {
+            "name": "execution/isolate/bytecode/array_literal",
+            "value": 18.836573000000012,
+            "unit": "ms",
+            "extra": "category=component, cv=7.0%, noisy=false"
+          },
+          {
+            "name": "execution/exec/for_of",
+            "value": 5.792080716667502,
+            "unit": "ms",
+            "extra": "category=component, cv=20.9%, noisy=true"
+          },
+          {
+            "name": "execution/exec/arithmetic_loop",
+            "value": 906.5754528750003,
+            "unit": "ms",
+            "extra": "category=component, cv=3.3%, noisy=false"
+          },
+          {
+            "name": "execution/exec/object_construction",
+            "value": 5.77026308333346,
+            "unit": "ms",
+            "extra": "category=component, cv=15.2%, noisy=true"
+          },
+          {
+            "name": "execution/exec/string_ops",
+            "value": 1.7887982100006774,
+            "unit": "ms",
+            "extra": "category=component, cv=15.3%, noisy=true"
+          },
+          {
+            "name": "execution/regexp/retained_matcher",
+            "value": 5.238143549996312,
+            "unit": "ms",
+            "extra": "category=component, cv=29.0%, noisy=true"
+          },
+          {
+            "name": "frontend/pipeline/exec/lex",
+            "value": 0.01683378733333666,
+            "unit": "ms",
+            "extra": "category=workflow, cv=17.9%, noisy=true"
+          },
+          {
+            "name": "frontend/pipeline/exec/parse",
+            "value": 0.020212331699999413,
+            "unit": "ms",
+            "extra": "category=workflow, cv=4.6%, noisy=false"
+          },
+          {
+            "name": "execution/pipeline/exec/evaluate",
+            "value": 23.667059700001847,
+            "unit": "ms",
+            "extra": "category=workflow, cv=11.4%, noisy=false"
+          },
+          {
+            "name": "execution/pipeline/closure_legacy/evaluate",
+            "value": 14.712115350000094,
+            "unit": "ms",
+            "extra": "category=workflow, cv=7.7%, noisy=false"
+          },
+          {
+            "name": "frontend/pipeline/bytecode/compile",
+            "value": 0.15543552999998309,
+            "unit": "ms",
+            "extra": "category=workflow, cv=14.5%, noisy=false"
+          },
+          {
+            "name": "execution/pipeline/bytecode/evaluate",
+            "value": 12.078664930000087,
+            "unit": "ms",
+            "extra": "category=workflow, cv=8.1%, noisy=false"
+          },
+          {
+            "name": "frontend/pipeline/parse_heavy",
+            "value": 0.3131157819999499,
+            "unit": "ms",
+            "extra": "category=workflow, cv=9.5%, noisy=false"
           }
         ]
       }
