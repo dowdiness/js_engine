@@ -1653,8 +1653,9 @@ fn Interpreter::eval_expr(
           }
           match prop.kind {
             Init =>
-              // Handle __proto__ as special syntax per B.3.1
-              if key_str == "__proto__" {
+              // Handle non-computed colon-form __proto__ as special syntax per B.3.1.
+              // Shorthand `{ __proto__ }` defines an ordinary own data property (§13.2.5).
+              if key_str == "__proto__" && !prop.shorthand {
                 let val = self.eval_prop_value(ctx, prop, method_env)
                 apply_object_literal_proto_property(home_object, val)
               } else {

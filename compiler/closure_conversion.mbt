@@ -42,6 +42,7 @@ priv struct CompiledBody(
 
 ///|
 priv enum CompiledObjectProp {
+  StaticProto((Interpreter, ExecContext, Environment) -> Value raise Error)
   StaticData(
     String,
     (Interpreter, ExecContext, Environment) -> Value raise Error,
@@ -350,12 +351,12 @@ fn compile_object_lit(
             ),
           )
         } else {
-          compiled.push(
-            StaticData(
-              static_object_key(prop.key),
-              compile_property_value(prop),
-            ),
-          )
+          let key = static_object_key(prop.key)
+          if key == "__proto__" && !prop.shorthand {
+            compiled.push(StaticProto(compile_property_value(prop)))
+          } else {
+            compiled.push(StaticData(key, compile_property_value(prop)))
+          }
         }
       Get | Set => return unsupported_expr("object literal accessor property")
       Spread => return unsupported_expr("object literal spread property")
@@ -391,21 +392,21 @@ fn compile_object_lit(
     method_env.def_builtin("[[HomeObject]]", home_object)
     for prop in compiled {
       match prop {
+        StaticProto(value_fn) => {
+          let value = value_fn(interp, ctx, method_env)
+          match value {
+            Value::Object(_)
+            | Value::Array(_)
+            | Value::Map(_)
+            | Value::Set(_) => proto_override = Some(value)
+            Value::Null => proto_override = Some(Value::Null)
+            _ => properties["__proto__"] = value
+          }
+        }
         StaticData(key, value_fn) => {
           let value = value_fn(interp, ctx, method_env)
-          if key == "__proto__" {
-            match value {
-              Value::Object(_)
-              | Value::Array(_)
-              | Value::Map(_)
-              | Value::Set(_) => proto_override = Some(value)
-              Value::Null => proto_override = Some(Value::Null)
-              _ => properties[key] = value
-            }
-          } else {
-            @runtime.set_function_name(value, key)
-            properties[key] = value
-          }
+          @runtime.set_function_name(value, key)
+          properties[key] = value
         }
         ComputedData(key_fn, value_fn) => {
           let key = @runtime.to_property_key(

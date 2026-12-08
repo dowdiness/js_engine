@@ -1005,3 +1005,28 @@ test "parse_tokens without source leaves source text absent" {
     _ => fail("Expected ClassDecl without source text")
   }
 }
+
+///|
+test "parser distinguishes __proto__ shorthand from colon and computed forms" {
+  let prog = @parser.parse(
+    "({ __proto__, __proto__: p, ['__proto__']: q, get __proto__() {} })",
+  )
+  match prog.stmts[0] {
+    ExprStmt(Grouping(ObjectLit(props, _), _), _) => {
+      assert_eq(props.length(), 4)
+      assert_eq(props[0].shorthand, true)
+      assert_eq(props[0].computed, false)
+      assert_eq(props[0].is_method, false)
+      assert_eq(props[1].shorthand, false)
+      assert_eq(props[1].computed, false)
+      assert_eq(props[1].is_method, false)
+      assert_eq(props[2].shorthand, false)
+      assert_eq(props[2].computed, true)
+      assert_eq(props[2].is_method, false)
+      assert_eq(props[3].shorthand, false)
+      assert_eq(props[3].computed, false)
+      assert_eq(props[3].is_method, true)
+    }
+    _ => fail("expected ExprStmt(Grouping(ObjectLit(...)))")
+  }
+}

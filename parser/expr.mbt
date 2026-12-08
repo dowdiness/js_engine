@@ -1013,6 +1013,7 @@ fn Parser::parse_object_literal(self : Parser) -> @ast.Expr raise Error {
         kind: @ast.Spread,
         computed: false,
         is_method: false,
+        shorthand: false,
       })
       if !self.at(RBrace) {
         if self.at(Comma) {
@@ -1203,6 +1204,7 @@ fn Parser::parse_object_literal(self : Parser) -> @ast.Expr raise Error {
         kind: @ast.Init,
         computed: gen_computed,
         is_method: true,
+        shorthand: false,
       })
       if !self.at(RBrace) {
         if self.at(Comma) {
@@ -1541,6 +1543,7 @@ fn Parser::parse_object_literal(self : Parser) -> @ast.Expr raise Error {
         kind: prop_kind,
         computed,
         is_method: true,
+        shorthand: false,
       })
     } else if self.at(Colon) {
       // Normal property
@@ -1552,6 +1555,7 @@ fn Parser::parse_object_literal(self : Parser) -> @ast.Expr raise Error {
         kind: @ast.Init,
         computed,
         is_method: false,
+        shorthand: false,
       })
     } else if self.at(Assign) && is_ident_key {
       // Shorthand with default (cover assignment pattern): { x = 42 }
@@ -1566,6 +1570,7 @@ fn Parser::parse_object_literal(self : Parser) -> @ast.Expr raise Error {
         kind: @ast.Init,
         computed: false,
         is_method: false,
+        shorthand: true,
       })
     } else if self.at(Comma) || self.at(RBrace) {
       // Shorthand property: { x } => { x: x }
@@ -1583,6 +1588,7 @@ fn Parser::parse_object_literal(self : Parser) -> @ast.Expr raise Error {
         kind: @ast.Init,
         computed: false,
         is_method: false,
+        shorthand: true,
       })
     } else {
       let t = self.peek()

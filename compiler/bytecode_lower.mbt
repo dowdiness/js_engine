@@ -1,4 +1,5 @@
 ///|
+#derive(Eq)
 #warnings("-unused_value")
 #derive(Eq)
 priv enum BytecodeUnsupportedReason {
@@ -3993,7 +3994,7 @@ fn bytecode_object_lit_uses_incremental(props : Array[@ast.Property]) -> Bool {
           return true
         } else if prop.computed {
           return true
-        } else {
+        } else if !prop.shorthand {
           match bytecode_static_object_key(prop.key) {
             Some(key) => if key == "__proto__" { return true }
             None => ()
@@ -4487,7 +4488,7 @@ fn BytecodeBuilder::compile_object_lit(
       }
       bytecode_reject_object_data_property_super(prop.value)
       self.compile_expr(prop.value)
-      if key == "__proto__" {
+      if key == "__proto__" && !prop.shorthand {
         let _ = self.emit(ObjectSetProto)
       } else {
         let _ = self.emit(SetFunctionName(key))

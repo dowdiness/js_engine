@@ -3455,6 +3455,42 @@ test "bytecode lowers object literal __proto__ through proto instruction" {
 }
 
 ///|
+test "bytecode lowers object literal __proto__ shorthand as static data property" {
+  let plain = parse_bytecode_for_wb(
+    "var __proto__ = {}; var o = { a: 1, __proto__, b: 2 };",
+  )
+  let mut saw_make_object = false
+  for instr in plain.main_for_wb().code {
+    match instr {
+      ObjectSetProto =>
+        abort("unexpected ObjectSetProto for __proto__ shorthand")
+      MakeObject(keys) if keys == ["a", "__proto__", "b"] =>
+        saw_make_object = true
+      _ => ()
+    }
+  }
+  guard saw_make_object else {
+    abort("expected MakeObject with __proto__ data property for shorthand")
+  }
+
+  let incremental = parse_bytecode_for_wb(
+    "var __proto__ = {}; var o = { ...{ a: 1 }, __proto__ };",
+  )
+  let mut saw_static_proto = false
+  for instr in incremental.main_for_wb().code {
+    match instr {
+      ObjectSetProto =>
+        abort("unexpected ObjectSetProto for incremental __proto__ shorthand")
+      ObjectSetStatic("__proto__") => saw_static_proto = true
+      _ => ()
+    }
+  }
+  guard saw_static_proto else {
+    abort("expected ObjectSetStatic(\"__proto__\") for incremental shorthand")
+  }
+}
+
+///|
 test "bytecode lowers computed object literal data properties" {
   let bytecode = parse_bytecode_for_wb(
     "var key = 'x'; var o = { [key]: 1, after: 2 };",

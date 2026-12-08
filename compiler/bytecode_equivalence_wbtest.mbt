@@ -3006,6 +3006,47 @@ test "bytecode object literal computed __proto__ remains data property" {
 }
 
 ///|
+test "bytecode object literal __proto__ shorthand defines own data property" {
+  let src =
+    #|var p = { inherited: 1 };
+    #|var __proto__ = p;
+    #|var o = { __proto__ };
+    #|(Object.getPrototypeOf(o) === Object.prototype) + "," + (Object.getPrototypeOf(o) === p) + "," + Object.prototype.hasOwnProperty.call(o, "__proto__") + "," + (o.__proto__ === p) + "," + ("inherited" in o);
+  inspect(bytecode_compare(src), content="value:true,false,true,true,false")
+}
+
+///|
+test "bytecode object literal __proto__ shorthand handles null and primitive values" {
+  let src =
+    #|var __proto__ = null;
+    #|var a = { __proto__ };
+    #|__proto__ = 42;
+    #|var b = { __proto__ };
+    #|(Object.getPrototypeOf(a) === Object.prototype) + "," + Object.prototype.hasOwnProperty.call(a, "__proto__") + "," + (a.__proto__ === null) + "," + (Object.getPrototypeOf(b) === Object.prototype) + "," + Object.prototype.hasOwnProperty.call(b, "__proto__") + "," + b.__proto__;
+  inspect(bytecode_compare(src), content="value:true,true,true,true,true,42")
+}
+
+///|
+test "bytecode object literal __proto__ shorthand mixed with colon, spread, and strict mode" {
+  let src =
+    #|var proto = { tag: "p" };
+    #|var ownVal = { tag: "o" };
+    #|var __proto__ = ownVal;
+    #|var a = { __proto__, __proto__: proto };
+    #|var b = { __proto__: proto, __proto__ };
+    #|var c = { ...{ k: 1 }, __proto__ };
+    #|var s = (function() { "use strict"; let __proto__ = proto; return { __proto__ }; })();
+    #|(Object.getPrototypeOf(a) === proto) + "," + (a.__proto__ === ownVal) + "," + a.tag + "," +
+    #|  (Object.getPrototypeOf(b) === proto) + "," + (b.__proto__ === ownVal) + "," + b.tag + "," +
+    #|  (Object.getPrototypeOf(c) === Object.prototype) + "," + (c.__proto__ === ownVal) + "," + c.k + "," +
+    #|  (Object.getPrototypeOf(s) === Object.prototype) + "," + (s.__proto__ === proto);
+  inspect(
+    bytecode_compare(src),
+    content="value:true,true,p,true,true,p,true,true,1,true,true",
+  )
+}
+
+///|
 test "bytecode object literal computed properties capture outer keys" {
   let src =
     #|function outer() {

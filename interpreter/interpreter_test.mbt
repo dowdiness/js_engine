@@ -1674,6 +1674,85 @@ test "Annex B __proto__ setter updates Map and Set receivers" {
 }
 
 ///|
+test "object literal __proto__ shorthand defines own data property" {
+  let src =
+    #|var p = { inherited: 1 };
+    #|var __proto__ = p;
+    #|var o = { __proto__ };
+    #|console.log(Object.getPrototypeOf(o) === Object.prototype);
+    #|console.log(Object.getPrototypeOf(o) === p);
+    #|console.log(Object.prototype.hasOwnProperty.call(o, "__proto__"));
+    #|console.log(o.__proto__ === p);
+    #|console.log("inherited" in o);
+    #|
+    #|__proto__ = null;
+    #|var oNull = { __proto__ };
+    #|console.log(Object.getPrototypeOf(oNull) === Object.prototype);
+    #|console.log(Object.prototype.hasOwnProperty.call(oNull, "__proto__"));
+    #|console.log(oNull.__proto__ === null);
+    #|
+    #|__proto__ = 42;
+    #|var oPrim = { __proto__ };
+    #|console.log(Object.getPrototypeOf(oPrim) === Object.prototype);
+    #|console.log(Object.prototype.hasOwnProperty.call(oPrim, "__proto__"));
+    #|console.log(oPrim.__proto__);
+  let output = run_output(src)
+  json_inspect(output, content=[
+    "true", "false", "true", "true", "false", "true", "true", "true", "true", "true",
+    "42",
+  ])
+}
+
+///|
+test "object literal __proto__ shorthand mixed with colon, computed, accessor, and strict mode" {
+  let src =
+    #|var proto = { tag: "from-proto" };
+    #|var ownVal = { tag: "from-own" };
+    #|var __proto__ = ownVal;
+    #|var a = { __proto__, __proto__: proto };
+    #|console.log(Object.getPrototypeOf(a) === proto);
+    #|console.log(Object.prototype.hasOwnProperty.call(a, "__proto__"));
+    #|console.log(a.__proto__ === ownVal);
+    #|console.log(a.tag);
+    #|
+    #|var b = { __proto__: proto, __proto__ };
+    #|console.log(Object.getPrototypeOf(b) === proto);
+    #|console.log(Object.prototype.hasOwnProperty.call(b, "__proto__"));
+    #|console.log(b.__proto__ === ownVal);
+    #|console.log(b.tag);
+    #|
+    #|var dup = { __proto__, __proto__ };
+    #|console.log(Object.getPrototypeOf(dup) === Object.prototype);
+    #|console.log(Object.prototype.hasOwnProperty.call(dup, "__proto__"));
+    #|console.log(dup.__proto__ === ownVal);
+    #|
+    #|var computed = { ["__proto__"]: proto };
+    #|console.log(Object.getPrototypeOf(computed) === Object.prototype);
+    #|console.log(Object.prototype.hasOwnProperty.call(computed, "__proto__"));
+    #|console.log(computed.__proto__ === proto);
+    #|
+    #|var acc = { get __proto__() { return 7; } };
+    #|console.log(Object.getPrototypeOf(acc) === Object.prototype);
+    #|console.log(Object.prototype.hasOwnProperty.call(acc, "__proto__"));
+    #|console.log(acc.__proto__);
+    #|
+    #|(function() {
+    #|  "use strict";
+    #|  let __proto__ = proto;
+    #|  let s = { __proto__ };
+    #|  console.log(Object.getPrototypeOf(s) === Object.prototype);
+    #|  console.log(Object.prototype.hasOwnProperty.call(s, "__proto__"));
+    #|  console.log(s.__proto__ === proto);
+    #|})();
+  let output = run_output(src)
+  json_inspect(output, content=[
+    "true", "true", "true", "from-proto", "true", "true", "true", "from-proto", "true",
+    "true", "true", "true", "true", "true", "true", "true", "7", "true", "true",
+    "true",
+  ])
+}
+
+///|
 test "comma expression" {
   let (_, result) = run_js("1, 2, 3")
   expect_value_string(result, "3", "comma expression result")

@@ -290,6 +290,7 @@ pub(all) struct Property {
   kind : PropKind
   computed : Bool
   is_method : Bool
+  shorthand : Bool
 }
 pub fn Property::equal(Self, Self) -> Bool
 pub fn Property::not_equal(Self, Self) -> Bool

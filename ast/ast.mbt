@@ -132,6 +132,11 @@ pub(all) struct Property {
   // value happens to be a function. Drives whether the function gets a
   // §15.2.5 FunctionExpressionName self-binding when evaluated.
   is_method : Bool
+  // True for identifier shorthand (`{ x }`) and cover-initialized shorthand
+  // (`{ x = default }`). False for colon-form (`{ x: value }`), computed,
+  // method, accessor, and spread entries. Distinguishes `{ __proto__ }`
+  // (ordinary own data property) from `{ __proto__: value }` (§13.2.5 / B.3.1).
+  shorthand : Bool
 }
 
 ///|

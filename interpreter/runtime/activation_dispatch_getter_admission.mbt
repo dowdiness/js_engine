@@ -243,15 +243,12 @@ fn getter_recursion_direct_prototype_target_matches(
       property.kind == @ast.Init &&
       !property.computed &&
       !property.is_method &&
+      !property.shorthand &&
       (match (property.key, property.value) {
         (
-          @ast.StringLit("__proto__", false, @token.LexForm::LexNormal, key_loc),
-          @ast.Ident(prototype_name, value_loc),
-        ) =>
-          // The parser assigns a shorthand value (`{ __proto__ }`) the
-          // object literal's opening location. An explicit initializer's
-          // value follows its key, so this keeps the special colon form exact.
-          prototype_name == holder_name && value_loc.offset > key_loc.offset
+          @ast.StringLit("__proto__", false, @token.LexForm::LexNormal, _),
+          @ast.Ident(prototype_name, _),
+        ) => prototype_name == holder_name
         _ => false
       })
     }
