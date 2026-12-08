@@ -882,3 +882,166 @@ test "loc.offset: token after astral char in single-line comment is UTF-16-corre
     content="x",
   )
 }
+
+///|
+test "hashbang: first-line hashbang before code" {
+  let src = "#!/usr/bin/env node\nlet x = 1;"
+  let toks = @lexer.tokenize(src)
+  inspect_kinds(toks.map(t => t.kind), content=[
+    "Let", "Ident(\"x\")", "Assign", "Number(1)", "Semicolon", "EOF",
+  ])
+  inspect(toks[0].loc.line, content="2")
+  inspect(toks[0].loc.col, content="1")
+  inspect(toks[0].loc.offset, content="20")
+  inspect(
+    src.unsafe_substring(start=toks[0].loc.offset, end=toks[0].end_offset),
+    content="let",
+  )
+}
+
+///|
+test "hashbang: bare hashbang and all line terminators" {
+  inspect_kinds(tok_kinds("#!"), content=["EOF"])
+  inspect_kinds(tok_kinds("#! only comment"), content=["EOF"])
+  // \r\n counts as a single line terminator
+  let crlf = "#!foo\r\nx"
+  let toks_crlf = @lexer.tokenize(crlf)
+  inspect_kinds(toks_crlf.map(t => t.kind), content=["Ident(\"x\")", "EOF"])
+  inspect(toks_crlf[0].loc.line, content="2")
+  inspect(toks_crlf[0].loc.col, content="1")
+  inspect(toks_crlf[0].loc.offset, content="7")
+  // \r, U+2028, U+2029
+  for sep in ["\r", "\u{2028}", "\u{2029}"] {
+    let toks = @lexer.tokenize("#!foo" + sep + "x")
+    inspect_kinds(toks.map(t => t.kind), content=["Ident(\"x\")", "EOF"])
+    inspect(toks[0].loc.line, content="2")
+    inspect(toks[0].loc.col, content="1")
+  }
+}
+
+///|
+test "hashbang: astral char in hashbang preserves UTF-16 offset" {
+  // #!𝒜\nx: #(0) !(1) 𝒜(2,3) \n(4) x(5)
+  let src = "#!𝒜\nx"
+  let toks = @lexer.tokenize(src)
+  inspect(toks[0].loc.line, content="2")
+  inspect(toks[0].loc.col, content="1")
+  inspect(toks[0].loc.offset, content="5")
+  inspect(
+    src.unsafe_substring(start=toks[0].loc.offset, end=toks[0].end_offset),
+    content="x",
+  )
+}
+
+///|
+test "hashbang: allowed in module goal" {
+  let toks = @lexer.tokenize(
+    "#!/usr/bin/env node\nexport const x = 1;",
+    is_module=true,
+  )
+  inspect_kinds(toks.map(t => t.kind), content=[
+    "Export", "Const", "Ident(\"x\")", "Assign", "Number(1)", "Semicolon", "EOF",
+  ])
+}
+
+///|
+test "hashbang: rejected when not at index 0" {
+  for
+    src in [
+      " #!comment\n1", "\t#!comment\n1", "\u{FEFF}#!comment\n1", "\n#!comment\n1",
+      "1;\n#!comment\n2", "// comment\n#!comment\n1",
+    ] {
+    let result : Result[Array[@token.Token], Unit] = Ok(@lexer.tokenize(src)) catch {
+      _ => Err(())
+    }
+    expect_err(result)
+  }
+}
+
+///|
+test "html comments: <!-- single-line open comment in script" {
+  let src = "<!-- opening comment\nlet x = 1; <!-- trailing comment\nlet y = 2;"
+  let toks = @lexer.tokenize(src)
+  inspect_kinds(toks.map(t => t.kind), content=[
+    "Let", "Ident(\"x\")", "Assign", "Number(1)", "Semicolon", "Let", "Ident(\"y\")",
+    "Assign", "Number(2)", "Semicolon", "EOF",
+  ])
+  inspect(toks[0].loc.line, content="2")
+  inspect(toks[0].loc.col, content="1")
+  inspect(toks[5].loc.line, content="3")
+  inspect(toks[5].loc.col, content="1")
+}
+
+///|
+test "html comments: <!-- bare and astral offset tracking" {
+  inspect_kinds(tok_kinds("<!--"), content=["EOF"])
+  // <!-- 𝒜\nx: <(0)!(1)-(2)-(3) (4)𝒜(5,6)\n(7)x(8)
+  let src = "<!-- 𝒜\nx"
+  let toks = @lexer.tokenize(src)
+  inspect(toks[0].loc.line, content="2")
+  inspect(toks[0].loc.col, content="1")
+  inspect(toks[0].loc.offset, content="8")
+  inspect(
+    src.unsafe_substring(start=toks[0].loc.offset, end=toks[0].end_offset),
+    content="x",
+  )
+}
+
+///|
+test "html comments: --> at line start and after multi-line comment with newline" {
+  // First line
+  let t1 = @lexer.tokenize("--> first line\nx")
+  inspect_kinds(t1.map(t => t.kind), content=["Ident(\"x\")", "EOF"])
+  inspect(t1[0].loc.line, content="2")
+  inspect(t1[0].loc.col, content="1")
+  // First line after whitespace and single-line /* */
+  inspect_kinds(tok_kinds("  /* a */ /* b */ --> comment\nx"), content=[
+    "Ident(\"x\")", "EOF",
+  ])
+  // Bare -->
+  inspect_kinds(tok_kinds("-->"), content=["EOF"])
+  // After newline and optional whitespace/single-line comment
+  inspect_kinds(tok_kinds("1;\n  /* c */ --> comment\n2"), content=[
+    "Number(1)", "Semicolon", "Number(2)", "EOF",
+  ])
+  // After multi-line comment containing a LineTerminator
+  inspect_kinds(tok_kinds("a /*\n*/ --> comment\nb"), content=[
+    "Ident(\"a\")", "Ident(\"b\")", "EOF",
+  ])
+  // After multi-line comment with newline + single-line comment
+  inspect_kinds(tok_kinds("a /*\n*/ /* c */ --> comment\nb"), content=[
+    "Ident(\"a\")", "Ident(\"b\")", "EOF",
+  ])
+}
+
+///|
+test "html comments: --> NOT a comment on same line after token" {
+  // a --> b is decrement followed by greater-than
+  inspect_kinds(tok_kinds("a --> b"), content=[
+    "Ident(\"a\")", "MinusMinus", "Gt", "Ident(\"b\")", "EOF",
+  ])
+  // Single-line /* */ with no newline does NOT enable -->
+  inspect_kinds(tok_kinds("a /* */ --> b"), content=[
+    "Ident(\"a\")", "MinusMinus", "Gt", "Ident(\"b\")", "EOF",
+  ])
+  // Regex literal at line start clears at_line_start so --> is NOT a comment
+  inspect_kinds(tok_kinds("/foo/ --> b"), content=[
+    "Regex(\"foo\", \"\")", "MinusMinus", "Gt", "Ident(\"b\")", "EOF",
+  ])
+}
+
+///|
+test "html comments: disallowed in module goal" {
+  let open_toks = @lexer.tokenize("<!-- comment", is_module=true)
+  inspect_kinds(open_toks.map(t => t.kind), content=[
+    "Lt", "Bang", "MinusMinus", "Ident(\"comment\")", "EOF",
+  ])
+  let close_toks = @lexer.tokenize("--> comment", is_module=true)
+  inspect_kinds(close_toks.map(t => t.kind), content=[
+    "MinusMinus", "Gt", "Ident(\"comment\")", "EOF",
+  ])
+  let mlc_close_toks = @lexer.tokenize("/*\n*/ --> comment", is_module=true)
+  inspect_kinds(mlc_close_toks.map(t => t.kind), content=[
+    "MinusMinus", "Gt", "Ident(\"comment\")", "EOF",
+  ])
+}

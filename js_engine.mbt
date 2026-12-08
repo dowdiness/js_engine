@@ -683,7 +683,7 @@ pub fn run_module(
   annex_b~ : Bool = false,
 ) -> (Array[String], Map[String, @interpreter.Value]) raise Error {
   let interp = @interpreter.new_interpreter(annex_b~)
-  let prog = @parser.parse(source)
+  let prog = @parser.parse(source, is_module=true)
   let exports = interp.run_module(prog.stmts)
   interp.run_microtasks()
   interp.run_timers()

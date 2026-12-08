@@ -423,8 +423,11 @@ pub fn parse_tokens(
 }
 
 ///|
-pub fn parse_diagnostic(source : String) -> Result[@ast.Program, ParseFailure] {
-  let tokens = @lexer.tokenize(source) catch {
+pub fn parse_diagnostic(
+  source : String,
+  is_module~ : Bool = false,
+) -> Result[@ast.Program, ParseFailure] {
+  let tokens = @lexer.tokenize(source, is_module~) catch {
     error => return Err(ParseFailure(error, None))
   }
   Ok(parse_tokens_located(tokens, source~)) catch {
@@ -437,7 +440,10 @@ pub fn parse_diagnostic(source : String) -> Result[@ast.Program, ParseFailure] {
 }
 
 ///|
-pub fn parse(source : String) -> @ast.Program raise Error {
-  let tokens = @lexer.tokenize(source)
+pub fn parse(
+  source : String,
+  is_module~ : Bool = false,
+) -> @ast.Program raise Error {
+  let tokens = @lexer.tokenize(source, is_module~)
   parse_tokens(tokens, source~)
 }

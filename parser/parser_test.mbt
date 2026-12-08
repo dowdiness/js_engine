@@ -1050,4 +1050,31 @@ test "parser rejects duplicate __proto__ in object literals per §13.2.5.1" {
   for src in valid_cases {
     let _ = @parser.parse(src)
   }
+
+///|
+test "parse: hashbang and HTML comments in script vs module" {
+  // Hashbang accepted in script and module
+  let s_prog = @parser.parse("#!/usr/bin/env node\nlet x = 1;")
+  inspect(s_prog.stmts.length(), content="1")
+  let m_prog = @parser.parse(
+    "#!/usr/bin/env node\nexport const x = 1;",
+    is_module=true,
+  )
+  inspect(m_prog.stmts.length(), content="1")
+  // HTML comments accepted in script
+  let html_prog = @parser.parse(
+    "<!-- open\n--> close\nlet a = 1; /*\n*/ --> after mlc\nlet b = 2;",
+  )
+  inspect(html_prog.stmts.length(), content="2")
+  // HTML comments rejected in module
+  for
+    src in [
+      "<!-- comment\nexport const x = 1;", "--> comment\nexport const x = 1;", "/*\n*/ --> comment\nexport const x = 1;",
+    ] {
+    let result = Ok(@parser.parse(src, is_module=true)) catch { _ => Err(()) }
+    expect_err(result)
+  }
+  // a --> b parses as (a--) > b
+  let dec_prog = @parser.parse("a --> b")
+  inspect(dec_prog.stmts.length(), content="1")
 }
