@@ -26,6 +26,7 @@ fn ensure_strict_body(body : Array[@ast.Stmt]) -> Array[@ast.Stmt] {
 ///|
 priv enum OrderedStaticElement {
   StaticField(ClassFieldInit)
+  StaticPrivateField(ClassFieldInit)
   StaticBlock(Array[@ast.Stmt])
 }
 
@@ -141,8 +142,6 @@ fn Interpreter::create_class(
   let static_elements : Array[OrderedStaticElement] = []
   // Collect private instance field initializers (evaluated during construction)
   let private_instance_fields : Array[ClassFieldInit] = []
-  // Collect private static field initializers (evaluated after class object is created)
-  let private_static_fields : Array[ClassFieldInit] = []
   // Collect private methods for this class (shared across all instances)
   let private_methods : Map[String, Value] = Map([])
   // Create shared method environments before their [[HomeObject]] values exist.
@@ -172,10 +171,23 @@ fn Interpreter::create_class(
   } else {
     Value::Symbol(self.realm_state.symbols.new_symbol(Some("[anonymous]")))
   }
-  // Bind private brand in method environments so PrivateMember/PrivateIdent
-  // can resolve it at eval time via the environment chain.
+  // Generate separate static private brand symbol so static private fields on
+  // the class constructor stay isolated from instance private fields/methods.
+  let static_private_brand : Value = if name != "" {
+    Value::Symbol(self.realm_state.symbols.new_symbol(Some("[\{name}:static]")))
+  } else {
+    Value::Symbol(
+      self.realm_state.symbols.new_symbol(Some("[anonymous:static]")),
+    )
+  }
+  // Bind private brands in method environments so PrivateMember/PrivateIdent
+  // can resolve them at eval time via the environment chain.
   instance_method_env.def_builtin("[[PrivateBrand]]", private_brand)
   static_method_env.def_builtin("[[PrivateBrand]]", private_brand)
+  instance_method_env.def_builtin(
+    "[[StaticPrivateBrand]]", static_private_brand,
+  )
+  static_method_env.def_builtin("[[StaticPrivateBrand]]", static_private_brand)
   // Process all members (methods and fields)
   // Class bodies are always strict — computed property keys and method keys
   // must be evaluated as strict code per ES2022 §15.7.
@@ -205,7 +217,7 @@ fn Interpreter::create_class(
         }
         if f.is_private {
           if f.is_static {
-            private_static_fields.push(field_init)
+            static_elements.push(StaticPrivateField(field_init))
           } else {
             private_instance_fields.push(field_init)
           }
@@ -829,6 +841,8 @@ fn Interpreter::create_class(
           _ => ()
         }
       }
+      StaticPrivateField(sf) =>
+        self.install_single_private_field(class_obj, sf, static_private_brand)
       StaticBlock(stmts) => {
         let block_env = Environment::new(parent=Some(static_method_env))
         block_env.def_builtin("this", class_obj)

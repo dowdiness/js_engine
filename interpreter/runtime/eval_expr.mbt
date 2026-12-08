@@ -1136,6 +1136,14 @@ fn resolve_private_brand(env : Environment, name : String) -> Value raise Error 
 }
 
 ///|
+/// Resolve the [[StaticPrivateBrand]] from an environment if present.
+fn resolve_static_private_brand(env : Environment) -> Value? {
+  Some(env.get("[[StaticPrivateBrand]]")) catch {
+    _ => None
+  }
+}
+
+///|
 fn get_private_member(
   obj : Value,
   name : String,
@@ -1159,8 +1167,43 @@ fn get_private_member(
       }
     _ => ()
   }
-  // Fall back to private field lookup
+  // Check instance private field, then static private field
+  if has_private_field(obj, brand, name) {
+    return get_private_field(obj, brand, name)
+  }
+  match resolve_static_private_brand(env) {
+    Some(static_brand) =>
+      if has_private_field(obj, static_brand, name) {
+        return get_private_field(obj, static_brand, name)
+      }
+    None => ()
+  }
+  // Raise TypeError via get_private_field for consistent error messages
   get_private_field(obj, brand, name)
+}
+
+///|
+fn set_private_member(
+  obj : Value,
+  name : String,
+  value : Value,
+  env : Environment,
+) -> Unit raise Error {
+  let brand = resolve_private_brand(env, name)
+  if has_private_field(obj, brand, name) {
+    set_private_field(obj, brand, name, value)
+    return
+  }
+  match resolve_static_private_brand(env) {
+    Some(static_brand) =>
+      if has_private_field(obj, static_brand, name) {
+        set_private_field(obj, static_brand, name, value)
+        return
+      }
+    None => ()
+  }
+  // Raise TypeError via set_private_field for consistent error messages
+  set_private_field(obj, brand, name, value)
 }
 
 ///|
@@ -1649,8 +1692,7 @@ fn Interpreter::eval_expr(
     PrivateMemberAssign(obj_expr, name, value_expr, _) => {
       let obj = self.eval_expr(ctx, obj_expr, env)
       let value = self.eval_expr(ctx, value_expr, env)
-      let brand = resolve_private_brand(env, name)
-      let _ = set_private_field(obj, brand, name, value)
+      set_private_member(obj, name, value, env)
       value
     }
     ComputedAssign(obj_expr, key_expr, value_expr, loc) => {
@@ -2321,7 +2363,7 @@ fn Interpreter::eval_binary(
     In =>
       // Handle #x in obj — check private brand rather than property lookup
       match left_expr {
-        PrivateIdent(_, _) => {
+        PrivateIdent(name, _) => {
           let right = self.eval_expr(ctx, right_expr, env)
           if !is_object_value(right) {
             raise @errors.TypeError(
@@ -2331,7 +2373,25 @@ fn Interpreter::eval_binary(
           let brand = env.get("[[PrivateBrand]]") catch {
             _ => return Bool(false)
           }
-          Bool(has_brand(right, brand))
+          // Private methods live in [[PrivateMethods]] and are verified via instance brand
+          let methods_obj = env.get("[[PrivateMethods]]") catch {
+            _ => Undefined
+          }
+          match methods_obj {
+            Object(mobj_data) =>
+              if mobj_data.bag.properties.contains(name) {
+                return Bool(has_brand(right, brand))
+              }
+            _ => ()
+          }
+          if has_private_field(right, brand, name) {
+            return Bool(true)
+          }
+          match resolve_static_private_brand(env) {
+            Some(static_brand) =>
+              Bool(has_private_field(right, static_brand, name))
+            None => Bool(false)
+          }
         }
         _ => {
           let left = self.eval_expr(ctx, left_expr, env)

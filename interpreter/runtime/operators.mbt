@@ -152,8 +152,7 @@ fn Interpreter::eval_update(
       let current = get_private_member(obj, name, env)
       let num = self.to_number(current)
       let plan = plan_numeric_update(num, op, prefix)
-      let brand = resolve_private_brand(env, name)
-      set_private_field(obj, brand, name, plan.assigned_value())
+      set_private_member(obj, name, plan.assigned_value(), env)
       plan.expression_value()
     }
     Call(_, _, _) => {
@@ -318,8 +317,7 @@ fn Interpreter::eval_compound_assign(
       let current = get_private_member(obj, name, env)
       let rhs = self.eval_expr(ctx, value_expr, env)
       let result = eval_binary_op(bin_op, current, rhs, loc, interp=Some(self))
-      let brand = resolve_private_brand(env, name)
-      set_private_field(obj, brand, name, result)
+      set_private_member(obj, name, result, env)
       result
     }
     Call(_, _, _) => {
@@ -425,8 +423,7 @@ fn Interpreter::eval_logical_assign(
       let current = get_private_member(obj, name, env)
       if should_assign(current) {
         let rhs = self.eval_expr(ctx, value_expr, env)
-        let brand = resolve_private_brand(env, name)
-        set_private_field(obj, brand, name, rhs)
+        set_private_member(obj, name, rhs, env)
         rhs
       } else {
         current
