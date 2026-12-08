@@ -79,6 +79,7 @@ pub(all) struct GeneratorObject {
   mut delegate_iterator : Value // the delegate iterator (or Undefined if not delegating)
   mut delegate_next : Value // the delegate's next method
   mut delegating : Bool // true if currently in yield* delegation
+  mut delegate_closing_for_throw : Bool // true if awaiting async .return() before throwing TypeError
   // Yield index tracking for nested yields (e.g. yield yield 1)
   mut yield_index : Int32 // counter incremented each time eval_yield is called
   mut resume_at_yield : Int32 // index of the yield that was suspended
@@ -96,6 +97,7 @@ fn complete_generator(gen : GeneratorObject) -> Unit {
   gen.delegate_iterator = Undefined
   gen.delegate_next = Undefined
   gen.delegating = false
+  gen.delegate_closing_for_throw = false
   gen.for_of_iterator = Undefined
   gen.for_of_next = Undefined
   gen.for_of_iterator_stack.clear()
@@ -1064,6 +1066,7 @@ fn create_generator_instance(
       delegate_iterator: Undefined,
       delegate_next: Undefined,
       delegating: false,
+      delegate_closing_for_throw: false,
       yield_index: 0,
       resume_at_yield: 0,
     }
@@ -1536,6 +1539,7 @@ fn inject_error(
   gen.delegating = false
   gen.delegate_iterator = Undefined
   gen.delegate_next = Undefined
+  gen.delegate_closing_for_throw = false
   let v = match error {
     JsException(js_val) => js_val
     _ => js_error_to_value_with_env(error, Some(interp.global))
@@ -1575,6 +1579,39 @@ fn process_delegate_result(
   } else {
     gen.state = SuspendedYield
     result
+  }
+}
+
+///|
+/// Wrap a value into a native Promise per PromiseResolve(%Promise%, value).
+/// If `value` is already a native Promise whose `constructor` is %Promise%,
+/// returns it directly without allocating an extra Promise.
+fn promise_resolve_value(
+  interp : Interpreter,
+  value : Value,
+) -> Value raise Error {
+  let loc = @token.Loc::default()
+  let promise_proto = interp.realm_state.get_promise_proto()
+  match value {
+    Promise(_) => {
+      let ctor = interp.get_property(value, "constructor", loc)
+      let intrinsic_ctor = interp.global.get("Promise") catch { _ => Undefined }
+      if strict_equal(ctor, intrinsic_ctor) {
+        return value
+      }
+      let data = new_promise_data()
+      data.prototype = Some(promise_proto)
+      let (resolve, _) = create_resolving_functions(interp, data)
+      let _ = interp.call_value(resolve, Undefined, [value], loc)
+      Promise(data)
+    }
+    _ => {
+      let data = new_promise_data()
+      data.prototype = Some(promise_proto)
+      let (resolve, _) = create_resolving_functions(interp, data)
+      let _ = interp.call_value(resolve, Undefined, [value], loc)
+      Promise(data)
+    }
   }
 }
 
@@ -1620,20 +1657,39 @@ fn delegate_resume(
             match return_method {
               Some(rm) => {
                 let close_result = interp.call_value(rm, iterator, [], loc)
-                guard is_object_value(close_result) else {
+                if gen.is_async {
+                  // ES2026 §15.5.5 / §7.4.11 AsyncIteratorClose:
+                  // Await the .return() result before checking IsObject and
+                  // throwing TypeError (or propagating rejection).
+                  let awaited_promise = promise_resolve_value(
+                    interp, close_result,
+                  )
+                  gen.delegate_closing_for_throw = true
+                  gen.state = SuspendedYield
+                  create_iter_result(awaited_promise, false)
+                } else {
+                  guard is_object_value(close_result) else {
+                    raise @errors.TypeError(
+                      message="Iterator close result is not an object",
+                    )
+                  }
+                  gen.delegating = false
+                  gen.delegate_iterator = Undefined
+                  gen.delegate_next = Undefined
                   raise @errors.TypeError(
-                    message="Iterator close result is not an object",
+                    message="Iterator does not have a 'throw' method",
                   )
                 }
               }
-              None => ()
+              None => {
+                gen.delegating = false
+                gen.delegate_iterator = Undefined
+                gen.delegate_next = Undefined
+                raise @errors.TypeError(
+                  message="Iterator does not have a 'throw' method",
+                )
+              }
             }
-            gen.delegating = false
-            gen.delegate_iterator = Undefined
-            gen.delegate_next = Undefined
-            raise @errors.TypeError(
-              message="Iterator does not have a 'throw' method",
-            )
           }
         }
       } catch {

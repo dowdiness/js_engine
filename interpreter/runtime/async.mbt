@@ -723,6 +723,7 @@ fn async_generator_step(
           g.delegating = false
           g.delegate_iterator = Undefined
           g.delegate_next = Undefined
+          g.delegate_closing_for_throw = false
         }
         None => ()
       }
@@ -737,6 +738,7 @@ fn async_generator_step(
           g.delegating = false
           g.delegate_iterator = Undefined
           g.delegate_next = Undefined
+          g.delegate_closing_for_throw = false
         }
         None => ()
       }
@@ -786,7 +788,64 @@ fn async_generator_step(
         // asynchronously (Promise reaction microtask) by which time this stack
         // frame is dead and the original binding is unreachable.
         let orig_resume_kind = resume_kind
-        if gen_obj.delegating && gen_obj.is_async {
+        if gen_obj.delegating &&
+          gen_obj.is_async &&
+          gen_obj.delegate_closing_for_throw {
+          gen_obj.delegate_closing_for_throw = false
+          // Async yield* no-.throw() path (ES2026 §15.5.5 / §7.4.11):
+          // Await .return() Promise before validating IsObject and throwing
+          // TypeError (or propagating rejection).
+          let on_fulfill = make_interp_method_func(
+            name="",
+            length=1,
+            realm_state=Some(ip.realm_state),
+            fn(i : Interpreter, _this : Value, args : Array[Value]) -> Value {
+              let close_val = if args.length() > 0 {
+                args[0]
+              } else {
+                Undefined
+              }
+              let gen_obj = match get_generator_object(i, gen) {
+                Some(g) => g
+                None => return Undefined
+              }
+              gen_obj.delegating = false
+              gen_obj.delegate_iterator = Undefined
+              gen_obj.delegate_next = Undefined
+              gen_obj.delegate_closing_for_throw = false
+              let err_msg = if is_object_value(close_val) {
+                "Iterator does not have a 'throw' method"
+              } else {
+                "Iterator close result is not an object"
+              }
+              let type_err = js_error_to_value_with_env(
+                @errors.TypeError(message=err_msg),
+                Some(i.global),
+              )
+              async_generator_step(i, gen, Throw(type_err), res_fn, rej_fn)
+              Undefined
+            },
+          )
+          let on_reject = make_interp_method_func(
+            name="",
+            length=1,
+            realm_state=Some(ip.realm_state),
+            fn(i : Interpreter, _this : Value, args : Array[Value]) -> Value {
+              let e = if args.length() > 0 { args[0] } else { Undefined }
+              let gen_obj = match get_generator_object(i, gen) {
+                Some(g) => g
+                None => return Undefined
+              }
+              gen_obj.delegating = false
+              gen_obj.delegate_iterator = Undefined
+              gen_obj.delegate_next = Undefined
+              gen_obj.delegate_closing_for_throw = false
+              async_generator_step(i, gen, Throw(e), res_fn, rej_fn)
+              Undefined
+            },
+          )
+          attach_promise_reactions(ip, pd, on_fulfill, on_reject)
+        } else if gen_obj.delegating && gen_obj.is_async {
           // Async yield* delegation: Promise resolves to IteratorResult {value, done}
           let on_fulfill = make_interp_method_func(
             name="",
