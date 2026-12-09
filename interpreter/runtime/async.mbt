@@ -716,30 +716,12 @@ fn async_generator_step(
   let loc = @token.Loc::default()
   let result : Value = generator_resume(ip, gen_val, resume_kind) catch {
     JsException(e) => {
-      // If delegate_resume raised after setting gen.state = Executing,
-      // clean up delegation state to avoid stale flags.
-      match get_generator_object(ip, gen_val) {
-        Some(g) => {
-          g.delegating = false
-          g.delegate_iterator = Undefined
-          g.delegate_next = Undefined
-        }
-        None => ()
-      }
       let _ = ip.call_value(reject_fn, Undefined, [e], loc) catch {
         _ => Undefined
       }
       return
     }
     e => {
-      match get_generator_object(ip, gen_val) {
-        Some(g) => {
-          g.delegating = false
-          g.delegate_iterator = Undefined
-          g.delegate_next = Undefined
-        }
-        None => ()
-      }
       let err = js_error_to_value_with_env(e, Some(ip.global))
       let _ = ip.call_value(reject_fn, Undefined, [err], loc) catch {
         _ => Undefined
@@ -786,152 +768,208 @@ fn async_generator_step(
         // asynchronously (Promise reaction microtask) by which time this stack
         // frame is dead and the original binding is unreachable.
         let orig_resume_kind = resume_kind
-        if gen_obj.delegating && gen_obj.is_async {
-          // Async yield* delegation: Promise resolves to IteratorResult {value, done}
-          let on_fulfill = make_interp_method_func(
-            name="",
-            length=1,
-            realm_state=Some(ip.realm_state),
-            fn(
-              i : Interpreter,
-              _this : Value,
-              args : Array[Value],
-            ) -> Value raise {
-              let ir = if args.length() > 0 { args[0] } else { Undefined }
-              let ir_done = i.get_property(ir, "done", @token.Loc::default()) catch {
-                _ => Bool(false)
-              }
-              let is_ir_done = match ir_done {
-                Bool(b) => b
-                _ => false
-              }
-              let gen_obj = match get_generator_object(i, gen) {
-                Some(g) => g
-                None => return Undefined
-              }
-              if is_ir_done {
-                // Delegation completed — clear delegate state
-                gen_obj.delegating = false
-                gen_obj.delegate_iterator = Undefined
-                gen_obj.delegate_next = Undefined
-                let ir_value = i.get_property(
-                  ir,
-                  "value",
-                  @token.Loc::default(),
-                ) catch {
-                  _ => Undefined
+        match gen_obj.delegation {
+          ClosingForThrow => {
+            // Keep delegation = ClosingForThrow while awaiting .return()
+            // so re-entrant calls are rejected until on_fulfill/on_reject runs.
+            // Async yield* no-.throw() path (ES2026 §15.5.5 / §7.4.11):
+            // Await .return() Promise before validating IsObject and throwing
+            // TypeError (or propagating rejection).
+            let on_fulfill = make_interp_method_func(
+              name="",
+              length=1,
+              realm_state=Some(ip.realm_state),
+              fn(i : Interpreter, _this : Value, args : Array[Value]) -> Value {
+                let close_val = if args.length() > 0 {
+                  args[0]
+                } else {
+                  Undefined
                 }
-                // Set up generator state and continue body via generator_continue.
-                // For Return completions, inject ReturnAction to preserve the return value
-                // through the generator body. For Next/Throw, use the corresponding action.
-                gen_obj.yield_value = ir_value
-                gen_obj.resume_action = match orig_resume_kind {
-                  Return(_) => ReturnAction(ir_value)
-                  _ => NextAction
+                let gen_obj = match get_generator_object(i, gen) {
+                  Some(g) => g
+                  None => return Undefined
                 }
-                let final_result = generator_continue(i, gen_obj)
-                let final_done = i.get_property(
-                  final_result,
-                  "done",
-                  @token.Loc::default(),
-                ) catch {
-                  _ => Bool(true)
+                gen_obj.delegation = NotDelegating
+                let err_msg = if is_object_value(close_val) {
+                  "Iterator does not have a 'throw' method"
+                } else {
+                  "Iterator close result is not an object"
                 }
-                let is_final_done = match final_done {
+                let type_err = js_error_to_value_with_env(
+                  @errors.TypeError(message=err_msg),
+                  Some(i.global),
+                )
+                async_generator_step(i, gen, Throw(type_err), res_fn, rej_fn)
+                Undefined
+              },
+            )
+            let on_reject = make_interp_method_func(
+              name="",
+              length=1,
+              realm_state=Some(ip.realm_state),
+              fn(i : Interpreter, _this : Value, args : Array[Value]) -> Value {
+                let e = if args.length() > 0 { args[0] } else { Undefined }
+                let gen_obj = match get_generator_object(i, gen) {
+                  Some(g) => g
+                  None => return Undefined
+                }
+                gen_obj.delegation = NotDelegating
+                async_generator_step(i, gen, Throw(e), res_fn, rej_fn)
+                Undefined
+              },
+            )
+            attach_promise_reactions(ip, pd, on_fulfill, on_reject)
+          }
+          Delegating(_, _) if gen_obj.is_async => {
+            // Async yield* delegation: Promise resolves to IteratorResult {value, done}
+            let on_fulfill = make_interp_method_func(
+              name="",
+              length=1,
+              realm_state=Some(ip.realm_state),
+              fn(
+                i : Interpreter,
+                _this : Value,
+                args : Array[Value],
+              ) -> Value raise {
+                let ir = if args.length() > 0 { args[0] } else { Undefined }
+                let ir_done = i.get_property(ir, "done", @token.Loc::default()) catch {
+                  _ => Bool(false)
+                }
+                let is_ir_done = match ir_done {
                   Bool(b) => b
-                  _ => true
+                  _ => false
                 }
-                if is_final_done {
-                  // Create proper IteratorResult with Object.prototype per spec
-                  let obj_proto = i.realm_state.get_obj_proto()
-                  let final_val = i.get_property(
-                    final_result,
+                let gen_obj = match get_generator_object(i, gen) {
+                  Some(g) => g
+                  None => return Undefined
+                }
+                if is_ir_done {
+                  // Delegation completed — clear delegate state
+                  gen_obj.delegation = NotDelegating
+                  let ir_value = i.get_property(
+                    ir,
                     "value",
                     @token.Loc::default(),
                   ) catch {
                     _ => Undefined
                   }
-                  let proper_result = make_iterator_result_object_with_proto(
-                    final_val, true, obj_proto,
-                  )
+                  // Set up generator state and continue body via generator_continue.
+                  // For Return completions, inject ReturnAction to preserve the return value
+                  // through the generator body. For Next/Throw, use the corresponding action.
+                  gen_obj.yield_value = ir_value
+                  gen_obj.resume_action = match orig_resume_kind {
+                    Return(_) => ReturnAction(ir_value)
+                    _ => NextAction
+                  }
+                  let final_result = generator_continue(i, gen_obj)
+                  let final_done = i.get_property(
+                    final_result,
+                    "done",
+                    @token.Loc::default(),
+                  ) catch {
+                    _ => Bool(true)
+                  }
+                  let is_final_done = match final_done {
+                    Bool(b) => b
+                    _ => true
+                  }
+                  if is_final_done {
+                    // Create proper IteratorResult with Object.prototype per spec
+                    let obj_proto = i.realm_state.get_obj_proto()
+                    let final_val = i.get_property(
+                      final_result,
+                      "value",
+                      @token.Loc::default(),
+                    ) catch {
+                      _ => Undefined
+                    }
+                    let proper_result = make_iterator_result_object_with_proto(
+                      final_val, true, obj_proto,
+                    )
+                    let _ = i.call_value(
+                      res_fn,
+                      Undefined,
+                      [proper_result],
+                      @token.Loc::default(),
+                    ) catch {
+                      _ => Undefined
+                    }
+                  } else {
+                    // Generator yielded again (e.g. from finally in Return case or
+                    // a post-delegate yield) — let async_generator_step handle the value
+                    let final_val = i.get_property(
+                      final_result,
+                      "value",
+                      @token.Loc::default(),
+                    ) catch {
+                      _ => Undefined
+                    }
+                    async_generator_step(
+                      i,
+                      gen,
+                      Next(final_val),
+                      res_fn,
+                      rej_fn,
+                    )
+                  }
+                } else {
+                  // Delegation yielded — resolve outer promise with IteratorResult
+                  gen_obj.state = SuspendedYield
                   let _ = i.call_value(
                     res_fn,
                     Undefined,
-                    [proper_result],
+                    [ir],
                     @token.Loc::default(),
                   ) catch {
                     _ => Undefined
                   }
-                } else {
-                  // Generator yielded again (e.g. from finally in Return case or
-                  // a post-delegate yield) — let async_generator_step handle the value
-                  let final_val = i.get_property(
-                    final_result,
-                    "value",
-                    @token.Loc::default(),
-                  ) catch {
-                    _ => Undefined
-                  }
-                  async_generator_step(i, gen, Next(final_val), res_fn, rej_fn)
                 }
-              } else {
-                // Delegation yielded — resolve outer promise with IteratorResult
-                gen_obj.state = SuspendedYield
-                let _ = i.call_value(
-                  res_fn,
-                  Undefined,
-                  [ir],
-                  @token.Loc::default(),
-                ) catch {
-                  _ => Undefined
+                Undefined
+              },
+            )
+            let on_reject = make_interp_method_func(
+              name="",
+              length=1,
+              realm_state=Some(ip.realm_state),
+              fn(i : Interpreter, _this : Value, args : Array[Value]) -> Value {
+                let e = if args.length() > 0 { args[0] } else { Undefined }
+                let gen_obj = match get_generator_object(i, gen) {
+                  Some(g) => g
+                  None => return Undefined
                 }
-              }
-              Undefined
-            },
-          )
-          let on_reject = make_interp_method_func(
-            name="",
-            length=1,
-            realm_state=Some(ip.realm_state),
-            fn(i : Interpreter, _this : Value, args : Array[Value]) -> Value {
-              let e = if args.length() > 0 { args[0] } else { Undefined }
-              let gen_obj = match get_generator_object(i, gen) {
-                Some(g) => g
-                None => return Undefined
-              }
-              gen_obj.delegating = false
-              gen_obj.delegate_iterator = Undefined
-              gen_obj.delegate_next = Undefined
-              // A rejected Await exits yield* with a throw completion. Resume
-              // the outer body so its catch/finally can handle it or yield.
-              async_generator_step(i, gen, Throw(e), res_fn, rej_fn)
-              Undefined
-            },
-          )
-          attach_promise_reactions(ip, pd, on_fulfill, on_reject)
-        } else {
-          // Normal yield: Promise value — attach reactions to resume generator
-          let on_fulfill = make_interp_method_func(
-            name="",
-            length=1,
-            realm_state=Some(ip.realm_state),
-            fn(i : Interpreter, _this : Value, args : Array[Value]) -> Value {
-              let v = if args.length() > 0 { args[0] } else { Undefined }
-              async_generator_step(i, gen, Next(v), res_fn, rej_fn)
-              Undefined
-            },
-          )
-          let on_reject = make_interp_method_func(
-            name="",
-            length=1,
-            realm_state=Some(ip.realm_state),
-            fn(i : Interpreter, _this : Value, args : Array[Value]) -> Value {
-              let v = if args.length() > 0 { args[0] } else { Undefined }
-              async_generator_step(i, gen, Throw(v), res_fn, rej_fn)
-              Undefined
-            },
-          )
-          attach_promise_reactions(ip, pd, on_fulfill, on_reject)
+                gen_obj.delegation = NotDelegating
+                // A rejected Await exits yield* with a throw completion. Resume
+                // the outer body so its catch/finally can handle it or yield.
+                async_generator_step(i, gen, Throw(e), res_fn, rej_fn)
+                Undefined
+              },
+            )
+            attach_promise_reactions(ip, pd, on_fulfill, on_reject)
+          }
+          _ => {
+            // Normal yield: Promise value — attach reactions to resume generator
+            let on_fulfill = make_interp_method_func(
+              name="",
+              length=1,
+              realm_state=Some(ip.realm_state),
+              fn(i : Interpreter, _this : Value, args : Array[Value]) -> Value {
+                let v = if args.length() > 0 { args[0] } else { Undefined }
+                async_generator_step(i, gen, Next(v), res_fn, rej_fn)
+                Undefined
+              },
+            )
+            let on_reject = make_interp_method_func(
+              name="",
+              length=1,
+              realm_state=Some(ip.realm_state),
+              fn(i : Interpreter, _this : Value, args : Array[Value]) -> Value {
+                let v = if args.length() > 0 { args[0] } else { Undefined }
+                async_generator_step(i, gen, Throw(v), res_fn, rej_fn)
+                Undefined
+              },
+            )
+            attach_promise_reactions(ip, pd, on_fulfill, on_reject)
+          }
         }
       }
       _ => {
