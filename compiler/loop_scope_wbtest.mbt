@@ -9,7 +9,9 @@ test "bytecode for let closures retain each iteration binding" {
     #|JSON.stringify(probe());
   let (actual, evidence) = candidate_run_with_evidence_for_wb(source)
   assert_eq(actual.to_string(), "[0,1,2]")
-  let function = prepare_candidate_program(@parser.parse(source).stmts).root.children[0]
+  let function = prepare_candidate_program(
+      @parser.parse(source, goal=@token.Script).stmts,
+    ).root.children[0]
   assert_true(function.bytecode is Some(_), msg="probe must have bytecode")
   assert_candidate_function_started_for_wb(
     evidence,
@@ -225,7 +227,9 @@ test "bytecode lexical for headers preserve initialization and completion semant
       ),
     ] {
     let source = "function probe(outer){" + body + "} JSON.stringify(probe(7));"
-    let function = prepare_candidate_program(@parser.parse(source).stmts).root.children[0]
+    let function = prepare_candidate_program(
+        @parser.parse(source, goal=@token.Script).stmts,
+      ).root.children[0]
     assert_true(function.bytecode is Some(_), msg=name)
     let (actual, evidence) = candidate_run_with_evidence_for_wb(source)
     assert_eq(actual.to_string(), expected, msg=name)
@@ -245,6 +249,7 @@ test "explicit bytecode eval uses the current for iteration binding" {
     @interpreter.new_interpreter(),
     @parser.parse(
       "var i=7,saved=[]; for(let i=0;i<3;i++) { eval('saved.push(()=>i)'); } JSON.stringify([i,saved.map(f=>f())]);",
+      goal=@token.Script,
     ).stmts,
   )
   assert_eq(value.to_string(), "[7,[0,1,2]]")
@@ -261,7 +266,9 @@ test "iteration environment verifier requires an active let scope" {
         "catch",
       ),
     ] {
-    let function = prepare_candidate_program(@parser.parse(source).stmts).root.children[0].bytecode.unwrap().function
+    let function = prepare_candidate_program(
+        @parser.parse(source, goal=@token.Script).stmts,
+      ).root.children[0].bytecode.unwrap().function
     let code = function.code.copy()
     let mut index = 0
     for offset, instruction in code {

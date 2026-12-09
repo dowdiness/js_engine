@@ -21,7 +21,7 @@ test "characterization: unsupported nested lowering rejects whole script" {
 // or second start a compiler defect rather than an observable log convention.
 test "candidate route evidence permits exactly one typed start and completion" {
   let program = prepare_candidate_program(
-    @parser.parse("function child() {}").stmts,
+    @parser.parse("function child() {}", goal=@token.Script).stmts,
   )
   let evidence : Ref[CandidateRouteEvidence] = {
     val: CandidateRouteEvidence(trace=true),
@@ -48,7 +48,7 @@ test "candidate route evidence permits exactly one typed start and completion" {
 ///|
 test "candidate aggregate evidence retains no per-call storage" {
   let program = prepare_candidate_program(
-    @parser.parse("function child() {}").stmts,
+    @parser.parse("function child() {}", goal=@token.Script).stmts,
   )
   let evidence : Ref[CandidateRouteEvidence] = {
     val: CandidateRouteEvidence(trace=false),
@@ -86,7 +86,9 @@ test "candidate tree retains only the safe mixed parent direction" {
     #|  function bytecodeChild() { return 1; }
     #|  return bytecodeChild;
     #|}
-  let root = prepare_candidate_program(@parser.parse(source).stmts).root
+  let root = prepare_candidate_program(
+      @parser.parse(source, goal=@token.Script).stmts,
+    ).root
   let bytecode_parent = root.children[0]
   let tree_parent = root.children[1]
   guard bytecode_parent.bytecode is None else {
@@ -110,7 +112,9 @@ test "candidate tree separates root parent and child outcomes" {
   let source =
     #|function parent() { return 1; }
     #|function child() { for (var value of [1]) {} }
-  let program = prepare_candidate_program(@parser.parse(source).stmts)
+  let program = prepare_candidate_program(
+    @parser.parse(source, goal=@token.Script).stmts,
+  )
   guard program.root.bytecode is None else {
     fail("candidate root retained bytecode around a tree child")
   }
@@ -149,7 +153,9 @@ test "candidate selection keeps activation unsupported local to a function" {
   let source =
     #|function parent() { return 1; }
     #|function child() { return 1 ** 2; }
-  let root = (prepare_candidate_program(@parser.parse(source).stmts) catch {
+  let root = (prepare_candidate_program(
+      @parser.parse(source, goal=@token.Script).stmts,
+    ) catch {
       error => {
         debug_inspect(error.to_string())
         fail("candidate consumer preparation failed")
@@ -181,7 +187,9 @@ test "candidate nested eligible parent keeps activation fallback local" {
     #|  function parent() { return 1; }
     #|  function child() { return 1 ** 2; }
     #|}
-  let outer = prepare_candidate_program(@parser.parse(source).stmts).root.children[0]
+  let outer = prepare_candidate_program(
+      @parser.parse(source, goal=@token.Script).stmts,
+    ).root.children[0]
   match outer.selection {
     UseBytecode(_) => ()
     UseTreeWalker(_) => fail("eligible outer should remain bytecode")
@@ -205,7 +213,9 @@ test "candidate nested eligible parent keeps activation fallback local" {
 
 ///|
 test "candidate root selection distinguishes activation fallback" {
-  let program = prepare_candidate_program(@parser.parse("1 ** 2;").stmts)
+  let program = prepare_candidate_program(
+    @parser.parse("1 ** 2;", goal=@token.Script).stmts,
+  )
   match program.root.selection {
     UseTreeWalker(CandidateActivationUnsupported(unsupported)) =>
       match unsupported.reason {
@@ -223,7 +233,9 @@ fn assert_plain_multiplicative_route_for_wb(
   source : String,
   expected : String,
 ) -> Unit raise Error {
-  let program = prepare_candidate_program(@parser.parse(source).stmts)
+  let program = prepare_candidate_program(
+    @parser.parse(source, goal=@token.Script).stmts,
+  )
   match program.root.selection {
     UseBytecode(ManagedSuspension) => ()
     UseBytecode(_) =>
@@ -265,7 +277,10 @@ test "candidate multiplicative compound and sibling operators stay tree-walker" 
 ///|
 test "candidate object construction graduates through multiplicative family" {
   let program = prepare_candidate_program(
-    @parser.parse(@benchmark_workloads.OBJECT_CONSTRUCTION_SRC).stmts,
+    @parser.parse(
+      @benchmark_workloads.OBJECT_CONSTRUCTION_SRC,
+      goal=@token.Script,
+    ).stmts,
   )
   match program.root.selection {
     UseBytecode(ManagedSuspension) => ()
@@ -299,7 +314,9 @@ test "candidate object construction keeps exact small multiplicative shape" {
     #|  });
     #|}
     #|objects.length;
-  let program = prepare_candidate_program(@parser.parse(source).stmts)
+  let program = prepare_candidate_program(
+    @parser.parse(source, goal=@token.Script).stmts,
+  )
   let bytecode = match program.root.bytecode {
     Some(bytecode) => bytecode.function.code
     None => fail("small object construction lost retained Bytecode")
@@ -341,7 +358,7 @@ test "candidate object construction keeps exact small multiplicative shape" {
 ///|
 test "candidate root selection retains lowering fallback" {
   let program = prepare_candidate_program(
-    @parser.parse("for (var value of [1]) {};").stmts,
+    @parser.parse("for (var value of [1]) {};", goal=@token.Script).stmts,
   )
   match program.root.selection {
     UseTreeWalker(CandidateLoweringUnsupported(unsupported)) =>
@@ -372,7 +389,9 @@ test "candidate plain addition selects bytecode before frame construction" {
 ///|
 test "candidate plain less-than-or-equal selects bytecode before frame construction" {
   let source = "1 <= 2;"
-  let program = prepare_candidate_program(@parser.parse(source).stmts)
+  let program = prepare_candidate_program(
+    @parser.parse(source, goal=@token.Script).stmts,
+  )
   match program.root.selection {
     UseBytecode(ManagedSuspension) => ()
     UseBytecode(_) =>
@@ -460,19 +479,25 @@ test "candidate less-than-or-equal resumes through guest conversion" {
 
 ///|
 test "candidate plain relational operators retain exact binary origins" {
-  let less_than = prepare_candidate_program(@parser.parse("1 < 2;").stmts)
+  let less_than = prepare_candidate_program(
+    @parser.parse("1 < 2;", goal=@token.Script).stmts,
+  )
   match less_than.root.selection {
     UseBytecode(ManagedSuspension) => ()
     UseBytecode(_) => fail("plain less-than lost its managed disposition")
     UseTreeWalker(_) => fail("plain less-than selected Tree-walker")
   }
-  let greater_than = prepare_candidate_program(@parser.parse("1 > 2;").stmts)
+  let greater_than = prepare_candidate_program(
+    @parser.parse("1 > 2;", goal=@token.Script).stmts,
+  )
   match greater_than.root.selection {
     UseBytecode(ManagedSuspension) => ()
     UseBytecode(_) => fail("plain greater-than lost its managed disposition")
     UseTreeWalker(_) => fail("plain greater-than selected Tree-walker")
   }
-  let equality = prepare_candidate_program(@parser.parse("1 == 2;").stmts)
+  let equality = prepare_candidate_program(
+    @parser.parse("1 == 2;", goal=@token.Script).stmts,
+  )
   match equality.root.selection {
     UseTreeWalker(CandidateActivationUnsupported(unsupported)) =>
       match unsupported.reason {
@@ -487,7 +512,9 @@ test "candidate plain relational operators retain exact binary origins" {
 ///|
 test "candidate plain greater-than closes its own route" {
   let source = "1 > 2;"
-  let program = prepare_candidate_program(@parser.parse(source).stmts)
+  let program = prepare_candidate_program(
+    @parser.parse(source, goal=@token.Script).stmts,
+  )
   match program.root.selection {
     UseBytecode(ManagedSuspension) => ()
     UseBytecode(_) => fail("plain greater-than lost its managed disposition")
@@ -534,7 +561,9 @@ test "candidate plain greater-than closes its own route" {
 ///|
 test "candidate plain greater-than-or-equal closes its own route" {
   let source = "1 >= 2;"
-  let program = prepare_candidate_program(@parser.parse(source).stmts)
+  let program = prepare_candidate_program(
+    @parser.parse(source, goal=@token.Script).stmts,
+  )
   match program.root.selection {
     UseBytecode(ManagedSuspension) => ()
     UseBytecode(_) =>
@@ -663,7 +692,9 @@ test "candidate benchmark fixed-unroll shape selects managed bytecode" {
     #|  return value;
     #|}
     #|issue886NumberAdd(1, 2);
-  let program = prepare_candidate_program(@parser.parse(source).stmts)
+  let program = prepare_candidate_program(
+    @parser.parse(source, goal=@token.Script).stmts,
+  )
   guard program.root.children.length() == 1 else {
     fail("benchmark shape must contain one hot function")
   }
@@ -796,7 +827,9 @@ fn issue925_assert_fibonacci_candidates_bytecode_for_wb(
 ///|
 test "issue 925 Fibonacci 10 keeps full route evidence on bytecode" {
   let source = @benchmark_workloads.FIBONACCI_SMALL_SRC
-  let program = prepare_candidate_program(@parser.parse(source).stmts)
+  let program = prepare_candidate_program(
+    @parser.parse(source, goal=@token.Script).stmts,
+  )
   issue925_assert_fibonacci_candidates_bytecode_for_wb(program)
   let (value, evidence) = candidate_run_with_evidence_for_wb(source)
   assert_eq(value.to_string(), "55")
@@ -811,7 +844,9 @@ test "issue 925 Fibonacci 10 keeps full route evidence on bytecode" {
 ///|
 test "issue 925 Fibonacci 30 uses bounded aggregate route evidence" {
   let source = @benchmark_workloads.FIBONACCI_SRC
-  let program = prepare_candidate_program(@parser.parse(source).stmts)
+  let program = prepare_candidate_program(
+    @parser.parse(source, goal=@token.Script).stmts,
+  )
   issue925_assert_fibonacci_candidates_bytecode_for_wb(program)
   let (value, evidence) = candidate_run_with_summary_for_wb(source)
   assert_eq(value.to_string(), "832040")
@@ -906,7 +941,9 @@ fn assert_candidate_tree_route_evidence_for_wb(
   expected_value : String,
   child~ : Bool = false,
 ) -> Unit raise Error {
-  let root = prepare_candidate_program(@parser.parse(source).stmts).root
+  let root = prepare_candidate_program(
+      @parser.parse(source, goal=@token.Script).stmts,
+    ).root
   let function = if child { root.children[0] } else { root }
   let source_identity = function.source_identity
   let (value, evidence) = candidate_run_with_evidence_for_wb(source)
@@ -1804,11 +1841,15 @@ test "issue 924 default and candidate Array subtraction hooks stay equivalent" {
     "inherited-symbol:number:true;inherited-value:true;" +
     "inherited-string-value:true;inherited-string-toString:true;"
   let default_interp = @interpreter.new_interpreter()
-  let default_value = default_interp.run(@parser.parse(source).stmts)
+  let default_value = default_interp.run(
+    @parser.parse(source, goal=@token.Script).stmts,
+  )
   let (candidate_value, evidence) = candidate_run_with_evidence_for_wb(source)
   assert_eq(default_value.to_string(), expected)
   assert_eq(candidate_value.to_string(), expected)
-  let root = prepare_candidate_program(@parser.parse(source).stmts).root
+  let root = prepare_candidate_program(
+      @parser.parse(source, goal=@token.Script).stmts,
+    ).root
   let matrix_candidates = root.children.filter(child => {
     child.name == Some("arraySubtractionMatrix")
   })
@@ -1833,7 +1874,7 @@ test "issue 924 candidate throwing Array subtraction stays bytecode and cleans u
     #|throwing.valueOf = function() { events = events + "throw;"; throw "guest"; };
     #|function arraySubtractionThrowing() { return throwing - 1; }
   let default_interp = @interpreter.new_interpreter()
-  let _ = default_interp.run(@parser.parse(source).stmts)
+  let _ = default_interp.run(@parser.parse(source, goal=@token.Script).stmts)
   let default_error = try {
     ignore(
       default_interp.call_value(
@@ -1851,7 +1892,7 @@ test "issue 924 candidate throwing Array subtraction stays bytecode and cleans u
   let interp = @interpreter.new_interpreter()
   let (_, evidence) = run_candidate_program_with_evidence(
     interp,
-    @parser.parse(source).stmts,
+    @parser.parse(source, goal=@token.Script).stmts,
   )
   let candidate_error = try {
     ignore(
@@ -1870,7 +1911,9 @@ test "issue 924 candidate throwing Array subtraction stays bytecode and cleans u
   assert_eq(default_error, "guest")
   assert_eq(candidate_error, default_error)
   assert_eq(interp.global.get("events").to_string(), "throw;")
-  let root = prepare_candidate_program(@parser.parse(source).stmts).root
+  let root = prepare_candidate_program(
+      @parser.parse(source, goal=@token.Script).stmts,
+    ).root
   let throwing_candidates = root.children.filter(child => {
     child.name == Some("arraySubtractionThrowing")
   })
@@ -1907,7 +1950,7 @@ test "issue 924 candidate subtraction keeps queue and route evidence reusable" {
   let interp = @interpreter.new_interpreter()
   let (_, evidence) = run_candidate_program_with_evidence(
     interp,
-    @parser.parse(source).stmts,
+    @parser.parse(source, goal=@token.Script).stmts,
   )
   let first = interp.call_value(
     interp.global.get("subtractLeft"),
@@ -1977,7 +2020,7 @@ test "issue 925 candidate less-than-or-equal keeps queue and route evidence reus
   let interp = @interpreter.new_interpreter()
   let (_, evidence) = run_candidate_program_with_evidence(
     interp,
-    @parser.parse(source).stmts,
+    @parser.parse(source, goal=@token.Script).stmts,
   )
   let first = interp.call_value(
     interp.global.get("compareLeft"),
@@ -2112,7 +2155,10 @@ fn candidate_run_with_evidence_for_wb(
   source : String,
 ) -> (@runtime.Value, Ref[CandidateRouteEvidence]) raise Error {
   let interp = @interpreter.new_interpreter()
-  run_candidate_program_with_evidence(interp, @parser.parse(source).stmts) catch {
+  run_candidate_program_with_evidence(
+    interp,
+    @parser.parse(source, goal=@token.Script).stmts,
+  ) catch {
     @runtime.JsException(value) =>
       fail("candidate execution threw: " + value.to_string())
     error => fail("candidate execution failed: " + error.to_string())
@@ -2124,7 +2170,10 @@ fn candidate_run_with_summary_for_wb(
   source : String,
 ) -> (@runtime.Value, Ref[CandidateRouteEvidence]) raise Error {
   let interp = @interpreter.new_interpreter()
-  run_candidate_program_with_summary(interp, @parser.parse(source).stmts) catch {
+  run_candidate_program_with_summary(
+    interp,
+    @parser.parse(source, goal=@token.Script).stmts,
+  ) catch {
     @runtime.JsException(value) =>
       fail("candidate execution threw: " + value.to_string())
     error => fail("candidate execution failed: " + error.to_string())
@@ -2162,18 +2211,24 @@ test "old candidate functions retain bounded summaries after later eval" {
   let interp = @interpreter.new_interpreter()
   let (_, old_evidence) = run_candidate_program_with_summary(
     interp,
-    @parser.parse("function oldFunction() { return 41; }").stmts,
+    @parser.parse("function oldFunction() { return 41; }", goal=@token.Script).stmts,
   )
   ignore(
     run_candidate_program_with_summary(
       interp,
-      @parser.parse("function anotherFunction() { return 42; }").stmts,
+      @parser.parse(
+        "function anotherFunction() { return 42; }",
+        goal=@token.Script,
+      ).stmts,
     ),
   )
   ignore(
     run_candidate_program_with_summary(
       interp,
-      @parser.parse("for (var index = 0; index < 100; index++) oldFunction();").stmts,
+      @parser.parse(
+        "for (var index = 0; index < 100; index++) oldFunction();",
+        goal=@token.Script,
+      ).stmts,
     ),
   )
   guard old_evidence.val.events.length() == 0 else {
@@ -2319,7 +2374,9 @@ test "recursive bytecode calls record overlapping distinct activations" {
     #|  return 42;
     #|}
     #|recursiveAnswer(true);
-  let program = prepare_candidate_program(@parser.parse(source).stmts)
+  let program = prepare_candidate_program(
+    @parser.parse(source, goal=@token.Script).stmts,
+  )
   match program.root.children[0].selection {
     UseBytecode(_) => ()
     UseTreeWalker(_) => fail("recursive fixture did not select bytecode")
@@ -2363,7 +2420,9 @@ test "bytecode call after abrupt completion records a fresh activation" {
     #|}
     #|try { maybeFail(true); } catch (error) {}
     #|maybeFail(false);
-  let program = prepare_candidate_program(@parser.parse(source).stmts)
+  let program = prepare_candidate_program(
+    @parser.parse(source, goal=@token.Script).stmts,
+  )
   match program.root.children[0].selection {
     UseBytecode(_) => ()
     UseTreeWalker(_) => fail("abrupt-reuse fixture did not select bytecode")
@@ -2427,7 +2486,9 @@ fn assert_candidate_route_closed_abruptly(
 ///|
 test "candidate frame startup error completes its route abruptly" {
   let source = "function child() { return 1; }"
-  let program = prepare_candidate_program(@parser.parse(source).stmts)
+  let program = prepare_candidate_program(
+    @parser.parse(source, goal=@token.Script).stmts,
+  )
   guard program.root.bytecode is Some(bytecode) else {
     fail("startup-error fixture did not retain root bytecode")
   }
@@ -2475,7 +2536,9 @@ test "candidate frame startup error completes its route abruptly" {
 ///|
 test "candidate function startup error completes its route abruptly" {
   let source = "function parent() { function child() { return 1; } return 2; }"
-  let program = prepare_candidate_program(@parser.parse(source).stmts)
+  let program = prepare_candidate_program(
+    @parser.parse(source, goal=@token.Script).stmts,
+  )
   guard program.root.children.length() == 1 else {
     fail("function-startup fixture did not retain its parent candidate")
   }
@@ -2529,7 +2592,9 @@ test "candidate function startup error completes its route abruptly" {
 ///|
 test "candidate resume protocol error completes its route abruptly" {
   let source = "x += 1;"
-  let program = prepare_candidate_program(@parser.parse(source).stmts)
+  let program = prepare_candidate_program(
+    @parser.parse(source, goal=@token.Script).stmts,
+  )
   guard program.root.bytecode is Some(bytecode) else {
     fail("resume-error fixture did not retain root bytecode")
   }
@@ -2613,7 +2678,9 @@ test "candidate runner falls back parent with tree child before activation" {
     #|  return child();
     #|}
     #|parent();
-  let program = prepare_candidate_program(@parser.parse(source).stmts)
+  let program = prepare_candidate_program(
+    @parser.parse(source, goal=@token.Script).stmts,
+  )
   let parent = program.root.children[0]
   guard parent.bytecode is None else { fail("mixed parent retained bytecode") }
   let (value, evidence) = candidate_run_with_evidence_for_wb(source)
@@ -2765,7 +2832,9 @@ test "candidate tree separates same-name same-signature siblings" {
     #|parent(false) - parent(true);
   let (value, evidence) = candidate_run_with_evidence_for_wb(source)
   assert_eq(value.to_string(), "10")
-  let parent = prepare_candidate_program(@parser.parse(source).stmts).root.children[0]
+  let parent = prepare_candidate_program(
+      @parser.parse(source, goal=@token.Script).stmts,
+    ).root.children[0]
   // Both syntax sites must execute despite sharing a name and parameter list.
   for sibling in parent.children {
     assert_candidate_function_started_for_wb(
@@ -2843,7 +2912,10 @@ test "candidate tree excludes fresh direct eval definitions from its plan" {
 ///|
 test "candidate verification rejects duplicate materialization sites" {
   let program = prepare_candidate_program(
-    @parser.parse("function first() {}; function second() {};").stmts,
+    @parser.parse(
+      "function first() {}; function second() {};",
+      goal=@token.Script,
+    ).stmts,
   )
   let first = program.root.children[0]
   let second = {
@@ -2870,7 +2942,9 @@ test "candidate tree retains eligible descendants of an unsupported parent" {
     #|  for (var value of [1]) {}
     #|  function child() { return 1; }
     #|}
-  let root = prepare_candidate_program(@parser.parse(source).stmts).root
+  let root = prepare_candidate_program(
+      @parser.parse(source, goal=@token.Script).stmts,
+    ).root
   guard root.children.length() == 1 else {
     fail("expected one parent declaration")
   }
@@ -2900,7 +2974,9 @@ test "candidate nested fallback stops at the nearest safe tree parent" {
     #|  function parent() { return 1; }
     #|  function child() { for (var value of [1]) {} }
     #|}
-  let outer = prepare_candidate_program(@parser.parse(source).stmts).root.children[0]
+  let outer = prepare_candidate_program(
+      @parser.parse(source, goal=@token.Script).stmts,
+    ).root.children[0]
   match outer.selection {
     UseTreeWalker(CandidateLoweringUnsupported(unsupported)) =>
       match unsupported.reason {
@@ -2937,7 +3013,9 @@ test "RED: strictness lineage reaches bytecode below a tree-only ancestor" {
     #|    function leaf() { return 1; }
     #|  }
     #|}
-  let root = prepare_candidate_program(@parser.parse(source).stmts).root
+  let root = prepare_candidate_program(
+      @parser.parse(source, goal=@token.Script).stmts,
+    ).root
   let outer = root.children[0]
   match outer.selection {
     UseTreeWalker(CandidateLoweringUnsupported(unsupported)) =>
@@ -2970,7 +3048,9 @@ test "lowering-unsupported child with eligible descendant stays tree-local" {
     #|  try { [1].includes(1, position); } catch (error) { return error; }
     #|  return "missing";
     #|}
-  let root = prepare_candidate_program(@parser.parse(source).stmts).root
+  let root = prepare_candidate_program(
+      @parser.parse(source, goal=@token.Script).stmts,
+    ).root
   match root.selection {
     UseTreeWalker(CandidateLoweringUnsupported(_)) => ()
     UseTreeWalker(_) => fail("script root lost its lowering reason")
@@ -2999,7 +3079,9 @@ test "candidate extended signatures keep lowering fallback local" {
   let source =
     #|function parent() { return 1; }
     #|function child(value = 1) { return value; }
-  let root = prepare_candidate_program(@parser.parse(source).stmts).root
+  let root = prepare_candidate_program(
+      @parser.parse(source, goal=@token.Script).stmts,
+    ).root
   match root.children[0].selection {
     UseBytecode(_) => ()
     UseTreeWalker(_) =>
@@ -3024,7 +3106,9 @@ test "candidate tree parent owns unsupported nested function-form outcomes" {
     #|  function* child() { yield 1; }
     #|  var asyncChild = async function named() { return 1; };
     #|}
-  let parent = prepare_candidate_program(@parser.parse(source).stmts).root.children[0]
+  let parent = prepare_candidate_program(
+      @parser.parse(source, goal=@token.Script).stmts,
+    ).root.children[0]
   guard parent.bytecode is None else {
     fail(
       "parent retained bytecode without a form-preserving child materializer",
@@ -3069,7 +3153,9 @@ test "candidate root falls back around a generator declaration" {
     #|function* value() { return 42; }
     #|let iterator = value();
     #|iterator.next().value;
-  let root = prepare_candidate_program(@parser.parse(source).stmts).root
+  let root = prepare_candidate_program(
+      @parser.parse(source, goal=@token.Script).stmts,
+    ).root
   match root.children[0].selection {
     UseTreeWalker(CandidateLoweringUnsupported(unsupported)) =>
       match unsupported.reason {
@@ -3105,7 +3191,9 @@ test "candidate object method forms keep their parent on the tree walker" {
     #|  async method() { return 1; },
     #|  async *combined() { yield 1; },
     #|};
-  let root = prepare_candidate_program(@parser.parse(source).stmts).root
+  let root = prepare_candidate_program(
+      @parser.parse(source, goal=@token.Script).stmts,
+    ).root
   guard root.bytecode is None else {
     fail("object method parent retained bytecode without form preservation")
   }
@@ -3162,7 +3250,9 @@ test "candidate consumer forms and same-name siblings retain immutable identitie
     #|  ["computed"]() { return 6; },
     #|  arrow: () => 7,
     #|};
-  let root = prepare_candidate_program(@parser.parse(source).stmts).root
+  let root = prepare_candidate_program(
+      @parser.parse(source, goal=@token.Script).stmts,
+    ).root
   guard root.children.length() == 7 else {
     fail("expected every declaration and consumer form")
   }
@@ -3207,7 +3297,9 @@ test "candidate verification rejects a same-name sibling swap" {
   let source =
     #|function same() { return 1; }
     #|function same() { return 2; }
-  let program = prepare_candidate_program(@parser.parse(source).stmts)
+  let program = prepare_candidate_program(
+    @parser.parse(source, goal=@token.Script).stmts,
+  )
   let swapped_root = {
     ..program.root,
     children: [program.root.children[1], program.root.children[0]],
@@ -3224,8 +3316,12 @@ test "candidate verification rejects a same-name sibling swap" {
 ///|
 test "candidate verification rejects stale cross-compilation and malformed parent identities" {
   let source = "function child() { return 1; }"
-  let first = prepare_candidate_program(@parser.parse(source).stmts)
-  let second = prepare_candidate_program(@parser.parse(source).stmts)
+  let first = prepare_candidate_program(
+    @parser.parse(source, goal=@token.Script).stmts,
+  )
+  let second = prepare_candidate_program(
+    @parser.parse(source, goal=@token.Script).stmts,
+  )
   guard !physical_equal(first.program_identity, second.program_identity) else {
     fail("separate preparations reused a program identity")
   }
@@ -3295,8 +3391,12 @@ test "candidate preparation is deterministic across repeated calls" {
     #|function same() { return 1; }
     #|function same() { return 2 - 3; }
     #|var holder = { method() {}, arrow: () => 1 };
-  let first = prepare_candidate_program(@parser.parse(source).stmts)
-  let second = prepare_candidate_program(@parser.parse(source).stmts)
+  let first = prepare_candidate_program(
+    @parser.parse(source, goal=@token.Script).stmts,
+  )
+  let second = prepare_candidate_program(
+    @parser.parse(source, goal=@token.Script).stmts,
+  )
   let labels = fn(children : Array[CandidateFunction]) -> Array[String] {
     children.map(child => {
       match child.consumer_form {
@@ -3337,7 +3437,9 @@ test "candidate verification rejects coordinated identity index and consumer mut
     #|  anonymous: function() { for (var value of [1]) {} },
     #|  named: function named() { for (var value of [1]) {} },
     #|};
-  let program = prepare_candidate_program(@parser.parse(source).stmts)
+  let program = prepare_candidate_program(
+    @parser.parse(source, goal=@token.Script).stmts,
+  )
   guard program.root.children.length() == 2 else {
     fail("expected two unsupported function-expression children")
   }

@@ -32,7 +32,7 @@ test "try completion precedence preserves loops and catch environments" {
       "} JSON.stringify([probe(),log]);"
     let actual = run_bytecode_script(
       @interpreter.new_interpreter(),
-      @parser.parse(source).stmts,
+      @parser.parse(source, goal=@token.Script).stmts,
     )
     assert_eq(actual.to_string(), expected, msg=source)
   }
@@ -42,7 +42,10 @@ test "try completion precedence preserves loops and catch environments" {
 test "try verifier rejects invalid region boundaries and handler entry" {
   for defect in 0..<6 {
     let function = prepare_candidate_program(
-        @parser.parse("function probe(){ try { 1; } finally { 2; } return 3; }").stmts,
+        @parser.parse(
+          "function probe(){ try { 1; } finally { 2; } return 3; }",
+          goal=@token.Script,
+        ).stmts,
       ).root.children[0].bytecode.unwrap().function
     let code = function.code.copy()
     for index, instruction in function.code {
@@ -100,7 +103,7 @@ test "try bodies participate in function binding preparation" {
     ] {
     let actual = run_bytecode_script(
       @interpreter.new_interpreter(),
-      @parser.parse(source).stmts,
+      @parser.parse(source, goal=@token.Script).stmts,
     )
     assert_eq(actual.to_string(), expected, msg=source)
   }
@@ -123,7 +126,7 @@ test "finally overriding a labeled exit preserves enclosing enumeration" {
     #|JSON.stringify(probe());
   let actual = run_bytecode_script(
     @interpreter.new_interpreter(),
-    @parser.parse(source).stmts,
+    @parser.parse(source, goal=@token.Script).stmts,
   )
   assert_eq(actual.to_string(), "[\"a\",\"b\"]")
 }
@@ -131,7 +134,10 @@ test "finally overriding a labeled exit preserves enclosing enumeration" {
 ///|
 test "exception edges retain independent observation authority" {
   let function = prepare_candidate_program(
-      @parser.parse("function probe(){ try { throw 1; } finally { 2; } }").stmts,
+      @parser.parse(
+        "function probe(){ try { throw 1; } finally { 2; } }",
+        goal=@token.Script,
+      ).stmts,
     ).root.children[0].bytecode.unwrap().function
   let edges = function.observation_edge_contexts.map(entries => entries.copy())
   let mut removed = false

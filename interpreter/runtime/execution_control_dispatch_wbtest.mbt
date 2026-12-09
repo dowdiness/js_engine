@@ -6,7 +6,7 @@ fn run_dispatch_source(
   source : String,
   control : ExecutionControl,
 ) -> Value raise Error {
-  let program = @parser.parse(source)
+  let program = @parser.parse(source, goal=@token.Script)
   interp.with_execution_control(control, fn() raise {
     interp.run(program.stmts)
   })
@@ -31,7 +31,7 @@ test "execution control charges statement and expression dispatch" {
 ///|
 test "unbounded execution remains unchanged before and after a control scope" {
   let interp = Interpreter::new()
-  let before = @parser.parse("1")
+  let before = @parser.parse("1", goal=@token.Script)
   match interp.run(before.stmts) {
     Number(value) if value == 1.0 => ()
     _ => fail("expected unbounded execution to succeed")
@@ -42,7 +42,7 @@ test "unbounded execution remains unchanged before and after a control scope" {
     interruption=ExecutionInterruptionRequest(),
   )
   let _ = run_dispatch_source(interp, "2", control)
-  let after = @parser.parse("3")
+  let after = @parser.parse("3", goal=@token.Script)
   match interp.run(after.stmts) {
     Number(value) if value == 3.0 => ()
     _ => fail("expected unbounded execution after scope to succeed")
@@ -166,7 +166,7 @@ test "raised control scope restores state and preserves the original error" {
 test "unbounded native-progress guard is a no-op and the interpreter remains reusable" {
   let interp = Interpreter::new()
   interp.reject_unobserved_native_progress()
-  let result = interp.run(@parser.parse("3").stmts)
+  let result = interp.run(@parser.parse("3", goal=@token.Script).stmts)
   match result {
     Number(value) if value == 3.0 => ()
     _ => fail("unbounded guard must not alter interpreter execution")
@@ -197,7 +197,7 @@ test "bounded native-progress guard fails before work and restores the interpret
     None => ()
     Some(_) => fail("bounded guard scope leaked its execution carrier")
   }
-  match interp.run(@parser.parse("4").stmts) {
+  match interp.run(@parser.parse("4", goal=@token.Script).stmts) {
     Number(value) if value == 4.0 => ()
     _ => fail("interpreter must be reusable after guarded interruption")
   }
@@ -313,7 +313,7 @@ test "separate interpreters do not share control state" {
     _ => "wrong-failure"
   }
   inspect(failure, content="execution-limit")
-  let program = @parser.parse("counter = 1")
+  let program = @parser.parse("counter = 1", goal=@token.Script)
   match independent.run(program.stmts) {
     Number(value) if value == 1.0 => ()
     _ => fail("one interpreter observed another interpreter's control")
@@ -375,6 +375,7 @@ test "public direct recursion rejects at the logical depth boundary" {
   interp.realm_state.active_source_identity.val = Some("caller.js")
   let parsed = @parser.parse(
     "function f(n){if(n===0)return 0;return 1+f(n-1);}f(256);",
+    goal=@token.Script,
   )
   inspect(
     interp.preflight_dispatchable_numeric_recursion_program(parsed.stmts)
@@ -447,7 +448,7 @@ test "public mutual recursion catches the logical depth RangeError" {
   let source = "function f(n){if(n===0)return 0;return 1+g(n-1);}" +
     "function g(n){if(n===0)return 0;return 1+f(n-1);}" +
     "try{throw f(256);}catch(e){e;}"
-  let parsed = @parser.parse(source)
+  let parsed = @parser.parse(source, goal=@token.Script)
   inspect(
     interp.preflight_dispatchable_numeric_recursion_program(parsed.stmts)
     is Some(_),
@@ -642,6 +643,7 @@ test "public call_value mutual recursion rejects at the logical depth boundary" 
   let program = @parser.parse(
     "function f(n){if(n===0)return 0;return 1+g(n-1);}" +
     "function g(n){if(n===0)return 0;return 1+f(n-1);}",
+    goal=@token.Script,
   )
   ignore(interp.run(program.stmts))
   let callee = interp.global.get("f")
@@ -678,10 +680,16 @@ test "public call_value mutual recursion rejects at the logical depth boundary" 
 ///|
 test "public mutual depth rejection preserves the entry source identity" {
   let interp = Interpreter::new()
-  let entry = @parser.parse("function f(n){if(n===0)return 0;return 1+g(n-1);}")
+  let entry = @parser.parse(
+    "function f(n){if(n===0)return 0;return 1+g(n-1);}",
+    goal=@token.Script,
+  )
   interp.realm_state.active_source_identity.val = Some("entry.js")
   ignore(interp.run(entry.stmts))
-  let peer = @parser.parse("function g(n){if(n===0)return 0;return 1+f(n-1);}")
+  let peer = @parser.parse(
+    "function g(n){if(n===0)return 0;return 1+f(n-1);}",
+    goal=@token.Script,
+  )
   interp.realm_state.active_source_identity.val = Some("peer.js")
   ignore(interp.run(peer.stmts))
   let callee = interp.global.get("f")

@@ -14,7 +14,9 @@ test "runtime: hashbang at index 0 in script, eval, and module" {
       "./main.js", "#!/usr/bin/env node\nimport { base } from './dep.js';\nexport const total = base + 2;",
     ),
   ])
-  json_inspect(multi_exports.get("total").map(v => v.to_string()), content=["42"])
+  json_inspect(multi_exports.get("total").map(v => v.to_string()), content=[
+    "42",
+  ])
 }
 
 ///|
@@ -92,4 +94,22 @@ test "runtime: HTML comments are rejected in Module goal" {
       fail("expected run_modules to reject HTML comment: " + src)
     }
   }
+}
+
+///|
+test "runtime: Function/AsyncFunction/GeneratorFunction reject hashbang and allow HTML comments" {
+  let (_, ok) = @js_engine.run("new Function('<!-- comment\\nreturn 42;')()")
+  inspect(ok, content="42")
+  let (_, af) = @js_engine.run(
+    "var AF = Object.getPrototypeOf(async function(){}).constructor; try { new AF('#!comment\\nreturn 1;'); 'ok' } catch (e) { e.name }",
+  )
+  inspect(af, content="SyntaxError")
+  let (_, gf) = @js_engine.run(
+    "var GF = Object.getPrototypeOf(function*(){}).constructor; try { new GF('#!comment\\nreturn 1;'); 'ok' } catch (e) { e.name }",
+  )
+  inspect(gf, content="SyntaxError")
+  let (_, agf) = @js_engine.run(
+    "var AGF = Object.getPrototypeOf(async function*(){}).constructor; try { new AGF('#!comment\\nreturn 1;'); 'ok' } catch (e) { e.name }",
+  )
+  inspect(agf, content="SyntaxError")
 }

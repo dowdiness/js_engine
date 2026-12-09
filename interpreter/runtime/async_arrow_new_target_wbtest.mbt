@@ -4,7 +4,7 @@ fn async_arrow_new_target_run_output(
 ) -> Array[String] raise Error {
   let interp = Interpreter::new()
   try {
-    let _ = interp.run(@parser.parse(source).stmts)
+    let _ = interp.run(@parser.parse(source, goal=@token.Script).stmts)
     interp.host.output
   } catch {
     JsException(value) =>
@@ -21,7 +21,7 @@ fn async_arrow_new_target_run_pending_output(
   let pending_data = new_promise_data()
   interp.global.def_builtin("pending", Promise(pending_data))
   try {
-    let _ = interp.run(@parser.parse(source).stmts)
+    let _ = interp.run(@parser.parse(source, goal=@token.Script).stmts)
     fulfill_promise(interp, pending_data, Number(42.0))
     interp.run_microtasks()
     interp.host.output

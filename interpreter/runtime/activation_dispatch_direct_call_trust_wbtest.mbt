@@ -4,7 +4,7 @@ fn direct_numeric_recursion_trust_fixture(
   entry_name : String,
 ) -> (Interpreter, Value) raise {
   let interp = Interpreter::new()
-  let stmts = @parser.parse(source).stmts
+  let stmts = @parser.parse(source, goal=@token.Script).stmts
   interp.prepare_root_program_execution(stmts, interp.global, false)
   (interp, interp.global.get(entry_name))
 }
@@ -163,7 +163,10 @@ test "direct numeric recursion trust rejects closure lookalikes and incomplete m
 test "direct numeric recursion trust seals source and exact recipe metadata" {
   let interp = Interpreter::new()
   interp.realm_state.active_source_identity.val = Some("direct.js")
-  let stmts = @parser.parse("function f(n){if(n===0)return 0;return 1+f(n-1);}").stmts
+  let stmts = @parser.parse(
+      "function f(n){if(n===0)return 0;return 1+f(n-1);}",
+      goal=@token.Script,
+    ).stmts
   interp.prepare_root_program_execution(stmts, interp.global, false)
   let callee = interp.global.get("f")
   let preflight = direct_numeric_recursion_preflight_or_fail(interp, callee)
@@ -171,7 +174,7 @@ test "direct numeric recursion trust seals source and exact recipe metadata" {
     object_data.callable is Some(UserFunc(data)) else {
     fail("expected a simple UserFunc")
   }
-  data.body[0] = @parser.parse("\n\nif(n===0)return 0;").stmts[0]
+  data.body[0] = @parser.parse("\n\nif(n===0)return 0;", goal=@token.Script).stmts[0]
   let recipe_drift = try {
     let _ = interp.seal_direct_numeric_recursion_registry(
       preflight,
@@ -289,7 +292,10 @@ test "direct numeric recursion trust revalidates canonical global descriptors" {
 test "direct numeric recursion abrupt exit restores activation lifecycle state" {
   let interp = Interpreter::new()
   interp.realm_state.active_source_identity.val = Some("direct.js")
-  let stmts = @parser.parse("function f(n){if(n===0)return 0;return 1+f(n-1);}").stmts
+  let stmts = @parser.parse(
+      "function f(n){if(n===0)return 0;return 1+f(n-1);}",
+      goal=@token.Script,
+    ).stmts
   interp.prepare_root_program_execution(stmts, interp.global, false)
   let callee = interp.global.get("f")
   let caller_object_proto = make_object(

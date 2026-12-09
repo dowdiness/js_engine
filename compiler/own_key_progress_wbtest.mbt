@@ -23,7 +23,7 @@ test "candidate Reflect.ownKeys traversal must honor the operation budget" {
       Ok(
         run_candidate_program_with_recorder(
           interp,
-          @parser.parse("enumerate();").stmts,
+          @parser.parse("enumerate();", goal=@token.Script).stmts,
           evidence,
         ),
       ) catch {

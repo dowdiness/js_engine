@@ -392,7 +392,7 @@ fn observe_bytecode_source_with_interpreter(
   interp : Interpreter,
   src : String,
 ) -> ExecutorOutcome {
-  let program = @parser.parse(src) catch {
+  let program = @parser.parse(src, goal=@token.Script) catch {
     error => return parser_failure(error)
   }
   observe_bytecode_stmts_for_equivalence(interp, program.stmts)
@@ -403,7 +403,7 @@ fn observe_tree_source_with_interpreter(
   interp : Interpreter,
   src : String,
 ) -> ExecutorOutcome {
-  let program = @parser.parse(src) catch {
+  let program = @parser.parse(src, goal=@token.Script) catch {
     error => return parser_failure(error)
   }
   interp.validate_block_early_errors(

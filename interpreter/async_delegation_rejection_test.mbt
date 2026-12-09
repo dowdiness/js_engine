@@ -123,7 +123,7 @@ test "uncaught async delegation rejection releases generator execution state" {
     #|async function* sample() { yield* iterable; }
     #|var generator = sample();
     #|generator.next().catch(error => console.log(error));
-  let _ = interp.run(@parser.parse(source).stmts)
+  let _ = interp.run(@parser.parse(source, goal=@token.Script).stmts)
   interp.run_microtasks()
   json_inspect(interp.host.output, content=["boom"])
   let owner = interp.generator_objects.get(0).unwrap()
@@ -131,7 +131,10 @@ test "uncaught async delegation rejection releases generator execution state" {
   assert_true(owner.env is None)
   assert_true(owner.yield_resume_values.is_empty())
   let _ = interp.run(
-    @parser.parse("generator.next().then(result => console.log(result.done));").stmts,
+    @parser.parse(
+      "generator.next().then(result => console.log(result.done));",
+      goal=@token.Script,
+    ).stmts,
   )
   interp.run_microtasks()
   json_inspect(interp.host.output, content=["boom", "true"])

@@ -24,7 +24,7 @@ test "RED: bounded String.startsWith search must reach execution limit" {
       ignore(
         run_candidate_program_with_recorder(
           interp,
-          @parser.parse("startsWithLateMismatch();").stmts,
+          @parser.parse("startsWithLateMismatch();", goal=@token.Script).stmts,
           evidence,
         ),
       )
@@ -66,7 +66,11 @@ test "default bounded String.startsWith search reaches execution limit" {
   }
   let caught : Error? = interp.with_execution_policy(policy, () => {
     try {
-      ignore(interp.run(@parser.parse("startsWithLateMismatch();").stmts))
+      ignore(
+        interp.run(
+          @parser.parse("startsWithLateMismatch();", goal=@token.Script).stmts,
+        ),
+      )
       None
     } catch {
       error => Some(error)
@@ -88,7 +92,9 @@ test "candidate String.startsWith keeps the search function on Bytecode" {
     "var needle = \"a\".repeat(100000) + \"c\"; " +
     "function startsWithLateMismatch() { return large.startsWith(needle); } " +
     "startsWithLateMismatch();"
-  let program = prepare_candidate_program(@parser.parse(source).stmts)
+  let program = prepare_candidate_program(
+    @parser.parse(source, goal=@token.Script).stmts,
+  )
   guard program.root.children.length() == 1 else {
     fail("startsWith fixture must contain one function candidate")
   }

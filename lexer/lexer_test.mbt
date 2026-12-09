@@ -1,6 +1,6 @@
 ///|
 fn tok_kinds(source : String) -> Array[@token.TokenKind] raise Error {
-  let tokens = @lexer.tokenize(source)
+  let tokens = @lexer.tokenize(source, goal=@token.Script)
   tokens.map(fn(t) { t.kind })
 }
 
@@ -395,7 +395,7 @@ test "lex multiple unicode escapes in string" {
 ///|
 test "lex unicode escape supplementary plane in string" {
   // \u{1F600} is U+1F600 (😀) — exercises surrogate pair path
-  let tokens = @lexer.tokenize("\"\\u{1F600}\"")
+  let tokens = @lexer.tokenize("\"\\u{1F600}\"", goal=@token.Script)
   // Should produce a String_ token (surrogate pair encoded)
   match tokens[0].kind {
     String_(_) => ()
@@ -405,7 +405,10 @@ test "lex unicode escape supplementary plane in string" {
 
 ///|
 test "lex raw supplementary plane string literal" {
-  let tokens = @lexer.tokenize("let s = '🥰💩🙏😈'; 0x2A; .5")
+  let tokens = @lexer.tokenize(
+    "let s = '🥰💩🙏😈'; 0x2A; .5",
+    goal=@token.Script,
+  )
   guard tokens[3].kind == String_("🥰💩🙏😈") else {
     fail("expected supplementary-plane string token")
   }
@@ -420,25 +423,33 @@ test "lex raw supplementary plane string literal" {
 ///|
 test "lex unicode escape invalid identifier start" {
   // \u0031 is '1' — not valid at identifier start
-  let result = Ok(@lexer.tokenize("\\u0031")) catch { _ => Err(()) }
+  let result = Ok(@lexer.tokenize("\\u0031", goal=@token.Script)) catch {
+    _ => Err(())
+  }
   expect_err(result)
 }
 
 ///|
 test "lex unicode escape invalid hex digits" {
-  let result = Ok(@lexer.tokenize("\"\\u00GZ\"")) catch { _ => Err(()) }
+  let result = Ok(@lexer.tokenize("\"\\u00GZ\"", goal=@token.Script)) catch {
+    _ => Err(())
+  }
   expect_err(result)
 }
 
 ///|
 test "lex unicode escape empty braces" {
-  let result = Ok(@lexer.tokenize("\"\\u{}\"")) catch { _ => Err(()) }
+  let result = Ok(@lexer.tokenize("\"\\u{}\"", goal=@token.Script)) catch {
+    _ => Err(())
+  }
   expect_err(result)
 }
 
 ///|
 test "lex unicode escape code point too large" {
-  let result = Ok(@lexer.tokenize("\"\\u{110000}\"")) catch { _ => Err(()) }
+  let result = Ok(@lexer.tokenize("\"\\u{110000}\"", goal=@token.Script)) catch {
+    _ => Err(())
+  }
   expect_err(result)
 }
 
@@ -534,97 +545,97 @@ test "lex trailing numeric separator error" {
 
 ///|
 test "legacy octal escape: bare digit tags token" {
-  let toks = @lexer.tokenize("\"\\1\"")
+  let toks = @lexer.tokenize("\"\\1\"", goal=@token.Script)
   expect_lex_form(toks[0].lex_form, @token.LexForm::StringLegacyOctalEscape)
 }
 
 ///|
 test "legacy octal escape: \\7 tags" {
-  let toks = @lexer.tokenize("\"\\7\"")
+  let toks = @lexer.tokenize("\"\\7\"", goal=@token.Script)
   expect_lex_form(toks[0].lex_form, @token.LexForm::StringLegacyOctalEscape)
 }
 
 ///|
 test "non-octal decimal escape: \\8 tags" {
-  let toks = @lexer.tokenize("\"\\8\"")
+  let toks = @lexer.tokenize("\"\\8\"", goal=@token.Script)
   expect_lex_form(toks[0].lex_form, @token.LexForm::StringLegacyOctalEscape)
 }
 
 ///|
 test "non-octal decimal escape: \\9 tags" {
-  let toks = @lexer.tokenize("\"\\9\"")
+  let toks = @lexer.tokenize("\"\\9\"", goal=@token.Script)
   expect_lex_form(toks[0].lex_form, @token.LexForm::StringLegacyOctalEscape)
 }
 
 ///|
 test "bare \\0 (no following digit) does NOT tag" {
-  let toks = @lexer.tokenize("\"\\0\"")
+  let toks = @lexer.tokenize("\"\\0\"", goal=@token.Script)
   expect_lex_form(toks[0].lex_form, @token.LexForm::LexNormal)
 }
 
 ///|
 test "bare \\0 followed by digit DOES tag" {
-  let toks = @lexer.tokenize("\"\\08\"")
+  let toks = @lexer.tokenize("\"\\08\"", goal=@token.Script)
   expect_lex_form(toks[0].lex_form, @token.LexForm::StringLegacyOctalEscape)
 }
 
 ///|
 test "plain string is LexNormal" {
-  let toks = @lexer.tokenize("\"hello\"")
+  let toks = @lexer.tokenize("\"hello\"", goal=@token.Script)
   expect_lex_form(toks[0].lex_form, @token.LexForm::LexNormal)
 }
 
 ///|
 test "string with \\n escape is LexNormal" {
-  let toks = @lexer.tokenize("\"a\\nb\"")
+  let toks = @lexer.tokenize("\"a\\nb\"", goal=@token.Script)
   expect_lex_form(toks[0].lex_form, @token.LexForm::LexNormal)
 }
 
 ///|
 test "numeric 0777 tags as NumberLegacyOctalInt" {
-  let toks = @lexer.tokenize("0777")
+  let toks = @lexer.tokenize("0777", goal=@token.Script)
   expect_lex_form(toks[0].lex_form, @token.LexForm::NumberLegacyOctalInt)
 }
 
 ///|
 test "numeric 08 tags as NumberNonOctalDecimalInt" {
-  let toks = @lexer.tokenize("08")
+  let toks = @lexer.tokenize("08", goal=@token.Script)
   expect_lex_form(toks[0].lex_form, @token.LexForm::NumberNonOctalDecimalInt)
 }
 
 ///|
 test "numeric 09 tags as NumberNonOctalDecimalInt" {
-  let toks = @lexer.tokenize("09")
+  let toks = @lexer.tokenize("09", goal=@token.Script)
   expect_lex_form(toks[0].lex_form, @token.LexForm::NumberNonOctalDecimalInt)
 }
 
 ///|
 test "numeric 0o777 (modern octal) is LexNormal" {
-  let toks = @lexer.tokenize("0o777")
+  let toks = @lexer.tokenize("0o777", goal=@token.Script)
   expect_lex_form(toks[0].lex_form, @token.LexForm::LexNormal)
 }
 
 ///|
 test "plain numeric 100 is LexNormal" {
-  let toks = @lexer.tokenize("100")
+  let toks = @lexer.tokenize("100", goal=@token.Script)
   expect_lex_form(toks[0].lex_form, @token.LexForm::LexNormal)
 }
 
 ///|
 test "numeric 08.1 (NonOctalDecimal + fraction) tags NumberNonOctalDecimalInt" {
-  let toks = @lexer.tokenize("08.1")
+  let toks = @lexer.tokenize("08.1", goal=@token.Script)
   expect_lex_form(toks[0].lex_form, @token.LexForm::NumberNonOctalDecimalInt)
 }
 
 ///|
 test "numeric 08e2 (NonOctalDecimal + exponent) tags NumberNonOctalDecimalInt" {
-  let toks = @lexer.tokenize("08e2")
+  let toks = @lexer.tokenize("08e2", goal=@token.Script)
   expect_lex_form(toks[0].lex_form, @token.LexForm::NumberNonOctalDecimalInt)
 }
 
 ///|
 test "numeric 09.5 (NonOctalDecimal + fraction) tags NumberNonOctalDecimalInt" {
-  let toks = @lexer.tokenize("09.5")
+  let toks = @lexer.tokenize("09.5", goal=@token.Script)
   expect_lex_form(toks[0].lex_form, @token.LexForm::NumberNonOctalDecimalInt)
 }
 
@@ -642,13 +653,13 @@ test "numeric 08e2 has decimal value 800" {
 
 ///|
 test "numeric 0.5 (single-zero fractional) is LexNormal" {
-  let toks = @lexer.tokenize("0.5")
+  let toks = @lexer.tokenize("0.5", goal=@token.Script)
   expect_lex_form(toks[0].lex_form, @token.LexForm::LexNormal)
 }
 
 ///|
 test "numeric 0.1e2 (single-zero exponent) is LexNormal" {
-  let toks = @lexer.tokenize("0.1e2")
+  let toks = @lexer.tokenize("0.1e2", goal=@token.Script)
   expect_lex_form(toks[0].lex_form, @token.LexForm::LexNormal)
 }
 
@@ -723,7 +734,7 @@ test "LegacyOctal whitespace dot: 01 .toString tokenizes correctly" {
 
 ///|
 test "numeric 0 is LexNormal" {
-  let toks = @lexer.tokenize("0")
+  let toks = @lexer.tokenize("0", goal=@token.Script)
   expect_lex_form(toks[0].lex_form, @token.LexForm::LexNormal)
 }
 
@@ -732,7 +743,7 @@ test "numeric 0 is LexNormal" {
 ///|
 test "end_offset: regex token spans full /pattern/flags" {
   let src = "/abc/gi"
-  let toks = @lexer.tokenize(src)
+  let toks = @lexer.tokenize(src, goal=@token.Script)
   let tok = toks[0]
   inspect(
     src.unsafe_substring(start=tok.loc.offset, end=tok.end_offset),
@@ -743,7 +754,7 @@ test "end_offset: regex token spans full /pattern/flags" {
 ///|
 test "end_offset: no-sub template spans backtick-to-backtick" {
   let src = "`hello`"
-  let toks = @lexer.tokenize(src)
+  let toks = @lexer.tokenize(src, goal=@token.Script)
   let tok = toks[0]
   inspect(
     src.unsafe_substring(start=tok.loc.offset, end=tok.end_offset),
@@ -754,7 +765,7 @@ test "end_offset: no-sub template spans backtick-to-backtick" {
 ///|
 test "end_offset: template head spans open-backtick to dollar-brace" {
   let src = "`hi${x}`"
-  let toks = @lexer.tokenize(src)
+  let toks = @lexer.tokenize(src, goal=@token.Script)
   let head = toks[0]
   inspect(
     src.unsafe_substring(start=head.loc.offset, end=head.end_offset),
@@ -765,7 +776,7 @@ test "end_offset: template head spans open-backtick to dollar-brace" {
 ///|
 test "end_offset: template tail spans close-brace to backtick" {
   let src = "`hi${x}`"
-  let toks = @lexer.tokenize(src)
+  let toks = @lexer.tokenize(src, goal=@token.Script)
   // tokens: TemplateHead, Ident("x"), TemplateTail, EOF
   // TemplateTail loc is at the } that closes the substitution
   let tail = toks[2]
@@ -779,7 +790,7 @@ test "end_offset: template tail spans close-brace to backtick" {
 test "end_offset: unicode-escaped identifier spans full escape sequence" {
   // f = 'f', o = 'o', o = 'o'  → decoded "foo", source length 18
   let src = "\\u0066\\u006F\\u006F"
-  let toks = @lexer.tokenize(src)
+  let toks = @lexer.tokenize(src, goal=@token.Script)
   let tok = toks[0]
   inspect(tok.end_offset, content="18")
   inspect(
@@ -791,7 +802,7 @@ test "end_offset: unicode-escaped identifier spans full escape sequence" {
 ///|
 test "end_offset: plain identifier" {
   let src = "hello"
-  let toks = @lexer.tokenize(src)
+  let toks = @lexer.tokenize(src, goal=@token.Script)
   let tok = toks[0]
   inspect(tok.end_offset, content="5")
   inspect(
@@ -806,7 +817,7 @@ test "end_offset: direct supplementary-plane identifier (astral char, 2 UTF-16 u
   // offset (code-point-based) would give end_offset=1; decoded.length() gives
   // the correct UTF-16 value 2 so unsafe_substring recovers the full identifier.
   let src = "𝒜"
-  let toks = @lexer.tokenize(src)
+  let toks = @lexer.tokenize(src, goal=@token.Script)
   let tok = toks[0]
   inspect(tok.end_offset, content="2")
   inspect(
@@ -820,7 +831,7 @@ test "end_offset: numeric separator preserved in source span" {
   // raw = "1000" (underscores stripped for parsing), but end_offset must
   // point past the full "1_000" source text, not loc.offset+raw.length().
   let src = "1_000"
-  let toks = @lexer.tokenize(src)
+  let toks = @lexer.tokenize(src, goal=@token.Script)
   let tok = toks[0]
   inspect(tok.end_offset, content="5")
   inspect(
@@ -834,7 +845,7 @@ test "loc.offset: token after astral identifier is UTF-16-correct" {
   // 𝒜 (U+1D49C) is 1 code point but 2 UTF-16 units. After consuming 𝒜,
   // the next token must start at UTF-16 offset 3, not code-point offset 2.
   let src = "𝒜 x"
-  let toks = @lexer.tokenize(src)
+  let toks = @lexer.tokenize(src, goal=@token.Script)
   // toks[0]=𝒜, toks[1]=x, toks[2]=EOF
   inspect(toks[1].loc.offset, content="3")
   inspect(
@@ -847,7 +858,7 @@ test "loc.offset: token after astral identifier is UTF-16-correct" {
 test "loc.offset: token after astral private identifier is UTF-16-correct" {
   // #𝒜 occupies 3 UTF-16 units; after the following space, x starts at 4.
   let src = "#𝒜 x"
-  let toks = @lexer.tokenize(src)
+  let toks = @lexer.tokenize(src, goal=@token.Script)
   inspect(toks[1].loc.offset, content="4")
   inspect(
     src.unsafe_substring(start=toks[1].loc.offset, end=toks[1].end_offset),
@@ -860,7 +871,7 @@ test "loc.offset: token after astral char in string is UTF-16-correct" {
   // "𝒜" spans 4 UTF-16 units (opening quote + 2-unit surrogate pair + closing quote).
   // The x identifier must start at UTF-16 offset 5 (4 for string + 1 for space).
   let src = "\"𝒜\" x"
-  let toks = @lexer.tokenize(src)
+  let toks = @lexer.tokenize(src, goal=@token.Script)
   // toks[0]="𝒜" string, toks[1]=x, toks[2]=EOF
   inspect(toks[1].loc.offset, content="5")
   inspect(
@@ -874,7 +885,7 @@ test "loc.offset: token after astral char in single-line comment is UTF-16-corre
   // // 𝒜\n x — 𝒜 is consumed inside the comment; x must start at UTF-16 offset 7.
   // Code-point offset of x is 6; the astral_count bump for 𝒜 adds 1.
   let src = "// 𝒜\n x"
-  let toks = @lexer.tokenize(src)
+  let toks = @lexer.tokenize(src, goal=@token.Script)
   // toks[0]=x, toks[1]=EOF
   inspect(toks[0].loc.offset, content="7")
   inspect(
@@ -886,7 +897,7 @@ test "loc.offset: token after astral char in single-line comment is UTF-16-corre
 ///|
 test "hashbang: first-line hashbang before code" {
   let src = "#!/usr/bin/env node\nlet x = 1;"
-  let toks = @lexer.tokenize(src)
+  let toks = @lexer.tokenize(src, goal=@token.Script)
   inspect_kinds(toks.map(t => t.kind), content=[
     "Let", "Ident(\"x\")", "Assign", "Number(1)", "Semicolon", "EOF",
   ])
@@ -905,14 +916,14 @@ test "hashbang: bare hashbang and all line terminators" {
   inspect_kinds(tok_kinds("#! only comment"), content=["EOF"])
   // \r\n counts as a single line terminator
   let crlf = "#!foo\r\nx"
-  let toks_crlf = @lexer.tokenize(crlf)
+  let toks_crlf = @lexer.tokenize(crlf, goal=@token.Script)
   inspect_kinds(toks_crlf.map(t => t.kind), content=["Ident(\"x\")", "EOF"])
   inspect(toks_crlf[0].loc.line, content="2")
   inspect(toks_crlf[0].loc.col, content="1")
   inspect(toks_crlf[0].loc.offset, content="7")
   // \r, U+2028, U+2029
   for sep in ["\r", "\u{2028}", "\u{2029}"] {
-    let toks = @lexer.tokenize("#!foo" + sep + "x")
+    let toks = @lexer.tokenize("#!foo" + sep + "x", goal=@token.Script)
     inspect_kinds(toks.map(t => t.kind), content=["Ident(\"x\")", "EOF"])
     inspect(toks[0].loc.line, content="2")
     inspect(toks[0].loc.col, content="1")
@@ -923,7 +934,7 @@ test "hashbang: bare hashbang and all line terminators" {
 test "hashbang: astral char in hashbang preserves UTF-16 offset" {
   // #!𝒜\nx: #(0) !(1) 𝒜(2,3) \n(4) x(5)
   let src = "#!𝒜\nx"
-  let toks = @lexer.tokenize(src)
+  let toks = @lexer.tokenize(src, goal=@token.Script)
   inspect(toks[0].loc.line, content="2")
   inspect(toks[0].loc.col, content="1")
   inspect(toks[0].loc.offset, content="5")
@@ -937,7 +948,7 @@ test "hashbang: astral char in hashbang preserves UTF-16 offset" {
 test "hashbang: allowed in module goal" {
   let toks = @lexer.tokenize(
     "#!/usr/bin/env node\nexport const x = 1;",
-    is_module=true,
+    goal=@token.Module,
   )
   inspect_kinds(toks.map(t => t.kind), content=[
     "Export", "Const", "Ident(\"x\")", "Assign", "Number(1)", "Semicolon", "EOF",
@@ -951,7 +962,9 @@ test "hashbang: rejected when not at index 0" {
       " #!comment\n1", "\t#!comment\n1", "\u{FEFF}#!comment\n1", "\n#!comment\n1",
       "1;\n#!comment\n2", "// comment\n#!comment\n1",
     ] {
-    let result : Result[Array[@token.Token], Unit] = Ok(@lexer.tokenize(src)) catch {
+    let result : Result[Array[@token.Token], Unit] = Ok(
+      @lexer.tokenize(src, goal=@token.Script),
+    ) catch {
       _ => Err(())
     }
     expect_err(result)
@@ -961,7 +974,7 @@ test "hashbang: rejected when not at index 0" {
 ///|
 test "html comments: <!-- single-line open comment in script" {
   let src = "<!-- opening comment\nlet x = 1; <!-- trailing comment\nlet y = 2;"
-  let toks = @lexer.tokenize(src)
+  let toks = @lexer.tokenize(src, goal=@token.Script)
   inspect_kinds(toks.map(t => t.kind), content=[
     "Let", "Ident(\"x\")", "Assign", "Number(1)", "Semicolon", "Let", "Ident(\"y\")",
     "Assign", "Number(2)", "Semicolon", "EOF",
@@ -977,7 +990,7 @@ test "html comments: <!-- bare and astral offset tracking" {
   inspect_kinds(tok_kinds("<!--"), content=["EOF"])
   // <!-- 𝒜\nx: <(0)!(1)-(2)-(3) (4)𝒜(5,6)\n(7)x(8)
   let src = "<!-- 𝒜\nx"
-  let toks = @lexer.tokenize(src)
+  let toks = @lexer.tokenize(src, goal=@token.Script)
   inspect(toks[0].loc.line, content="2")
   inspect(toks[0].loc.col, content="1")
   inspect(toks[0].loc.offset, content="8")
@@ -990,7 +1003,7 @@ test "html comments: <!-- bare and astral offset tracking" {
 ///|
 test "html comments: --> at line start and after multi-line comment with newline" {
   // First line
-  let t1 = @lexer.tokenize("--> first line\nx")
+  let t1 = @lexer.tokenize("--> first line\nx", goal=@token.Script)
   inspect_kinds(t1.map(t => t.kind), content=["Ident(\"x\")", "EOF"])
   inspect(t1[0].loc.line, content="2")
   inspect(t1[0].loc.col, content="1")
@@ -1032,16 +1045,33 @@ test "html comments: --> NOT a comment on same line after token" {
 
 ///|
 test "html comments: disallowed in module goal" {
-  let open_toks = @lexer.tokenize("<!-- comment", is_module=true)
+  let open_toks = @lexer.tokenize("<!-- comment", goal=@token.Module)
   inspect_kinds(open_toks.map(t => t.kind), content=[
     "Lt", "Bang", "MinusMinus", "Ident(\"comment\")", "EOF",
   ])
-  let close_toks = @lexer.tokenize("--> comment", is_module=true)
+  let close_toks = @lexer.tokenize("--> comment", goal=@token.Module)
   inspect_kinds(close_toks.map(t => t.kind), content=[
     "MinusMinus", "Gt", "Ident(\"comment\")", "EOF",
   ])
-  let mlc_close_toks = @lexer.tokenize("/*\n*/ --> comment", is_module=true)
+  let mlc_close_toks = @lexer.tokenize("/*\n*/ --> comment", goal=@token.Module)
   inspect_kinds(mlc_close_toks.map(t => t.kind), content=[
     "MinusMinus", "Gt", "Ident(\"comment\")", "EOF",
+  ])
+}
+
+///|
+test "hashbang and html comments in FunctionBody goal" {
+  let hb_res : Result[Array[@token.Token], Unit] = Ok(
+    @lexer.tokenize("#!comment\nreturn 1;", goal=@token.FunctionBody),
+  ) catch {
+    _ => Err(())
+  }
+  assert_true(hb_res is Err(_))
+  let html_toks = @lexer.tokenize(
+    "<!-- open\n--> close\nreturn 1;",
+    goal=@token.FunctionBody,
+  )
+  inspect_kinds(html_toks.map(t => t.kind), content=[
+    "Return", "Number(1)", "Semicolon", "EOF",
   ])
 }

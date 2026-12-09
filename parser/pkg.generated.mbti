@@ -7,9 +7,9 @@ import {
 }
 
 // Values
-pub fn parse(String, is_module? : Bool) -> @ast.Program raise
+pub fn parse(String, goal~ : @token.ParseGoal) -> @ast.Program raise
 
-pub fn parse_diagnostic(String, is_module? : Bool) -> Result[@ast.Program, ParseFailure]
+pub fn parse_diagnostic(String, goal~ : @token.ParseGoal) -> Result[@ast.Program, ParseFailure]
 
 pub fn parse_tokens(Array[@token.Token], source? : String) -> @ast.Program raise
 

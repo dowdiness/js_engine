@@ -1,6 +1,6 @@
 ///|
 fn direct_return_test_program(source : String) -> Array[@ast.Stmt] raise {
-  @parser.parse(source).stmts
+  @parser.parse(source, goal=@token.Script).stmts
 }
 
 ///|
@@ -1613,7 +1613,7 @@ test "direct-return trust rejects post-seal UserFunc mutation" {
   data.params[0] = original_parameter
 
   let original_base_case = data.body[0]
-  data.body[0] = @parser.parse("0;").stmts[0]
+  data.body[0] = @parser.parse("0;", goal=@token.Script).stmts[0]
   let body_result = try {
     let _ = program.require_callee(interp, callee)
     "accepted"
@@ -1653,7 +1653,7 @@ test "direct-return trust rejects post-seal leaf mutation" {
     fail("expected a trusted direct-return leaf UserFunc")
   }
   let original_stmt = data.body[0]
-  data.body[0] = @parser.parse("return 0;").stmts[0]
+  data.body[0] = @parser.parse("return 0;", goal=@token.Script).stmts[0]
   let result = try {
     let _ = program.require_leaf(interp, leaf.callee)
     "accepted"
@@ -1685,7 +1685,7 @@ test "direct-return trust rejects post-seal closed leaf location drift" {
     fail("expected a trusted direct-return leaf UserFunc")
   }
   let original_stmt = data.body[0]
-  let replacement_stmt = @parser.parse("return \"done\";").stmts[0]
+  let replacement_stmt = @parser.parse("return \"done\";", goal=@token.Script).stmts[0]
   guard original_stmt
     is @ast.ReturnStmt(
       Some(@ast.StringLit(_, _, @token.LexForm::LexNormal, original_loc)),
@@ -2153,7 +2153,7 @@ test "direct-return wrapped trust rejects post-seal root mutations before observ
 
   let body_probe = DispatchObservationProbe(observed_interp=Some(interp))
   let original_body = data.body[0]
-  data.body[0] = @parser.parse("return 0;").stmts[0]
+  data.body[0] = @parser.parse("return 0;", goal=@token.Script).stmts[0]
   let body_result = direct_return_wrapped_entry_attempt(
     interp, preflight, stmts, program, wrapper, body_probe,
   )

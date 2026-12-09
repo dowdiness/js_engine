@@ -1,6 +1,6 @@
 ///|
 fn module_test_stmt(source : String) -> @ast.Stmt raise Error {
-  @parser.parse(source).stmts[0]
+  @parser.parse(source, goal=@token.Script).stmts[0]
 }
 
 ///|
@@ -112,25 +112,27 @@ test "Task 6A: synthetic statement carrier keeps direct indirect star precedence
   let direct = module_test_record(
     @parser.parse(
       "export const chosen = 1; export { chosen } from './indirect'; export * from './star';",
+      goal=@token.Script,
     ).stmts,
   )
   direct.exports["chosen"] = Number(1.0)
   let indirect = module_test_record(
     @parser.parse(
       "export { chosen } from './indirect'; export * from './star';",
+      goal=@token.Script,
     ).stmts,
   )
   let star_only = module_test_record(
-    @parser.parse("export * from './star';").stmts,
+    @parser.parse("export * from './star';", goal=@token.Script).stmts,
   )
   let indirect_source = module_test_record_at(
     "./indirect",
-    @parser.parse("export const chosen = 2;").stmts,
+    @parser.parse("export const chosen = 2;", goal=@token.Script).stmts,
   )
   indirect_source.exports["chosen"] = Number(2.0)
   let star_source = module_test_record_at(
     "./star",
-    @parser.parse("export const chosen = 3;").stmts,
+    @parser.parse("export const chosen = 3;", goal=@token.Script).stmts,
   )
   star_source.exports["chosen"] = Number(3.0)
   let records : Map[String, ModuleRunRecord] = Map([])
@@ -309,15 +311,15 @@ test "Task 6B: weak re-export ring visits each record once in established order"
   let records : Map[String, ModuleRunRecord] = Map([])
   records["a"] = module_test_record_at(
     "a",
-    @parser.parse("export * from 'b';").stmts,
+    @parser.parse("export * from 'b';", goal=@token.Script).stmts,
   )
   records["b"] = module_test_record_at(
     "b",
-    @parser.parse("export * from 'c';").stmts,
+    @parser.parse("export * from 'c';", goal=@token.Script).stmts,
   )
   records["c"] = module_test_record_at(
     "c",
-    @parser.parse("export * from 'a';").stmts,
+    @parser.parse("export * from 'a';", goal=@token.Script).stmts,
   )
   let order : Array[String] = []
   let state : Map[String, Int32] = Map([])
@@ -335,7 +337,7 @@ test "Task 6B: weak re-export ring visits each record once in established order"
 test "Task 6B: missing dependencies are ignored and action errors leave visiting state" {
   let missing = module_test_record_at(
     "main",
-    @parser.parse("import 'absent';").stmts,
+    @parser.parse("import 'absent';", goal=@token.Script).stmts,
   )
   let records : Map[String, ModuleRunRecord] = Map([("main", missing)])
   let state : Map[String, Int32] = Map([])
@@ -373,6 +375,7 @@ test "Task 6A: deep import and direct export lookups keep first match" {
   inspect(import_result, content="./first:first")
   let parsed_exports = @parser.parse(
       "let first = 1; export { first as chosen }; let second = 2; export { second as chosen };",
+      goal=@token.Script,
     ).stmts
   let exports = nest_module_stmt_lists(
     @ast.Stmt::StmtList(
@@ -417,6 +420,7 @@ fn module_resolution_chain(
   let explicit = module_test_stmt("export { x } from 'next';")
   let imported = @parser.parse(
       "import { x as local } from 'next'; export { local as x };",
+      goal=@token.Script,
     ).stmts
   let star = module_test_stmt("export * from 'next';")
   for i in 0..<length {
@@ -424,7 +428,7 @@ fn module_resolution_chain(
     if i + 1 == length {
       let record = module_test_record_at(
         specifier,
-        @parser.parse("export const x = 1;").stmts,
+        @parser.parse("export const x = 1;", goal=@token.Script).stmts,
       )
       record.exports["x"] = Number(1.0)
       records[specifier] = record
@@ -547,7 +551,7 @@ test "Task 6C: explicit selection and direct/default precedence parity" {
   interp.register_module("missing", Map([]))
   let leaf = module_test_record_at(
     "leaf",
-    @parser.parse("export const x = 1;").stmts,
+    @parser.parse("export const x = 1;", goal=@token.Script).stmts,
   )
   leaf.exports["x"] = Number(1.0)
   let records : Map[String, ModuleRunRecord] = Map([("leaf", leaf)])
@@ -555,6 +559,7 @@ test "Task 6C: explicit selection and direct/default precedence parity" {
     "first",
     @parser.parse(
       "export { x } from 'missing'; export { x } from 'leaf'; export * from 'leaf';",
+      goal=@token.Script,
     ).stmts,
   )
   let first_set : @set.Set[String] = Default::default()
@@ -570,6 +575,7 @@ test "Task 6C: explicit selection and direct/default precedence parity" {
     "direct",
     @parser.parse(
       "export { x } from 'missing'; export const x = 2; export * from 'leaf';",
+      goal=@token.Script,
     ).stmts,
   )
   direct.exports["x"] = Number(2.0)
@@ -583,7 +589,7 @@ test "Task 6C: explicit selection and direct/default precedence parity" {
   assert_false(direct_set.contains("leaf\u0000x"))
   let default_only = module_test_record_at(
     "default",
-    @parser.parse("export * from 'never-loaded';").stmts,
+    @parser.parse("export * from 'never-loaded';", goal=@token.Script).stmts,
   )
   let default_set : @set.Set[String] = Default::default()
   assert_true(
@@ -599,21 +605,21 @@ test "Task 6C: star ambiguity identity and short-circuit parity" {
   let interp = Interpreter::new()
   let leaf = module_test_record_at(
     "leaf",
-    @parser.parse("export const x = 1; export const y = 1;").stmts,
+    @parser.parse("export const x = 1; export const y = 1;", goal=@token.Script).stmts,
   )
   leaf.exports["x"] = Number(1.0)
   leaf.exports["y"] = Number(1.0)
   let alias_a = module_test_record_at(
     "alias-a",
-    @parser.parse("export { x } from 'leaf';").stmts,
+    @parser.parse("export { x } from 'leaf';", goal=@token.Script).stmts,
   )
   let alias_b = module_test_record_at(
     "alias-b",
-    @parser.parse("export { x } from 'leaf';").stmts,
+    @parser.parse("export { x } from 'leaf';", goal=@token.Script).stmts,
   )
   let different = module_test_record_at(
     "different",
-    @parser.parse("export { y as x } from 'leaf';").stmts,
+    @parser.parse("export { y as x } from 'leaf';", goal=@token.Script).stmts,
   )
   let records : Map[String, ModuleRunRecord] = Map([
     ("leaf", leaf),
@@ -623,7 +629,10 @@ test "Task 6C: star ambiguity identity and short-circuit parity" {
   ])
   let same = module_test_record_at(
     "same",
-    @parser.parse("export * from 'alias-a'; export * from 'alias-b';").stmts,
+    @parser.parse(
+      "export * from 'alias-a'; export * from 'alias-b';",
+      goal=@token.Script,
+    ).stmts,
   )
   assert_module_resolution_origin(
     interp.resolve_module_export(same, "x", records, Default::default()),
@@ -635,6 +644,7 @@ test "Task 6C: star ambiguity identity and short-circuit parity" {
     "ambiguous",
     @parser.parse(
       "export * from 'alias-a'; export * from 'different'; export * from 'must-not-load';",
+      goal=@token.Script,
     ).stmts,
   )
   let ambiguous_set : @set.Set[String] = Default::default()
@@ -651,13 +661,16 @@ test "Task 6C: star ring later fallback and caller resolve-set reuse parity" {
   let records = module_resolution_chain(4097, "star")
   let leaf = module_test_record_at(
     "leaf",
-    @parser.parse("export const x = 3;").stmts,
+    @parser.parse("export const x = 3;", goal=@token.Script).stmts,
   )
   leaf.exports["x"] = Number(3.0)
   records["leaf"] = leaf
   records["4096"] = module_test_record_at(
     "4096",
-    @parser.parse("export * from '0'; export * from 'leaf';").stmts,
+    @parser.parse(
+      "export * from '0'; export * from 'leaf';",
+      goal=@token.Script,
+    ).stmts,
   )
   let resolve_set : @set.Set[String] = Default::default()
   assert_module_resolution_origin(
@@ -722,7 +735,7 @@ fn module_exported_names_chain(
         _ => fail("star")
       }
     } else {
-      @parser.parse("export const leaf = 1;").stmts
+      @parser.parse("export const leaf = 1;", goal=@token.Script).stmts
     }
     records[specifier] = module_test_record_at(specifier, stmts)
   }
@@ -749,17 +762,18 @@ test "Task 7: exported names cycle continues to later star source" {
   let records : Map[String, ModuleRunRecord] = Map([])
   records["a"] = module_test_record_at(
     "a",
-    @parser.parse("export const a = 1; export * from 'b';").stmts,
+    @parser.parse("export const a = 1; export * from 'b';", goal=@token.Script).stmts,
   )
   records["b"] = module_test_record_at(
     "b",
     @parser.parse(
       "export const b = 1; export * from 'a'; export * from 'tail';",
+      goal=@token.Script,
     ).stmts,
   )
   records["tail"] = module_test_record_at(
     "tail",
-    @parser.parse("export const tail = 1;").stmts,
+    @parser.parse("export const tail = 1;", goal=@token.Script).stmts,
   )
   let seen : @set.Set[String] = Default::default()
   json_inspect(
@@ -778,16 +792,21 @@ test "Task 7: exported names filters default and dedupes at each level in order"
     "left",
     @parser.parse(
       "export const shared = 1; export default 2; export const left = 3;",
+      goal=@token.Script,
     ).stmts,
   )
   records["right"] = module_test_record_at(
     "right",
-    @parser.parse("export const right = 1; export const shared = 2;").stmts,
+    @parser.parse(
+      "export const right = 1; export const shared = 2;",
+      goal=@token.Script,
+    ).stmts,
   )
   let root = module_test_record_at(
     "root",
     @parser.parse(
       "export const own = 1; export * from 'left'; export * from 'right'; export { own as shared };",
+      goal=@token.Script,
     ).stmts,
   )
   json_inspect(
@@ -820,6 +839,7 @@ test "Task 7: exported names reaches external sources in order and stops on erro
     "root",
     @parser.parse(
       "export * from 'first'; export * from 'stop'; export * from 'late';",
+      goal=@token.Script,
     ).stmts,
   )
   let result : Result[Array[String], Error] = Ok(

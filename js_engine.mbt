@@ -13,7 +13,7 @@ pub fn run(
   annex_b~ : Bool = false,
 ) -> (Array[String], String) raise Error {
   let interp = @interpreter.new_interpreter(annex_b~)
-  let prog = @parser.parse(source)
+  let prog = @parser.parse(source, goal=@token.Script)
   let result = interp.run(prog.stmts)
   // Drain microtask queue after script execution
   // This implements the event loop checkpoint per WHATWG spec
@@ -34,7 +34,7 @@ pub fn run_compiled(
   annex_b~ : Bool = false,
 ) -> (Array[String], String) raise Error {
   let interp = @interpreter.new_interpreter(annex_b~)
-  let prog = @parser.parse(source)
+  let prog = @parser.parse(source, goal=@token.Script)
   let compiled = @compiler.compile_script_to_closure(prog.stmts)
   let result = compiled(interp)
   interp.run_microtasks()
@@ -50,7 +50,7 @@ pub fn run_with_event_loop(
   annex_b~ : Bool = false,
 ) -> (@interpreter.Interpreter, @interpreter.Value) raise Error {
   let interp = @interpreter.new_interpreter(annex_b~)
-  let prog = @parser.parse(source)
+  let prog = @parser.parse(source, goal=@token.Script)
   let result = interp.run(prog.stmts)
   // Return interpreter to allow host to manage event loop
   (interp, result)
@@ -155,7 +155,7 @@ fn classify_engine_runtime_error(err : Error) -> EngineError {
 ///|
 pub fn Engine::eval(self : Engine, source : String) -> Unit raise EngineError {
   let candidate_mode = @engine_candidate_mode.candidate_mode_enabled()
-  let program = @parser.parse(source) catch {
+  let program = @parser.parse(source, goal=@token.Script) catch {
     err => raise ParseError(err.to_string())
   }
   if candidate_mode {
@@ -178,7 +178,7 @@ pub fn Engine::eval(self : Engine, source : String) -> Unit raise EngineError {
 /// exceptions for the currently-active execution. Parse failures become
 /// JavaScript SyntaxErrors at this boundary.
 fn Engine::eval_shell_loaded(self : Engine, source : String) -> Unit raise {
-  let program = @parser.parse(source) catch {
+  let program = @parser.parse(source, goal=@token.Script) catch {
     err => raise @errors.SyntaxError(message=err.to_string())
   }
   if @engine_candidate_mode.candidate_mode_enabled() {
@@ -683,7 +683,7 @@ pub fn run_module(
   annex_b~ : Bool = false,
 ) -> (Array[String], Map[String, @interpreter.Value]) raise Error {
   let interp = @interpreter.new_interpreter(annex_b~)
-  let prog = @parser.parse(source, is_module=true)
+  let prog = @parser.parse(source, goal=@token.Module)
   let exports = interp.run_module(prog.stmts)
   interp.run_microtasks()
   interp.run_timers()

@@ -43,10 +43,10 @@ const LOCAL_READ_SOURCE =
 ///|
 test "isolate/bytecode/captured_binding_read" (b : @bench.T) {
   let captured = @compiler.compile_script_to_bytecode(
-    @parser.parse(CAPTURED_READ_SOURCE).stmts,
+    @parser.parse(CAPTURED_READ_SOURCE, goal=@token.Script).stmts,
   )
   let local_program = @compiler.compile_script_to_bytecode(
-    @parser.parse(LOCAL_READ_SOURCE).stmts,
+    @parser.parse(LOCAL_READ_SOURCE, goal=@token.Script).stmts,
   )
   let captured_interp = @interpreter.new_interpreter()
   let local_interp = @interpreter.new_interpreter()

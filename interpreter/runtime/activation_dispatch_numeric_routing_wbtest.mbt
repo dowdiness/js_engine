@@ -2,6 +2,7 @@
 fn numeric_routing_test_plan() -> NumericRecursionPlan raise {
   let stmts = @parser.parse(
       "function f(n){if(n===0)return 0;return 1+f(n-1);}f(256);",
+      goal=@token.Script,
     ).stmts
   match classify_numeric_recursion_program(stmts) {
     Some(plan) => plan
@@ -14,6 +15,7 @@ fn numeric_routing_test_mutual_plan() -> NumericRecursionPlan raise {
   let stmts = @parser.parse(
       "function f(n){if(n===0)return 0;return 1+g(n-1);}" +
       "function g(n){if(n===0)return 0;return 1+f(n-1);}f(256);",
+      goal=@token.Script,
     ).stmts
   match classify_numeric_recursion_program(stmts) {
     Some(plan) => plan
@@ -26,6 +28,7 @@ fn numeric_routing_test_protected_plan() -> NumericRecursionPlan raise {
   let stmts = @parser.parse(
       "function f(n){if(n===0)return 0;return 1+f(n-1);}" +
       "try{throw f(256);}catch(e){throw e;}finally{throw 7;}",
+      goal=@token.Script,
     ).stmts
   match classify_numeric_recursion_program(stmts) {
     Some(plan) => plan
@@ -38,6 +41,7 @@ fn numeric_routing_test_protected_function_plan() -> NumericRecursionPlan raise 
   let stmts = @parser.parse(
       "function f(n){if(n===0)return 0;" +
       "try{return 1+f(n-1);}finally{0;}}f(256);",
+      goal=@token.Script,
     ).stmts
   match classify_numeric_recursion_program(stmts) {
     Some(plan) => plan

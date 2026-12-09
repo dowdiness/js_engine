@@ -56,7 +56,7 @@ fn strict_ctx() -> @runtime.ExecContext {
 
 ///|
 fn parse_expr(src : String) -> @ast.Expr raise Error {
-  let prog = @parser.parse(src)
+  let prog = @parser.parse(src, goal=@token.Script)
   if prog.stmts.length() != 1 {
     fail("expected one statement")
   }
@@ -88,7 +88,7 @@ fn run_expr_with_ctx(
 
 ///|
 fn run_program(src : String) -> Value raise Error {
-  let prog = @parser.parse(src)
+  let prog = @parser.parse(src, goal=@token.Script)
   let interp = @interpreter.new_interpreter()
   let compiled = @compiler.compile_program_to_closure(prog.stmts)
   compiled(interp, default_ctx(), interp.global)
@@ -96,7 +96,7 @@ fn run_program(src : String) -> Value raise Error {
 
 ///|
 fn run_script(src : String) -> Value raise Error {
-  let prog = @parser.parse(src)
+  let prog = @parser.parse(src, goal=@token.Script)
   let interp = @interpreter.new_interpreter()
   let compiled = @compiler.compile_script_to_closure(prog.stmts)
   compiled(interp)
@@ -105,7 +105,7 @@ fn run_script(src : String) -> Value raise Error {
 ///|
 fn run_interpreter_outcome(src : String) -> String {
   try {
-    let prog = @parser.parse(src)
+    let prog = @parser.parse(src, goal=@token.Script)
     let interp = @interpreter.new_interpreter()
     "value:" + interp.run(prog.stmts).to_string()
   } catch {
@@ -212,7 +212,10 @@ test "closure conversion direct function expressions use provided interpreter pr
 ///|
 test "closure conversion preserves callee realm for foreign compiled functions" {
   let foreign_interp = @interpreter.new_interpreter()
-  let prog = @parser.parse("function outer() { return function inner() {}; }")
+  let prog = @parser.parse(
+    "function outer() { return function inner() {}; }",
+    goal=@token.Script,
+  )
   let compiled = @compiler.compile_script_to_closure(prog.stmts)
   let _ = compiled(foreign_interp)
   let outer = foreign_interp.global.get("outer")
@@ -392,6 +395,7 @@ test "closure conversion handles proxy rhs for instanceof" {
   let interp = @interpreter.new_interpreter()
   let setup = @parser.parse(
     "function C() {} var proxyCtor = new Proxy(C, {}); var obj = new C();",
+    goal=@token.Script,
   )
   let _ = interp.run(setup.stmts)
   let result = run_expr("obj instanceof proxyCtor", interp, interp.global)
@@ -749,7 +753,7 @@ test "closure conversion script wrapper installs current interpreter" {
     _ => abort("plain object constructor returned non-object")
   }
   interp.global.def("obj", obj, BindingKind::VarBinding)
-  let prog = @parser.parse("obj + 1;")
+  let prog = @parser.parse("obj + 1;", goal=@token.Script)
   let compiled = @compiler.compile_script_to_closure(prog.stmts)
   expect_value(compiled(interp), "42", "script wrapper interpreter install")
 }

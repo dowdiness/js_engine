@@ -10,8 +10,14 @@ test "issue931/bytecode_property_chain_vs_loop_control" (b : @bench.T) {
     #|var total = 0;
     #|for (var i = 0; i < 10000; i++) { total = total + 1; }
     #|total;
-  let property_chain_program = @parser.parse(PROPERTY_CHAIN_SRC)
-  let loop_control_program = @parser.parse(loop_control_source)
+  let property_chain_program = @parser.parse(
+    PROPERTY_CHAIN_SRC,
+    goal=@token.Script,
+  )
+  let loop_control_program = @parser.parse(
+    loop_control_source,
+    goal=@token.Script,
+  )
   let property_chain_bytecode = @compiler.compile_script_to_bytecode(
     property_chain_program.stmts,
   )

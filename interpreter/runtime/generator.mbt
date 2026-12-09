@@ -412,7 +412,7 @@ pub fn setup_generator_function_constructor(
         "\n) {\n" +
         body_str +
         "\n}"
-      let prog = @parser.parse(source)
+      let prog = @parser.parse(source, goal=@token.FunctionBody)
       if prog.stmts.length() > 0 {
         match prog.stmts[0] {
           GeneratorDecl(_, params, body, _, source_text) => {

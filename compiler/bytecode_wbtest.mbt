@@ -1,6 +1,8 @@
 ///|
 fn parse_bytecode_for_wb(src : String) -> BytecodeProgram {
-  let prog = @parser.parse(src) catch { _ => abort("parse raised") }
+  let prog = @parser.parse(src, goal=@token.Script) catch {
+    _ => abort("parse raised")
+  }
   compile_script_to_bytecode(prog.stmts) catch {
     _ => abort("bytecode compile raised")
   }
@@ -189,7 +191,10 @@ fn run_tree_parent_with_bytecode_child_for_wb() -> Bool raise Error {
   )
   interp.global.def_builtin("byteChild", byte_child)
   let _ = interp.run(
-    @parser.parse("function treeParent(n) { return byteChild(n); }").stmts,
+    @parser.parse(
+      "function treeParent(n) { return byteChild(n); }",
+      goal=@token.Script,
+    ).stmts,
   )
   let policy = match
     @runtime.ExecutionPolicy::new(1000L, 1L, @runtime.InterruptionHandle()) {
@@ -223,6 +228,7 @@ test "bytecode activation capability survives tree-parent activation" {
 test "RED: finalization rejects a swapped activation capability" {
   let parsed = @parser.parse(
     "function admitted(n) { return n + 1; } function unadmitted(n) { let replacement; }",
+    goal=@token.Script,
   )
   let malformed = build_script_bytecode(parsed.stmts)
   let admitted = malformed.main.children[0]
@@ -261,6 +267,7 @@ test "RED: finalization rejects a swapped activation capability" {
 test "RED: finalization rejects swapped same-name source metadata" {
   let parsed = @parser.parse(
     "function f() { return 1; } function f() { return 2; }",
+    goal=@token.Script,
   )
   let program = build_script_bytecode(parsed.stmts)
   let first = program.main.children[0]
@@ -282,7 +289,7 @@ test "RED: finalization rejects swapped same-name source metadata" {
 
 ///|
 test "RED: finalization rejects a valid but wrong child source identity" {
-  let parsed = @parser.parse("function f() { return 1; }")
+  let parsed = @parser.parse("function f() { return 1; }", goal=@token.Script)
   let program = build_script_bytecode(parsed.stmts)
   let child = program.main.children[0]
   let wrong_identity = BytecodeSourceIdentity::root(
@@ -303,8 +310,12 @@ test "RED: finalization rejects a valid but wrong child source identity" {
 ///|
 test "finalization rejects a child transplanted from another compilation" {
   let source = "function f() { return 1; }"
-  let first = build_script_bytecode(@parser.parse(source).stmts)
-  let second = build_script_bytecode(@parser.parse(source).stmts)
+  let first = build_script_bytecode(
+    @parser.parse(source, goal=@token.Script).stmts,
+  )
+  let second = build_script_bytecode(
+    @parser.parse(source, goal=@token.Script).stmts,
+  )
   first.main.children[0] = second.main.children[0]
   assert_preparation_rejected_for_wb(
     first, "same-position child from another compilation was accepted",
@@ -314,8 +325,12 @@ test "finalization rejects a child transplanted from another compilation" {
 ///|
 test "finalization rejects root preparation provenance from another compilation" {
   let source = "function f() { return 1; }"
-  let first = build_script_bytecode(@parser.parse(source).stmts)
-  let second = build_script_bytecode(@parser.parse(source).stmts)
+  let first = build_script_bytecode(
+    @parser.parse(source, goal=@token.Script).stmts,
+  )
+  let second = build_script_bytecode(
+    @parser.parse(source, goal=@token.Script).stmts,
+  )
   let malformed : BytecodeUnverifiedProgram = {
     script_preparation: first.script_preparation,
     root_provenance: first.root_provenance,
@@ -329,8 +344,12 @@ test "finalization rejects root preparation provenance from another compilation"
 ///|
 test "separate compilations receive distinct bytecode source identities" {
   let source = "function f() { return 1; }"
-  let first = build_script_bytecode(@parser.parse(source).stmts)
-  let second = build_script_bytecode(@parser.parse(source).stmts)
+  let first = build_script_bytecode(
+    @parser.parse(source, goal=@token.Script).stmts,
+  )
+  let second = build_script_bytecode(
+    @parser.parse(source, goal=@token.Script).stmts,
+  )
   assert_false(
     physical_equal(
       first.main.source_identity.program_identity,
@@ -347,7 +366,7 @@ test "separate compilations receive distinct bytecode source identities" {
 
 ///|
 test "finalization rejects inconsistent root script preparation" {
-  let parsed = @parser.parse("var first; var second;")
+  let parsed = @parser.parse("var first; var second;", goal=@token.Script)
   let program = build_script_bytecode(parsed.stmts)
   let mutated_preparation = @runtime.CompiledScriptPreparation::with_early_error_settlement(
     strict=program.main.body_has_use_strict,
@@ -368,7 +387,10 @@ test "finalization rejects inconsistent root script preparation" {
 
 ///|
 test "finalization rejects coordinated root provenance and preparation facts" {
-  let parsed = @parser.parse("var first; var second; function original() {}")
+  let parsed = @parser.parse(
+    "var first; var second; function original() {}",
+    goal=@token.Script,
+  )
   let program = build_script_bytecode(parsed.stmts)
   let mutated_root_provenance : BytecodeRootScriptProvenance = {
     program_identity: program.root_provenance.program_identity,
@@ -407,7 +429,10 @@ test "finalization rejects coordinated root provenance and preparation facts" {
 
 ///|
 test "finalization rejects tampered root early-error settlement" {
-  let parsed = @parser.parse("\"use strict\"; delete missing;")
+  let parsed = @parser.parse(
+    "\"use strict\"; delete missing;",
+    goal=@token.Script,
+  )
   let program = build_script_bytecode(parsed.stmts)
   let lexical_bindings = program.main.preparation.lexical_bindings.map(binding => {
     let kind = match binding.kind {
@@ -436,9 +461,14 @@ test "finalization rejects tampered root early-error settlement" {
 
 ///|
 test "finalization rejects a valid but wrong root early-error settlement" {
-  let parsed = @parser.parse("\"use strict\"; delete missing;")
+  let parsed = @parser.parse(
+    "\"use strict\"; delete missing;",
+    goal=@token.Script,
+  )
   let program = build_script_bytecode(parsed.stmts)
-  let other = build_script_bytecode(@parser.parse("var unrelated;").stmts)
+  let other = build_script_bytecode(
+    @parser.parse("var unrelated;", goal=@token.Script).stmts,
+  )
   let malformed : BytecodeUnverifiedProgram = {
     script_preparation: program.script_preparation,
     root_provenance: program.root_provenance.with_settlement(
@@ -454,9 +484,11 @@ test "finalization rejects a valid but wrong root early-error settlement" {
 ///|
 test "finalization rejects coordinated foreign root settlement replacement" {
   let program = build_script_bytecode(
-    @parser.parse("\"use strict\"; delete missing;").stmts,
+    @parser.parse("\"use strict\"; delete missing;", goal=@token.Script).stmts,
   )
-  let other = build_script_bytecode(@parser.parse("var unrelated;").stmts)
+  let other = build_script_bytecode(
+    @parser.parse("var unrelated;", goal=@token.Script).stmts,
+  )
   let foreign_settlement = other.root_provenance.settlement
   let malformed : BytecodeUnverifiedProgram = {
     script_preparation: @runtime.CompiledScriptPreparation::with_early_error_settlement(
@@ -476,7 +508,7 @@ test "finalization rejects coordinated foreign root settlement replacement" {
 
 ///|
 test "finalization rejects coordinated root strictness mutation" {
-  let parsed = @parser.parse("\"use strict\"; x = 1; x;")
+  let parsed = @parser.parse("\"use strict\"; x = 1; x;", goal=@token.Script)
   let program = build_script_bytecode(parsed.stmts)
   let facts : BytecodeSignatureValidation = {
     effective_name: None,
@@ -515,7 +547,10 @@ test "finalization rejects coordinated root strictness mutation" {
 ///|
 test "bytecode startup distinguishes root scripts from function activations" {
   let program = build_script_bytecode(
-    @parser.parse("var root; function child() { var local; }").stmts,
+    @parser.parse(
+      "var root; function child() { var local; }",
+      goal=@token.Script,
+    ).stmts,
   )
   guard program.main.activation_kind is ScriptRootActivation else {
     fail("compiled root did not retain script startup kind")
@@ -584,7 +619,7 @@ fn assert_preparation_rejected_for_wb(
 fn lexical_preparation_mutation_for_wb(
   mutation : (Array[BytecodeLexicalBinding]) -> Array[BytecodeLexicalBinding],
 ) -> BytecodeUnverifiedProgram raise Error {
-  let parsed = @parser.parse("let first; const second;")
+  let parsed = @parser.parse("let first; const second;", goal=@token.Script)
   let program = build_script_bytecode(parsed.stmts)
   let mutated = mutation(program.main.preparation.lexical_bindings.copy())
   {
@@ -665,7 +700,10 @@ fn function_declaration_preparation_mutation_for_wb(
     BytecodeFunctionDeclaration,
   ],
 ) -> BytecodeUnverifiedProgram raise Error {
-  let parsed = @parser.parse("function first() {} function second() {}")
+  let parsed = @parser.parse(
+    "function first() {} function second() {}",
+    goal=@token.Script,
+  )
   let program = build_script_bytecode(parsed.stmts)
   let mutated = mutation(program.main.preparation.function_declarations.copy())
   {
@@ -769,6 +807,7 @@ test "finalization rejects function declaration source identity mismatch" {
 test "RED: finalization rejects duplicate function declaration identity swap" {
   let parsed = @parser.parse(
     "function f() { return 1; } function f() { return 2; }",
+    goal=@token.Script,
   )
   let program = build_script_bytecode(parsed.stmts)
   let declarations = program.main.preparation.function_declarations.copy()
@@ -826,7 +865,7 @@ test "RED: finalization rejects duplicate function declaration identity swap" {
 
 ///|
 test "RED: finalization rejects signature rest-parameter mutation" {
-  let parsed = @parser.parse("function f(a) {}")
+  let parsed = @parser.parse("function f(a) {}", goal=@token.Script)
   let program = build_script_bytecode(parsed.stmts)
   let child = program.main.children[0]
   program.main.children[0] = replace_signature_inputs_for_wb(
@@ -844,7 +883,10 @@ test "RED: finalization rejects signature rest-parameter mutation" {
 
 ///|
 test "RED: finalization rejects strict duplicate-parameter mutation" {
-  let parsed = @parser.parse("function f(a, b) { \"use strict\"; }")
+  let parsed = @parser.parse(
+    "function f(a, b) { \"use strict\"; }",
+    goal=@token.Script,
+  )
   let program = build_script_bytecode(parsed.stmts)
   let child = program.main.children[0]
   program.main.children[0] = replace_signature_inputs_for_wb(
@@ -862,7 +904,7 @@ test "RED: finalization rejects strict duplicate-parameter mutation" {
 
 ///|
 test "signature preparation keeps an independent parameter copy" {
-  let parsed = @parser.parse("function f(a) {}")
+  let parsed = @parser.parse("function f(a) {}", goal=@token.Script)
   let program = build_script_bytecode(parsed.stmts)
   program.main.children[0].params[0] = "mutated"
   assert_preparation_rejected_for_wb(
@@ -872,7 +914,10 @@ test "signature preparation keeps an independent parameter copy" {
 
 ///|
 test "RED: finalization rejects source strictness mutation" {
-  let parsed = @parser.parse("function f() { \"use strict\"; }")
+  let parsed = @parser.parse(
+    "function f() { \"use strict\"; }",
+    goal=@token.Script,
+  )
   let program = build_script_bytecode(parsed.stmts)
   let child = program.main.children[0]
   program.main.children[0] = replace_signature_inputs_for_wb(
@@ -892,6 +937,7 @@ test "RED: finalization rejects source strictness mutation" {
 test "RED: finalization rejects ordinary signature-name policy mutation" {
   let parsed = @parser.parse(
     "let holder = function ordinary() { \"use strict\"; };",
+    goal=@token.Script,
   )
   let program = build_script_bytecode(parsed.stmts)
   let child = program.main.children[0]
@@ -910,7 +956,10 @@ test "RED: finalization rejects ordinary signature-name policy mutation" {
 
 ///|
 test "finalization rejects method signature-name policy mutation" {
-  let parsed = @parser.parse("let holder = { eval() { \"use strict\"; } };")
+  let parsed = @parser.parse(
+    "let holder = { eval() { \"use strict\"; } };",
+    goal=@token.Script,
+  )
   let program = build_script_bytecode(parsed.stmts)
   let child = program.main.children[0]
   program.main.children[0] = replace_signature_inputs_for_wb(
@@ -928,7 +977,7 @@ test "finalization rejects method signature-name policy mutation" {
 
 ///|
 test "finalization rejects coordinated signature params and facts mutation" {
-  let parsed = @parser.parse("function f(a) { return a; }")
+  let parsed = @parser.parse("function f(a) { return a; }", goal=@token.Script)
   let program = build_script_bytecode(parsed.stmts)
   let child = program.main.children[0]
   let facts = match child.preparation.signature_validation {
@@ -959,7 +1008,7 @@ test "finalization rejects coordinated signature params and facts mutation" {
 
 ///|
 test "RED: coordinated signature name policy and facts mutation" {
-  let parsed = @parser.parse("function f(a) { return a; }")
+  let parsed = @parser.parse("function f(a) { return a; }", goal=@token.Script)
   let program = build_script_bytecode(parsed.stmts)
   let child = program.main.children[0]
   let facts = match child.preparation.signature_validation {
@@ -990,7 +1039,10 @@ test "RED: coordinated signature name policy and facts mutation" {
 
 ///|
 test "RED: coordinated enclosing strictness and facts mutation" {
-  let parsed = @parser.parse("\"use strict\"; function f(a) { return a; }")
+  let parsed = @parser.parse(
+    "\"use strict\"; function f(a) { return a; }",
+    goal=@token.Script,
+  )
   let program = build_script_bytecode(parsed.stmts)
   let child = program.main.children[0]
   let facts = match child.preparation.signature_validation {
@@ -1021,7 +1073,10 @@ test "RED: coordinated enclosing strictness and facts mutation" {
 
 ///|
 test "finalization rejects coordinated method signature params and facts mutation" {
-  let parsed = @parser.parse("let holder = { method(a) { return a; } };")
+  let parsed = @parser.parse(
+    "let holder = { method(a) { return a; } };",
+    goal=@token.Script,
+  )
   let program = build_script_bytecode(parsed.stmts)
   let child = program.main.children[0]
   let facts = match child.preparation.signature_validation {
@@ -1052,7 +1107,7 @@ test "finalization rejects coordinated method signature params and facts mutatio
 
 ///|
 test "finalization rejects coordinated arrow signature params and facts mutation" {
-  let parsed = @parser.parse("let holder = (a) => a;")
+  let parsed = @parser.parse("let holder = (a) => a;", goal=@token.Script)
   let program = build_script_bytecode(parsed.stmts)
   let child = program.main.children[0]
   let facts = match child.preparation.signature_validation {
@@ -1083,7 +1138,10 @@ test "finalization rejects coordinated arrow signature params and facts mutation
 
 ///|
 test "finalization rejects coordinated rest signature params and facts mutation" {
-  let parsed = @parser.parse("function f(a, ...rest) { return rest[0]; }")
+  let parsed = @parser.parse(
+    "function f(a, ...rest) { return rest[0]; }",
+    goal=@token.Script,
+  )
   let program = build_script_bytecode(parsed.stmts)
   let child = program.main.children[0]
   let facts = match child.preparation.signature_validation {
@@ -1116,6 +1174,7 @@ test "finalization rejects coordinated rest signature params and facts mutation"
 test "RED: coordinated signature params facts and capability mutation" {
   let parsed = @parser.parse(
     "function admitted(a) { return a; } function unadmitted(n) { let replacement; }",
+    goal=@token.Script,
   )
   let program = build_script_bytecode(parsed.stmts)
   let child = program.main.children[0]
@@ -1157,7 +1216,10 @@ test "RED: coordinated signature params facts and capability mutation" {
 
 ///|
 test "RED: finalization rejects DeclareFunction preparation mismatch" {
-  let parsed = @parser.parse("function first() {} function second() {}")
+  let parsed = @parser.parse(
+    "function first() {} function second() {}",
+    goal=@token.Script,
+  )
   let program = build_script_bytecode(parsed.stmts)
   let mut found = false
   for index, instruction in program.main.code {
@@ -1180,6 +1242,7 @@ test "RED: finalization rejects DeclareFunction preparation mismatch" {
 test "finalization recursively verifies nested preparation correspondence" {
   let parsed = @parser.parse(
     "function outer() { let child; function nested() {} }",
+    goal=@token.Script,
   )
   let program = build_script_bytecode(parsed.stmts)
   let child = program.main.children[0]
@@ -1195,7 +1258,10 @@ test "finalization recursively verifies nested preparation correspondence" {
 
 ///|
 test "RED: bytecode validates nested function signatures before execution" {
-  let prog = @parser.parse("\"use strict\"; function f(a, a) {}")
+  let prog = @parser.parse(
+    "\"use strict\"; function f(a, a) {}",
+    goal=@token.Script,
+  )
   try {
     let _ = compile_script_to_bytecode(prog.stmts)
     fail("expected strict duplicate parameters to fail during preparation")
@@ -1209,6 +1275,7 @@ test "RED: bytecode validates nested function signatures before execution" {
 test "bytecode preparation preserves parent-before-child signature errors" {
   let prog = @parser.parse(
     "\"use strict\"; function outer(eval) { function inner(a, a) {} }",
+    goal=@token.Script,
   )
   try {
     let _ = compile_script_to_bytecode(prog.stmts)
@@ -1224,6 +1291,7 @@ test "bytecode preparation preserves parent-before-child signature errors" {
 test "bytecode preserves method signature-name validation" {
   let prog = @parser.parse(
     "var object = { eval() { \"use strict\"; return 1; } }; object.eval();",
+    goal=@token.Script,
   )
   let bytecode = compile_script_to_bytecode(prog.stmts)
   let result = bytecode.run(@interpreter.new_interpreter())
@@ -1234,6 +1302,7 @@ test "bytecode preserves method signature-name validation" {
 test "RED: VM execution does not traverse retained source bodies" {
   let prog = @parser.parse(
     "var outer = 42; function f(a, a) { function nested() {} return outer; } f();",
+    goal=@token.Script,
   )
   let bytecode = compile_script_to_bytecode(prog.stmts)
   try {
@@ -1360,7 +1429,7 @@ fn source_table_has_role_for_wb(
 
 ///|
 test "RED: private finalization rejects malformed source metadata" {
-  let parsed = @parser.parse("1;")
+  let parsed = @parser.parse("1;", goal=@token.Script)
   let malformed = build_script_bytecode(parsed.stmts)
   let code_length = malformed.main.code.length()
   let _ = malformed.main.instruction_sources.pop()
@@ -2104,7 +2173,7 @@ test "bytecode classifies synthetic expression invariants and diagnostics" {
 fn lower_source_for_wb(
   src : String,
 ) -> Result[BytecodeProgram, BytecodeUnsupported] raise Error {
-  let prog = @parser.parse(src)
+  let prog = @parser.parse(src, goal=@token.Script)
   lower_script_to_bytecode(prog.stmts)
 }
 
@@ -2241,7 +2310,7 @@ test "structured equivalence separates runtime engine defects" {
 
 ///|
 test "structured equivalence preserves VM invariant defects through run envelope" {
-  let parsed = @parser.parse("1;")
+  let parsed = @parser.parse("1;", goal=@token.Script)
   let program = match lower_script_to_bytecode(parsed.stmts) {
     Ok(program) => program
     Err(_) => fail("expected supported bytecode fixture")

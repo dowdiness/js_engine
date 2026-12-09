@@ -8,7 +8,7 @@ fn numeric_activation_test_fixture(
   NumericRecursionPlan,
 ) raise {
   let interp = Interpreter::new()
-  let stmts = @parser.parse(source).stmts
+  let stmts = @parser.parse(source, goal=@token.Script).stmts
   let plan = match classify_numeric_recursion_program(stmts) {
     Some(found) => found
     None => fail("expected the exact numeric-recursion plan")
@@ -591,6 +591,7 @@ test "numeric abrupt cleanup records callee source before restoring its caller" 
   interp.realm_state.active_source_identity.val = Some("numeric.js")
   let stmts = @parser.parse(
       "function f(n){if(n===0)return 0;return 1+f(n-1);}f(256);",
+      goal=@token.Script,
     ).stmts
   let plan = match classify_numeric_recursion_program(stmts) {
     Some(found) => found
@@ -826,7 +827,7 @@ fn numeric_root_activation_test_fixture(
   DispatchStatementCursor,
 ) raise {
   let interp = Interpreter::new()
-  let stmts = @parser.parse(source).stmts
+  let stmts = @parser.parse(source, goal=@token.Script).stmts
   let plan = match classify_numeric_recursion_program(stmts) {
     Some(found) => found
     None => fail("expected the exact numeric-recursion plan")
@@ -1306,6 +1307,7 @@ test "numeric root clears caller realm before sealing and restores it" {
   )
   let stmts = @parser.parse(
       "function f(n){if(n===0)return 0;return 1+f(n-1);}f(256);",
+      goal=@token.Script,
     ).stmts
   let plan = match classify_numeric_recursion_program(stmts) {
     Some(found) => found
@@ -1345,7 +1347,7 @@ test "numeric route preserves statement execution-control observations" {
       "function g(n){if(n===0)return 0;return 1+f(n-1);}f(256);",
     ] {
     let interp = Interpreter::new()
-    let stmts = @parser.parse(source).stmts
+    let stmts = @parser.parse(source, goal=@token.Script).stmts
     let control = ExecutionControl(
       remaining_steps=2567,
       maximum_active_depth=1024,

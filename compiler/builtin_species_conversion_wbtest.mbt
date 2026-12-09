@@ -19,7 +19,9 @@ test "builtin species getters inherit Function prototype in bytecode conversion"
       "[true,\"function get [Symbol.species]() { [native code] }\",true]",
       msg=ctor,
     )
-    let function = prepare_candidate_program(@parser.parse(program).stmts).root.children[0]
+    let function = prepare_candidate_program(
+        @parser.parse(program, goal=@token.Script).stmts,
+      ).root.children[0]
     assert_candidate_function_started_for_wb(
       evidence,
       function,

@@ -120,7 +120,7 @@ test "simple UserFunc preparation binds parameters without executing its body" {
     user_func_call_test_counting_probe(interp, "body_probe", body_calls),
     VarBinding,
   )
-  let body = @parser.parse("body_probe();").stmts
+  let body = @parser.parse("body_probe();", goal=@token.Script).stmts
   let (data, callee) = user_func_call_test_fixture(interp.global, body)
   let saved_conflicts : @set.Set[String] = Default::default()
   saved_conflicts.insert("saved")
@@ -212,7 +212,7 @@ test "simple UserFunc successful call restores parameter gate" {
   )
   let (_data, callee) = user_func_call_test_fixture(
     interp.global,
-    @parser.parse("body_probe(); return value;").stmts,
+    @parser.parse("body_probe(); return value;", goal=@token.Script).stmts,
   )
   let saved_conflicts : @set.Set[String] = Default::default()
   saved_conflicts.insert("saved")
@@ -269,7 +269,7 @@ test "simple UserFunc setup failure preserves error and restores parameter gate"
   )
   let (_data, callee) = user_func_call_test_fixture(
     closure,
-    @parser.parse("body_probe();").stmts,
+    @parser.parse("body_probe();", goal=@token.Script).stmts,
   )
   let saved_conflicts : @set.Set[String] = Default::default()
   saved_conflicts.insert("saved")
@@ -311,7 +311,7 @@ test "simple UserFunc body failure preserves error and restores parameter gate" 
   )
   let (_data, callee) = user_func_call_test_fixture(
     interp.global,
-    @parser.parse("body_probe();").stmts,
+    @parser.parse("body_probe();", goal=@token.Script).stmts,
   )
   let saved_conflicts : @set.Set[String] = Default::default()
   saved_conflicts.insert("saved")

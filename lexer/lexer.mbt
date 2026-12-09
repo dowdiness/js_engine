@@ -164,15 +164,15 @@ fn resolve_keyword(s : String) -> @token.TokenKind {
 }
 
 ///|
-/// Tokenize ECMAScript source text.
+/// Tokenize ECMAScript source text under an explicit `ParseGoal`.
 ///
-/// Hashbang comments (`#!...`, ES262 §12.5) are accepted strictly at index 0
-/// for both Script and Module goals. Annex B §B.1.1 HTML-like comments
-/// (`<!--` and line-start `-->`) are accepted in all Script parsing paths
-/// (`is_module=false`) and disallowed in Module goal (`is_module=true`).
+/// - Hashbang comments (`#!...`, ES262 §12.5) are accepted strictly at index 0
+///   for `Script` and `Module` goals, and rejected for `FunctionBody`.
+/// - Annex B §B.1.1 HTML-like comments (`<!--` and line-start `-->`) are
+///   accepted for `Script` and `FunctionBody` goals and disallowed for `Module`.
 pub fn tokenize(
   source : String,
-  is_module~ : Bool = false,
+  goal~ : @token.ParseGoal,
 ) -> Array[@token.Token] raise Error {
   let tokens : Array[@token.Token] = []
   let mut line = 1
@@ -539,8 +539,17 @@ pub fn tokenize(
   }
 
   // Hashbang comment (ES262 §12.5): only valid at code point index 0
-  // (before any whitespace, BOM, or line terminator), in both Script and Module.
-  if len >= 2 && char_at(0) == '#' && char_at(1) == '!' {
+  // (before any whitespace, BOM, or line terminator), in Script and Module
+  // goals (disallowed in FunctionBody).
+  let allow_hashbang = match goal {
+    Script | Module => true
+    FunctionBody => false
+  }
+  let allow_html_comments = match goal {
+    Script | FunctionBody => true
+    Module => false
+  }
+  if allow_hashbang && len >= 2 && char_at(0) == '#' && char_at(1) == '!' {
     offset = 2
     col = 3
     while offset < len {
@@ -620,8 +629,8 @@ pub fn tokenize(
         continue
       }
     }
-    // Annex B §B.1.1 HTML-like comments (Script goal only, disallowed in Module)
-    if !is_module {
+    // Annex B §B.1.1 HTML-like comments (Script / FunctionBody only, disallowed in Module)
+    if allow_html_comments {
       // SingleLineHTMLOpenComment: <!-- ...
       if c == '<' &&
         offset + 3 < len &&

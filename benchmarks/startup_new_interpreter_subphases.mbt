@@ -1119,6 +1119,7 @@ fn verify_startup_new_interpreter_profiled() -> Unit raise {
   let interp = profiled_startup_new_interpreter()
   let prog = @parser.parse(
     "this.isFinite(1) && globalThis.Infinity === Infinity && typeof $262 === 'object'",
+    goal=@token.Script,
   )
   let got = interp.run(prog.stmts).to_string()
   if got != "true" {

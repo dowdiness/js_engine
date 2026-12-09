@@ -440,7 +440,7 @@ fn setup_function_builtins(
           "\n) {\n" +
           body_str +
           "\n}"
-        let prog = @parser.parse(source)
+        let prog = @parser.parse(source, goal=@token.FunctionBody)
         // The first statement should be a function declaration — extract its parts
         if prog.stmts.length() > 0 {
           match prog.stmts[0] {

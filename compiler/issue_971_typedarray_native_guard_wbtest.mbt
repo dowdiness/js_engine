@@ -16,7 +16,7 @@ fn assert_candidate_typedarray_complex_guard_971(
       ignore(
         run_candidate_program_with_recorder(
           interp,
-          @parser.parse(call_source).stmts,
+          @parser.parse(call_source, goal=@token.Script).stmts,
           evidence,
         ),
       )

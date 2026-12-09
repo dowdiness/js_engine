@@ -98,7 +98,7 @@ fn map_observation_test_fixture_for_source(
     _ => ()
   }
   interp.global.def_builtin("Array", array_constructor)
-  let stmts = @parser.parse(source).stmts
+  let stmts = @parser.parse(source, goal=@token.Script).stmts
   let preflight = match
     interp.preflight_dispatchable_array_map_recursion_program(stmts) {
     Some(found) => found
@@ -245,7 +245,7 @@ test "array map direct post-seal body drift rejects before executing" {
   }
   let registry = interp.seal_array_map_recursion_registry(preflight, stmts)
   shell.array_map_registry = Some(registry)
-  let replacement = @parser.parse("if(t===1)return 9;").stmts[0]
+  let replacement = @parser.parse("if(t===1)return 9;", goal=@token.Script).stmts[0]
   match registry.step_function {
     Object({ callable: Some(UserFunc(data)), .. }) => {
       let original = data.body[0]
@@ -295,7 +295,7 @@ test "array map forwarding function body drift rejects before executing" {
   match registry.forward_function {
     Some(Object({ callable: Some(UserFunc(data)), .. })) => {
       let original = data.body[1]
-      data.body[1] = @parser.parse("return u(0);").stmts[0]
+      data.body[1] = @parser.parse("return u(0);", goal=@token.Script).stmts[0]
       let request = DispatchCallRequest(
         callee=registry.forward_function.unwrap(),
         this_value=Undefined,
@@ -548,7 +548,7 @@ test "array map forwarding step body drift rejects before executing" {
   match registry.step_function {
     Object({ callable: Some(UserFunc(data)), .. }) => {
       let original = data.body[0]
-      data.body[0] = @parser.parse("if(n===1)return 9;").stmts[0]
+      data.body[0] = @parser.parse("if(n===1)return 9;", goal=@token.Script).stmts[0]
       let request = DispatchCallRequest(
         callee=registry.step_function,
         this_value=Undefined,
@@ -590,7 +590,7 @@ test "array map forwarding callback body drift rejects before executing" {
   let registry = interp.seal_array_map_recursion_registry(preflight, stmts)
   shell.array_map_registry = Some(registry)
   let callback_expr = match
-    @parser.parse("(function(t){return f(t);});").stmts[0] {
+    @parser.parse("(function(t){return f(t);});", goal=@token.Script).stmts[0] {
     @ast.ExprStmt(expr, _) => expr
     _ => fail("expected a callback function expression")
   }
@@ -613,7 +613,7 @@ test "array map forwarding callback body drift rejects before executing" {
   match callback {
     Object({ callable: Some(UserFunc(data)), .. }) => {
       let original = data.body[0]
-      data.body[0] = @parser.parse("return f(0);").stmts[0]
+      data.body[0] = @parser.parse("return f(0);", goal=@token.Script).stmts[0]
       let request = DispatchCallRequest(
         callee=callback,
         this_value=Undefined,

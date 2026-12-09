@@ -16,7 +16,7 @@ fn assert_candidate_keyed_collection_guard_973(
       ignore(
         run_candidate_program_with_recorder(
           interp,
-          @parser.parse(call_source).stmts,
+          @parser.parse(call_source, goal=@token.Script).stmts,
           evidence,
         ),
       )

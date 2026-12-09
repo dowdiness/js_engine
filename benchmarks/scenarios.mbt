@@ -68,7 +68,7 @@ pub fn bench_startup_tiny() -> BenchResult raise {
 
 ///|
 pub fn bench_startup_parse_tiny() -> BenchResult raise {
-  let prog = @parser.parse(STARTUP_TINY_SRC)
+  let prog = @parser.parse(STARTUP_TINY_SRC, goal=@token.Script)
   let interp = @interpreter.new_interpreter()
   let got = interp.run(prog.stmts).to_string()
   if got != "2" {
@@ -80,7 +80,7 @@ pub fn bench_startup_parse_tiny() -> BenchResult raise {
     "startup/phase/parse_tiny",
     Component,
     { warmup: 5, iterations: 50, group_size: 10000, },
-    fn() raise { let _ = @parser.parse(STARTUP_TINY_SRC) },
+    fn() raise { let _ = @parser.parse(STARTUP_TINY_SRC, goal=@token.Script) },
     stage=Frontend,
   )
 }
@@ -99,7 +99,7 @@ pub fn bench_startup_new_interpreter() -> BenchResult raise {
 
 ///|
 pub fn bench_startup_execute_preparsed_tiny() -> BenchResult raise {
-  let prog = @parser.parse(STARTUP_TINY_SRC)
+  let prog = @parser.parse(STARTUP_TINY_SRC, goal=@token.Script)
   let precheck_interp = @interpreter.new_interpreter()
   let got = precheck_interp.run(prog.stmts).to_string()
   if got != "2" {
@@ -118,7 +118,7 @@ pub fn bench_startup_execute_preparsed_tiny() -> BenchResult raise {
 
 ///|
 pub fn bench_startup_event_loop_drain_empty() -> BenchResult raise {
-  let prog = @parser.parse(STARTUP_TINY_SRC)
+  let prog = @parser.parse(STARTUP_TINY_SRC, goal=@token.Script)
   let interp = @interpreter.new_interpreter()
   let got = interp.run(prog.stmts).to_string()
   if got != "2" {
@@ -142,7 +142,7 @@ pub fn bench_startup_event_loop_drain_empty() -> BenchResult raise {
 
 ///|
 pub fn bench_startup_result_stringify_output() -> BenchResult raise {
-  let prog = @parser.parse(STARTUP_TINY_SRC)
+  let prog = @parser.parse(STARTUP_TINY_SRC, goal=@token.Script)
   let interp = @interpreter.new_interpreter()
   let result = interp.run(prog.stmts)
   let got = result.to_string()
@@ -166,7 +166,7 @@ pub fn bench_lexer_small() -> BenchResult raise {
     "lexer/small",
     Regression,
     { warmup: 3, iterations: 100, group_size: 100, },
-    fn() raise { let _ = @lexer.tokenize(LEXER_SMALL_SRC) },
+    fn() raise { let _ = @lexer.tokenize(LEXER_SMALL_SRC, goal=@token.Script) },
     stage=Frontend,
   )
 }
@@ -177,7 +177,7 @@ pub fn bench_lexer_large() -> BenchResult raise {
     "lexer/large",
     Regression,
     { warmup: 3, iterations: 50, group_size: 50, },
-    fn() raise { let _ = @lexer.tokenize(LEXER_LARGE_SRC) },
+    fn() raise { let _ = @lexer.tokenize(LEXER_LARGE_SRC, goal=@token.Script) },
     stage=Frontend,
   )
 }
@@ -241,7 +241,7 @@ pub fn bench_closure_factory() -> BenchResult raise {
 ///|
 pub fn bench_closure_legacy_closure_factory() -> BenchResult raise {
   verify(CLOSURE_FACTORY_SRC, "500500")
-  let prog = @parser.parse(CLOSURE_FACTORY_SRC)
+  let prog = @parser.parse(CLOSURE_FACTORY_SRC, goal=@token.Script)
   let compiled = @compiler.compile_script_to_closure(prog.stmts)
   let precheck_interp = @interpreter.new_interpreter()
   let got = compiled(precheck_interp).to_string()
@@ -264,7 +264,7 @@ pub fn bench_closure_legacy_closure_factory() -> BenchResult raise {
 ///|
 pub fn bench_bytecode_closure_factory() -> BenchResult raise {
   verify(CLOSURE_FACTORY_SRC, "500500")
-  let prog = @parser.parse(CLOSURE_FACTORY_SRC)
+  let prog = @parser.parse(CLOSURE_FACTORY_SRC, goal=@token.Script)
   let bytecode = @compiler.compile_script_to_bytecode(prog.stmts)
   let got = bytecode.run(@interpreter.new_interpreter()).to_string()
   if got != "500500" {
@@ -290,7 +290,7 @@ fn prechecked_bytecode_program(
   expected : String,
 ) -> @compiler.BytecodeProgram raise {
   verify(src, expected)
-  let prog = @parser.parse(src)
+  let prog = @parser.parse(src, goal=@token.Script)
   let bytecode = @compiler.compile_script_to_bytecode(prog.stmts)
   let got = bytecode.run(@interpreter.new_interpreter()).to_string()
   if got != expected {
@@ -462,7 +462,9 @@ pub fn bench_pipeline_exec_lex() -> BenchResult raise {
     "pipeline/exec/lex",
     Workflow,
     { warmup: 3, iterations: 30, group_size: 500, },
-    fn() raise { let _ = @lexer.tokenize(PIPELINE_EXEC_SRC) },
+    fn() raise {
+      let _ = @lexer.tokenize(PIPELINE_EXEC_SRC, goal=@token.Script)
+    },
     stage=Frontend,
   )
 }
@@ -470,7 +472,7 @@ pub fn bench_pipeline_exec_lex() -> BenchResult raise {
 ///|
 pub fn bench_pipeline_exec_parse() -> BenchResult raise {
   verify(PIPELINE_EXEC_SRC, PIPELINE_EXEC_EXPECTED)
-  let tokens = @lexer.tokenize(PIPELINE_EXEC_SRC)
+  let tokens = @lexer.tokenize(PIPELINE_EXEC_SRC, goal=@token.Script)
   let _ = @parser.parse_tokens(tokens)
   run_bench(
     "pipeline/exec/parse",
@@ -484,7 +486,7 @@ pub fn bench_pipeline_exec_parse() -> BenchResult raise {
 ///|
 pub fn bench_pipeline_exec_evaluate() -> BenchResult raise {
   verify(PIPELINE_EXEC_SRC, PIPELINE_EXEC_EXPECTED)
-  let prog = @parser.parse(PIPELINE_EXEC_SRC)
+  let prog = @parser.parse(PIPELINE_EXEC_SRC, goal=@token.Script)
   let precheck_interp = @interpreter.new_interpreter()
   let got = precheck_interp.run(prog.stmts).to_string()
   if got != PIPELINE_EXEC_EXPECTED {
@@ -504,7 +506,7 @@ pub fn bench_pipeline_exec_evaluate() -> BenchResult raise {
 ///|
 pub fn bench_pipeline_closure_legacy_evaluate() -> BenchResult raise {
   verify(PIPELINE_EXEC_SRC, PIPELINE_EXEC_EXPECTED)
-  let prog = @parser.parse(PIPELINE_EXEC_SRC)
+  let prog = @parser.parse(PIPELINE_EXEC_SRC, goal=@token.Script)
   let compiled = @compiler.compile_script_to_closure(prog.stmts)
   let precheck_interp = @interpreter.new_interpreter()
   let got = compiled(precheck_interp).to_string()
@@ -525,7 +527,7 @@ pub fn bench_pipeline_closure_legacy_evaluate() -> BenchResult raise {
 ///|
 pub fn bench_pipeline_bytecode_compile() -> BenchResult raise {
   verify(PIPELINE_EXEC_SRC, PIPELINE_EXEC_EXPECTED)
-  let prog = @parser.parse(PIPELINE_EXEC_SRC)
+  let prog = @parser.parse(PIPELINE_EXEC_SRC, goal=@token.Script)
   let bytecode = @compiler.compile_script_to_bytecode(prog.stmts)
   let got = bytecode.run(@interpreter.new_interpreter()).to_string()
   if got != PIPELINE_EXEC_EXPECTED {
@@ -545,7 +547,7 @@ pub fn bench_pipeline_bytecode_compile() -> BenchResult raise {
 ///|
 pub fn bench_pipeline_bytecode_evaluate() -> BenchResult raise {
   verify(PIPELINE_EXEC_SRC, PIPELINE_EXEC_EXPECTED)
-  let prog = @parser.parse(PIPELINE_EXEC_SRC)
+  let prog = @parser.parse(PIPELINE_EXEC_SRC, goal=@token.Script)
   let bytecode = @compiler.compile_script_to_bytecode(prog.stmts)
   let precheck_interp = @interpreter.new_interpreter()
   let got = bytecode.run(precheck_interp).to_string()
@@ -569,7 +571,7 @@ pub fn bench_parse_heavy() -> BenchResult raise {
     "pipeline/parse_heavy",
     Workflow,
     { warmup: 3, iterations: 30, group_size: 50, },
-    fn() raise { let _ = @parser.parse(PARSER_HEAVY_SRC) },
+    fn() raise { let _ = @parser.parse(PARSER_HEAVY_SRC, goal=@token.Script) },
     stage=Frontend,
   )
 }

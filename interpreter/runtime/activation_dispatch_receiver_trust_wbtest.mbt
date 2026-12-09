@@ -7,6 +7,7 @@ fn receiver_recursion_sealed_fixture(
   let stmts = @parser.parse(
       "function step(n){if(n===0)return this.marker;return 1+this.step(n-1);}" +
       "let receiver={marker:0,step:step};receiver.step(256);",
+      goal=@token.Script,
     ).stmts
   let preflight = match
     interp.preflight_dispatchable_receiver_recursion_program(stmts) {
@@ -30,6 +31,7 @@ fn receiver_recursion_computed_sealed_fixture(
   let stmts = @parser.parse(
       "function step(n){if(n===0)return this[\"marker\"];return 1+this[\"step\"](n-1);}" +
       "let receiver={[\"marker\"]:0,[\"step\"]:step};receiver[\"step\"](256);",
+      goal=@token.Script,
     ).stmts
   let preflight = match
     interp.preflight_dispatchable_receiver_recursion_program(stmts) {
@@ -53,6 +55,7 @@ fn receiver_recursion_escaped_computed_sealed_fixture(
   let stmts = @parser.parse(
       "function step(n){if(n===0)return this[\"\\x6darker\"];return 1+this[\"\\x73tep\"](n-1);}" +
       "let receiver={[\"\\x6darker\"]:0,[\"\\x73tep\"]:step};receiver[\"\\x73tep\"](256);",
+      goal=@token.Script,
     ).stmts
   let preflight = match
     interp.preflight_dispatchable_receiver_recursion_program(stmts) {
@@ -315,6 +318,7 @@ test "receiver recursion trust preflight rejects existing names without effects"
   let stmts = @parser.parse(
       "function step(n){if(n===0)return this.marker;return 1+this.step(n-1);}" +
       "let receiver={marker:0,step:step};receiver.step(256);",
+      goal=@token.Script,
     ).stmts
   inspect(
     interp.preflight_dispatchable_receiver_recursion_program(stmts) is None,
@@ -431,6 +435,7 @@ test "receiver recursion trust rejects computed key drift at seal" {
   let stmts = @parser.parse(
       "function step(n){if(n===0)return this[\"marker\"];return 1+this[\"step\"](n-1);}" +
       "let receiver={[\"marker\"]:0,[\"step\"]:step};receiver[\"step\"](256);",
+      goal=@token.Script,
     ).stmts
   let preflight = match
     interp.preflight_dispatchable_receiver_recursion_program(stmts) {
@@ -458,6 +463,7 @@ test "receiver recursion trust rejects escaped-mode drift at every access site" 
     let stmts = @parser.parse(
         "function step(n){if(n===0)return this[\"\\x6darker\"];return 1+this[\"\\x73tep\"](n-1);}" +
         "let receiver={[\"\\x6darker\"]:0,[\"\\x73tep\"]:step};receiver[\"\\x73tep\"](256);",
+        goal=@token.Script,
       ).stmts
     let preflight = match
       interp.preflight_dispatchable_receiver_recursion_program(stmts) {
@@ -488,6 +494,7 @@ test "receiver recursion trust rejects computed body key location drift" {
   let shifted_body = match
     @parser.parse(
       "function step(n){\n\nif(n===0)return this[\"marker\"];return 1+this[\"step\"](n-1);}",
+      goal=@token.Script,
     ).stmts[0] {
     @ast.FuncDecl(_, _, body, _, _) => body
     _ => fail("expected an equivalent computed function declaration")
@@ -579,7 +586,7 @@ test "receiver recursion trust rejects function body drift" {
     is Object({ callable: Some(UserFunc(body_data)), .. }) else {
     fail("expected the sealed UserFunc")
   }
-  body_data.body[0] = @parser.parse("return 0;").stmts[0]
+  body_data.body[0] = @parser.parse("return 0;", goal=@token.Script).stmts[0]
   inspect(
     receiver_recursion_rejection(() => {
       ignore(body_registry.require_receiver(body_interp))
@@ -598,6 +605,7 @@ test "receiver recursion trust rejects equivalent body at a different source loc
   let shifted_body = match
     @parser.parse(
       "function step(n){\n\nif(n===0)return this.marker;return 1+this.step(n-1);}",
+      goal=@token.Script,
     ).stmts[0] {
     @ast.FuncDecl(_, _, body, _, _) => body
     _ => fail("expected an equivalent function declaration")
@@ -621,6 +629,7 @@ test "receiver recursion trust rejects equivalent recursive body at a different 
   let shifted_body = match
     @parser.parse(
       "function step(n){if(n===0)return this.marker;\n\nreturn 1+this.step(n-1);}",
+      goal=@token.Script,
     ).stmts[0] {
     @ast.FuncDecl(_, _, body, _, _) => body
     _ => fail("expected an equivalent function declaration")
@@ -688,7 +697,10 @@ test "receiver recursion trust rejects source and realm metadata drift" {
 ///|
 test "mutual receiver recursion preflight seals both function identities" {
   let interp = Interpreter::new()
-  let stmts = @parser.parse(MUTUAL_RECEIVER_RECURSION_SOURCE).stmts
+  let stmts = @parser.parse(
+      MUTUAL_RECEIVER_RECURSION_SOURCE,
+      goal=@token.Script,
+    ).stmts
   let preflight = match
     interp.preflight_dispatchable_mutual_receiver_recursion_program(stmts) {
     Some(found) => found
@@ -719,7 +731,10 @@ fn mutual_receiver_sealed_fixture(
 ) -> (Interpreter, Array[@ast.Stmt], TrustedMutualReceiverRecursionRegistry) raise {
   let interp = Interpreter::new()
   interp.realm_state.active_source_identity.val = source_identity
-  let stmts = @parser.parse(MUTUAL_RECEIVER_RECURSION_SOURCE).stmts
+  let stmts = @parser.parse(
+      MUTUAL_RECEIVER_RECURSION_SOURCE,
+      goal=@token.Script,
+    ).stmts
   let preflight = match
     interp.preflight_dispatchable_mutual_receiver_recursion_program(stmts) {
     Some(found) => found
@@ -829,7 +844,8 @@ test "mutual receiver recursion trust rejects both function body identities" {
       MutualReceiverRight =>
         "function right(n){if(n===0)return this[\"\\x6darker\"];return 1+this[\"\\x6ceft\"](n-1);}"
     }
-    let shifted_body = match @parser.parse(source).stmts[0] {
+    let shifted_body = match
+      @parser.parse(source, goal=@token.Script).stmts[0] {
       @ast.FuncDecl(_, _, body, _, _) => body
       _ => fail("expected a mutual function declaration")
     }
@@ -849,6 +865,7 @@ test "mutual receiver recursion trust rejects body statements without physical i
   let left_stmt = match
     @parser.parse(
       "function left(n){if(n===0)return this[\"\\x6darker\"];return 1+this[\"\\x72ight\"](n-1);}",
+      goal=@token.Script,
     ).stmts[0] {
     @ast.FuncDecl(_, _, body, _, _) => body[0]
     _ => fail("expected a left mutual function declaration")
@@ -856,6 +873,7 @@ test "mutual receiver recursion trust rejects body statements without physical i
   let right_stmt = match
     @parser.parse(
       "function right(n){if(n===0)return this[\"\\x6darker\"];return 1+this[\"\\x6ceft\"](n-1);}",
+      goal=@token.Script,
     ).stmts[0] {
     @ast.FuncDecl(_, _, body, _, _) => body[0]
     _ => fail("expected a right mutual function declaration")
@@ -1051,7 +1069,10 @@ test "mutual receiver recursion trust rejects source and realm metadata drift" {
 ///|
 test "mutual receiver recursion trust rejects pre-seal key and body location drift" {
   let key_interp = Interpreter::new()
-  let key_stmts = @parser.parse(MUTUAL_RECEIVER_RECURSION_SOURCE).stmts
+  let key_stmts = @parser.parse(
+      MUTUAL_RECEIVER_RECURSION_SOURCE,
+      goal=@token.Script,
+    ).stmts
   let key_preflight = match
     key_interp.preflight_dispatchable_mutual_receiver_recursion_program(
       key_stmts,
@@ -1094,7 +1115,10 @@ test "mutual receiver recursion trust rejects pre-seal key and body location dri
   )
 
   let body_interp = Interpreter::new()
-  let body_stmts = @parser.parse(MUTUAL_RECEIVER_RECURSION_SOURCE).stmts
+  let body_stmts = @parser.parse(
+      MUTUAL_RECEIVER_RECURSION_SOURCE,
+      goal=@token.Script,
+    ).stmts
   let body_preflight = match
     body_interp.preflight_dispatchable_mutual_receiver_recursion_program(
       body_stmts,
@@ -1108,6 +1132,7 @@ test "mutual receiver recursion trust rejects pre-seal key and body location dri
   let shifted = match
     @parser.parse(
       "function left(n){\n\nif(n===0)return this[\"\\x6darker\"];return 1+this[\"\\x72ight\"](n-1);}",
+      goal=@token.Script,
     ).stmts[0] {
     @ast.FuncDecl(_, _, shifted_body, _, _) => shifted_body[0]
     _ => fail("expected the shifted left function body")

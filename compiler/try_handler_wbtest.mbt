@@ -12,7 +12,9 @@ test "bytecode try catch finally preserves completion and uses bytecode" {
     #|JSON.stringify([result, log]);
   let (value, evidence) = candidate_run_with_evidence_for_wb(source)
   assert_eq(value.to_string(), "[3,[7,\"finally\"]]")
-  let function = prepare_candidate_program(@parser.parse(source).stmts).root.children[1]
+  let function = prepare_candidate_program(
+      @parser.parse(source, goal=@token.Script).stmts,
+    ).root.children[1]
   assert_candidate_function_started_for_wb(
     evidence,
     function,
@@ -59,13 +61,15 @@ test "bytecode completion precedence and catch scope" {
   for (source, expected) in cases {
     assert_eq(
       @interpreter.new_interpreter()
-      .run(@parser.parse(source).stmts)
+      .run(@parser.parse(source, goal=@token.Script).stmts)
       .to_string(),
       expected,
     )
     let (actual, evidence) = candidate_run_with_evidence_for_wb(source)
     assert_eq(actual.to_string(), expected, msg=source)
-    let plan = prepare_candidate_program(@parser.parse(source).stmts)
+    let plan = prepare_candidate_program(
+      @parser.parse(source, goal=@token.Script).stmts,
+    )
     let function = plan.root.children.filter(child => {
         child.name == Some("probe")
       })[0]
@@ -106,13 +110,15 @@ test "bytecode exact read helper preserves iterator cleanup and throw precedence
     }
     assert_eq(
       @interpreter.new_interpreter()
-      .run(@parser.parse(source).stmts)
+      .run(@parser.parse(source, goal=@token.Script).stmts)
       .to_string(),
       expected,
     )
     let (actual, evidence) = candidate_run_with_evidence_for_wb(source)
     assert_eq(actual.to_string(), expected)
-    let function = prepare_candidate_program(@parser.parse(source).stmts).root.children[0]
+    let function = prepare_candidate_program(
+        @parser.parse(source, goal=@token.Script).stmts,
+      ).root.children[0]
     assert_candidate_function_started_for_wb(
       evidence,
       function,

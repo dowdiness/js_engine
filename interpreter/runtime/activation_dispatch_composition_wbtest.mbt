@@ -37,7 +37,10 @@ fn numeric_map_composition_observation_fixture() -> (
   let (interp, _, _) = map_observation_test_fixture_for_source(
     MAP_FORWARDING_OBSERVATION_SOURCE,
   )
-  let stmts = @parser.parse(NUMERIC_MAP_COMPOSITION_OBSERVATION_SOURCE).stmts
+  let stmts = @parser.parse(
+      NUMERIC_MAP_COMPOSITION_OBSERVATION_SOURCE,
+      goal=@token.Script,
+    ).stmts
   let preflight = match
     interp.preflight_dispatchable_numeric_map_composition_program(stmts) {
     Some(found) => found
@@ -55,7 +58,10 @@ fn numeric_map_expression_observation_fixture() -> (
   let (interp, _, _) = map_observation_test_fixture_for_source(
     MAP_FORWARDING_OBSERVATION_SOURCE,
   )
-  let stmts = @parser.parse(NUMERIC_MAP_EXPRESSION_OBSERVATION_SOURCE).stmts
+  let stmts = @parser.parse(
+      NUMERIC_MAP_EXPRESSION_OBSERVATION_SOURCE,
+      goal=@token.Script,
+    ).stmts
   let preflight = match
     interp.preflight_dispatchable_numeric_map_expression_program(stmts) {
     Some(found) => found
@@ -73,7 +79,10 @@ fn four_call_numeric_map_expression_observation_fixture() -> (
   let (interp, _, _) = map_observation_test_fixture_for_source(
     MAP_FORWARDING_OBSERVATION_SOURCE,
   )
-  let stmts = @parser.parse(FOUR_CALL_NUMERIC_MAP_EXPRESSION_SOURCE).stmts
+  let stmts = @parser.parse(
+      FOUR_CALL_NUMERIC_MAP_EXPRESSION_SOURCE,
+      goal=@token.Script,
+    ).stmts
   let preflight = match
     interp.preflight_dispatchable_numeric_map_expression_program(stmts) {
     Some(found) => found
@@ -91,7 +100,10 @@ fn five_call_numeric_map_expression_observation_fixture() -> (
   let (interp, _, _) = map_observation_test_fixture_for_source(
     MAP_FORWARDING_OBSERVATION_SOURCE,
   )
-  let stmts = @parser.parse(FIVE_CALL_NUMERIC_MAP_EXPRESSION_SOURCE).stmts
+  let stmts = @parser.parse(
+      FIVE_CALL_NUMERIC_MAP_EXPRESSION_SOURCE,
+      goal=@token.Script,
+    ).stmts
   let preflight = match
     interp.preflight_dispatchable_numeric_map_expression_program(stmts) {
     Some(found) => found
@@ -925,10 +937,10 @@ test "five-call expression reducer preserves fifth-call and final-binary abrupt 
 test "numeric map expression cleanup permits a second run on one Interpreter" {
   let (interp, _, _) = numeric_map_expression_observation_fixture()
   let first = interp.run(
-    @parser.parse(NUMERIC_MAP_EXPRESSION_OBSERVATION_SOURCE).stmts,
+    @parser.parse(NUMERIC_MAP_EXPRESSION_OBSERVATION_SOURCE, goal=@token.Script).stmts,
   )
   let second = interp.run(
-    @parser.parse(NUMERIC_MAP_EXPRESSION_OBSERVATION_SOURCE).stmts,
+    @parser.parse(NUMERIC_MAP_EXPRESSION_OBSERVATION_SOURCE, goal=@token.Script).stmts,
   )
   match (first, second) {
     (Number(768.0), Number(768.0)) => ()
@@ -940,10 +952,10 @@ test "numeric map expression cleanup permits a second run on one Interpreter" {
 test "four-call numeric map expression cleanup permits a second run" {
   let (interp, _, _) = four_call_numeric_map_expression_observation_fixture()
   let first = interp.run(
-    @parser.parse(FOUR_CALL_NUMERIC_MAP_EXPRESSION_SOURCE).stmts,
+    @parser.parse(FOUR_CALL_NUMERIC_MAP_EXPRESSION_SOURCE, goal=@token.Script).stmts,
   )
   let second = interp.run(
-    @parser.parse(FOUR_CALL_NUMERIC_MAP_EXPRESSION_SOURCE).stmts,
+    @parser.parse(FOUR_CALL_NUMERIC_MAP_EXPRESSION_SOURCE, goal=@token.Script).stmts,
   )
   match (first, second) {
     (Number(1024.0), Number(1024.0)) => ()
@@ -955,10 +967,10 @@ test "four-call numeric map expression cleanup permits a second run" {
 test "five-call numeric map expression cleanup permits a second run" {
   let (interp, _, _) = five_call_numeric_map_expression_observation_fixture()
   let first = interp.run(
-    @parser.parse(FIVE_CALL_NUMERIC_MAP_EXPRESSION_SOURCE).stmts,
+    @parser.parse(FIVE_CALL_NUMERIC_MAP_EXPRESSION_SOURCE, goal=@token.Script).stmts,
   )
   let second = interp.run(
-    @parser.parse(FIVE_CALL_NUMERIC_MAP_EXPRESSION_SOURCE).stmts,
+    @parser.parse(FIVE_CALL_NUMERIC_MAP_EXPRESSION_SOURCE, goal=@token.Script).stmts,
   )
   match (first, second) {
     (Number(1280.0), Number(1280.0)) => ()
@@ -974,7 +986,7 @@ fn expression_seal_mutation_result(final_source : String) -> String raise Error 
   for index in 0..<3 {
     let _ = interp.exec_stmt(ctx, stmts[index], interp.global)
   }
-  stmts[3] = @parser.parse(final_source).stmts[0]
+  stmts[3] = @parser.parse(final_source, goal=@token.Script).stmts[0]
   try {
     let _ = interp.seal_numeric_map_expression_catalog(preflight, stmts)
     "accepted"
@@ -993,7 +1005,7 @@ fn four_call_expression_seal_mutation_result(
   for index in 0..<3 {
     let _ = interp.exec_stmt(ctx, stmts[index], interp.global)
   }
-  stmts[3] = @parser.parse(final_source).stmts[0]
+  stmts[3] = @parser.parse(final_source, goal=@token.Script).stmts[0]
   try {
     let _ = interp.seal_numeric_map_expression_catalog(preflight, stmts)
     "accepted"
@@ -1012,7 +1024,7 @@ fn five_call_expression_seal_mutation_result(
   for index in 0..<3 {
     let _ = interp.exec_stmt(ctx, stmts[index], interp.global)
   }
-  stmts[3] = @parser.parse(final_source).stmts[0]
+  stmts[3] = @parser.parse(final_source, goal=@token.Script).stmts[0]
   try {
     let _ = interp.seal_numeric_map_expression_catalog(preflight, stmts)
     "accepted"
@@ -1467,7 +1479,7 @@ test "composition catalog rejects post-seal numeric body drift before observatio
     )
   }
   let original_body = data.body[1]
-  data.body[1] = @parser.parse("return 99;").stmts[0]
+  data.body[1] = @parser.parse("return 99;", goal=@token.Script).stmts[0]
   let request = DispatchCallRequest(
     callee=catalog.numeric.entry.callee,
     this_value=Undefined,

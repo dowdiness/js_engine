@@ -22,7 +22,7 @@ test "candidate String.endsWith interruption starts Bytecode only" {
       ignore(
         run_candidate_program_with_recorder(
           interp,
-          @parser.parse("endsWithLateMismatch();").stmts,
+          @parser.parse("endsWithLateMismatch();", goal=@token.Script).stmts,
           evidence,
         ),
       )
@@ -52,7 +52,9 @@ test "candidate String.endsWith function remains bytecode-eligible" {
     "var needle = \"a\".repeat(100000) + \"c\"; " +
     "function endsWithLateMismatch() { return large.endsWith(needle); } " +
     "endsWithLateMismatch();"
-  let program = prepare_candidate_program(@parser.parse(source).stmts)
+  let program = prepare_candidate_program(
+    @parser.parse(source, goal=@token.Script).stmts,
+  )
   guard program.root.children.length() == 1 else {
     fail("endsWith fixture must contain one function candidate")
   }

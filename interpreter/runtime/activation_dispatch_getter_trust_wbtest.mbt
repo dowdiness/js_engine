@@ -17,7 +17,7 @@ fn getter_recursion_trust_test_prototype_source() -> String {
 fn getter_recursion_trust_test_plan(
   source : String,
 ) -> (Array[@ast.Stmt], GetterRecursionPlan) raise {
-  let stmts = @parser.parse(source).stmts
+  let stmts = @parser.parse(source, goal=@token.Script).stmts
   match classify_getter_recursion_program(stmts) {
     Some(plan) => (stmts, plan)
     None => fail("expected an exact getter-recursion plan")

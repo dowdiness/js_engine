@@ -26,7 +26,7 @@ fn getter_activation_test_fixture_for(
 ) raise {
   let interp = Interpreter::new()
   interp.realm_state.active_source_identity.val = Some("getter.js")
-  let stmts = @parser.parse(source).stmts
+  let stmts = @parser.parse(source, goal=@token.Script).stmts
   let plan = match classify_getter_recursion_program(stmts) {
     Some(found) => found
     None => fail("expected the exact getter-recursion plan")
@@ -295,7 +295,7 @@ test "getter abrupt cleanup attributes the callee and restores its caller" {
 ///|
 test "getter root owns and releases its registry and caller realm" {
   let interp = Interpreter::new()
-  let stmts = @parser.parse(getter_activation_test_source()).stmts
+  let stmts = @parser.parse(getter_activation_test_source(), goal=@token.Script).stmts
   let plan = match classify_getter_recursion_program(stmts) {
     Some(found) => found
     None => fail("expected the exact getter-recursion plan")

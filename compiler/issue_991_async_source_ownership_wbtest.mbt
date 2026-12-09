@@ -8,7 +8,7 @@ test "issue 991 candidate root cannot lend its plan to retained async work" {
     #|};
   let (_, defining_evidence) = run_candidate_program_with_summary(
     interp,
-    @parser.parse(defining_source).stmts,
+    @parser.parse(defining_source, goal=@token.Script).stmts,
   )
   assert_eq(defining_evidence.val.summary.bytecode_starts, 0)
   assert_eq(defining_evidence.val.summary.tree_starts, 1)
@@ -17,7 +17,7 @@ test "issue 991 candidate root cannot lend its plan to retained async work" {
     #|globalThis.issue991Promise = globalThis.issue991RetainedAsync();
     #|0;
   let caller_program = prepare_candidate_program(
-    @parser.parse(caller_source).stmts,
+    @parser.parse(caller_source, goal=@token.Script).stmts,
   )
   match caller_program.root.selection {
     UseBytecode(_) => ()
@@ -25,7 +25,7 @@ test "issue 991 candidate root cannot lend its plan to retained async work" {
   }
   let (_, caller_evidence) = run_candidate_program_with_summary(
     interp,
-    @parser.parse(caller_source).stmts,
+    @parser.parse(caller_source, goal=@token.Script).stmts,
   )
   let observer_source =
     #|var issue991Result = -1;
@@ -35,12 +35,15 @@ test "issue 991 candidate root cannot lend its plan to retained async work" {
     #|  .catch(error => { issue991Error = String(error); });
   let _ = run_candidate_program_with_summary(
     interp,
-    @parser.parse(observer_source).stmts,
+    @parser.parse(observer_source, goal=@token.Script).stmts,
   )
   interp.run_microtasks()
   let (state, state_evidence) = run_candidate_program_with_summary(
     interp,
-    @parser.parse("[issue991Result, issue991Error].join('|');").stmts,
+    @parser.parse(
+      "[issue991Result, issue991Error].join('|');",
+      goal=@token.Script,
+    ).stmts,
   )
   assert_eq(state.to_string(), "42|")
   assert_true(caller_evidence.val.summary.bytecode_starts > 0)

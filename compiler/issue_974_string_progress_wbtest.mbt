@@ -52,7 +52,7 @@ test "candidate String.concat observes output code units" {
       ignore(
         run_candidate_program_with_recorder(
           interp,
-          @parser.parse("concatLarge();").stmts,
+          @parser.parse("concatLarge();", goal=@token.Script).stmts,
           evidence,
         ),
       )
@@ -130,7 +130,7 @@ test "candidate String.concat coerces a throwing first argument before output" {
       ignore(
         run_candidate_program_with_recorder(
           interp,
-          @parser.parse("concatThrowingFirst();").stmts,
+          @parser.parse("concatThrowingFirst();", goal=@token.Script).stmts,
           evidence,
         ),
       )
@@ -192,7 +192,7 @@ test "candidate String.concat interleaves host coercion and output" {
       ignore(
         run_candidate_program_with_recorder(
           interp,
-          @parser.parse("concatHostOrder();").stmts,
+          @parser.parse("concatHostOrder();", goal=@token.Script).stmts,
           evidence,
         ),
       )
@@ -352,7 +352,7 @@ test "candidate String selected access stays bounded on a huge input" {
       interp.with_execution_policy(policy, () => {
         run_candidate_program_with_recorder(
           interp,
-          @parser.parse(call_source).stmts,
+          @parser.parse(call_source, goal=@token.Script).stmts,
           evidence,
         )
       }),
@@ -410,7 +410,7 @@ test "candidate String replace observes native callback boundary" {
       ignore(
         run_candidate_program_with_recorder(
           interp,
-          @parser.parse("replaceLate();").stmts,
+          @parser.parse("replaceLate();", goal=@token.Script).stmts,
           evidence,
         ),
       )
@@ -456,7 +456,7 @@ fn assert_issue974_bounded_call(
       ignore(
         run_candidate_program_with_recorder(
           interp,
-          @parser.parse(call_source).stmts,
+          @parser.parse(call_source, goal=@token.Script).stmts,
           evidence,
         ),
       )

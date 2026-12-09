@@ -12,6 +12,7 @@ fn receiver_activation_test_fixture() -> (
   let stmts = @parser.parse(
       "function step(n){if(n===0)return this.marker;return 1+this.step(n-1);}" +
       "let receiver={marker:0,step:step};receiver.step(256);",
+      goal=@token.Script,
     ).stmts
   let plan = match classify_receiver_recursion_program(stmts) {
     Some(found) => found
@@ -257,6 +258,7 @@ test "receiver root runtime abrupt preserves identity and balances cleanup" {
   let stmts = @parser.parse(
       "function step(n){if(n===0)return this.marker;return 1+this.step(n-1);}" +
       "let receiver={marker:0,step:step};receiver.step(256);",
+      goal=@token.Script,
     ).stmts
   let preflight = match
     interp.preflight_dispatchable_receiver_recursion_program(stmts) {

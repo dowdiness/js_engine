@@ -1,6 +1,6 @@
 ///|
 fn assert_try_result(source : String, expected : String) -> Unit raise {
-  let stmts = @parser.parse(source).stmts
+  let stmts = @parser.parse(source, goal=@token.Script).stmts
   let tree = @interpreter.new_interpreter().run(stmts)
   assert_eq(tree.to_string(), expected, msg="tree: " + source)
   let candidate = run_candidate_program(@interpreter.new_interpreter(), stmts)

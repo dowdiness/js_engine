@@ -15,9 +15,9 @@ fn assert_catch_declaration_rejected_for_wb(
   source : String,
 ) -> Unit raise Error {
   let tree = @interpreter.new_interpreter()
-  ignore(tree.run(@parser.parse("var marker = 0;").stmts))
+  ignore(tree.run(@parser.parse("var marker = 0;", goal=@token.Script).stmts))
   let tree_failed = try {
-    ignore(tree.run(@parser.parse(source).stmts))
+    ignore(tree.run(@parser.parse(source, goal=@token.Script).stmts))
     false
   } catch {
     @runtime.JsException(value) => {
@@ -30,9 +30,16 @@ fn assert_catch_declaration_rejected_for_wb(
   assert_eq(tree.global.get("marker").to_string(), "0", msg=source)
 
   let candidate = @interpreter.new_interpreter()
-  ignore(candidate.run(@parser.parse("var marker = 0;").stmts))
+  ignore(
+    candidate.run(@parser.parse("var marker = 0;", goal=@token.Script).stmts),
+  )
   let candidate_failed = try {
-    ignore(run_candidate_program(candidate, @parser.parse(source).stmts))
+    ignore(
+      run_candidate_program(
+        candidate,
+        @parser.parse(source, goal=@token.Script).stmts,
+      ),
+    )
     false
   } catch {
     @runtime.JsException(value) => {
@@ -49,11 +56,15 @@ fn assert_catch_declaration_rejected_for_wb(
 fn assert_catch_declaration_accepted_for_wb(
   source : String,
 ) -> Unit raise Error {
-  ignore(@interpreter.new_interpreter().run(@parser.parse(source).stmts))
+  ignore(
+    @interpreter.new_interpreter().run(
+      @parser.parse(source, goal=@token.Script).stmts,
+    ),
+  )
   ignore(
     run_candidate_program(
       @interpreter.new_interpreter(),
-      @parser.parse(source).stmts,
+      @parser.parse(source, goal=@token.Script).stmts,
     ),
   )
 }

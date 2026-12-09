@@ -87,7 +87,10 @@ impl @runtime.ExecutorActivationFrame for PlainCallCoordinatorBenchmarkFrame wit
 ///|
 fn PlainCallActivationBenchmarkFixture::PlainCallActivationBenchmarkFixture() -> PlainCallActivationBenchmarkFixture {
   let program = compile_script_to_bytecode(
-    @parser.parse("function identity(value) { return value; }").stmts,
+    @parser.parse(
+      "function identity(value) { return value; }",
+      goal=@token.Script,
+    ).stmts,
   ) catch {
     _ => abort("plain-call activation benchmark failed to compile its fixture")
   }

@@ -3,12 +3,15 @@ fn classify_executor_capability_for_test(
   params : Array[String],
   source : String,
 ) -> ExecutorActivationCapabilitySummary? raise Error {
-  executor_activation_capability_summary(params, @parser.parse(source).stmts)
+  executor_activation_capability_summary(
+    params,
+    @parser.parse(source, goal=@token.Script).stmts,
+  )
 }
 
 ///|
 test "executor activation capability shares direct callee classification" {
-  match @parser.parse("return ((leaf))(n);").stmts {
+  match @parser.parse("return ((leaf))(n);", goal=@token.Script).stmts {
     [ReturnStmt(Some(Call(callee, _, _)), _)] =>
       match executor_activation_direct_call_target_name(callee) {
         Some(name) => inspect(name, content="leaf")

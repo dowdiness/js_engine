@@ -1,6 +1,6 @@
 ///|
 fn numeric_recursion_test_program(source : String) -> Array[@ast.Stmt] raise {
-  @parser.parse(source).stmts
+  @parser.parse(source, goal=@token.Script).stmts
 }
 
 ///|
@@ -491,7 +491,7 @@ test "numeric recursion admission rejects residual and lookalike shapes" {
 
 ///|
 fn getter_recursion_test_program(source : String) -> Array[@ast.Stmt] raise {
-  @parser.parse(source).stmts
+  @parser.parse(source, goal=@token.Script).stmts
 }
 
 ///|

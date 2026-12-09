@@ -425,7 +425,7 @@ fn Engine::eval_host_loaded_script(
   source : String,
   identity : String,
 ) -> Unit raise Error {
-  let program = @parser.parse(source) catch {
+  let program = @parser.parse(source, goal=@token.Script) catch {
     error => raise @errors.SyntaxError(message=error.to_string())
   }
   ignore(

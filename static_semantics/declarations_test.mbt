@@ -1,6 +1,6 @@
 ///|
 test "collect_var_declared_names: var declaration" {
-  let prog = @parser.parse("var x;")
+  let prog = @parser.parse("var x;", goal=@token.Script)
   let names = @static_semantics.collect_var_declared_names(prog.stmts)
   inspect(names.contains("x"), content="true")
   inspect(names.length(), content="1")
@@ -8,7 +8,7 @@ test "collect_var_declared_names: var declaration" {
 
 ///|
 test "collect_var_declared_names: let and const are not collected" {
-  let prog = @parser.parse("let x; const y = 1;")
+  let prog = @parser.parse("let x; const y = 1;", goal=@token.Script)
   inspect(
     @static_semantics.collect_var_declared_names(prog.stmts).length(),
     content="0",
@@ -17,14 +17,14 @@ test "collect_var_declared_names: let and const are not collected" {
 
 ///|
 test "collect_var_declared_names: function decl at top level" {
-  let prog = @parser.parse("function f() {}")
+  let prog = @parser.parse("function f() {}", goal=@token.Script)
   let names = @static_semantics.collect_var_declared_names(prog.stmts)
   inspect(names.contains("f"), content="true")
 }
 
 ///|
 test "collect_var_declared_names: function decl excluded when include_funcs=false" {
-  let prog = @parser.parse("function f() {}")
+  let prog = @parser.parse("function f() {}", goal=@token.Script)
   let names = @static_semantics.collect_var_declared_names(
     prog.stmts,
     include_funcs=false,
@@ -34,14 +34,17 @@ test "collect_var_declared_names: function decl excluded when include_funcs=fals
 
 ///|
 test "collect_var_declared_names: var in for-of loop" {
-  let prog = @parser.parse("for (var x of arr) {}")
+  let prog = @parser.parse("for (var x of arr) {}", goal=@token.Script)
   let names = @static_semantics.collect_var_declared_names(prog.stmts)
   inspect(names.contains("x"), content="true")
 }
 
 ///|
 test "collect_var_declared_names: var inside try-catch" {
-  let prog = @parser.parse("try { var x; } catch (e) { var y; }")
+  let prog = @parser.parse(
+    "try { var x; } catch (e) { var y; }",
+    goal=@token.Script,
+  )
   let names = @static_semantics.collect_var_declared_names(prog.stmts)
   inspect(names.contains("x"), content="true")
   inspect(names.contains("y"), content="true")
@@ -49,7 +52,7 @@ test "collect_var_declared_names: var inside try-catch" {
 
 ///|
 test "collect_var_declared_names: function decl inside if is block-scoped (§B.3.4)" {
-  let prog = @parser.parse("if (true) function f() {}")
+  let prog = @parser.parse("if (true) function f() {}", goal=@token.Script)
   let names = @static_semantics.collect_var_declared_names(prog.stmts)
   // §B.3.4: if (...) function f() {} treats f as a lexical binding of the
   // implicit block around the then-branch, not a var-declared name. The
@@ -61,7 +64,7 @@ test "collect_var_declared_names: function decl inside if is block-scoped (§B.3
 
 ///|
 test "collect_var_declared_names: deep statement containers preserve source order" {
-  let seed = @parser.parse("var seed;")
+  let seed = @parser.parse("var seed;", goal=@token.Script)
   let (loc, init) = match seed.stmts[0] {
     @ast.Stmt::VarDecl(_, _, init, loc) => (loc, init)
     _ => abort("expected variable declaration")
@@ -111,7 +114,7 @@ test "collect_var_declared_names: mixed statement shapes preserve order and boun
     #|var { left: destructured_left, right: [destructured_right] } = source;
     #|function boundary_fn() { var hidden_in_function; }
     #|class BoundaryClass { method() { var hidden_in_class; } }
-  let parsed = @parser.parse(source)
+  let parsed = @parser.parse(source, goal=@token.Script)
   let loc = match parsed.stmts[0] {
     @ast.Stmt::VarDecl(_, _, _, loc) => loc
     _ => abort("expected leading variable declaration")
@@ -126,7 +129,10 @@ test "collect_var_declared_names: mixed statement shapes preserve order and boun
 
 ///|
 test "bound names: deep patterns preserve source order and ignore expressions" {
-  let seed = @parser.parse("var { first = ignored, second, ...rest } = source;")
+  let seed = @parser.parse(
+    "var { first = ignored, second, ...rest } = source;",
+    goal=@token.Script,
+  )
   let (object, embedded_expr) = match seed.stmts[0] {
     @ast.Stmt::DestructureDecl(_, @ast.Pattern::ObjectPat(properties, _), _, _) as stmt =>
       match properties[0].default_val {

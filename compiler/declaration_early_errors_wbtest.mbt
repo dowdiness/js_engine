@@ -3,9 +3,19 @@ fn assert_loop_declaration_rejected_before_effect_for_wb(
   source : String,
 ) -> Unit raise Error {
   let interp = @interpreter.new_interpreter()
-  ignore(run_candidate_program(interp, @parser.parse("var effect=0;").stmts))
+  ignore(
+    run_candidate_program(
+      interp,
+      @parser.parse("var effect=0;", goal=@token.Script).stmts,
+    ),
+  )
   let failure : String? = try {
-    ignore(run_candidate_program(interp, @parser.parse(source).stmts))
+    ignore(
+      run_candidate_program(
+        interp,
+        @parser.parse(source, goal=@token.Script).stmts,
+      ),
+    )
     None
   } catch {
     @runtime.JsException(value) => Some(value.to_string())
@@ -73,7 +83,7 @@ test "legal loop declarations preserve nested scopes and assignment targets" {
       "effect=1; var target={}; for (target.x in {}) {} effect;",
     ] {
     let interp = @interpreter.new_interpreter()
-    let actual = interp.run(@parser.parse(source).stmts)
+    let actual = interp.run(@parser.parse(source, goal=@token.Script).stmts)
     assert_eq(actual.to_string(), "1", msg=source)
     assert_eq(interp.global.get("effect").to_string(), "1", msg=source)
   }
@@ -83,7 +93,7 @@ test "legal loop declarations preserve nested scopes and assignment targets" {
 test "eval loop declaration errors reject before eval effects" {
   let source = "var effect=0; try { eval(\"effect=1; for (let i=0, i=1; false;) {}\"); } catch (e) { if (e.name !== \"SyntaxError\") throw e; } effect;"
   let interp = @interpreter.new_interpreter()
-  let actual = interp.run(@parser.parse(source).stmts)
+  let actual = interp.run(@parser.parse(source, goal=@token.Script).stmts)
   assert_eq(actual.to_string(), "0")
   assert_eq(interp.global.get("effect").to_string(), "0")
 }
@@ -100,10 +110,12 @@ test "valid lexical loop shadowing agrees across tree and candidate bytecode" {
     #|}
     #|probe();
   let tree_value = @interpreter.new_interpreter().run(
-    @parser.parse(source).stmts,
+    @parser.parse(source, goal=@token.Script).stmts,
   )
   assert_eq(tree_value.to_string(), "9,9")
-  let program = prepare_candidate_program(@parser.parse(source).stmts)
+  let program = prepare_candidate_program(
+    @parser.parse(source, goal=@token.Script).stmts,
+  )
   let probe = program.root.children[0]
   guard probe.bytecode is Some(_) else {
     fail("valid C-style lexical loop did not admit bytecode")

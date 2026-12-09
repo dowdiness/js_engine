@@ -37,7 +37,9 @@ test "named expression does not force eligible sibling into plain tree" {
     #|eligible();
   let (value, evidence) = candidate_run_with_evidence_for_wb(source)
   assert_eq(value.to_string(), "42")
-  let eligible = prepare_candidate_program(@parser.parse(source).stmts).root.children[0]
+  let eligible = prepare_candidate_program(
+      @parser.parse(source, goal=@token.Script).stmts,
+    ).root.children[0]
   assert_candidate_function_started_for_wb(
     evidence,
     eligible,
@@ -81,7 +83,7 @@ test "local named fallback preserves recursion shadowing and escaped children" {
     let (behavior, source, expected) = pair
     let tree = @interpreter.new_interpreter()
     assert_eq(
-      tree.run(@parser.parse(source).stmts).to_string(),
+      tree.run(@parser.parse(source, goal=@token.Script).stmts).to_string(),
       expected,
       msg="tree: " + behavior,
     )
@@ -101,14 +103,16 @@ test "named fallback retains bytecode descendant and original source across turn
   let interp = @interpreter.new_interpreter()
   let (_, original) = run_candidate_program_with_evidence(
     interp,
-    @parser.parse(source).stmts,
+    @parser.parse(source, goal=@token.Script).stmts,
   )
   let (value, later) = run_candidate_program_with_evidence(
     interp,
-    @parser.parse("read() === f;").stmts,
+    @parser.parse("read() === f;", goal=@token.Script).stmts,
   )
   assert_eq(value.to_string(), "true")
-  let named = prepare_candidate_program(@parser.parse(source).stmts).root.children[0]
+  let named = prepare_candidate_program(
+      @parser.parse(source, goal=@token.Script).stmts,
+    ).root.children[0]
   let escaped = named.children[0]
   assert_candidate_function_started_for_wb(
     original,
@@ -134,21 +138,23 @@ test "named fallback preserves Promise callback self binding after another turn"
     #|};
     #|f();
   let tree = @interpreter.new_interpreter()
-  let _ = tree.run(@parser.parse(source).stmts)
+  let _ = tree.run(@parser.parse(source, goal=@token.Script).stmts)
   let interp = @interpreter.new_interpreter()
   let (_, evidence) = run_candidate_program_with_evidence(
     interp,
-    @parser.parse(source).stmts,
+    @parser.parse(source, goal=@token.Script).stmts,
   )
   let _ = run_candidate_program_with_evidence(
     interp,
-    @parser.parse("var unrelated = 1;").stmts,
+    @parser.parse("var unrelated = 1;", goal=@token.Script).stmts,
   )
   tree.run_microtasks()
   interp.run_microtasks()
   assert_eq(tree.global.get("result").to_string(), "true")
   assert_eq(interp.global.get("result").to_string(), "true")
-  let named = prepare_candidate_program(@parser.parse(source).stmts).root.children[0]
+  let named = prepare_candidate_program(
+      @parser.parse(source, goal=@token.Script).stmts,
+    ).root.children[0]
   let callback = named.children[0]
   assert_candidate_function_started_for_wb(
     evidence,

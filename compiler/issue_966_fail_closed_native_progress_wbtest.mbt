@@ -18,7 +18,9 @@ test "issue 966 candidate native guard fails closed without route fallback" {
   })
   interp.global.def_builtin("testNativeGuard", native_guard)
   let source = "testNativeGuard();"
-  let program = prepare_candidate_program(@parser.parse(source).stmts)
+  let program = prepare_candidate_program(
+    @parser.parse(source, goal=@token.Script).stmts,
+  )
   match program.root.selection {
     UseBytecode(_) => ()
     UseTreeWalker(_) => fail("native guard fixture must start through Bytecode")
@@ -36,7 +38,7 @@ test "issue 966 candidate native guard fails closed without route fallback" {
       ignore(
         run_candidate_program_with_recorder(
           interp,
-          @parser.parse(source).stmts,
+          @parser.parse(source, goal=@token.Script).stmts,
           evidence,
         ),
       )

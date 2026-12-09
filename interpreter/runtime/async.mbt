@@ -1068,7 +1068,7 @@ pub fn setup_async_function_constructor(
         "\n) {\n" +
         body_str +
         "\n}"
-      let prog = @parser.parse(source)
+      let prog = @parser.parse(source, goal=@token.FunctionBody)
       match prog.stmts {
         [AsyncFuncDecl(_, params, body, _, source_text), ..] => {
           let body_strict = @static_semantics.has_use_strict(body)
@@ -1348,7 +1348,7 @@ pub fn setup_async_generator_function_constructor(
         "\n) {\n" +
         body_str +
         "\n}"
-      let prog = @parser.parse(source)
+      let prog = @parser.parse(source, goal=@token.FunctionBody)
       match prog.stmts {
         [AsyncGeneratorDecl(_, params, body, _, source_text), ..] => {
           let body_strict = @static_semantics.has_use_strict(body)

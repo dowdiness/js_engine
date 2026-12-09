@@ -387,7 +387,7 @@ pub fn Engine::eval_bounded(
   policy : @runtime.ExecutionPolicy,
   source_id? : String,
 ) -> Result[Unit, EngineDiagnostic] {
-  let program = match @parser.parse_diagnostic(source) {
+  let program = match @parser.parse_diagnostic(source, goal=@token.Script) {
     Ok(program) => program
     Err(failure) =>
       return Err(
@@ -461,7 +461,7 @@ pub fn Engine::eval_diagnostic(
   source : String,
   source_id? : String,
 ) -> Result[Unit, EngineDiagnostic] {
-  let program = match @parser.parse_diagnostic(source) {
+  let program = match @parser.parse_diagnostic(source, goal=@token.Script) {
     Ok(program) => program
     Err(failure) =>
       return Err(
@@ -1168,7 +1168,7 @@ pub fn run_diagnostic(
   annex_b~ : Bool = false,
 ) -> Result[(Array[String], String), EngineDiagnostic] {
   let interp = @interpreter.new_interpreter(annex_b~)
-  let program = match @parser.parse_diagnostic(source) {
+  let program = match @parser.parse_diagnostic(source, goal=@token.Script) {
     Ok(program) => program
     Err(failure) =>
       return Err(

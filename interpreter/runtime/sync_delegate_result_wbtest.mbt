@@ -18,7 +18,7 @@ fn sync_delegate_result_run_output(
 ) -> Array[String] raise Error {
   let interp = sync_delegate_result_test_interpreter()
   try {
-    let _ = interp.run(@parser.parse(source).stmts)
+    let _ = interp.run(@parser.parse(source, goal=@token.Script).stmts)
     interp.host.output
   } catch {
     JsException(value) =>

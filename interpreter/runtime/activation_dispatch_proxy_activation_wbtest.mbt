@@ -1,7 +1,10 @@
 ///|
 test "exact Proxy get recursion runs through activation dispatch" {
   let interp = proxy_get_recursion_trust_test_interpreter()
-  let stmts = @parser.parse(proxy_get_recursion_exact_source()).stmts
+  let stmts = @parser.parse(
+      proxy_get_recursion_exact_source(),
+      goal=@token.Script,
+    ).stmts
   match interp.preflight_dispatchable_proxy_get_recursion_program(stmts) {
     Some(_) => ()
     None => fail("expected exact Proxy get recursion to be dispatchable")

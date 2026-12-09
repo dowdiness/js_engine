@@ -138,7 +138,7 @@ fn dispatch_observation_numeric_fixture(
   probe : DispatchObservationProbe,
   source~ : String = "function f(n){if(n===0)return 0;return 1+f(n-1);}f(256);",
 ) -> (PrimitiveProgramDispatchShell, Array[@ast.Stmt], ExecContext) raise {
-  let stmts = @parser.parse(source).stmts
+  let stmts = @parser.parse(source, goal=@token.Script).stmts
   let preflight = match
     interp.preflight_dispatchable_numeric_recursion_program(stmts) {
     Some(found) => found
@@ -162,6 +162,7 @@ fn dispatch_observation_getter_fixture(
       "let n=256;" +
       "let o={get x(){if(n===0)return 0;n=n-1;return 1+o.x;}};" +
       "o.x;",
+      goal=@token.Script,
     ).stmts
   let preflight = match
     interp.preflight_dispatchable_getter_recursion_program(stmts) {
@@ -190,6 +191,7 @@ fn dispatch_observation_proxy_fixture(
       "if(n===0)return 0;n=n-1;return 1+p.x;" +
       "}});" +
       "p.x;",
+      goal=@token.Script,
     ).stmts
   let preflight = match
     interp.preflight_dispatchable_proxy_get_recursion_program(stmts) {
@@ -435,7 +437,7 @@ test "runtime abrupt skips catch, runs finalizers, and preserves identity before
   let source = "function f(n){if(n===0)return 0;" +
     "try{return 1+f(n-1);}finally{0;}}" +
     "try{f(256);}catch{throw 9;}finally{0;}"
-  let stmts = @parser.parse(source).stmts
+  let stmts = @parser.parse(source, goal=@token.Script).stmts
   let preflight = match
     interp.preflight_dispatchable_numeric_recursion_program(stmts) {
     Some(found) => found
