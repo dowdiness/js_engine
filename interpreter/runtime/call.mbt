@@ -766,6 +766,33 @@ fn Interpreter::eval_call(
           let args = self.eval_args_with_spread(ctx, arg_exprs, env)
           self.call_value(func_val, obj, args, loc)
         }
+        OptionalPrivateMember(obj_expr, name, _) => {
+          let obj = self.eval_expr(ctx, obj_expr, env)
+          match obj {
+            Null | Undefined =>
+              if was_grouped {
+                let args = self.eval_args_with_spread(ctx, arg_exprs, env)
+                self.call_value(Undefined, obj, args, loc)
+              } else {
+                Undefined
+              }
+            _ => {
+              let func_val = get_private_member(obj, name, env)
+              let args = self.eval_args_with_spread(ctx, arg_exprs, env)
+              self.call_value(func_val, obj, args, loc)
+            }
+          }
+        }
+        ChainPrivateMember(obj_expr, name, _) => {
+          let (obj, short_circuited) = self.eval_chain_expr(ctx, obj_expr, env)
+          if short_circuited {
+            Undefined
+          } else {
+            let func_val = get_private_member(obj, name, env)
+            let args = self.eval_args_with_spread(ctx, arg_exprs, env)
+            self.call_value(func_val, obj, args, loc)
+          }
+        }
         PrivateMember(obj_expr, name, _) => {
           let obj = self.eval_expr(ctx, obj_expr, env)
           let func_val = get_private_member(obj, name, env)

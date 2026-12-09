@@ -261,3 +261,102 @@ test "throwing static private field initializer stops later static elements" {
   let (output, _) = @js_engine.run(src)
   json_inspect(output, content=["aboom:err"])
 }
+
+///|
+test "nested class reads outer static and instance private members without shadowing" {
+  let src =
+    #|class Outer {
+    #|  static #a = 1;
+    #|  #inst = 10;
+    #|  #meth() { return 20; }
+    #|  static Inner = class {
+    #|    static #b = 2;
+    #|    #c = 3;
+    #|    static read() {
+    #|      return Outer.#a + ":" + this.#b + ":" + (#a in Outer) + ":" + (#a in this);
+    #|    }
+    #|    static readInst(o) {
+    #|      return o.#inst + ":" + o.#meth() + ":" + (#inst in o) + ":" + (#meth in o);
+    #|    }
+    #|    readAll(o) {
+    #|      return Outer.#a + o.#inst + o.#meth() + this.#c;
+    #|    }
+    #|  };
+    #|}
+    #|const o = new Outer();
+    #|const i = new Outer.Inner();
+    #|console.log(Outer.Inner.read());
+    #|console.log(Outer.Inner.readInst(o));
+    #|console.log(i.readAll(o));
+  let (output, _) = @js_engine.run(src)
+  json_inspect(output, content=["1:2:true:false", "10:20:true:true", "34"])
+}
+
+///|
+test "nested class shadows same-named outer private field" {
+  let src =
+    #|class Outer {
+    #|  static #x = 1;
+    #|  #y = 100;
+    #|  static Inner = class {
+    #|    static #x = 2;
+    #|    static #y = 200;
+    #|    static readInner() { return this.#x + ":" + this.#y; }
+    #|    static readOuterX() { return Outer.#x; }
+    #|    static hasOuterX() { return #x in Outer; }
+    #|    static readOuterY(o) { return o.#y; }
+    #|  };
+    #|}
+    #|const out = [Outer.Inner.readInner(), Outer.Inner.hasOuterX()];
+    #|try { Outer.Inner.readOuterX(); } catch (e) { out.push(e instanceof TypeError); }
+    #|try { Outer.Inner.readOuterY(new Outer()); } catch (e) { out.push(e instanceof TypeError); }
+    #|console.log(out.join(","));
+  let (output, _) = @js_engine.run(src)
+  json_inspect(output, content=["2:200,false,true,true"])
+}
+
+///|
+test "duplicate private names in class body throw SyntaxError" {
+  let cases = [
+    "class C { static #x = 1; #x = 2; }", "class C { static #x = 1; static #x = 2; }",
+    "class C { #x = 1; #x = 2; }", "class C { #x = 1; #x() {} }", "class C { static #x = 1; get #x() {} }",
+    "class C { get #x() {} static set #x(v) {} }", "class C { get #x() {} get #x() {} }",
+  ]
+  for code in cases {
+    let threw = try {
+      let _ = @js_engine.run(code)
+      false
+    } catch {
+      _ => true
+    }
+    assert_true(threw)
+  }
+  let _ = @js_engine.run("class C { get #x() {} set #x(v) {} }")
+  let _ = @js_engine.run("class D { static get #x() {} static set #x(v) {} }")
+}
+
+///|
+test "optional chaining on static private fields" {
+  let src =
+    #|class C {
+    #|  static #x = 42;
+    #|  static #fn = function(n) { return n + 1; };
+    #|  static test(target, holder) {
+    #|    const a = target?.#x;
+    #|    const b = holder?.cls.#x;
+    #|    const c = target?.#fn(10);
+    #|    return String(a) + ":" + String(b) + ":" + String(c);
+    #|  }
+    #|}
+    #|const out = [
+    #|  C.test(C, { cls: C }),
+    #|  C.test(null, null),
+    #|  C.test(undefined, { cls: C }),
+    #|];
+    #|try { C.test({}, { cls: C }); } catch (e) { out.push("bad:" + (e instanceof TypeError)); }
+    #|console.log(out.join("|"));
+  let (output, _) = @js_engine.run(src)
+  json_inspect(output, content=[
+    "42:42:11|undefined:undefined:undefined|undefined:42:undefined|bad:true",
+  ])
+}

@@ -366,7 +366,9 @@ fn schedule_eval_contains_expr(
     Member(obj, _, _)
     | OptionalMember(obj, _, _)
     | ChainMember(obj, _, _)
-    | PrivateMember(obj, _, _) => scheduled.push(Expr(obj))
+    | PrivateMember(obj, _, _)
+    | OptionalPrivateMember(obj, _, _)
+    | ChainPrivateMember(obj, _, _) => scheduled.push(Expr(obj))
     ComputedMember(obj, key, _)
     | OptionalComputedMember(obj, key, _)
     | ChainComputedMember(obj, key, _) => {

@@ -29,6 +29,8 @@ pub fn expr_immediate_children_any(expr : Expr, visit : (Expr) -> Bool) -> Bool 
     | OptionalMember(inner, _, _)
     | ChainMember(inner, _, _)
     | PrivateMember(inner, _, _)
+    | OptionalPrivateMember(inner, _, _)
+    | ChainPrivateMember(inner, _, _)
     | Assign(_, inner, _)
     | UpdateExpr(_, inner, _, _)
     | SuperComputedMember(inner, _)

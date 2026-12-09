@@ -649,7 +649,7 @@ fn Parser::parse_call(self : Parser) -> @ast.Expr raise Error {
       if self.peek_kind() is PrivateName(name) {
         let _ = self.advance()
         if in_optional_chain {
-          expr = ChainMember(expr, name, loc)
+          expr = ChainPrivateMember(expr, name, loc)
         } else {
           expr = PrivateMember(expr, name, loc)
         }
@@ -745,6 +745,10 @@ fn Parser::parse_call(self : Parser) -> @ast.Expr raise Error {
         let key = self.parse_expr()
         let _ = self.expect(RBracket)
         expr = OptionalComputedMember(expr, key, loc)
+      } else if self.peek_kind() is PrivateName(name) {
+        // Optional private member: obj?.#prop
+        let _ = self.advance()
+        expr = OptionalPrivateMember(expr, name, loc)
       } else {
         // Optional member: obj?.prop
         let name = self.expect_ident_name()
@@ -2119,19 +2123,86 @@ fn Parser::parse_class_heritage(self : Parser) -> @ast.Expr raise Error {
 
 ///|
 /// Parse class body (methods and properties)
+priv enum SeenPrivateKind {
+  PrivNonAccessor
+  PrivGetter(Bool)
+  PrivSetter(Bool)
+  PrivGetterAndSetter
+}
+
+///|
 fn Parser::parse_class_body(
   self : Parser,
 ) -> Array[@ast.ClassMember] raise Error {
   self.class_body_depth += 1
   let _ = self.expect(LBrace)
   let members : Array[@ast.ClassMember] = []
+  let seen_private : Map[String, SeenPrivateKind] = Map([])
   while !self.at(RBrace) && !self.at(EOF) {
     // Skip semicolons (allowed in class bodies)
     if self.at(Semicolon) {
       let _ = self.advance()
       continue
     }
-    members.push(self.parse_class_member())
+    let mbr = self.parse_class_member()
+    match mbr {
+      Field(f) =>
+        if f.is_private {
+          match f.key {
+            PrivateIdent(name, _) => {
+              if seen_private.contains(name) {
+                raise @errors.SyntaxError(
+                  message="Identifier '#\{name}' has already been declared",
+                )
+              }
+              seen_private[name] = PrivNonAccessor
+            }
+            _ => ()
+          }
+        }
+      Method(m) =>
+        if m.is_private {
+          match m.key {
+            PrivateIdent(name, _) =>
+              match (seen_private.get(name), m.kind) {
+                (None, Get) => seen_private[name] = PrivGetter(m.is_static)
+                (None, Set) => seen_private[name] = PrivSetter(m.is_static)
+                (None, _) => seen_private[name] = PrivNonAccessor
+                (Some(PrivGetter(prev_static)), Set) =>
+                  if prev_static == m.is_static {
+                    seen_private[name] = PrivGetterAndSetter
+                  } else {
+                    raise @errors.SyntaxError(
+                      message="Identifier '#\{name}' has already been declared",
+                    )
+                  }
+                (Some(PrivSetter(prev_static)), Get) =>
+                  if prev_static == m.is_static {
+                    seen_private[name] = PrivGetterAndSetter
+                  } else {
+                    raise @errors.SyntaxError(
+                      message="Identifier '#\{name}' has already been declared",
+                    )
+                  }
+                (
+                  Some(
+                    PrivNonAccessor
+                    | PrivGetterAndSetter
+                    | PrivGetter(_)
+                    | PrivSetter(_),
+                  ),
+                  _,
+                ) =>
+                  raise @errors.SyntaxError(
+                    message="Identifier '#\{name}' has already been declared",
+                  )
+              }
+            _ => ()
+          }
+        }
+      StaticBlock(_, _) => ()
+    }
+    members.push(mbr)
   }
   let _ = self.expect(RBrace)
   self.class_body_depth -= 1
