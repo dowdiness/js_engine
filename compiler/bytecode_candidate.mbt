@@ -752,21 +752,27 @@ fn candidate_collect_property(
   enclosing_strict : Bool,
   plans : Array[CandidateFunctionPlan],
 ) -> Unit raise Error {
-  candidate_collect_expr(property.key, enclosing_strict, plans)
-  if property.is_method {
-    let consumer_form = if property.computed {
-      ComputedMethodFunctionConsumer
-    } else {
-      MethodFunctionConsumer
+  match property {
+    Shorthand(_, value, _) | ProtoSetter(value, _, _) | Spread(value) =>
+      candidate_collect_expr(value, enclosing_strict, plans)
+    KeyValue(key, value) => {
+      if key is Computed(key_expr) {
+        candidate_collect_expr(key_expr, enclosing_strict, plans)
+      }
+      candidate_collect_expr(value, enclosing_strict, plans)
     }
-    candidate_collect_method_expr(
-      property.value,
-      consumer_form,
-      enclosing_strict,
-      plans,
-    )
-  } else {
-    candidate_collect_expr(property.value, enclosing_strict, plans)
+    Method(key, value) | Accessor(key, _, value) => {
+      let consumer_form = match key {
+        Computed(key_expr) => {
+          candidate_collect_expr(key_expr, enclosing_strict, plans)
+          ComputedMethodFunctionConsumer
+        }
+        Static(_, _, _) => MethodFunctionConsumer
+      }
+      candidate_collect_method_expr(
+        value, consumer_form, enclosing_strict, plans,
+      )
+    }
   }
 }
 

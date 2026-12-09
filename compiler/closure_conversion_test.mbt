@@ -762,3 +762,59 @@ test "closure conversion script wrapper wraps top-level engine errors" {
     "script wrapper top-level error",
   )
 }
+
+///|
+test "closure conversion object literal __proto__ shorthand defines own data property" {
+  let src =
+    #|var p = { inherited: 1 };
+    #|var __proto__ = p;
+    #|var o = { __proto__ };
+    #|__proto__ = null;
+    #|var oNull = { __proto__ };
+    #|var colon = { __proto__: p };
+    #|var mixed1 = { __proto__, __proto__: p };
+    #|var mixed2 = { __proto__: p, __proto__ };
+    #|(Object.getPrototypeOf(o) === Object.prototype) + "," +
+    #|  Object.prototype.hasOwnProperty.call(o, "__proto__") + "," +
+    #|  (o.__proto__ === p) + "," +
+    #|  (Object.getPrototypeOf(oNull) === Object.prototype) + "," +
+    #|  Object.prototype.hasOwnProperty.call(oNull, "__proto__") + "," +
+    #|  (oNull.__proto__ === null) + "," +
+    #|  (Object.getPrototypeOf(colon) === p) + "," +
+    #|  (Object.getPrototypeOf(mixed1) === p) + "," +
+    #|  Object.prototype.hasOwnProperty.call(mixed1, "__proto__") + "," +
+    #|  (mixed1.__proto__ === null) + "," +
+    #|  (Object.getPrototypeOf(mixed2) === p) + "," +
+    #|  Object.prototype.hasOwnProperty.call(mixed2, "__proto__") + "," +
+    #|  (mixed2.__proto__ === null);
+  expect_string(
+    run_script_outcome(src),
+    run_interpreter_outcome(src),
+    "closure conversion __proto__ shorthand parity",
+  )
+  expect_script_value(
+    src, "true,true,true,true,true,true,true,true,true,true,true,true,true", "closure conversion __proto__ shorthand semantics",
+  )
+}
+
+///|
+test "closure conversion object literal shorthand does not infer function name" {
+  let src =
+    #|const __proto__ = (0, function() {});
+    #|const f = (0, function() {});
+    #|const o1 = { __proto__, f };
+    #|const o2 = { f: (0, function() {}) };
+    #|const o3 = { f: function() {} };
+    #|(o1.__proto__.name === "") + "," +
+    #|  (o1.f.name === "") + "," +
+    #|  (o2.f.name === "") + "," +
+    #|  (o3.f.name === "f");
+  expect_string(
+    run_script_outcome(src),
+    run_interpreter_outcome(src),
+    "closure conversion SetFunctionName shorthand parity",
+  )
+  expect_script_value(
+    src, "true,true,true,true", "closure conversion SetFunctionName shorthand semantics",
+  )
+}

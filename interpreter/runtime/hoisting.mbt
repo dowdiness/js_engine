@@ -622,8 +622,19 @@ pub fn validate_compiled_script_early_errors(
           }
           ObjectLit(props, _) =>
             for i = props.length() - 1; i >= 0; i = i - 1 {
-              work.push(Expr(props[i].value, strict))
-              work.push(Expr(props[i].key, strict))
+              match props[i] {
+                Shorthand(_, value, _)
+                | ProtoSetter(value, _, _)
+                | Spread(value) => work.push(Expr(value, strict))
+                KeyValue(key, value)
+                | Method(key, value)
+                | Accessor(key, _, value) => {
+                  work.push(Expr(value, strict))
+                  if key is Computed(key_expr) {
+                    work.push(Expr(key_expr, strict))
+                  }
+                }
+              }
             }
           ArrayLit(elements, _) | SuperCall(elements, _) =>
             schedule_exprs_reverse(work, elements, strict)

@@ -72,14 +72,6 @@ fn ProxyGetRecursionPlan::ProxyGetRecursionPlan(
 }
 
 ///|
-fn proxy_get_recursion_static_property_name(expr : @ast.Expr) -> String? {
-  match expr {
-    @ast.StringLit(name, false, @token.LexForm::LexNormal, _) => Some(name)
-    _ => None
-  }
-}
-
-///|
 fn proxy_get_recursion_parameters_are_exact(
   params : Array[String],
   counter_name : String,
@@ -191,15 +183,12 @@ fn classify_proxy_get_recursion_handler(
   guard expr is @ast.ObjectLit(properties, _) && properties.length() == 1 else {
     return None
   }
-  let property = properties[0]
-  guard property.kind == @ast.Init &&
-    !property.computed &&
-    property.is_method &&
-    proxy_get_recursion_static_property_name(property.key) ==
-    Some(PROXY_GET_RECURSION_TRAP_NAME) else {
-    return None
+  let value = match properties[0] {
+    @ast.Method(@ast.Static(name, @token.LexForm::LexNormal, _), value) if name ==
+      PROXY_GET_RECURSION_TRAP_NAME => value
+    _ => return None
   }
-  match property.value {
+  match value {
     @ast.FuncExpr(Some(trap_name), params, body, _, _) if trap_name ==
       PROXY_GET_RECURSION_TRAP_NAME &&
       proxy_get_recursion_parameters_are_exact(params, counter_name, proxy_name) =>

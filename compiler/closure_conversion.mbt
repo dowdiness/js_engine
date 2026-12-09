@@ -42,13 +42,16 @@ priv struct CompiledBody(
 
 ///|
 priv enum CompiledObjectProp {
+  StaticProto((Interpreter, ExecContext, Environment) -> Value raise Error)
   StaticData(
     String,
     (Interpreter, ExecContext, Environment) -> Value raise Error,
+    Bool,
   )
   ComputedData(
     (Interpreter, ExecContext, Environment) -> Value raise Error,
     (Interpreter, ExecContext, Environment) -> Value raise Error,
+    Bool,
   )
 }
 
@@ -340,25 +343,48 @@ fn compile_object_lit(
 ) -> (Interpreter, ExecContext, Environment) -> Value raise Error {
   let compiled : Array[CompiledObjectProp] = []
   for prop in props {
-    match prop.kind {
-      Init =>
-        if prop.computed {
-          compiled.push(
-            ComputedData(
-              compile_expr_to_closure_inner(prop.key),
-              compile_property_value(prop),
-            ),
-          )
-        } else {
-          compiled.push(
-            StaticData(
-              static_object_key(prop.key),
-              compile_property_value(prop),
-            ),
-          )
-        }
-      Get | Set => return unsupported_expr("object literal accessor property")
-      Spread => return unsupported_expr("object literal spread property")
+    match prop {
+      Shorthand(key, value, _) =>
+        compiled.push(
+          StaticData(key, compile_expr_to_closure_inner(value), false),
+        )
+      ProtoSetter(value, _, _) =>
+        compiled.push(StaticProto(compile_expr_to_closure_inner(value)))
+      KeyValue(Static(key, _, _), value) =>
+        compiled.push(
+          StaticData(
+            key,
+            compile_expr_to_closure_inner(value),
+            bytecode_is_anonymous_function_definition(value),
+          ),
+        )
+      KeyValue(Computed(key_expr), value) =>
+        compiled.push(
+          ComputedData(
+            compile_expr_to_closure_inner(key_expr),
+            compile_expr_to_closure_inner(value),
+            bytecode_is_anonymous_function_definition(value),
+          ),
+        )
+      Method(Static(key, _, _), value) =>
+        compiled.push(
+          StaticData(
+            key,
+            compile_method_property_value(value),
+            bytecode_is_anonymous_function_definition(value),
+          ),
+        )
+      Method(Computed(key_expr), value) =>
+        compiled.push(
+          ComputedData(
+            compile_expr_to_closure_inner(key_expr),
+            compile_method_property_value(value),
+            bytecode_is_anonymous_function_definition(value),
+          ),
+        )
+      Accessor(_, _, _) =>
+        return unsupported_expr("object literal accessor property")
+      Spread(_) => return unsupported_expr("object literal spread property")
     }
   }
   fn(interp, ctx, env) raise {
@@ -391,23 +417,25 @@ fn compile_object_lit(
     method_env.def_builtin("[[HomeObject]]", home_object)
     for prop in compiled {
       match prop {
-        StaticData(key, value_fn) => {
+        StaticProto(value_fn) => {
           let value = value_fn(interp, ctx, method_env)
-          if key == "__proto__" {
-            match value {
-              Value::Object(_)
-              | Value::Array(_)
-              | Value::Map(_)
-              | Value::Set(_) => proto_override = Some(value)
-              Value::Null => proto_override = Some(Value::Null)
-              _ => properties[key] = value
-            }
-          } else {
-            @runtime.set_function_name(value, key)
-            properties[key] = value
+          match value {
+            Value::Object(_)
+            | Value::Array(_)
+            | Value::Map(_)
+            | Value::Set(_) => proto_override = Some(value)
+            Value::Null => proto_override = Some(Value::Null)
+            _ => properties["__proto__"] = value
           }
         }
-        ComputedData(key_fn, value_fn) => {
+        StaticData(key, value_fn, infer_name) => {
+          let value = value_fn(interp, ctx, method_env)
+          if infer_name {
+            @runtime.set_function_name(value, key)
+          }
+          properties[key] = value
+        }
+        ComputedData(key_fn, value_fn, infer_name) => {
           let key = @runtime.to_property_key(
             key_fn(interp, ctx, method_env),
             interp=Some(interp),
@@ -415,15 +443,19 @@ fn compile_object_lit(
           let value = value_fn(interp, ctx, method_env)
           match key {
             Value::Symbol(sym) => {
-              let sym_name = match sym.description {
-                Some(d) => "[\{d}]"
-                None => ""
+              if infer_name {
+                let sym_name = match sym.description {
+                  Some(d) => "[\{d}]"
+                  None => ""
+                }
+                @runtime.set_function_name(value, sym_name)
               }
-              @runtime.set_function_name(value, sym_name)
               symbol_properties[sym.id] = value
             }
             Value::String_(key_str) => {
-              @runtime.set_function_name(value, key_str)
+              if infer_name {
+                @runtime.set_function_name(value, key_str)
+              }
               properties[key_str] = value
             }
             _ => abort("to_property_key returned non-property key")
@@ -440,34 +472,13 @@ fn compile_object_lit(
 }
 
 ///|
-fn compile_property_value(
-  prop : @ast.Property,
+fn compile_method_property_value(
+  value : @ast.Expr,
 ) -> (Interpreter, ExecContext, Environment) -> Value raise Error {
-  if prop.is_method {
-    match prop.value {
-      FuncExpr(name, params, body, _, _) =>
-        compile_func_expr_with_constructable(name, params, body, false)
-      _ => compile_expr_to_closure_inner(prop.value)
-    }
-  } else {
-    compile_expr_to_closure_inner(prop.value)
-  }
-}
-
-///|
-fn static_object_key(expr : @ast.Expr) -> String {
-  match expr {
-    StringLit(s, _, _, _) => s
-    Ident(name, _) => name
-    NumberLit(n, _, _) => {
-      let i = n.to_int()
-      if i.to_double() == n {
-        i.to_string()
-      } else {
-        n.to_string()
-      }
-    }
-    _ => ""
+  match value {
+    FuncExpr(name, params, body, _, _) =>
+      compile_func_expr_with_constructable(name, params, body, false)
+    _ => compile_expr_to_closure_inner(value)
   }
 }
 

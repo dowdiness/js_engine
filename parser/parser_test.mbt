@@ -714,10 +714,10 @@ test "parser propagates lex_form for object property key" {
   let prog = @parser.parse("({ \"\\1\": 0 })")
   match prog.stmts[0] {
     ExprStmt(Grouping(ObjectLit(props, _), _), _) =>
-      match props[0].key {
-        StringLit(_, _, lex_form, _) =>
+      match props[0] {
+        KeyValue(Static(_, lex_form, _), _) =>
           expect_lex_form(lex_form, @token.LexForm::StringLegacyOctalEscape)
-        _ => fail("expected StringLit key")
+        _ => fail("expected KeyValue(Static(...))")
       }
     _ => fail("expected ExprStmt(Grouping(ObjectLit(...)))")
   }
@@ -739,10 +739,10 @@ test "parser propagates lex_form to numeric property key" {
   // Numeric prop key normalizes to StringLit but carries Number's lex_form.
   match prog.stmts[0] {
     ExprStmt(Grouping(ObjectLit(props, _), _), _) =>
-      match props[0].key {
-        StringLit(_, _, lex_form, _) =>
+      match props[0] {
+        KeyValue(Static(_, lex_form, _), _) =>
           expect_lex_form(lex_form, @token.LexForm::NumberNonOctalDecimalInt)
-        _ => fail("expected StringLit key")
+        _ => fail("expected KeyValue(Static(...))")
       }
     _ => fail("expected ExprStmt(Grouping(ObjectLit(...)))")
   }
@@ -1003,5 +1003,51 @@ test "parse_tokens without source leaves source text absent" {
   match prog.stmts[1] {
     ClassDecl(_, _, _, _, None) => ()
     _ => fail("Expected ClassDecl without source text")
+  }
+}
+
+///|
+test "parser distinguishes __proto__ shorthand from colon and computed forms" {
+  let prog = @parser.parse(
+    "({ __proto__, __proto__: p, ['__proto__']: q, get __proto__() {} })",
+  )
+  match prog.stmts[0] {
+    ExprStmt(Grouping(ObjectLit(props, _), _), _) => {
+      assert_eq(props.length(), 4)
+      assert_true(props[0] is Shorthand("__proto__", _, _))
+      assert_true(props[1] is ProtoSetter(_, _, _))
+      assert_true(props[2] is KeyValue(Computed(_), _))
+      assert_true(props[3] is Accessor(Static("__proto__", _, _), Get, _))
+    }
+    _ => fail("expected ExprStmt(Grouping(ObjectLit(...)))")
+  }
+}
+
+///|
+test "parser rejects duplicate __proto__ in object literals per §13.2.5.1" {
+  let invalid_cases = [
+    "({ __proto__: a, __proto__: b })", "({ \"__proto__\": a, __proto__: b })", "({ a: 1, __proto__: x, b: 2, __proto__: y })",
+    "function f() { return { __proto__: {}, __proto__: {} }; }", "({ x = { __proto__: a, __proto__: b } } = {})",
+  ]
+  for src in invalid_cases {
+    let mut threw = false
+    try {
+      let _ = @parser.parse(src)
+    } catch {
+      @errors.SyntaxError(_) => threw = true
+      e => fail("expected SyntaxError for " + src + ", got: " + e.to_string())
+    }
+    if !threw {
+      fail("expected SyntaxError for duplicate __proto__ in: " + src)
+    }
+  }
+
+  let valid_cases = [
+    "({ __proto__, __proto__: p })", "({ __proto__: p, __proto__ })", "({ __proto__: a, get __proto__() {}, set __proto__(v) {}, ['__proto__']: b })",
+    "({ __proto__: a, __proto__() {} })", "({ __proto__: a, __proto__: b } = {})",
+    "([{ __proto__: a, __proto__: b }] = [{}])", "for ({ __proto__: a, __proto__: b } of [{}]) {}",
+  ]
+  for src in valid_cases {
+    let _ = @parser.parse(src)
   }
 }

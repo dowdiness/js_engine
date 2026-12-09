@@ -1005,15 +1005,9 @@ fn Parser::parse_object_literal(self : Parser) -> @ast.Expr raise Error {
   while !self.at(RBrace) && !self.at(EOF) {
     // Check for spread property: { ...expr }
     if self.at(DotDotDot) {
-      let spread_loc = self.advance().loc
+      let _ = self.advance()
       let expr = self.parse_assignment()
-      props.push({
-        key: expr,
-        value: UndefinedLit(spread_loc),
-        kind: @ast.Spread,
-        computed: false,
-        is_method: false,
-      })
+      props.push(@ast.Property::Spread(expr))
       if !self.at(RBrace) {
         if self.at(Comma) {
           let _ = self.advance()
@@ -1041,15 +1035,18 @@ fn Parser::parse_object_literal(self : Parser) -> @ast.Expr raise Error {
     if self.at(Star) {
       let _ = self.advance() // consume '*'
       // Parse the method name
-      let (gen_key_expr, gen_key_name, gen_computed) : (@ast.Expr, String, Bool) = match
-        self.peek_kind() {
+      let (gen_prop_key, gen_key_name, gen_computed) : (
+        @ast.PropKey,
+        String,
+        Bool,
+      ) = match self.peek_kind() {
         Ident(name) => {
           let kloc = self.advance().loc
-          (StringLit(name, false, @token.LexForm::LexNormal, kloc), name, false)
+          (Static(name, @token.LexForm::LexNormal, kloc), name, false)
         }
         String_(s) => {
           let tok2 = self.advance()
-          (StringLit(s, false, tok2.lex_form, tok2.loc), s, false)
+          (Static(s, tok2.lex_form, tok2.loc), s, false)
         }
         Number(n) => {
           let tok2 = self.advance()
@@ -1060,13 +1057,13 @@ fn Parser::parse_object_literal(self : Parser) -> @ast.Expr raise Error {
           } else {
             n.to_string()
           }
-          (StringLit(name, false, tok2.lex_form, kloc), name, false)
+          (Static(name, tok2.lex_form, kloc), name, false)
         }
         LBracket => {
           let _ = self.advance()
           let expr = self.parse_assignment()
           let _ = self.expect(RBracket)
-          (expr, "", true)
+          (Computed(expr), "", true)
         }
         _ => {
           let kw_name : String? = match self.peek_kind() {
@@ -1117,11 +1114,7 @@ fn Parser::parse_object_literal(self : Parser) -> @ast.Expr raise Error {
           match kw_name {
             Some(name) => {
               let kloc = self.advance().loc
-              (
-                StringLit(name, false, @token.LexForm::LexNormal, kloc),
-                name,
-                false,
-              )
+              (Static(name, @token.LexForm::LexNormal, kloc), name, false)
             }
             None => {
               let t = self.peek()
@@ -1197,13 +1190,7 @@ fn Parser::parse_object_literal(self : Parser) -> @ast.Expr raise Error {
           }
         e => raise e
       }
-      props.push({
-        key: gen_key_expr,
-        value: gen_func_data,
-        kind: @ast.Init,
-        computed: gen_computed,
-        is_method: true,
-      })
+      props.push(@ast.Property::Method(gen_prop_key, gen_func_data))
       if !self.at(RBrace) {
         if self.at(Comma) {
           let _ = self.advance()
@@ -1328,24 +1315,20 @@ fn Parser::parse_object_literal(self : Parser) -> @ast.Expr raise Error {
     }
     // Parse the key - can be identifier, string, number, or computed [expr]
     // Track if key was an identifier (needed for shorthand validation)
-    let (key_expr, key_name, computed, is_ident_key) : (
-      @ast.Expr,
+    let (prop_key, key_name, computed, is_ident_key, key_loc) : (
+      @ast.PropKey,
       String,
       Bool,
       Bool,
+      @token.Loc,
     ) = match self.peek_kind() {
       Ident(name) => {
         let kloc = self.advance().loc
-        (
-          StringLit(name, false, @token.LexForm::LexNormal, kloc),
-          name,
-          false,
-          true,
-        )
+        (Static(name, @token.LexForm::LexNormal, kloc), name, false, true, kloc)
       }
       String_(s) => {
         let tok2 = self.advance()
-        (StringLit(s, false, tok2.lex_form, tok2.loc), s, false, false)
+        (Static(s, tok2.lex_form, tok2.loc), s, false, false, tok2.loc)
       }
       Number(n) => {
         let tok2 = self.advance()
@@ -1356,14 +1339,14 @@ fn Parser::parse_object_literal(self : Parser) -> @ast.Expr raise Error {
         } else {
           n.to_string()
         }
-        (StringLit(name, false, tok2.lex_form, kloc), name, false, false)
+        (Static(name, tok2.lex_form, kloc), name, false, false, kloc)
       }
       LBracket => {
         // Computed property name: [expr]
-        let _ = self.advance() // consume '['
+        let lloc = self.advance().loc // consume '['
         let expr = self.parse_assignment()
         let _ = self.expect(RBracket)
-        (expr, "", true, false)
+        (Computed(expr), "", true, false, lloc)
       }
       _ => {
         // Keywords can be used as property names in object literals
@@ -1422,10 +1405,11 @@ fn Parser::parse_object_literal(self : Parser) -> @ast.Expr raise Error {
             // strict-mode rejection is handled by the early-error walker.
             // Other keywords remain invalid shorthand property names.
             (
-              StringLit(name, false, @token.LexForm::LexNormal, kloc),
+              Static(name, @token.LexForm::LexNormal, kloc),
               name,
               false,
               is_ident_key,
+              kloc,
             )
           }
           None => {
@@ -1535,24 +1519,27 @@ fn Parser::parse_object_literal(self : Parser) -> @ast.Expr raise Error {
           }
         e => raise e
       }
-      props.push({
-        key: key_expr,
-        value: func_data,
-        kind: prop_kind,
-        computed,
-        is_method: true,
-      })
+      match prop_kind {
+        @ast.Get =>
+          props.push(
+            @ast.Property::Accessor(prop_key, @ast.AccessorKind::Get, func_data),
+          )
+        @ast.Set =>
+          props.push(
+            @ast.Property::Accessor(prop_key, @ast.AccessorKind::Set, func_data),
+          )
+        @ast.Init | @ast.Spread =>
+          props.push(@ast.Property::Method(prop_key, func_data))
+      }
     } else if self.at(Colon) {
-      // Normal property
+      // Normal property (or __proto__ prototype setter per §B.3.1)
       let _ = self.advance() // consume ':'
       let value = self.parse_assignment()
-      props.push({
-        key: key_expr,
-        value,
-        kind: @ast.Init,
-        computed,
-        is_method: false,
-      })
+      match prop_key {
+        Static("__proto__", lex_form, kloc) =>
+          props.push(@ast.Property::ProtoSetter(value, lex_form, kloc))
+        _ => props.push(@ast.Property::KeyValue(prop_key, value))
+      }
     } else if self.at(Assign) && is_ident_key {
       // Shorthand with default (cover assignment pattern): { x = 42 }
       // This is valid in destructuring: { x = 42 } = obj
@@ -1560,13 +1547,7 @@ fn Parser::parse_object_literal(self : Parser) -> @ast.Expr raise Error {
       let default_val = self.parse_assignment()
       // Represent as Assign expr so destructuring can pick it up
       let value : @ast.Expr = Assign(key_name, default_val, eq_tok.loc)
-      props.push({
-        key: key_expr,
-        value,
-        kind: @ast.Init,
-        computed: false,
-        is_method: false,
-      })
+      props.push(@ast.Property::Shorthand(key_name, value, key_loc))
     } else if self.at(Comma) || self.at(RBrace) {
       // Shorthand property: { x } => { x: x }
       // Only identifier keys can use shorthand syntax
@@ -1576,14 +1557,8 @@ fn Parser::parse_object_literal(self : Parser) -> @ast.Expr raise Error {
           message="Shorthand properties require identifier keys at line \{t.loc.line}, col \{t.loc.col}",
         )
       }
-      let value : @ast.Expr = Ident(key_name, loc)
-      props.push({
-        key: key_expr,
-        value,
-        kind: @ast.Init,
-        computed: false,
-        is_method: false,
-      })
+      let value : @ast.Expr = Ident(key_name, key_loc)
+      props.push(@ast.Property::Shorthand(key_name, value, key_loc))
     } else {
       let t = self.peek()
       raise @errors.SyntaxError(
@@ -2010,56 +1985,68 @@ fn expr_to_pattern(expr : @ast.Expr) -> @ast.Pattern raise Error {
             message="Rest element must be last in object destructuring pattern",
           )
         }
-        if prop.kind == @ast.Spread {
-          rest = Some(expr_to_pattern(prop.key))
-          rest_seen = true
-          continue
-        }
-        // key: value => { key, value: Pattern, default_val }
-        // Extract string key from the key expression, or mark as computed
-        let (key_str, key_lex_form, key_loc, computed_key) : (
-          String,
-          @token.LexForm,
-          @token.Loc,
-          @ast.Expr?,
-        ) = if prop.computed {
-          // Computed property key: { [expr]: pattern } = obj
-          let loc = match prop.key {
-            StringLit(_, _, _, l) | NumberLit(_, _, l) | Ident(_, l) => l
-            _ => @token.Loc::default()
+        match prop {
+          @ast.Spread(spread_expr) => {
+            rest = Some(expr_to_pattern(spread_expr))
+            rest_seen = true
+            continue
           }
-          ("", @token.LexForm::LexNormal, loc, Some(prop.key))
-        } else {
-          match prop.key {
-            StringLit(s, _, lex_form, l) => (s, lex_form, l, None)
-            Ident(s, l) => (s, @token.LexForm::LexNormal, l, None)
-            NumberLit(n, lex_form, l) => {
-              let i = n.to_int()
-              let name = if i.to_double() == n {
-                i.to_string()
-              } else {
-                n.to_string()
+          @ast.Shorthand(key_str, value, key_loc) => {
+            let pat = expr_to_pattern(value)
+            prop_pats.push({
+              key: key_str,
+              key_lex_form: @token.LexForm::LexNormal,
+              key_loc,
+              value: pat,
+              default_val: None,
+              computed_key: None,
+            })
+          }
+          @ast.ProtoSetter(value, key_lex_form, key_loc) => {
+            let pat = expr_to_pattern(value)
+            prop_pats.push({
+              key: "__proto__",
+              key_lex_form,
+              key_loc,
+              value: pat,
+              default_val: None,
+              computed_key: None,
+            })
+          }
+          @ast.KeyValue(prop_key, value) => {
+            let (key_str, key_lex_form, key_loc, computed_key) : (
+              String,
+              @token.LexForm,
+              @token.Loc,
+              @ast.Expr?,
+            ) = match prop_key {
+              Static(s, lex_form, l) => (s, lex_form, l, None)
+              Computed(expr) => {
+                let loc = match expr {
+                  StringLit(_, _, _, l) | NumberLit(_, _, l) | Ident(_, l) => l
+                  _ => @token.Loc::default()
+                }
+                ("", @token.LexForm::LexNormal, loc, Some(expr))
               }
-              (name, lex_form, l, None)
             }
-            _ =>
-              raise @errors.SyntaxError(
-                message="Invalid key in destructuring pattern",
-              )
+            // Convert value expression to pattern
+            // Assign(name, default) becomes DefaultPat(IdentPat(name), default)
+            // which correctly handles both shorthand {x = 5} and non-shorthand {a: b = 1}
+            let pat = expr_to_pattern(value)
+            prop_pats.push({
+              key: key_str,
+              key_lex_form,
+              key_loc,
+              value: pat,
+              default_val: None,
+              computed_key,
+            })
           }
+          @ast.Method(_, _) | @ast.Accessor(_, _, _) =>
+            raise @errors.SyntaxError(
+              message="Invalid property in object destructuring pattern",
+            )
         }
-        // Convert value expression to pattern
-        // Assign(name, default) becomes DefaultPat(IdentPat(name), default)
-        // which correctly handles both shorthand {x = 5} and non-shorthand {a: b = 1}
-        let pat = expr_to_pattern(prop.value)
-        prop_pats.push({
-          key: key_str,
-          key_lex_form,
-          key_loc,
-          value: pat,
-          default_val: None,
-          computed_key,
-        })
       }
       ObjectPat(prop_pats, rest)
     }

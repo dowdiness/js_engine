@@ -73,8 +73,19 @@ pub fn expr_immediate_children_any(expr : Expr, visit : (Expr) -> Bool) -> Bool 
       }
     ObjectLit(properties, _) =>
       for property in properties {
-        if visit(property.key) || visit(property.value) {
-          break true
+        match property {
+          Shorthand(_, value, _) | ProtoSetter(value, _, _) | Spread(value) =>
+            if visit(value) {
+              break true
+            }
+          KeyValue(key, value) | Method(key, value) | Accessor(key, _, value) => {
+            if key is Computed(key_expr) && visit(key_expr) {
+              break true
+            }
+            if visit(value) {
+              break true
+            }
+          }
         }
       } nobreak {
         false

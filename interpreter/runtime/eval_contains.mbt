@@ -402,14 +402,18 @@ fn schedule_eval_contains_expr(
       scheduled.push(Expr(call_expr))
       scheduled.push(Expr(rhs))
     }
-    // Property keys: prop.key is StringLit for non-computed keys (per
-    // ast/ast.mbt:83 comment), so descending into it is safe — a literal
-    // `arguments` written as `{ arguments: 1 }` is a StringLit, not an
-    // Ident, and won't trigger arguments_ref.
     ObjectLit(props, _) =>
       for prop in props {
-        scheduled.push(Expr(prop.key))
-        scheduled.push(Expr(prop.value))
+        match prop {
+          Shorthand(_, value, _) | ProtoSetter(value, _, _) | Spread(value) =>
+            scheduled.push(Expr(value))
+          KeyValue(key, value) | Method(key, value) | Accessor(key, _, value) => {
+            if key is Computed(key_expr) {
+              scheduled.push(Expr(key_expr))
+            }
+            scheduled.push(Expr(value))
+          }
+        }
       }
     ArrayLit(elements, _) =>
       for e in elements {

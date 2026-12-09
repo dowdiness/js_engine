@@ -1278,8 +1278,8 @@ test "execution dispatch preserves shallow getter __proto__ shorthand fallback" 
       "let o={__proto__};" +
       "o.x;",
     ) {
-    Value::Number(8.0) => ()
-    other => fail("expected 8, got " + other.to_string())
+    Value::Undefined => ()
+    other => fail("expected undefined, got " + other.to_string())
   }
 }
 

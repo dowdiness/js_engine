@@ -407,6 +407,7 @@ fn parse_tokens_located(
   while !parser.at(EOF) {
     stmts.push(parser.parse_stmt())
   }
+  validate_program_early_errors(stmts)
   { stmts, }
 }
 

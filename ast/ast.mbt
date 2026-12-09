@@ -122,16 +122,39 @@ pub extend PropKind with Eq::{equal, not_equal}
 
 ///|
 #derive(Debug, Eq)
-pub(all) struct Property {
-  key : Expr // StringLit for static keys, any Expr for computed keys
-  value : Expr
-  kind : PropKind
-  computed : Bool // true for [expr]: value syntax
-  // True for method-shorthand (`{ m() {} }`, `{ *m() {} }`, `{ async m() {} }`)
-  // and for getters/setters. False for `key: value` entries even when the
-  // value happens to be a function. Drives whether the function gets a
-  // §15.2.5 FunctionExpressionName self-binding when evaluated.
-  is_method : Bool
+pub(all) enum PropKey {
+  Static(String, @token.LexForm, @token.Loc)
+  Computed(Expr)
+}
+
+///|
+pub extend PropKey with @debug.Debug::{to_repr}
+
+///|
+pub extend PropKey with Eq::{equal, not_equal}
+
+///|
+#derive(Debug, Eq)
+pub(all) enum AccessorKind {
+  Get
+  Set
+}
+
+///|
+pub extend AccessorKind with @debug.Debug::{to_repr}
+
+///|
+pub extend AccessorKind with Eq::{equal, not_equal}
+
+///|
+#derive(Debug, Eq)
+pub(all) enum Property {
+  Shorthand(String, Expr, @token.Loc)
+  ProtoSetter(Expr, @token.LexForm, @token.Loc)
+  KeyValue(PropKey, Expr)
+  Method(PropKey, Expr)
+  Accessor(PropKey, AccessorKind, Expr)
+  Spread(Expr)
 }
 
 ///|
@@ -542,6 +565,22 @@ pub impl Show for PropKind with fn output(self, logger) {
 
 ///|
 pub extend PropKind with Show::{output, to_string}
+
+///|
+pub impl Show for PropKey with fn output(self, logger) {
+  logger.write(Debug::to_repr(self))
+}
+
+///|
+pub extend PropKey with Show::{output, to_string}
+
+///|
+pub impl Show for AccessorKind with fn output(self, logger) {
+  logger.write(Debug::to_repr(self))
+}
+
+///|
+pub extend AccessorKind with Show::{output, to_string}
 
 ///|
 pub impl Show for Property with fn output(self, logger) {

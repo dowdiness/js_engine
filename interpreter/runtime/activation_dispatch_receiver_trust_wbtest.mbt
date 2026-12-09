@@ -185,10 +185,15 @@ fn receiver_recursion_drift_computed_property_key(
   guard stmts[1] is @ast.VarDecl(_, _, Some(@ast.ObjectLit(properties, _)), _) else {
     fail("expected the receiver object declaration")
   }
-  let property = properties[1]
-  properties[1] = {
-    ..property,
-    key: @ast.StringLit("step", false, @token.LexForm::LexNormal, key_loc),
+  match properties[1] {
+    @ast.KeyValue(@ast.Computed(_), value) =>
+      properties[1] = @ast.KeyValue(
+        @ast.Computed(
+          @ast.StringLit("step", false, @token.LexForm::LexNormal, key_loc),
+        ),
+        value,
+      )
+    _ => fail("expected a computed property")
   }
 }
 
@@ -204,13 +209,25 @@ fn receiver_recursion_toggle_escaped_access(
       _ => fail("expected an escaped string key")
     }
   }
+  fn toggle_prop(prop : @ast.Property) -> @ast.Property raise {
+    match prop {
+      @ast.KeyValue(
+        @ast.Computed(@ast.StringLit(name, _, lex_form, key_loc)),
+        value,
+      ) =>
+        @ast.KeyValue(
+          @ast.Computed(@ast.StringLit(name, false, lex_form, key_loc)),
+          value,
+        )
+      _ => fail("expected a computed string key property")
+    }
+  }
   if drift_index == 0 || drift_index == 2 {
     guard stmts[1] is @ast.VarDecl(_, _, Some(@ast.ObjectLit(properties, _)), _) else {
       fail("expected the receiver object declaration")
     }
     let property_index = if drift_index == 0 { 0 } else { 1 }
-    let property = properties[property_index]
-    properties[property_index] = { ..property, key: toggle_key(property.key), }
+    properties[property_index] = toggle_prop(properties[property_index])
   } else if drift_index == 1 || drift_index == 3 {
     guard stmts[0] is @ast.FuncDecl(_, _, body, _, _) else {
       fail("expected the receiver function declaration")
@@ -1046,14 +1063,19 @@ test "mutual receiver recursion trust rejects pre-seal key and body location dri
     is @ast.VarDecl(_, _, Some(@ast.ObjectLit(properties, _)), _) else {
     fail("expected the mutual receiver object declaration")
   }
-  let key_property = properties[1]
-  properties[1] = {
-    ..key_property,
-    key: @ast.StringLit("left", true, @token.LexForm::LexNormal, {
-      line: 91,
-      col: 4,
-      offset: 9104,
-    }),
+  match properties[1] {
+    @ast.KeyValue(_, value) =>
+      properties[1] = @ast.KeyValue(
+        @ast.Computed(
+          @ast.StringLit("left", true, @token.LexForm::LexNormal, {
+            line: 91,
+            col: 4,
+            offset: 9104,
+          }),
+        ),
+        value,
+      )
+    _ => fail("expected a KeyValue property")
   }
   key_interp.prepare_root_program_execution(key_stmts, key_interp.global, false)
   let key_ctx : ExecContext = { strict: false, current_generator: None, }

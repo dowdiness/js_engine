@@ -61,19 +61,19 @@ fn constructor_recursion_terminal_expr_is_admissible(expr : @ast.Expr) -> Bool {
     | @ast.ThisExpr(_) => true
     @ast.ObjectLit(properties, _) => {
       for property in properties {
-        guard property.kind == @ast.Init &&
-          !property.computed &&
-          !property.is_method &&
-          (
-            property.value is @ast.NumberLit(_, _, _) ||
-            property.value is @ast.StringLit(_, _, _, _) ||
-            property.value is @ast.BoolLit(_, _) ||
-            property.value is @ast.NullLit(_) ||
-            property.value is @ast.UndefinedLit(_) ||
-            property.value is @ast.Ident(_, _) ||
-            property.value is @ast.ThisExpr(_)
-          ) else {
-          return false
+        match property {
+          @ast.KeyValue(@ast.Static(_, _, _), value)
+          | @ast.Shorthand(_, value, _) =>
+            if !(value is @ast.NumberLit(_, _, _) ||
+              value is @ast.StringLit(_, _, _, _) ||
+              value is @ast.BoolLit(_, _) ||
+              value is @ast.NullLit(_) ||
+              value is @ast.UndefinedLit(_) ||
+              value is @ast.Ident(_, _) ||
+              value is @ast.ThisExpr(_)) {
+              return false
+            }
+          _ => return false
         }
       }
       true
