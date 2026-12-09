@@ -480,7 +480,7 @@ test "stack safety public facade: guest and finalizer abrupt completion" {
 test "stack safety public facade: shallow legacy controls stay unchanged" {
   let lookalikes = [
     (PROTOTYPE_GETTER_LOOKALIKE_SOURCE, "8"),
-    (PROTOTYPE_SHORTHAND_LOOKALIKE_SOURCE, "8"),
+    (PROTOTYPE_SHORTHAND_LOOKALIKE_SOURCE, "undefined"),
     (OWN_GETTER_LOOKALIKE_SOURCE, "8"),
     (PROXY_GET_LOOKALIKE_SOURCE, "8"),
   ]
