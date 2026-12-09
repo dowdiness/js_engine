@@ -714,10 +714,10 @@ test "parser propagates lex_form for object property key" {
   let prog = @parser.parse("({ \"\\1\": 0 })")
   match prog.stmts[0] {
     ExprStmt(Grouping(ObjectLit(props, _), _), _) =>
-      match props[0].key {
-        StringLit(_, _, lex_form, _) =>
+      match props[0] {
+        KeyValue(Static(_, lex_form, _), _) =>
           expect_lex_form(lex_form, @token.LexForm::StringLegacyOctalEscape)
-        _ => fail("expected StringLit key")
+        _ => fail("expected KeyValue(Static(...))")
       }
     _ => fail("expected ExprStmt(Grouping(ObjectLit(...)))")
   }
@@ -739,10 +739,10 @@ test "parser propagates lex_form to numeric property key" {
   // Numeric prop key normalizes to StringLit but carries Number's lex_form.
   match prog.stmts[0] {
     ExprStmt(Grouping(ObjectLit(props, _), _), _) =>
-      match props[0].key {
-        StringLit(_, _, lex_form, _) =>
+      match props[0] {
+        KeyValue(Static(_, lex_form, _), _) =>
           expect_lex_form(lex_form, @token.LexForm::NumberNonOctalDecimalInt)
-        _ => fail("expected StringLit key")
+        _ => fail("expected KeyValue(Static(...))")
       }
     _ => fail("expected ExprStmt(Grouping(ObjectLit(...)))")
   }
@@ -1014,18 +1014,10 @@ test "parser distinguishes __proto__ shorthand from colon and computed forms" {
   match prog.stmts[0] {
     ExprStmt(Grouping(ObjectLit(props, _), _), _) => {
       assert_eq(props.length(), 4)
-      assert_eq(props[0].shorthand, true)
-      assert_eq(props[0].computed, false)
-      assert_eq(props[0].is_method, false)
-      assert_eq(props[1].shorthand, false)
-      assert_eq(props[1].computed, false)
-      assert_eq(props[1].is_method, false)
-      assert_eq(props[2].shorthand, false)
-      assert_eq(props[2].computed, true)
-      assert_eq(props[2].is_method, false)
-      assert_eq(props[3].shorthand, false)
-      assert_eq(props[3].computed, false)
-      assert_eq(props[3].is_method, true)
+      assert_true(props[0] is Shorthand("__proto__", _, _))
+      assert_true(props[1] is ProtoSetter(_, _, _))
+      assert_true(props[2] is KeyValue(Computed(_), _))
+      assert_true(props[3] is Accessor(Static("__proto__", _, _), Get, _))
     }
     _ => fail("expected ExprStmt(Grouping(ObjectLit(...)))")
   }

@@ -123,18 +123,17 @@ fn receiver_recursion_access_matches(
 ///|
 fn receiver_recursion_property_access(
   property : @ast.Property,
-) -> (String, ReceiverRecursionAccessKind)? {
-  guard property.kind == @ast.Init && !property.is_method else { return None }
-  match property.key {
-    @ast.StringLit(name, has_escape, @token.LexForm::LexNormal, key_loc) if name !=
-      "__proto__" =>
-      if property.computed {
-        Some((name, ReceiverRecursionComputedLiteral(key_loc, has_escape)))
-      } else if !has_escape {
-        Some((name, ReceiverRecursionStatic))
-      } else {
-        None
-      }
+) -> (String, ReceiverRecursionAccessKind, @ast.Expr)? {
+  match property {
+    @ast.KeyValue(@ast.Static(name, @token.LexForm::LexNormal, _), value) if name !=
+      "__proto__" => Some((name, ReceiverRecursionStatic, value))
+    @ast.KeyValue(
+      @ast.Computed(
+        @ast.StringLit(name, has_escape, @token.LexForm::LexNormal, key_loc),
+      ),
+      value,
+    ) if name != "__proto__" =>
+      Some((name, ReceiverRecursionComputedLiteral(key_loc, has_escape), value))
     _ => None
   }
 }
@@ -363,29 +362,24 @@ fn classify_receiver_recursion_program(
         properties.length() == 2 else {
         return None
       }
-      let (marker_name, marker_property_access) = match
+      let (marker_name, marker_property_access, marker_value) = match
         receiver_recursion_property_access(properties[0]) {
         Some(found) => found
         None => return None
       }
-      guard properties[0].kind == @ast.Init &&
-        exact_numeric_recursion_number(
-          properties[0].value,
-          NUMERIC_RECURSION_BASE,
-        ) else {
+      guard exact_numeric_recursion_number(marker_value, NUMERIC_RECURSION_BASE) else {
         return None
       }
-      let (root_property_name, property_access) = match
+      let (root_property_name, property_access, root_value) = match
         receiver_recursion_property_access(properties[1]) {
         Some(found) => found
         None => return None
       }
-      let function_name = match properties[1].value {
+      let function_name = match root_value {
         @ast.Ident(value_name, _) => value_name
         _ => return None
       }
-      guard properties[1].kind == @ast.Init &&
-        function_name == root_property_name &&
+      guard function_name == root_property_name &&
         numeric_recursion_identifier_is_safe(function_name) else {
         return None
       }
@@ -481,12 +475,12 @@ fn receiver_recursion_root_statement_matches(
           guard receiver_name == plan.receiver_name && properties.length() == 2 else {
             return false
           }
-          let (first_name, first_access) = match
+          let (first_name, first_access, first_value) = match
             receiver_recursion_property_access(properties[0]) {
             Some(found) => found
             None => return false
           }
-          let (second_name, second_access) = match
+          let (second_name, second_access, second_value) = match
             receiver_recursion_property_access(properties[1]) {
             Some(found) => found
             None => return false
@@ -501,11 +495,8 @@ fn receiver_recursion_root_statement_matches(
             plan.recipe.property_access,
             second_access,
           ) &&
-          exact_numeric_recursion_number(
-            properties[0].value,
-            NUMERIC_RECURSION_BASE,
-          ) &&
-          (match properties[1].value {
+          exact_numeric_recursion_number(first_value, NUMERIC_RECURSION_BASE) &&
+          (match second_value {
             @ast.Ident(name, _) => name == plan.function_name
             _ => false
           })

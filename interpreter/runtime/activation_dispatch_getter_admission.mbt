@@ -88,14 +88,6 @@ fn getter_recursion_root_statement_index(plan : GetterRecursionPlan) -> Int32 {
 }
 
 ///|
-fn getter_recursion_static_property_name(expr : @ast.Expr) -> String? {
-  match expr {
-    @ast.StringLit(name, false, @token.LexForm::LexNormal, _) => Some(name)
-    _ => None
-  }
-}
-
-///|
 fn classify_getter_recursion_body(
   body : Array[@ast.Stmt],
   counter_name : String,
@@ -191,19 +183,16 @@ fn classify_getter_recursion_accessor_object(
         properties.length() == 1 else {
         return None
       }
-      let property = properties[0]
-      guard property.kind == @ast.Get &&
-        !property.computed &&
-        property.is_method else {
-        return None
-      }
-      let property_name = match
-        getter_recursion_static_property_name(property.key) {
-        Some(found) => found
-        None => return None
+      let (property_name, value) = match properties[0] {
+        @ast.Accessor(
+          @ast.Static(name, @token.LexForm::LexNormal, _),
+          @ast.Get,
+          value,
+        ) => (name, value)
+        _ => return None
       }
       guard property_name == root_property_name else { return None }
-      match property.value {
+      match value {
         @ast.FuncExpr(Some(getter_name), params, body, _, _) if getter_name ==
           property_name &&
           params.is_empty() =>
@@ -239,18 +228,14 @@ fn getter_recursion_direct_prototype_target_matches(
         properties.length() == 1 else {
         return false
       }
-      let property = properties[0]
-      property.kind == @ast.Init &&
-      !property.computed &&
-      !property.is_method &&
-      !property.shorthand &&
-      (match (property.key, property.value) {
-        (
-          @ast.StringLit("__proto__", false, @token.LexForm::LexNormal, _),
+      match properties[0] {
+        @ast.ProtoSetter(
           @ast.Ident(prototype_name, _),
+          @token.LexForm::LexNormal,
+          _,
         ) => prototype_name == holder_name
         _ => false
-      })
+      }
     }
     _ => false
   }

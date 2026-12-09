@@ -150,14 +150,15 @@ fn mutual_receiver_access_matches(
 ///|
 fn mutual_receiver_property_access(
   property : @ast.Property,
-) -> (String, MutualReceiverAccessKind)? {
-  guard property.kind == @ast.Init && !property.is_method && property.computed else {
-    return None
-  }
-  match property.key {
-    @ast.StringLit(name, has_escape, @token.LexForm::LexNormal, key_loc) if has_escape &&
-      name != "__proto__" =>
-      Some((name, MutualReceiverComputedLiteral(key_loc, has_escape)))
+) -> (String, MutualReceiverAccessKind, @ast.Expr)? {
+  match property {
+    @ast.KeyValue(
+      @ast.Computed(
+        @ast.StringLit(name, has_escape, @token.LexForm::LexNormal, key_loc),
+      ),
+      value,
+    ) if has_escape && name != "__proto__" =>
+      Some((name, MutualReceiverComputedLiteral(key_loc, has_escape), value))
     _ => None
   }
 }
@@ -381,34 +382,31 @@ fn classify_mutual_receiver_recursion_program(
         properties.length() == 3 else {
         return None
       }
-      let (marker_name, marker_property_access) = match
+      let (marker_name, marker_property_access, marker_value) = match
         mutual_receiver_property_access(properties[0]) {
         Some(found) => found
         None => return None
       }
-      let (left_property_name, left_property_access) = match
+      let (left_property_name, left_property_access, left_value) = match
         mutual_receiver_property_access(properties[1]) {
         Some(found) => found
         None => return None
       }
-      let (right_property_name, right_property_access) = match
+      let (right_property_name, right_property_access, right_value) = match
         mutual_receiver_property_access(properties[2]) {
         Some(found) => found
         None => return None
       }
       guard left_property_name == left_name &&
         right_property_name == right_name &&
-        exact_numeric_recursion_number(
-          properties[0].value,
-          NUMERIC_RECURSION_BASE,
-        ) else {
+        exact_numeric_recursion_number(marker_value, NUMERIC_RECURSION_BASE) else {
         return None
       }
-      guard (match properties[1].value {
+      guard (match left_value {
           @ast.Ident(name, _) => name == left_name
           _ => false
         }) &&
-        (match properties[2].value {
+        (match right_value {
           @ast.Ident(name, _) => name == right_name
           _ => false
         }) else {
@@ -618,17 +616,17 @@ fn mutual_receiver_root_statement_matches(
           guard receiver_name == plan.receiver_name && properties.length() == 3 else {
             return false
           }
-          let (marker_name, marker_access) = match
+          let (marker_name, marker_access, marker_value) = match
             mutual_receiver_property_access(properties[0]) {
             Some(found) => found
             None => return false
           }
-          let (left_name, left_access) = match
+          let (left_name, left_access, left_value) = match
             mutual_receiver_property_access(properties[1]) {
             Some(found) => found
             None => return false
           }
-          let (right_name, right_access) = match
+          let (right_name, right_access, right_value) = match
             mutual_receiver_property_access(properties[2]) {
             Some(found) => found
             None => return false
@@ -645,15 +643,12 @@ fn mutual_receiver_root_statement_matches(
             plan.right_property_access,
             right_access,
           ) &&
-          exact_numeric_recursion_number(
-            properties[0].value,
-            NUMERIC_RECURSION_BASE,
-          ) &&
-          (match properties[1].value {
+          exact_numeric_recursion_number(marker_value, NUMERIC_RECURSION_BASE) &&
+          (match left_value {
             @ast.Ident(name, _) => name == plan.left.function_name
             _ => false
           }) &&
-          (match properties[2].value {
+          (match right_value {
             @ast.Ident(name, _) => name == plan.right.function_name
             _ => false
           })

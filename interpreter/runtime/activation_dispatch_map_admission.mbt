@@ -114,16 +114,6 @@ fn array_map_number(expr : @ast.Expr, expected : Double) -> Bool {
 }
 
 ///|
-fn array_map_static_string(expr : @ast.Expr, expected : String) -> Bool {
-  match expr {
-    @ast.Ident(value, _) => value == expected
-    @ast.StringLit(value, false, @token.LexForm::LexNormal, _) =>
-      value == expected
-    _ => false
-  }
-}
-
-///|
 fn classify_array_map_callback(
   expr : @ast.Expr,
   member_property_name : String,
@@ -506,16 +496,13 @@ fn classify_array_map_items(
       actual_items_name,
       Some(@ast.ArrayLit([@ast.ObjectLit([property], _)], _)),
       _,
-    ) if actual_items_name == items_name &&
-      property.kind == @ast.PropKind::Init &&
-      !property.computed &&
-      !property.is_method &&
-      array_map_static_string(property.key, member_property_name) =>
-      classify_array_map_next_function(
-        property.value,
-        function_name,
-        parameter_name,
-      )
+    ) if actual_items_name == items_name =>
+      match property {
+        @ast.KeyValue(@ast.Static(name, @token.LexForm::LexNormal, _), value) if name ==
+          member_property_name =>
+          classify_array_map_next_function(value, function_name, parameter_name)
+        _ => None
+      }
     _ => None
   }
 }

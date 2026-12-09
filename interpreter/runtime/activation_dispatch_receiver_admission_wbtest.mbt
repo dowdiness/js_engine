@@ -168,14 +168,13 @@ test "receiver recursion admission rejects escaped noncomputed object keys" {
   guard stmts[1] is @ast.VarDecl(_, _, Some(@ast.ObjectLit(properties, _)), _) else {
     fail("expected the receiver object declaration")
   }
-  let property = properties[0]
-  match property.key {
-    @ast.StringLit(name, _, lex_form, key_loc) =>
-      properties[0] = {
-        ..property,
-        key: @ast.StringLit(name, true, lex_form, key_loc),
-      }
-    _ => fail("expected a noncomputed string key")
+  match properties[0] {
+    @ast.KeyValue(@ast.Static(name, _, key_loc), value) =>
+      properties[0] = @ast.KeyValue(
+        @ast.Static(name, @token.LexForm::StringLegacyOctalEscape, key_loc),
+        value,
+      )
+    _ => fail("expected a static key")
   }
   inspect(classify_receiver_recursion_program(stmts) is None, content="true")
 }

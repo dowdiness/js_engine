@@ -343,31 +343,48 @@ fn compile_object_lit(
 ) -> (Interpreter, ExecContext, Environment) -> Value raise Error {
   let compiled : Array[CompiledObjectProp] = []
   for prop in props {
-    match prop.kind {
-      Init => {
-        let infer_name = !prop.shorthand &&
-          bytecode_is_anonymous_function_definition(prop.value)
-        if prop.computed {
-          compiled.push(
-            ComputedData(
-              compile_expr_to_closure_inner(prop.key),
-              compile_property_value(prop),
-              infer_name,
-            ),
-          )
-        } else {
-          let key = static_object_key(prop.key)
-          if key == "__proto__" && !prop.shorthand {
-            compiled.push(StaticProto(compile_property_value(prop)))
-          } else {
-            compiled.push(
-              StaticData(key, compile_property_value(prop), infer_name),
-            )
-          }
-        }
-      }
-      Get | Set => return unsupported_expr("object literal accessor property")
-      Spread => return unsupported_expr("object literal spread property")
+    match prop {
+      Shorthand(key, value, _) =>
+        compiled.push(
+          StaticData(key, compile_expr_to_closure_inner(value), false),
+        )
+      ProtoSetter(value, _, _) =>
+        compiled.push(StaticProto(compile_expr_to_closure_inner(value)))
+      KeyValue(Static(key, _, _), value) =>
+        compiled.push(
+          StaticData(
+            key,
+            compile_expr_to_closure_inner(value),
+            bytecode_is_anonymous_function_definition(value),
+          ),
+        )
+      KeyValue(Computed(key_expr), value) =>
+        compiled.push(
+          ComputedData(
+            compile_expr_to_closure_inner(key_expr),
+            compile_expr_to_closure_inner(value),
+            bytecode_is_anonymous_function_definition(value),
+          ),
+        )
+      Method(Static(key, _, _), value) =>
+        compiled.push(
+          StaticData(
+            key,
+            compile_method_property_value(value),
+            bytecode_is_anonymous_function_definition(value),
+          ),
+        )
+      Method(Computed(key_expr), value) =>
+        compiled.push(
+          ComputedData(
+            compile_expr_to_closure_inner(key_expr),
+            compile_method_property_value(value),
+            bytecode_is_anonymous_function_definition(value),
+          ),
+        )
+      Accessor(_, _, _) =>
+        return unsupported_expr("object literal accessor property")
+      Spread(_) => return unsupported_expr("object literal spread property")
     }
   }
   fn(interp, ctx, env) raise {
@@ -455,34 +472,13 @@ fn compile_object_lit(
 }
 
 ///|
-fn compile_property_value(
-  prop : @ast.Property,
+fn compile_method_property_value(
+  value : @ast.Expr,
 ) -> (Interpreter, ExecContext, Environment) -> Value raise Error {
-  if prop.is_method {
-    match prop.value {
-      FuncExpr(name, params, body, _, _) =>
-        compile_func_expr_with_constructable(name, params, body, false)
-      _ => compile_expr_to_closure_inner(prop.value)
-    }
-  } else {
-    compile_expr_to_closure_inner(prop.value)
-  }
-}
-
-///|
-fn static_object_key(expr : @ast.Expr) -> String {
-  match expr {
-    StringLit(s, _, _, _) => s
-    Ident(name, _) => name
-    NumberLit(n, _, _) => {
-      let i = n.to_int()
-      if i.to_double() == n {
-        i.to_string()
-      } else {
-        n.to_string()
-      }
-    }
-    _ => ""
+  match value {
+    FuncExpr(name, params, body, _, _) =>
+      compile_func_expr_with_constructable(name, params, body, false)
+    _ => compile_expr_to_closure_inner(value)
   }
 }
 

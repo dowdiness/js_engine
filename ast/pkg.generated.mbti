@@ -15,6 +15,18 @@ pub fn pattern_immediate_children_any(Pattern, (Pattern) -> Bool, (Expr) -> Bool
 
 // Types and methods
 #derive(Eq, @debug.Debug)
+pub(all) enum AccessorKind {
+  Get
+  Set
+}
+pub fn AccessorKind::equal(Self, Self) -> Bool
+pub fn AccessorKind::not_equal(Self, Self) -> Bool
+pub fn AccessorKind::output(Self, &Logger) -> Unit
+pub fn AccessorKind::to_repr(Self) -> @debug.Repr
+pub fn AccessorKind::to_string(Self) -> String
+pub impl Show for AccessorKind
+
+#derive(Eq, @debug.Debug)
 pub(all) enum BinOp {
   Add
   Sub
@@ -254,6 +266,18 @@ pub fn Program::to_string(Self) -> String
 pub impl Show for Program
 
 #derive(Eq, @debug.Debug)
+pub(all) enum PropKey {
+  Static(String, @token.LexForm, @token.Loc)
+  Computed(Expr)
+}
+pub fn PropKey::equal(Self, Self) -> Bool
+pub fn PropKey::not_equal(Self, Self) -> Bool
+pub fn PropKey::output(Self, &Logger) -> Unit
+pub fn PropKey::to_repr(Self) -> @debug.Repr
+pub fn PropKey::to_string(Self) -> String
+pub impl Show for PropKey
+
+#derive(Eq, @debug.Debug)
 pub(all) enum PropKind {
   Init
   Get
@@ -284,13 +308,13 @@ pub fn PropPat::to_string(Self) -> String
 pub impl Show for PropPat
 
 #derive(Eq, @debug.Debug)
-pub(all) struct Property {
-  key : Expr
-  value : Expr
-  kind : PropKind
-  computed : Bool
-  is_method : Bool
-  shorthand : Bool
+pub(all) enum Property {
+  Shorthand(String, Expr, @token.Loc)
+  ProtoSetter(Expr, @token.LexForm, @token.Loc)
+  KeyValue(PropKey, Expr)
+  Method(PropKey, Expr)
+  Accessor(PropKey, AccessorKind, Expr)
+  Spread(Expr)
 }
 pub fn Property::equal(Self, Self) -> Bool
 pub fn Property::not_equal(Self, Self) -> Bool

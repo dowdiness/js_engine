@@ -137,24 +137,13 @@ fn pat_has_await(pat : @ast.Pattern) -> Bool {
 }
 
 ///|
-fn prop_is_static_proto_init(prop : @ast.Property) -> Bool {
-  if prop.kind != @ast.Init || prop.computed || prop.is_method || prop.shorthand {
-    return false
-  }
-  match prop.key {
-    Ident("__proto__", _) | StringLit("__proto__", _, _, _) => true
-    _ => false
-  }
-}
-
-///|
 fn validate_object_lit_duplicate_proto(
   props : Array[@ast.Property],
   loc : @token.Loc,
 ) -> Unit raise Error {
   let mut proto_count = 0
   for prop in props {
-    if prop_is_static_proto_init(prop) {
+    if prop is @ast.ProtoSetter(_, _, _) {
       proto_count += 1
       if proto_count > 1 {
         raise @errors.SyntaxError(
@@ -345,8 +334,19 @@ fn validate_program_early_errors(stmts : Array[@ast.Stmt]) -> Unit raise Error {
         ObjectLit(props, loc) => {
           validate_object_lit_duplicate_proto(props, loc)
           for prop in props {
-            expr_stack.push(prop.key)
-            expr_stack.push(prop.value)
+            match prop {
+              Shorthand(_, value, _)
+              | ProtoSetter(value, _, _)
+              | Spread(value) => expr_stack.push(value)
+              KeyValue(key, value)
+              | Method(key, value)
+              | Accessor(key, _, value) => {
+                if key is Computed(key_expr) {
+                  expr_stack.push(key_expr)
+                }
+                expr_stack.push(value)
+              }
+            }
           }
         }
         FuncExpr(_, _, body, _, _)

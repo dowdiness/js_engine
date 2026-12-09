@@ -270,182 +270,169 @@ pub fn eval_new_target_value(env : Environment) -> Value {
 /// binding (methods have no FunctionExpressionName), so we strip it
 /// off the resulting FuncData. For `key: value` props the value passes
 /// through — a named FunctionExpression there still gets its self-name.
-fn Interpreter::eval_prop_value(
+fn Interpreter::eval_method_prop_value(
   self : Interpreter,
   ctx : ExecContext,
-  prop : @ast.Property,
+  value_expr : @ast.Expr,
+  is_computed : Bool,
   method_env : Environment,
 ) -> Value raise Error {
-  if prop.is_method {
-    match prop.value {
-      FuncExpr(name, params, body, loc, source_text) => {
-        validate_function_signature(ctx.strict, None, params, body)
-        return self.materialize_function(
-          FunctionMaterializationRequest(
-            form=if prop.computed {
-              ComputedMethodFunction
-            } else {
-              MethodFunction
-            },
-            site=loc,
-            name~,
-            parameters=SimpleFunctionParameters(params),
-            body~,
-            closure=method_env,
-            strict=is_function_strict(ctx.strict, body),
-            source_text~,
-          ),
-        )
-      }
-      FuncExprExt(name, params, rest_param, body, loc, source_text) => {
-        validate_function_signature_ext(
-          ctx.strict,
-          None,
-          params,
-          rest_param,
-          body,
-        )
-        return self.materialize_function(
-          FunctionMaterializationRequest(
-            form=if prop.computed {
-              ComputedMethodFunction
-            } else {
-              MethodFunction
-            },
-            site=loc,
-            name~,
-            parameters=ExtendedFunctionParameters(params, rest_param),
-            body~,
-            closure=method_env,
-            strict=is_function_strict(ctx.strict, body),
-            source_text~,
-          ),
-        )
-      }
-      // Generator/async methods: fast path with has_name_binding=false.
-      // strip_self_name_binding is a no-op for InterpreterCallable, so we
-      // must suppress the binding at creation time (§15.2.5 does not apply
-      // to MethodDefinitionEvaluation).
-      GeneratorExpr(name, params, body, _, source_text) => {
-        validate_function_signature(ctx.strict, None, params, body)
-        let strict = is_function_strict(ctx.strict, body)
-        return self.make_generator_function(
-          name,
-          params,
-          None,
-          body,
-          strict,
-          method_env,
-          has_name_binding=false,
-          is_method=true,
+  match value_expr {
+    FuncExpr(name, params, body, loc, source_text) => {
+      validate_function_signature(ctx.strict, None, params, body)
+      return self.materialize_function(
+        FunctionMaterializationRequest(
+          form=if is_computed { ComputedMethodFunction } else { MethodFunction },
+          site=loc,
+          name~,
+          parameters=SimpleFunctionParameters(params),
+          body~,
+          closure=method_env,
+          strict=is_function_strict(ctx.strict, body),
           source_text~,
-        )
-      }
-      GeneratorExprExt(name, params, rest_param, body, _, source_text) => {
-        validate_function_signature_ext(
-          ctx.strict,
-          None,
-          params,
-          rest_param,
-          body,
-        )
-        let strict = is_function_strict(ctx.strict, body)
-        return self.make_generator_function_ext(
-          name,
-          params,
-          rest_param,
-          body,
-          strict,
-          method_env,
-          has_name_binding=false,
-          is_method=true,
-          source_text~,
-        )
-      }
-      AsyncFuncExpr(name, params, body, _, source_text) => {
-        validate_function_signature(ctx.strict, None, params, body)
-        let strict = is_function_strict(ctx.strict, body)
-        return self.make_async_function(
-          name,
-          params,
-          None,
-          body,
-          strict,
-          method_env,
-          has_name_binding=false,
-          is_method=true,
-          source_text~,
-        )
-      }
-      AsyncFuncExprExt(name, params, rest_param, body, _, source_text) => {
-        validate_function_signature_ext(
-          ctx.strict,
-          None,
-          params,
-          rest_param,
-          body,
-        )
-        let strict = is_function_strict(ctx.strict, body)
-        return self.make_async_function_ext(
-          name,
-          params,
-          rest_param,
-          body,
-          strict,
-          method_env,
-          has_name_binding=false,
-          is_method=true,
-          source_text~,
-        )
-      }
-      AsyncGeneratorExpr(name, params, body, _, source_text) => {
-        validate_function_signature(ctx.strict, None, params, body)
-        let strict = is_function_strict(ctx.strict, body)
-        return self.make_async_generator_function(
-          name,
-          params,
-          None,
-          body,
-          strict,
-          method_env,
-          has_name_binding=false,
-          is_method=true,
-          source_text~,
-        )
-      }
-      AsyncGeneratorExprExt(name, params, rest_param, body, _, source_text) => {
-        validate_function_signature_ext(
-          ctx.strict,
-          None,
-          params,
-          rest_param,
-          body,
-        )
-        let strict = is_function_strict(ctx.strict, body)
-        return self.make_async_generator_function_ext(
-          name,
-          params,
-          rest_param,
-          body,
-          strict,
-          method_env,
-          has_name_binding=false,
-          is_method=true,
-          source_text~,
-        )
-      }
-      _ => ()
+        ),
+      )
     }
+    FuncExprExt(name, params, rest_param, body, loc, source_text) => {
+      validate_function_signature_ext(
+        ctx.strict,
+        None,
+        params,
+        rest_param,
+        body,
+      )
+      return self.materialize_function(
+        FunctionMaterializationRequest(
+          form=if is_computed { ComputedMethodFunction } else { MethodFunction },
+          site=loc,
+          name~,
+          parameters=ExtendedFunctionParameters(params, rest_param),
+          body~,
+          closure=method_env,
+          strict=is_function_strict(ctx.strict, body),
+          source_text~,
+        ),
+      )
+    }
+    // Generator/async methods: fast path with has_name_binding=false.
+    // strip_self_name_binding is a no-op for InterpreterCallable, so we
+    // must suppress the binding at creation time (§15.2.5 does not apply
+    // to MethodDefinitionEvaluation).
+    GeneratorExpr(name, params, body, _, source_text) => {
+      validate_function_signature(ctx.strict, None, params, body)
+      let strict = is_function_strict(ctx.strict, body)
+      return self.make_generator_function(
+        name,
+        params,
+        None,
+        body,
+        strict,
+        method_env,
+        has_name_binding=false,
+        is_method=true,
+        source_text~,
+      )
+    }
+    GeneratorExprExt(name, params, rest_param, body, _, source_text) => {
+      validate_function_signature_ext(
+        ctx.strict,
+        None,
+        params,
+        rest_param,
+        body,
+      )
+      let strict = is_function_strict(ctx.strict, body)
+      return self.make_generator_function_ext(
+        name,
+        params,
+        rest_param,
+        body,
+        strict,
+        method_env,
+        has_name_binding=false,
+        is_method=true,
+        source_text~,
+      )
+    }
+    AsyncFuncExpr(name, params, body, _, source_text) => {
+      validate_function_signature(ctx.strict, None, params, body)
+      let strict = is_function_strict(ctx.strict, body)
+      return self.make_async_function(
+        name,
+        params,
+        None,
+        body,
+        strict,
+        method_env,
+        has_name_binding=false,
+        is_method=true,
+        source_text~,
+      )
+    }
+    AsyncFuncExprExt(name, params, rest_param, body, _, source_text) => {
+      validate_function_signature_ext(
+        ctx.strict,
+        None,
+        params,
+        rest_param,
+        body,
+      )
+      let strict = is_function_strict(ctx.strict, body)
+      return self.make_async_function_ext(
+        name,
+        params,
+        rest_param,
+        body,
+        strict,
+        method_env,
+        has_name_binding=false,
+        is_method=true,
+        source_text~,
+      )
+    }
+    AsyncGeneratorExpr(name, params, body, _, source_text) => {
+      validate_function_signature(ctx.strict, None, params, body)
+      let strict = is_function_strict(ctx.strict, body)
+      return self.make_async_generator_function(
+        name,
+        params,
+        None,
+        body,
+        strict,
+        method_env,
+        has_name_binding=false,
+        is_method=true,
+        source_text~,
+      )
+    }
+    AsyncGeneratorExprExt(name, params, rest_param, body, _, source_text) => {
+      validate_function_signature_ext(
+        ctx.strict,
+        None,
+        params,
+        rest_param,
+        body,
+      )
+      let strict = is_function_strict(ctx.strict, body)
+      return self.make_async_generator_function_ext(
+        name,
+        params,
+        rest_param,
+        body,
+        strict,
+        method_env,
+        has_name_binding=false,
+        is_method=true,
+        source_text~,
+      )
+    }
+    _ => ()
   }
-  let v = self.eval_expr(ctx, prop.value, method_env)
-  if prop.is_method {
-    // Strip §15.2.5 self-name binding (methods have no FunctionExpressionName),
-    // then mark as method-shorthand so `new obj.m()` throws TypeError per
-    // ES §15.4.5 MethodDefinitionEvaluation + §13.3.5.1 step 5.
-    mark_as_method(strip_self_name_binding(v))
-  } else {
-    v
-  }
+  let v = self.eval_expr(ctx, value_expr, method_env)
+  // Strip §15.2.5 self-name binding (methods have no FunctionExpressionName),
+  // then mark as method-shorthand so `new obj.m()` throws TypeError per
+  // ES §15.4.5 MethodDefinitionEvaluation + §13.3.5.1 step 5.
+  mark_as_method(strip_self_name_binding(v))
 }
 
 ///|
@@ -457,26 +444,6 @@ fn object_literal_inferred_name(key : Value) -> String raise Error {
         None => ""
       }
     _ => to_js_string(key)
-  }
-}
-
-///|
-fn Interpreter::eval_named_prop_value(
-  self : Interpreter,
-  ctx : ExecContext,
-  prop : @ast.Property,
-  method_env : Environment,
-  key : Value,
-) -> Value raise Error {
-  if prop.is_method {
-    self.eval_prop_value(ctx, prop, method_env)
-  } else {
-    self.eval_named_expr(
-      ctx,
-      prop.value,
-      method_env,
-      object_literal_inferred_name(key),
-    )
   }
 }
 
@@ -1579,113 +1546,65 @@ fn Interpreter::eval_expr(
       let method_env = Environment::new(parent=Some(env))
       method_env.def_builtin("[[HomeObject]]", home_object)
       for prop in props {
-        // Handle spread property: { ...expr }
-        if prop.kind == @ast.Spread {
-          let spread_val = self.eval_expr(ctx, prop.key, env)
-          self.copy_object_spread_properties(home_object, spread_val, obj_loc)
-          continue
-        }
-        if prop.computed {
-          // Evaluate and canonicalize the computed key before the value.
-          let key_val = self.eval_expr(ctx, prop.key, env)
-          let prop_key = self.to_object_literal_property_key(key_val)
-          match prop_key {
-            Symbol(_) =>
-              // Symbol key - store in symbol_properties
-              match prop.kind {
-                Init => {
-                  let val = self.eval_named_prop_value(
-                    ctx, prop, method_env, prop_key,
-                  )
-                  apply_object_literal_data_property(home_object, prop_key, val)
-                }
-                Get => {
-                  let getter = self.eval_prop_value(ctx, prop, method_env)
-                  apply_object_literal_accessor_property(
-                    home_object, prop_key, getter, true,
-                  )
-                }
-                Set => {
-                  let setter = self.eval_prop_value(ctx, prop, method_env)
-                  apply_object_literal_accessor_property(
-                    home_object, prop_key, setter, false,
-                  )
-                }
-                Spread => () // handled above
-              }
-            _ =>
-              match prop.kind {
-                Init => {
-                  let val = self.eval_named_prop_value(
-                    ctx, prop, method_env, prop_key,
-                  )
-                  apply_object_literal_data_property(home_object, prop_key, val)
-                }
-                Get => {
-                  let getter = self.eval_prop_value(ctx, prop, method_env)
-                  apply_object_literal_accessor_property(
-                    home_object, prop_key, getter, true,
-                  )
-                }
-                Set => {
-                  let setter = self.eval_prop_value(ctx, prop, method_env)
-                  apply_object_literal_accessor_property(
-                    home_object, prop_key, setter, false,
-                  )
-                }
-                Spread => () // handled above
-              }
+        match prop {
+          Spread(spread_expr) => {
+            let spread_val = self.eval_expr(ctx, spread_expr, env)
+            self.copy_object_spread_properties(home_object, spread_val, obj_loc)
           }
-        } else {
-          // Static key - extract from StringLit
-          let key_str = match prop.key {
-            StringLit(s, _, _, _) => s
-            Ident(name, _) => name
-            NumberLit(n, _, _) => {
-              let i = n.to_int()
-              if i.to_double() == n {
-                i.to_string()
-              } else {
-                n.to_string()
-              }
-            }
-            _ => "" // fallback
+          Shorthand(key_str, value, _) =>
+            properties[key_str] = self.eval_expr(ctx, value, method_env)
+          ProtoSetter(value, _, _) => {
+            let val = self.eval_expr(ctx, value, method_env)
+            apply_object_literal_proto_property(home_object, val)
           }
-          match prop.kind {
-            Init =>
-              // Handle non-computed colon-form __proto__ as special syntax per B.3.1.
-              // Shorthand `{ __proto__ }` defines an ordinary own data property (§13.2.5).
-              if key_str == "__proto__" && !prop.shorthand {
-                let val = self.eval_prop_value(ctx, prop, method_env)
-                apply_object_literal_proto_property(home_object, val)
-              } else {
-                let val = self.eval_named_prop_value(
-                  ctx,
-                  prop,
-                  method_env,
-                  String_(key_str),
-                )
-                properties[key_str] = val
-              }
-            Get => {
-              let getter = self.eval_prop_value(ctx, prop, method_env)
-              apply_object_literal_accessor_property(
-                home_object,
-                String_(key_str),
-                getter,
-                true,
-              )
-            }
-            Set => {
-              let setter = self.eval_prop_value(ctx, prop, method_env)
-              apply_object_literal_accessor_property(
-                home_object,
-                String_(key_str),
-                setter,
-                false,
-              )
-            }
-            Spread => () // handled above
+          KeyValue(Static(key_str, _, _), value) =>
+            properties[key_str] = self.eval_named_expr(
+              ctx, value, method_env, key_str,
+            )
+          KeyValue(Computed(key_expr), value) => {
+            let key_val = self.eval_expr(ctx, key_expr, env)
+            let prop_key = self.to_object_literal_property_key(key_val)
+            let val = self.eval_named_expr(
+              ctx,
+              value,
+              method_env,
+              object_literal_inferred_name(prop_key),
+            )
+            apply_object_literal_data_property(home_object, prop_key, val)
+          }
+          Method(Static(key_str, _, _), value) =>
+            properties[key_str] = self.eval_method_prop_value(
+              ctx, value, false, method_env,
+            )
+          Method(Computed(key_expr), value) => {
+            let key_val = self.eval_expr(ctx, key_expr, env)
+            let prop_key = self.to_object_literal_property_key(key_val)
+            let val = self.eval_method_prop_value(ctx, value, true, method_env)
+            apply_object_literal_data_property(home_object, prop_key, val)
+          }
+          Accessor(Static(key_str, _, _), kind, value) => {
+            let accessor = self.eval_method_prop_value(
+              ctx, value, false, method_env,
+            )
+            apply_object_literal_accessor_property(
+              home_object,
+              String_(key_str),
+              accessor,
+              kind == @ast.Get,
+            )
+          }
+          Accessor(Computed(key_expr), kind, value) => {
+            let key_val = self.eval_expr(ctx, key_expr, env)
+            let prop_key = self.to_object_literal_property_key(key_val)
+            let accessor = self.eval_method_prop_value(
+              ctx, value, true, method_env,
+            )
+            apply_object_literal_accessor_property(
+              home_object,
+              prop_key,
+              accessor,
+              kind == @ast.Get,
+            )
           }
         }
       }

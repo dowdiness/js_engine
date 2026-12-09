@@ -1,5 +1,4 @@
 ///|
-#derive(Eq)
 #warnings("-unused_value")
 #derive(Eq)
 priv enum BytecodeUnsupportedReason {
@@ -682,13 +681,14 @@ fn collect_nested_function_refs_from_props(
   refs : Map[String, Bool],
 ) -> Unit {
   for prop in props {
-    match prop.kind {
-      Spread => collect_nested_function_refs_from_expr(prop.key, refs)
-      _ => {
-        if prop.computed {
-          collect_nested_function_refs_from_expr(prop.key, refs)
+    match prop {
+      Shorthand(_, value, _) | ProtoSetter(value, _, _) | Spread(value) =>
+        collect_nested_function_refs_from_expr(value, refs)
+      KeyValue(key, value) | Method(key, value) | Accessor(key, _, value) => {
+        if key is Computed(key_expr) {
+          collect_nested_function_refs_from_expr(key_expr, refs)
         }
-        collect_nested_function_refs_from_expr(prop.value, refs)
+        collect_nested_function_refs_from_expr(value, refs)
       }
     }
   }
@@ -976,13 +976,14 @@ fn collect_name_refs_from_props(
   nested_functions~ : Bool = true,
 ) -> Unit {
   for prop in props {
-    match prop.kind {
-      Spread => collect_name_refs_from_expr(prop.key, refs, nested_functions~)
-      _ => {
-        if prop.computed {
-          collect_name_refs_from_expr(prop.key, refs, nested_functions~)
+    match prop {
+      Shorthand(_, value, _) | ProtoSetter(value, _, _) | Spread(value) =>
+        collect_name_refs_from_expr(value, refs, nested_functions~)
+      KeyValue(key, value) | Method(key, value) | Accessor(key, _, value) => {
+        if key is Computed(key_expr) {
+          collect_name_refs_from_expr(key_expr, refs, nested_functions~)
         }
-        collect_name_refs_from_expr(prop.value, refs, nested_functions~)
+        collect_name_refs_from_expr(value, refs, nested_functions~)
       }
     }
   }
@@ -1324,16 +1325,17 @@ fn bytecode_props_reference_outer_arguments(
   props : Array[@ast.Property],
 ) -> Bool {
   for prop in props {
-    match prop.kind {
-      Spread =>
-        if bytecode_expr_references_outer_arguments(prop.key) {
+    match prop {
+      Shorthand(_, value, _) | ProtoSetter(value, _, _) | Spread(value) =>
+        if bytecode_expr_references_outer_arguments(value) {
           return true
         }
-      _ => {
-        if prop.computed && bytecode_expr_references_outer_arguments(prop.key) {
+      KeyValue(key, value) | Method(key, value) | Accessor(key, _, value) => {
+        if key is Computed(key_expr) &&
+          bytecode_expr_references_outer_arguments(key_expr) {
           return true
         }
-        if bytecode_expr_references_outer_arguments(prop.value) {
+        if bytecode_expr_references_outer_arguments(value) {
           return true
         }
       }
@@ -1646,16 +1648,17 @@ fn bytecode_props_contain_destructure_assign(
   props : Array[@ast.Property],
 ) -> Bool {
   for prop in props {
-    match prop.kind {
-      Spread =>
-        if bytecode_expr_contains_destructure_assign(prop.key) {
+    match prop {
+      Shorthand(_, value, _) | ProtoSetter(value, _, _) | Spread(value) =>
+        if bytecode_expr_contains_destructure_assign(value) {
           return true
         }
-      _ => {
-        if prop.computed && bytecode_expr_contains_destructure_assign(prop.key) {
+      KeyValue(key, value) | Method(key, value) | Accessor(key, _, value) => {
+        if key is Computed(key_expr) &&
+          bytecode_expr_contains_destructure_assign(key_expr) {
           return true
         }
-        if bytecode_expr_contains_destructure_assign(prop.value) {
+        if bytecode_expr_contains_destructure_assign(value) {
           return true
         }
       }
@@ -3968,39 +3971,11 @@ fn bytecode_literal_computed_read_key(expr : @ast.Expr) -> String? {
 }
 
 ///|
-fn bytecode_static_object_key(expr : @ast.Expr) -> String? {
-  match expr {
-    StringLit(s, _, _, _) => Some(s)
-    Ident(name, _) => Some(name)
-    NumberLit(n, _, _) => {
-      let i = n.to_int()
-      if i.to_double() == n {
-        Some(i.to_string())
-      } else {
-        Some(n.to_string())
-      }
-    }
-    _ => None
-  }
-}
-
-///|
 fn bytecode_object_lit_uses_incremental(props : Array[@ast.Property]) -> Bool {
   for prop in props {
-    match prop.kind {
-      Spread => return true
-      Init =>
-        if prop.is_method {
-          return true
-        } else if prop.computed {
-          return true
-        } else if !prop.shorthand {
-          match bytecode_static_object_key(prop.key) {
-            Some(key) => if key == "__proto__" { return true }
-            None => ()
-          }
-        }
-      Get | Set => return true
+    match prop {
+      Shorthand(_, _, _) | KeyValue(Static(_, _, _), _) => ()
+      _ => return true
     }
   }
   false
@@ -4188,18 +4163,21 @@ fn bytecode_object_props_contain_data_super(
   props : Array[@ast.Property],
 ) -> Bool {
   for prop in props {
-    match prop.kind {
-      Spread => if bytecode_expr_contains_super(prop.key) { return true }
-      Init => {
-        if prop.computed && bytecode_expr_contains_super(prop.key) {
+    match prop {
+      Shorthand(_, value, _) | ProtoSetter(value, _, _) | Spread(value) =>
+        if bytecode_expr_contains_super(value) {
           return true
         }
-        if !prop.is_method && bytecode_expr_contains_super(prop.value) {
+      KeyValue(key, value) => {
+        if key is Computed(key_expr) && bytecode_expr_contains_super(key_expr) {
+          return true
+        }
+        if bytecode_expr_contains_super(value) {
           return true
         }
       }
-      Get | Set =>
-        if prop.computed && bytecode_expr_contains_super(prop.key) {
+      Method(key, _) | Accessor(key, _, _) =>
+        if key is Computed(key_expr) && bytecode_expr_contains_super(key_expr) {
           return true
         }
     }
@@ -4261,16 +4239,16 @@ fn bytecode_reject_object_data_property_super(
 ///|
 fn BytecodeBuilder::compile_object_method(
   self : BytecodeBuilder,
-  prop : @ast.Property,
+  value : @ast.Expr,
   computed_key_on_stack~ : Bool = false,
 ) -> Unit raise Error {
-  let function_loc = bytecode_expr_loc(prop.value)
+  let function_loc = bytecode_expr_loc(value)
   let consumer_form = if computed_key_on_stack {
     ComputedMethodFunctionConsumer
   } else {
     MethodFunctionConsumer
   }
-  let fn_idx = match prop.value {
+  let fn_idx = match value {
     FuncExpr(Some(name), params, body, _, source_text) =>
       self.add_function(
         Some(name),
@@ -4342,7 +4320,7 @@ fn BytecodeBuilder::compile_object_method(
         0
       }
     _ => {
-      let loc = bytecode_expr_loc(prop.value)
+      let loc = bytecode_expr_loc(value)
       raise @errors.InternalError(
         message="bytecode object method shape invariant violated at line " +
           loc.line.to_string() +
@@ -4373,184 +4351,112 @@ fn BytecodeBuilder::compile_object_lit(
   if bytecode_object_lit_uses_incremental(props) {
     let _ = self.emit(StartObject)
     for prop in props {
-      match prop.kind {
-        Spread => {
-          self.compile_expr(prop.key)
-          let spread_loc = bytecode_expr_loc(prop.key)
+      match prop {
+        Spread(spread_expr) => {
+          self.compile_expr(spread_expr)
+          let spread_loc = bytecode_expr_loc(spread_expr)
           let _ = self.emit_with_source_locations(ObjectSpread(loc), [
             (Spread, spread_loc),
           ])
-          continue
         }
-        Init => ()
-        Get | Set => {
-          if prop.computed {
-            self.compile_expr(prop.key)
-            let _ = self.emit_with_source_locations(
-              ToPropertyKey(bytecode_expr_loc(prop.key)),
-              [(PropertyKey, bytecode_expr_loc(prop.key))],
-            )
-            self.compile_object_method(prop, computed_key_on_stack=true)
-            match prop.kind {
-              Get => {
-                let _ = self.emit(ObjectSetComputedGetter)
-              }
-              Set => {
-                let _ = self.emit(ObjectSetComputedSetter)
-              }
-              _ => ()
-            }
-            continue
+        Shorthand(key, value, _) => {
+          bytecode_reject_object_data_property_super(value)
+          self.compile_expr(value)
+          let _ = self.emit(ObjectSetStatic(key))
+        }
+        ProtoSetter(value, _, _) => {
+          bytecode_reject_object_data_property_super(value)
+          self.compile_expr(value)
+          let _ = self.emit(ObjectSetProto)
+        }
+        KeyValue(Static(key, _, _), value) => {
+          bytecode_reject_object_data_property_super(value)
+          self.compile_expr(value)
+          if bytecode_is_anonymous_function_definition(value) {
+            let _ = self.emit(SetFunctionName(key))
           }
-          let key = match bytecode_static_object_key(prop.key) {
-            Some(key) => key
-            None => {
-              let key_loc = bytecode_expr_loc(prop.key)
-              raise @errors.InternalError(
-                message="bytecode static object property key invariant violated at line " +
-                  key_loc.line.to_string() +
-                  ", col " +
-                  key_loc.col.to_string(),
-              )
-              ""
-            }
+          let _ = self.emit(ObjectSetStatic(key))
+        }
+        KeyValue(Computed(key_expr), value) => {
+          let key_loc = bytecode_expr_loc(key_expr)
+          self.compile_expr(key_expr)
+          let _ = self.emit_with_source_locations(ToPropertyKey(key_loc), [
+            (PropertyKey, key_loc),
+          ])
+          bytecode_reject_object_data_property_super(value)
+          self.compile_expr(value)
+          let _ = self.emit(ObjectSetComputed)
+        }
+        Method(Static(key, _, key_loc), value) => {
+          if key == "__proto__" {
+            bytecode_reject(ObjectLiteralProtoMethodProperty, key_loc)
           }
-          self.compile_object_method(prop)
-          match prop.kind {
+          self.compile_object_method(value)
+          let _ = self.emit(ObjectSetStatic(key))
+        }
+        Method(Computed(key_expr), value) => {
+          let key_loc = bytecode_expr_loc(key_expr)
+          self.compile_expr(key_expr)
+          let _ = self.emit_with_source_locations(ToPropertyKey(key_loc), [
+            (PropertyKey, key_loc),
+          ])
+          self.compile_object_method(value, computed_key_on_stack=true)
+          let _ = self.emit(ObjectSetComputed)
+        }
+        Accessor(Static(key, _, _), kind, value) => {
+          self.compile_object_method(value)
+          match kind {
             Get => {
               let _ = self.emit(ObjectSetStaticGetter(key))
             }
             Set => {
               let _ = self.emit(ObjectSetStaticSetter(key))
             }
-            _ => ()
-          }
-          continue
-        }
-      }
-      if prop.is_method {
-        if prop.computed {
-          self.compile_expr(prop.key)
-          let _ = self.emit_with_source_locations(
-            ToPropertyKey(bytecode_expr_loc(prop.key)),
-            [(PropertyKey, bytecode_expr_loc(prop.key))],
-          )
-          self.compile_object_method(prop, computed_key_on_stack=true)
-          let _ = self.emit(ObjectSetComputed)
-          continue
-        }
-        let key = match bytecode_static_object_key(prop.key) {
-          Some(key) => key
-          None => {
-            let key_loc = bytecode_expr_loc(prop.key)
-            raise @errors.InternalError(
-              message="bytecode static object property key invariant violated at line " +
-                key_loc.line.to_string() +
-                ", col " +
-                key_loc.col.to_string(),
-            )
-            ""
           }
         }
-        if key == "__proto__" {
-          bytecode_reject(
-            ObjectLiteralProtoMethodProperty,
-            bytecode_expr_loc(prop.key),
-          )
+        Accessor(Computed(key_expr), kind, value) => {
+          let key_loc = bytecode_expr_loc(key_expr)
+          self.compile_expr(key_expr)
+          let _ = self.emit_with_source_locations(ToPropertyKey(key_loc), [
+            (PropertyKey, key_loc),
+          ])
+          self.compile_object_method(value, computed_key_on_stack=true)
+          match kind {
+            Get => {
+              let _ = self.emit(ObjectSetComputedGetter)
+            }
+            Set => {
+              let _ = self.emit(ObjectSetComputedSetter)
+            }
+          }
         }
-        self.compile_object_method(prop)
-        let _ = self.emit(ObjectSetStatic(key))
-        continue
-      }
-      if prop.computed {
-        self.compile_expr(prop.key)
-        let _ = self.emit_with_source_locations(
-          ToPropertyKey(bytecode_expr_loc(prop.key)),
-          [(PropertyKey, bytecode_expr_loc(prop.key))],
-        )
-        bytecode_reject_object_data_property_super(prop.value)
-        self.compile_expr(prop.value)
-        let _ = self.emit(ObjectSetComputed)
-        continue
-      }
-      let key = match bytecode_static_object_key(prop.key) {
-        Some(key) => key
-        None => {
-          let key_loc = bytecode_expr_loc(prop.key)
-          raise @errors.InternalError(
-            message="bytecode static object property key invariant violated at line " +
-              key_loc.line.to_string() +
-              ", col " +
-              key_loc.col.to_string(),
-          )
-          ""
-        }
-      }
-      bytecode_reject_object_data_property_super(prop.value)
-      self.compile_expr(prop.value)
-      if key == "__proto__" && !prop.shorthand {
-        let _ = self.emit(ObjectSetProto)
-      } else {
-        if !prop.shorthand &&
-          bytecode_is_anonymous_function_definition(prop.value) {
-          let _ = self.emit(SetFunctionName(key))
-        }
-        let _ = self.emit(ObjectSetStatic(key))
       }
     }
   } else {
     let keys : Array[String] = []
     for prop in props {
-      match prop.kind {
-        Get | Set => {
-          let key_loc = bytecode_expr_loc(prop.key)
+      match prop {
+        Shorthand(key, value, _) => {
+          bytecode_reject_object_data_property_super(value)
+          self.compile_expr(value)
+          keys.push(key)
+        }
+        KeyValue(Static(key, _, _), value) => {
+          bytecode_reject_object_data_property_super(value)
+          self.compile_expr(value)
+          if bytecode_is_anonymous_function_definition(value) {
+            let _ = self.emit(SetFunctionName(key))
+          }
+          keys.push(key)
+        }
+        _ =>
           raise @errors.InternalError(
             message="bytecode object literal lowering mode invariant violated at line " +
-              key_loc.line.to_string() +
+              loc.line.to_string() +
               ", col " +
-              key_loc.col.to_string(),
+              loc.col.to_string(),
           )
-        }
-        _ => ()
       }
-      if prop.computed {
-        let key_loc = bytecode_expr_loc(prop.key)
-        raise @errors.InternalError(
-          message="bytecode object literal lowering mode invariant violated at line " +
-            key_loc.line.to_string() +
-            ", col " +
-            key_loc.col.to_string(),
-        )
-      }
-      if prop.is_method {
-        let key_loc = bytecode_expr_loc(prop.key)
-        raise @errors.InternalError(
-          message="bytecode object literal lowering mode invariant violated at line " +
-            key_loc.line.to_string() +
-            ", col " +
-            key_loc.col.to_string(),
-        )
-      }
-      let key = match bytecode_static_object_key(prop.key) {
-        Some(key) => key
-        None => {
-          let key_loc = bytecode_expr_loc(prop.key)
-          raise @errors.InternalError(
-            message="bytecode static object property key invariant violated at line " +
-              key_loc.line.to_string() +
-              ", col " +
-              key_loc.col.to_string(),
-          )
-          ""
-        }
-      }
-      bytecode_reject_object_data_property_super(prop.value)
-      self.compile_expr(prop.value)
-      if !prop.shorthand &&
-        bytecode_is_anonymous_function_definition(prop.value) {
-        let _ = self.emit(SetFunctionName(key))
-      }
-      keys.push(key)
     }
     let _ = self.emit(MakeObject(keys))
   }

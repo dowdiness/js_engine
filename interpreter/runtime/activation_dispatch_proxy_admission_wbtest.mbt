@@ -44,8 +44,8 @@ test "Proxy get recursion admission recognizes only the exact trap shape" {
   }
   let trap_body = match handler {
     @ast.ObjectLit(properties, _) if properties.length() == 1 =>
-      match properties[0].value {
-        @ast.FuncExpr(_, _, body, _, _) => body
+      match properties[0] {
+        @ast.Method(_, @ast.FuncExpr(_, _, body, _, _)) => body
         _ => fail("expected admitted Proxy get method")
       }
     _ => fail("expected admitted Proxy handler")
