@@ -1060,6 +1060,7 @@ test "parse_tokens without source leaves source text absent" {
 test "parser distinguishes __proto__ shorthand from colon and computed forms" {
   let prog = @parser.parse(
     "({ __proto__, __proto__: p, ['__proto__']: q, get __proto__() {} })",
+    goal=@token.Script,
   )
   match prog.stmts[0] {
     ExprStmt(Grouping(ObjectLit(props, _), _), _) => {
@@ -1082,7 +1083,7 @@ test "parser rejects duplicate __proto__ in object literals per §13.2.5.1" {
   for src in invalid_cases {
     let mut threw = false
     try {
-      let _ = @parser.parse(src)
+      let _ = @parser.parse(src, goal=@token.Script)
     } catch {
       @errors.SyntaxError(_) => threw = true
       e => fail("expected SyntaxError for " + src + ", got: " + e.to_string())
@@ -1098,8 +1099,9 @@ test "parser rejects duplicate __proto__ in object literals per §13.2.5.1" {
     "([{ __proto__: a, __proto__: b }] = [{}])", "for ({ __proto__: a, __proto__: b } of [{}]) {}",
   ]
   for src in valid_cases {
-    let _ = @parser.parse(src)
+    let _ = @parser.parse(src, goal=@token.Script)
   }
+}
 
 ///|
 test "parse: hashbang and HTML comments in script vs module" {

@@ -25080,6 +25080,7 @@ test "CoverInitializedName __proto__ destructuring with defaults" {
     ),
   )
   inspect(result, content="true:1:true:1")
+}
 
 ///|
 test "dynamic Function constructors: reject hashbang and wrapper breakout, allow HTML comments" {
