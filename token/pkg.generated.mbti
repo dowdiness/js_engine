@@ -43,6 +43,7 @@ pub(all) enum ParseGoal {
   Script
   Module
   FunctionBody
+  FormalParameters
 }
 pub fn ParseGoal::equal(Self, Self) -> Bool
 pub fn ParseGoal::not_equal(Self, Self) -> Bool

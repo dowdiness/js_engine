@@ -543,10 +543,10 @@ pub fn tokenize(
   // goals (disallowed in FunctionBody).
   let allow_hashbang = match goal {
     Script | Module => true
-    FunctionBody => false
+    FunctionBody | FormalParameters => false
   }
   let allow_html_comments = match goal {
-    Script | FunctionBody => true
+    Script | FunctionBody | FormalParameters => true
     Module => false
   }
   if allow_hashbang && len >= 2 && char_at(0) == '#' && char_at(1) == '!' {
@@ -564,7 +564,10 @@ pub fn tokenize(
   // True before the first token and after any LineTerminator (including one
   // inside a MultiLineComment), preserved across whitespace and single-line
   // delimited comments (/* ... */). Governs Annex B `-->` HTML close comments.
-  let mut at_line_start = true
+  let mut at_line_start = match goal {
+    FormalParameters => false
+    Script | Module | FunctionBody => true
+  }
   while offset < len {
     let c = char_at(offset)
     // Skip whitespace

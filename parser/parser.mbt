@@ -527,7 +527,7 @@ pub fn parse_dynamic_function(
   is_async~ : Bool = false,
   is_generator~ : Bool = false,
 ) -> DynamicFunctionAst raise Error {
-  let param_tokens = @lexer.tokenize(params_src, goal=@token.FunctionBody)
+  let param_tokens = @lexer.tokenize(params_src, goal=@token.FormalParameters)
   let params = parse_dynamic_function_params_located(
     param_tokens,
     params_src,

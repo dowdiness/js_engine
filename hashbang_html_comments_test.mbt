@@ -113,3 +113,20 @@ test "runtime: Function/AsyncFunction/GeneratorFunction reject hashbang and allo
   )
   inspect(agf, content="SyntaxError")
 }
+
+///|
+test "issue 235: Function params reject leading --> without preceding LineTerminator" {
+  let engine = @js_engine.Engine()
+  let _ = engine.eval(
+    (
+      #|var threw = false;
+      #|try { new Function("-->", ""); } catch (e) { threw = e instanceof SyntaxError; }
+      #|var f1 = new Function("\n-->", "return 1;");
+      #|var f2 = new Function("/*\n*/-->", "return 2;");
+      #|var f3 = new Function("", "-->");
+      #|if (!threw || f1() !== 1 || f2() !== 2 || f3() !== undefined) {
+      #|  throw new Error("unexpected Function HTML close comment result");
+      #|}
+    ),
+  )
+}

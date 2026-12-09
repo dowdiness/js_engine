@@ -85,6 +85,7 @@ pub(all) enum ParseGoal {
   Script
   Module
   FunctionBody
+  FormalParameters
 }
 
 ///|
