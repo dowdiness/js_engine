@@ -132,7 +132,6 @@ pub(all) struct ClassConstructorData {
   materializer : FunctionMaterializer? // defining-source capability for deferred constructor execution
   source_text : String?
   private_brand : Value // Brand symbol for private field/method access checks
-  private_methods : Map[String, Value] // Private method values keyed by name string
 }
 
 ///|

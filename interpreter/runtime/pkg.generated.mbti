@@ -675,7 +675,6 @@ pub(all) struct ClassConstructorData {
   materializer : FunctionMaterializer?
   source_text : String?
   private_brand : Value
-  private_methods : Map[String, Value]
 }
 
 pub(all) struct ClassFieldInit {

@@ -142,8 +142,6 @@ fn Interpreter::create_class(
   let static_elements : Array[OrderedStaticElement] = []
   // Collect private instance field initializers (evaluated during construction)
   let private_instance_fields : Array[ClassFieldInit] = []
-  // Collect private methods for this class (shared across all instances)
-  let private_methods : Map[String, Value] = Map([])
   // Lexical PrivateEnvironment (ECMA-262 §9.3) for this class, chained to
   // the enclosing PrivateEnvironment. Attached to class_env before creating
   // method environments so all methods, fields, and nested classes inherit it.
@@ -504,13 +502,12 @@ fn Interpreter::create_class(
           Set => set_function_name(method_val, "set " + method_key_str)
           _ => set_function_name(method_val, method_key_str)
         }
-        // Private methods: skip public installation, store in private_methods map
+        // Private methods: skip public installation, record in PrivateEnvironment
         if m.is_private {
           let priv_name : String = match m.key {
             PrivateIdent(n, _) => n
             _ => method_key_str
           }
-          private_methods[priv_name] = method_val
           priv_env.names[priv_name] = PrivateMethod(private_brand, method_val)
           continue
         }
@@ -694,7 +691,6 @@ fn Interpreter::create_class(
           materializer: ctor_materializer,
           source_text,
           private_brand,
-          private_methods,
         }),
       ),
       class_name: "Function",
