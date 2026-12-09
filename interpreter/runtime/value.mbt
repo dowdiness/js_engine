@@ -74,7 +74,7 @@ pub(all) enum Callable {
   NativeCallable(String, (Array[Value]) -> Value raise Error)
   NativeCallableWithContext(
     String,
-    (CallContext, Array[Value]) -> Value raise Error
+    (CallContext, Array[Value]) -> Value raise Error,
   )
   NonConstructableCallable(String, (Array[Value]) -> Value raise Error) // like NativeCallable but throws on new
   BoundFunc(Value, Value, Array[Value]) // (target, this_val, bound_args)
@@ -86,20 +86,20 @@ pub(all) enum Callable {
   MethodCallable(String, (Value, Array[Value]) -> Value raise Error) // this-aware native method
   InterpreterCallable(
     String,
-    (Interpreter, Value, Array[Value]) -> Value raise Error
+    (Interpreter, Value, Array[Value]) -> Value raise Error,
   ) // needs interpreter for callback invocation
   InterpreterCallableWithContext(
     String,
-    (Interpreter, CallContext, Value, Array[Value]) -> Value raise Error
+    (Interpreter, CallContext, Value, Array[Value]) -> Value raise Error,
   )
   ExecutorCallable(ExecutorCallableData)
   NonConstructableInterpreterCallable(
     String,
-    (Interpreter, Array[Value]) -> Value raise Error
+    (Interpreter, Array[Value]) -> Value raise Error,
   ) // like InterpreterCallable but throws TypeError on new
   ConstructorOnlyCallable(
     String,
-    (Interpreter, Array[Value]) -> Value raise Error
+    (Interpreter, Array[Value]) -> Value raise Error,
   ) // like InterpreterCallable but throws on call without new
   ClassConstructor(ClassConstructorData)
 }
@@ -148,6 +148,7 @@ pub(all) struct PropDescriptor {
 }
 
 ///|
+#derive(Eq, Hash, Debug)
 pub(all) enum InternalSlotKey {
   StringData
   NumberData
@@ -169,7 +170,7 @@ pub(all) enum InternalSlotKey {
   SyncNextMethod
   SourceText
   PrivateBrandStore
-} derive(Eq, Hash, Debug)
+}
 
 ///|
 pub extend InternalSlotKey with Eq::{equal, not_equal}

@@ -88,6 +88,7 @@ pub fn run_timer_checkpoint(
 
 ///|
 /// Stable errors raised by the stateful Engine facade.
+#derive(Debug)
 pub(all) suberror EngineError {
   ParseError(String)
   JavaScriptException(String)
@@ -95,7 +96,7 @@ pub(all) suberror EngineError {
   NotCallable(String)
   JsonConversionError(String)
   InternalError(String)
-} derive(Debug)
+}
 
 ///|
 pub extend EngineError with @debug.Debug::{to_repr}

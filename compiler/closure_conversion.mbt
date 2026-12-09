@@ -31,24 +31,24 @@ priv enum CompiledArg {
   Plain((Interpreter, ExecContext, Environment) -> Value raise Error)
   Spread(
     (Interpreter, ExecContext, Environment) -> Value raise Error,
-    @token.Loc
+    @token.Loc,
   )
 }
 
 ///|
 priv struct CompiledBody(
-  (Interpreter, ExecContext, Environment) -> Signal raise Error
+  (Interpreter, ExecContext, Environment) -> Signal raise Error,
 )
 
 ///|
 priv enum CompiledObjectProp {
   StaticData(
     String,
-    (Interpreter, ExecContext, Environment) -> Value raise Error
+    (Interpreter, ExecContext, Environment) -> Value raise Error,
   )
   ComputedData(
     (Interpreter, ExecContext, Environment) -> Value raise Error,
-    (Interpreter, ExecContext, Environment) -> Value raise Error
+    (Interpreter, ExecContext, Environment) -> Value raise Error,
   )
 }
 

@@ -1,4 +1,5 @@
 ///|
+#derive(Debug, Eq)
 pub(all) enum BinOp {
   Add
   Sub
@@ -25,7 +26,7 @@ pub(all) enum BinOp {
   Exp
   In
   Instanceof
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend BinOp with @debug.Debug::{to_repr}
@@ -34,6 +35,7 @@ pub extend BinOp with @debug.Debug::{to_repr}
 pub extend BinOp with Eq::{equal, not_equal}
 
 ///|
+#derive(Debug, Eq)
 pub(all) enum UnaryOp {
   Neg
   Pos
@@ -42,7 +44,7 @@ pub(all) enum UnaryOp {
   Void
   Delete
   BitNot
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend UnaryOp with @debug.Debug::{to_repr}
@@ -51,10 +53,11 @@ pub extend UnaryOp with @debug.Debug::{to_repr}
 pub extend UnaryOp with Eq::{equal, not_equal}
 
 ///|
+#derive(Debug, Eq)
 pub(all) enum UpdateOp {
   Increment
   Decrement
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend UpdateOp with @debug.Debug::{to_repr}
@@ -63,6 +66,7 @@ pub extend UpdateOp with @debug.Debug::{to_repr}
 pub extend UpdateOp with Eq::{equal, not_equal}
 
 ///|
+#derive(Debug, Eq)
 pub(all) enum CompoundOp {
   AddAssign
   SubAssign
@@ -79,7 +83,7 @@ pub(all) enum CompoundOp {
   LogicalAndAssign // &&=
   LogicalOrAssign // ||=
   NullishAssign // ??=
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend CompoundOp with @debug.Debug::{to_repr}
@@ -88,11 +92,12 @@ pub extend CompoundOp with @debug.Debug::{to_repr}
 pub extend CompoundOp with Eq::{equal, not_equal}
 
 ///|
+#derive(Debug, Eq)
 pub(all) enum VarKind {
   LetKind
   ConstKind
   VarKind
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend VarKind with @debug.Debug::{to_repr}
@@ -101,12 +106,13 @@ pub extend VarKind with @debug.Debug::{to_repr}
 pub extend VarKind with Eq::{equal, not_equal}
 
 ///|
+#derive(Debug, Eq)
 pub(all) enum PropKind {
   Init // normal property
   Get // getter
   Set // setter
   Spread // spread property: { ...expr }
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend PropKind with @debug.Debug::{to_repr}
@@ -115,6 +121,7 @@ pub extend PropKind with @debug.Debug::{to_repr}
 pub extend PropKind with Eq::{equal, not_equal}
 
 ///|
+#derive(Debug, Eq)
 pub(all) struct Property {
   key : Expr // StringLit for static keys, any Expr for computed keys
   value : Expr
@@ -125,7 +132,7 @@ pub(all) struct Property {
   // value happens to be a function. Drives whether the function gets a
   // §15.2.5 FunctionExpressionName self-binding when evaluated.
   is_method : Bool
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend Property with @debug.Debug::{to_repr}
@@ -134,10 +141,11 @@ pub extend Property with @debug.Debug::{to_repr}
 pub extend Property with Eq::{equal, not_equal}
 
 ///|
+#derive(Debug, Eq)
 pub(all) struct SwitchCase {
   condition : Expr?
   body : Array[Stmt]
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend SwitchCase with @debug.Debug::{to_repr}
@@ -146,6 +154,7 @@ pub extend SwitchCase with @debug.Debug::{to_repr}
 pub extend SwitchCase with Eq::{equal, not_equal}
 
 ///|
+#derive(Debug, Eq)
 pub(all) enum Expr {
   NumberLit(Double, @token.LexForm, @token.Loc)
   StringLit(String, Bool, @token.LexForm, @token.Loc) // value, has_escape, lex_form, loc
@@ -202,7 +211,7 @@ pub(all) enum Expr {
     String?,
     Array[Stmt],
     @token.Loc,
-    String?
+    String?,
   ) // name, params, rest_param, body, source_text
   // Yield expression
   YieldExpr(Expr?, Bool, @token.Loc) // argument, delegate (yield* vs yield)
@@ -214,7 +223,7 @@ pub(all) enum Expr {
     String?,
     Array[Stmt],
     @token.Loc,
-    String?
+    String?,
   ) // name, params, rest_param, body, source_text
   // Async arrow functions
   AsyncArrowFunc(Array[String], Array[Stmt], @token.Loc, String?) // params, body, source_text
@@ -227,7 +236,7 @@ pub(all) enum Expr {
     String?,
     Array[Stmt],
     @token.Loc,
-    String?
+    String?,
   ) // name, params, rest_param, body, source_text
   // Await expression
   AwaitExpr(Expr, @token.Loc) // argument
@@ -236,7 +245,7 @@ pub(all) enum Expr {
   // Private name reference
   PrivateIdent(String, @token.Loc) // #name as expression (e.g. `#x in obj`)
   PrivateMember(Expr, String, @token.Loc) // obj.#name
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend Expr with @debug.Debug::{to_repr}
@@ -245,12 +254,13 @@ pub extend Expr with @debug.Debug::{to_repr}
 pub extend Expr with Eq::{equal, not_equal}
 
 ///|
+#derive(Debug, Eq)
 pub(all) struct Param {
   name : String
   default_val : Expr?
   pattern : Pattern? // For destructuring parameters like ({x, y}) or ([a, b])
   is_rest_pattern : Bool // true only for destructuring rest parameters like ...[x]
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend Param with @debug.Debug::{to_repr}
@@ -259,13 +269,14 @@ pub extend Param with @debug.Debug::{to_repr}
 pub extend Param with Eq::{equal, not_equal}
 
 ///|
+#derive(Debug, Eq)
 pub(all) enum Pattern {
   IdentPat(String)
   ArrayPat(Array[Pattern?], Pattern?) // elements (None = hole), rest pattern
   ObjectPat(Array[PropPat], Pattern?) // properties, rest pattern
   DefaultPat(Pattern, Expr) // pattern with default initializer: pat = expr
   AssignTarget(Expr) // member expression target for destructuring assignment: [obj.x] = [1]
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend Pattern with @debug.Debug::{to_repr}
@@ -274,6 +285,7 @@ pub extend Pattern with @debug.Debug::{to_repr}
 pub extend Pattern with Eq::{equal, not_equal}
 
 ///|
+#derive(Debug, Eq)
 pub(all) struct PropPat {
   key : String
   key_lex_form : @token.LexForm // provenance for strict-mode legacy-octal validation
@@ -281,7 +293,7 @@ pub(all) struct PropPat {
   value : Pattern
   default_val : Expr?
   computed_key : Expr? // For computed property keys: { [expr]: pattern }
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend PropPat with @debug.Debug::{to_repr}
@@ -290,10 +302,11 @@ pub extend PropPat with @debug.Debug::{to_repr}
 pub extend PropPat with Eq::{equal, not_equal}
 
 ///|
+#derive(Debug, Eq)
 pub(all) struct ImportSpecifier {
   local_name : String // local binding name
   imported : String // name exported by the module
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend ImportSpecifier with @debug.Debug::{to_repr}
@@ -302,10 +315,11 @@ pub extend ImportSpecifier with @debug.Debug::{to_repr}
 pub extend ImportSpecifier with Eq::{equal, not_equal}
 
 ///|
+#derive(Debug, Eq)
 pub(all) struct ExportSpecifier {
   local_name : String // local binding name
   exported : String // name to export as
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend ExportSpecifier with @debug.Debug::{to_repr}
@@ -314,6 +328,7 @@ pub extend ExportSpecifier with @debug.Debug::{to_repr}
 pub extend ExportSpecifier with Eq::{equal, not_equal}
 
 ///|
+#derive(Debug, Eq)
 pub(all) struct ClassMethod {
   key : Expr // StringLit for static keys, any Expr for computed keys
   value : Expr // Usually FuncExpr or FuncExprExt
@@ -321,7 +336,7 @@ pub(all) struct ClassMethod {
   computed : Bool // true for [expr]() syntax
   is_static : Bool // true for static methods
   is_private : Bool // true for private (#name) methods
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend ClassMethod with @debug.Debug::{to_repr}
@@ -330,13 +345,14 @@ pub extend ClassMethod with @debug.Debug::{to_repr}
 pub extend ClassMethod with Eq::{equal, not_equal}
 
 ///|
+#derive(Debug, Eq)
 pub(all) struct ClassField {
   key : Expr // StringLit for string keys, any Expr for computed keys
   initializer : Expr? // None if no `= expr`
   computed : Bool // true for [expr] syntax
   is_static : Bool // true for static fields
   is_private : Bool // true for private (#name) fields
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend ClassField with @debug.Debug::{to_repr}
@@ -345,11 +361,12 @@ pub extend ClassField with @debug.Debug::{to_repr}
 pub extend ClassField with Eq::{equal, not_equal}
 
 ///|
+#derive(Debug, Eq)
 pub(all) enum ClassMember {
   Method(ClassMethod)
   Field(ClassField)
   StaticBlock(Array[Stmt], @token.Loc) // static { ... } block
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend ClassMember with @debug.Debug::{to_repr}
@@ -358,6 +375,7 @@ pub extend ClassMember with @debug.Debug::{to_repr}
 pub extend ClassMember with Eq::{equal, not_equal}
 
 ///|
+#derive(Debug, Eq)
 pub(all) enum Stmt {
   ExprStmt(Expr, @token.Loc)
   VarDecl(VarKind, String, Expr?, @token.Loc)
@@ -395,7 +413,7 @@ pub(all) enum Stmt {
     String?,
     Array[Stmt],
     @token.Loc,
-    String?
+    String?,
   ) // name, params, rest_param, body, source_text
   // Async function declarations
   AsyncFuncDecl(String, Array[String], Array[Stmt], @token.Loc, String?) // name, params, body, source_text
@@ -405,7 +423,7 @@ pub(all) enum Stmt {
     String?,
     Array[Stmt],
     @token.Loc,
-    String?
+    String?,
   ) // name, params, rest_param, body, source_text
   // Async generator declarations
   AsyncGeneratorDecl(String, Array[String], Array[Stmt], @token.Loc, String?) // name, params, body, source_text
@@ -415,7 +433,7 @@ pub(all) enum Stmt {
     String?,
     Array[Stmt],
     @token.Loc,
-    String?
+    String?,
   ) // name, params, rest_param, body, source_text
   // Class declaration
   ClassDecl(String, Expr?, Array[ClassMember], @token.Loc, String?) // name, superclass, members, source_text
@@ -432,7 +450,7 @@ pub(all) enum Stmt {
     String?, // namespace import: * as name
     String, // module source string
     @token.LexForm, // source_lex_form: provenance for strict validator
-    @token.Loc
+    @token.Loc,
   )
   // export { spec1, spec2 }
   // export { spec1 } from 'source' (re-export)
@@ -441,7 +459,7 @@ pub(all) enum Stmt {
     Array[ExportSpecifier], // named specifiers
     String?, // source for re-export
     @token.LexForm, // source_lex_form: LexNormal if no source
-    @token.Loc
+    @token.Loc,
   )
   // export default expression
   ExportDefaultDecl(Expr, @token.Loc)
@@ -451,9 +469,9 @@ pub(all) enum Stmt {
     String?, // optional alias: export * as name
     String, // source module
     @token.LexForm, // source_lex_form: provenance for strict validator
-    @token.Loc
+    @token.Loc,
   )
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend Stmt with @debug.Debug::{to_repr}
@@ -462,9 +480,10 @@ pub extend Stmt with @debug.Debug::{to_repr}
 pub extend Stmt with Eq::{equal, not_equal}
 
 ///|
+#derive(Debug, Eq)
 pub(all) struct Program {
   stmts : Array[Stmt]
-} derive(Debug, Eq)
+}
 
 // Show impls delegating to Debug (derive(Show) is deprecated in MoonBit v0.9)
 

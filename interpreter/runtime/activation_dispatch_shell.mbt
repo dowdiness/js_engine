@@ -110,11 +110,11 @@ fn numeric_recursion_root_catch_binding_state(
 ) -> DispatchNumericCatchBindingState {
   match root_control {
     NumericRecursionProtectedRoot(
-      { catch_recipe: NumericRecursionCatch(_, _), .. }
+      { catch_recipe: NumericRecursionCatch(_, _), .. },
     ) => DispatchNumericCatchBindingArmed
     NumericRecursionDirectRoot
     | NumericRecursionProtectedRoot(
-      { catch_recipe: NumericRecursionNoCatch, .. }
+      { catch_recipe: NumericRecursionNoCatch, .. },
     ) => DispatchNumericCatchBindingDisabled
   }
 }
@@ -547,10 +547,8 @@ fn PrimitiveProgramDispatchShell::reserve_program_cleanup_id(
 ///|
 fn PrimitiveProgramDispatchShell::begin_managed_activation_observation(
   self : PrimitiveProgramDispatchShell,
-) -> Result[ActivationEntryAttempt, Error] {
-  Ok(observe_activation_entry(self.activation_observation_port)) catch {
-    error => Err(error)
-  }
+) -> ActivationEntryAttempt raise Error {
+  observe_activation_entry(self.activation_observation_port)
 }
 
 ///|
@@ -1737,9 +1735,8 @@ fn PrimitiveProgramDispatchShell::enter_numeric_call(
     )
   }
   let id = self.reserve_program_cleanup_id()
-  let observation = match self.begin_managed_activation_observation() {
-    Ok(attempt) => attempt
-    Err(error) =>
+  let observation = self.begin_managed_activation_observation() catch {
+    error =>
       return self.reject_denied_managed_activation(
         id,
         RejectedNumericCall,
@@ -1798,9 +1795,8 @@ fn PrimitiveProgramDispatchShell::enter_direct_return_call(
     )
   }
   let id = self.reserve_program_cleanup_id()
-  let observation = match self.begin_managed_activation_observation() {
-    Ok(attempt) => attempt
-    Err(error) =>
+  let observation = self.begin_managed_activation_observation() catch {
+    error =>
       return self.reject_denied_managed_activation(
         id,
         RejectedDirectReturnCall,
@@ -2317,9 +2313,8 @@ fn PrimitiveProgramDispatchShell::enter_getter_call(
     )
   }
   let id = self.reserve_program_cleanup_id()
-  let observation = match self.begin_managed_activation_observation() {
-    Ok(attempt) => attempt
-    Err(error) =>
+  let observation = self.begin_managed_activation_observation() catch {
+    error =>
       return self.reject_denied_managed_activation(
         id,
         RejectedGetterCall,
@@ -2406,9 +2401,8 @@ fn PrimitiveProgramDispatchShell::enter_proxy_call(
     )
   }
   let id = self.reserve_program_cleanup_id()
-  let observation = match self.begin_managed_activation_observation() {
-    Ok(attempt) => attempt
-    Err(error) =>
+  let observation = self.begin_managed_activation_observation() catch {
+    error =>
       return self.reject_denied_managed_activation(id, RejectedProxyCall, error)
   }
   let cleared_realm = begin_cleared_active_callee_realm(self.interp.realm_state)
@@ -2487,9 +2481,8 @@ fn PrimitiveProgramDispatchShell::enter_receiver_call(
   let data = validation.data
   let throw_type_error = validation.throw_type_error
   let id = self.reserve_program_cleanup_id()
-  let observation = match self.begin_managed_activation_observation() {
-    Ok(attempt) => attempt
-    Err(error) =>
+  let observation = self.begin_managed_activation_observation() catch {
+    error =>
       return self.reject_denied_managed_activation(
         id,
         RejectedReceiverCall,
@@ -2596,9 +2589,8 @@ fn PrimitiveProgramDispatchShell::enter_constructor_activation(
     )
   }
   let id = self.reserve_program_cleanup_id()
-  let observation = match self.begin_managed_activation_observation() {
-    Ok(attempt) => attempt
-    Err(error) =>
+  let observation = self.begin_managed_activation_observation() catch {
+    error =>
       return self.reject_denied_managed_activation(
         id,
         RejectedConstructorCall,
@@ -4639,40 +4631,40 @@ fn PrimitiveProgramDispatchShell::perform_effect(
     | DispatchRun(DispatchResumeContinuation(DispatchCompleteThrow, _))
     | DispatchRun(DispatchResumeContinuation(DispatchDeliverCallResult, _))
     | DispatchRun(
-      DispatchResumeContinuation(DispatchApplyConstructProperty(_), _)
+      DispatchResumeContinuation(DispatchApplyConstructProperty(_), _),
     )
     | DispatchRun(
-      DispatchResumeContinuation(DispatchAssignConstructResult(_), _)
+      DispatchResumeContinuation(DispatchAssignConstructResult(_), _),
     )
     | DispatchRun(DispatchResumeContinuation(DispatchApplyBinaryRight(_), _))
     | DispatchRun(
-      DispatchResumeContinuation(DispatchApplyPropertyBinaryRight(_), _)
+      DispatchResumeContinuation(DispatchApplyPropertyBinaryRight(_), _),
     )
     | DispatchRun(
-      DispatchResumeContinuation(DispatchApplyNumericBinaryRight(_), _)
+      DispatchResumeContinuation(DispatchApplyNumericBinaryRight(_), _),
     )
     | DispatchRun(DispatchResumeContinuation(DispatchComposeBinaryRight(_), _))
     | DispatchRun(
-      DispatchResumeContinuation(DispatchDeliverAccessorResult(_), _)
+      DispatchResumeContinuation(DispatchDeliverAccessorResult(_), _),
     )
     | DispatchRun(DispatchResumeContinuation(DispatchResolveProxyGetTrap(_), _))
     | DispatchRun(DispatchResumeContinuation(DispatchCheckProxyGetResult(_), _))
     | DispatchRun(
-      DispatchResumeContinuation(DispatchContinueExpressionPlan(_), _)
+      DispatchResumeContinuation(DispatchContinueExpressionPlan(_), _),
     )
     | DispatchRun(
-      DispatchResumeContinuation(DispatchContinueResultPipeline(_), _)
+      DispatchResumeContinuation(DispatchContinueResultPipeline(_), _),
     )
     | DispatchRun(DispatchResumeContinuation(DispatchContinueMap(_), _))
     | DispatchRun(DispatchResumeContinuation(DispatchMapStartMemberCall(_), _))
     | DispatchRun(
-      DispatchResumeContinuation(DispatchBindParameterDefault(_), _)
+      DispatchResumeContinuation(DispatchBindParameterDefault(_), _),
     )
     | DispatchRun(
-      DispatchResumeContinuation(DispatchContinueNumericExpression(_), _)
+      DispatchResumeContinuation(DispatchContinueNumericExpression(_), _),
     )
     | DispatchRun(
-      DispatchResumeContinuation(DispatchContinueNumericStatement(_), _)
+      DispatchResumeContinuation(DispatchContinueNumericStatement(_), _),
     ) =>
       invalid_activation_dispatch_shell(
         "program shell received unsupported managed work",

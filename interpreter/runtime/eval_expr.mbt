@@ -1059,7 +1059,7 @@ fn Interpreter::eval_chain_expr(
     Call(
       OptionalCall(inner_callee, inner_args, inner_loc),
       continuation_args,
-      loc
+      loc,
     ) => {
       let (value, short_circuited) = self.eval_chain_expr(
         ctx,

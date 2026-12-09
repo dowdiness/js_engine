@@ -14,6 +14,6 @@ description = "Pure MoonBit cross-target embedded JavaScript engine"
 
 import {
   "moonbitlang/x@0.5.1",
-  "moonbitlang/async@0.21.0",
+  "moonbitlang/async@0.22.11",
   "moonbit-community/normalization@0.5.0",
 }

@@ -71,9 +71,10 @@ pub fn ParseFailure::source_span(self : ParseFailure) -> @token.SourceSpan? {
 }
 
 ///|
+#derive(Debug)
 priv suberror LocatedParserError {
   LocatedSyntaxError(message~ : String, token~ : @token.Token)
-} derive(Debug)
+}
 
 ///|
 fn[T] located_syntax_error(

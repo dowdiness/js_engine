@@ -1,7 +1,6 @@
 import {
   "dowdiness/js_engine/tooling/subprocess_helpers" @helpers,
   "dowdiness/js_engine/tooling/test262_runner" @runner,
-  "moonbitlang/async",
   "moonbitlang/async/stdio",
   "moonbitlang/core/argparse",
   "moonbitlang/core/env",

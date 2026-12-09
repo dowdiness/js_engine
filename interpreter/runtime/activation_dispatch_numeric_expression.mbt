@@ -80,18 +80,18 @@ priv enum DispatchNumericExpression {
     DispatchNumericBinaryOperator,
     DispatchNumericExpression,
     DispatchNumericExpression,
-    @token.Loc
+    @token.Loc,
   )
   DispatchNumericSingleArgumentCall(
     DispatchCalleeCaptureToken,
     DispatchNumericExpression,
-    @token.Loc
+    @token.Loc,
   )
   DispatchNumericTwoArgumentCall(
     DispatchCalleeCaptureToken,
     DispatchNumericExpression,
     DispatchNumericExpression,
-    @token.Loc
+    @token.Loc,
   )
 }
 
@@ -114,7 +114,7 @@ priv enum DispatchNumericExpressionContinuation {
   DispatchAfterNumericExpressionObservation(DispatchNumericExpression)
   DispatchAfterNumericParameterRead(DispatchParameterBindingToken)
   DispatchAfterNumericRetainedParameterRead(
-    DispatchRetainedParameterBindingToken
+    DispatchRetainedParameterBindingToken,
   )
   DispatchAfterNumericCatchBindingRead(DispatchNumericCatchBindingToken)
   DispatchAfterNumericClosedArgumentObservation(Double, Int32)
@@ -122,29 +122,29 @@ priv enum DispatchNumericExpressionContinuation {
   DispatchNumericBinaryLeft(
     DispatchNumericBinaryOperator,
     DispatchNumericExpression,
-    @token.Loc
+    @token.Loc,
   )
   DispatchNumericCallCallee(
     DispatchCalleeCaptureToken,
     DispatchNumericExpression,
-    @token.Loc
+    @token.Loc,
   )
   DispatchNumericCallCalleeTwoArgument(
     DispatchCalleeCaptureToken,
     DispatchNumericExpression,
     DispatchNumericExpression,
-    @token.Loc
+    @token.Loc,
   )
   DispatchNumericCallArgument(DispatchCalleeCaptureToken, @token.Loc)
   DispatchNumericCallFirstArgument(
     DispatchCalleeCaptureToken,
     DispatchNumericExpression,
-    @token.Loc
+    @token.Loc,
   )
   DispatchNumericCallSecondArgument(
     DispatchCalleeCaptureToken,
     Double,
-    @token.Loc
+    @token.Loc,
   )
 }
 
@@ -405,7 +405,7 @@ fn resume_dispatch_numeric_expression_outcome(
       DispatchResumeCompletion(DispatchNormal(Number(number)))
     }
     DispatchAfterNumericExpressionObservation(
-      DispatchNumericClosedArgument(recipe)
+      DispatchNumericClosedArgument(recipe),
     ) => {
       guard value is Undefined else {
         invalid_dispatch_transition(

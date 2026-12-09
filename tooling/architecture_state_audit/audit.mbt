@@ -9,6 +9,7 @@ fn mutable_type_constructors() -> Array[String] {
 }
 
 ///|
+#derive(Debug)
 struct MutableBinding {
   key : String
   path : String
@@ -17,7 +18,7 @@ struct MutableBinding {
   type_name : String
   is_public : Bool
   is_unannotated : Bool
-} derive(Debug)
+}
 
 ///|
 pub extend MutableBinding with @debug.Debug::{to_repr}
@@ -258,7 +259,7 @@ fn render_report(
   })
   let found : @set.Set[String] = Default::default()
   for binding in bindings {
-    found.add(binding.key)
+    found.insert(binding.key)
   }
   let stale : Array[String] = []
   for key, _reason in classified {

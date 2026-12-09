@@ -49,8 +49,8 @@ test "numeric root expression observes callee before its argument" {
     DispatchPerform(
       ticket,
       DispatchRunProduction(
-        DispatchNumericObserveExpressionStep(DispatchNumericObserveCall(loc))
-      )
+        DispatchNumericObserveExpressionStep(DispatchNumericObserveCall(loc)),
+      ),
     ) => {
       inspect(loc.line, content="1")
       ticket
@@ -69,9 +69,9 @@ test "numeric root expression observes callee before its argument" {
       ticket,
       DispatchRunProduction(
         DispatchNumericObserveExpressionStep(
-          DispatchNumericObserveTrustedCallee(found)
-        )
-      )
+          DispatchNumericObserveTrustedCallee(found),
+        ),
+      ),
     ) => {
       inspect(found.id, content="1900")
       ticket
@@ -88,7 +88,7 @@ test "numeric root expression observes callee before its argument" {
   let capture_ticket = match capture_decision {
     DispatchPerform(
       ticket,
-      DispatchRunProduction(DispatchNumericCaptureTrustedCallee(found))
+      DispatchRunProduction(DispatchNumericCaptureTrustedCallee(found)),
     ) => {
       inspect(found.id, content="1900")
       ticket
@@ -107,9 +107,9 @@ test "numeric root expression observes callee before its argument" {
       ticket,
       DispatchRunProduction(
         DispatchNumericObserveExpressionStep(
-          DispatchNumericObserveNumber(value)
-        )
-      )
+          DispatchNumericObserveNumber(value),
+        ),
+      ),
     ) => {
       inspect(value, content="256")
       ticket
@@ -126,7 +126,7 @@ test "numeric root expression observes callee before its argument" {
   match start_decision {
     DispatchPerform(
       _,
-      DispatchRunProduction(DispatchNumericStartCapturedCall(found, value, loc))
+      DispatchRunProduction(DispatchNumericStartCapturedCall(found, value, loc)),
     ) => {
       inspect(found.id, content="1900")
       inspect(value, content="256")
@@ -158,8 +158,8 @@ test "retained root call observes callee first, all 528 argument nodes, then sta
     DispatchPerform(
       ticket,
       DispatchRunProduction(
-        DispatchNumericObserveExpressionStep(DispatchNumericObserveCall(_))
-      )
+        DispatchNumericObserveExpressionStep(DispatchNumericObserveCall(_)),
+      ),
     ) => ticket
     _ => fail("expected the root call observation")
   }
@@ -175,9 +175,9 @@ test "retained root call observes callee first, all 528 argument nodes, then sta
       ticket,
       DispatchRunProduction(
         DispatchNumericObserveExpressionStep(
-          DispatchNumericObserveTrustedCallee(found)
-        )
-      )
+          DispatchNumericObserveTrustedCallee(found),
+        ),
+      ),
     ) => {
       inspect(found.id, content="3100")
       ticket
@@ -194,7 +194,7 @@ test "retained root call observes callee first, all 528 argument nodes, then sta
   let capture_ticket = match capture_decision {
     DispatchPerform(
       ticket,
-      DispatchRunProduction(DispatchNumericCaptureTrustedCallee(found))
+      DispatchRunProduction(DispatchNumericCaptureTrustedCallee(found)),
     ) => {
       inspect(found.id, content="3100")
       ticket
@@ -213,9 +213,9 @@ test "retained root call observes callee first, all 528 argument nodes, then sta
       ticket,
       DispatchRunProduction(
         DispatchNumericObserveExpressionStep(
-          DispatchNumericObserveNumber(value)
-        )
-      )
+          DispatchNumericObserveNumber(value),
+        ),
+      ),
     ) => {
       inspect(value, content="256")
       ticket
@@ -234,9 +234,9 @@ test "retained root call observes callee first, all 528 argument nodes, then sta
       ticket,
       DispatchRunProduction(
         DispatchNumericObserveExpressionStep(
-          DispatchNumericObserveClosedArgument
-        )
-      )
+          DispatchNumericObserveClosedArgument,
+        ),
+      ),
     ) => ticket
     _ => fail("expected the retained comma argument observation")
   }
@@ -257,9 +257,9 @@ test "retained root call observes callee first, all 528 argument nodes, then sta
           next_ticket,
           DispatchRunProduction(
             DispatchNumericObserveExpressionStep(
-              DispatchNumericObserveClosedArgument
-            )
-          )
+              DispatchNumericObserveClosedArgument,
+            ),
+          ),
         ) => ticket = next_ticket
         _ =>
           fail("closed argument observation was interrupted before 528 nodes")
@@ -269,8 +269,8 @@ test "retained root call observes callee first, all 528 argument nodes, then sta
         DispatchPerform(
           _,
           DispatchRunProduction(
-            DispatchNumericStartCapturedTwoArgumentCall(found, first, second, _)
-          )
+            DispatchNumericStartCapturedTwoArgumentCall(found, first, second, _),
+          ),
         ) => {
           inspect(found.id, content="3100")
           inspect(first, content="256")
@@ -312,9 +312,9 @@ test "retained argument interruption routes abrupt completion without starting a
       ticket,
       DispatchRunProduction(
         DispatchNumericObserveExpressionStep(
-          DispatchNumericObserveClosedArgument
-        )
-      )
+          DispatchNumericObserveClosedArgument,
+        ),
+      ),
     ) => ticket
     _ => fail("expected the first retained argument observation")
   }
@@ -332,8 +332,8 @@ test "retained argument interruption routes abrupt completion without starting a
       _,
       DispatchReleaseActivation(
         _,
-        DispatchRuntimeAbrupt(ExecutionControlError(ExecutionLimit))
-      )
+        DispatchRuntimeAbrupt(ExecutionControlError(ExecutionLimit)),
+      ),
     ) => ()
     _ => fail("an interrupted retained observation must release without a call")
   }
@@ -365,9 +365,9 @@ test "numeric base condition reads its parameter only after observation" {
       ticket,
       DispatchRunProduction(
         DispatchNumericObserveExpressionStep(
-          DispatchNumericObserveBinary(DispatchNumericStrictEqual, loc)
-        )
-      )
+          DispatchNumericObserveBinary(DispatchNumericStrictEqual, loc),
+        ),
+      ),
     ) => {
       inspect(loc.line.to_string() + ":" + loc.col.to_string(), content="3:5")
       ticket
@@ -386,9 +386,9 @@ test "numeric base condition reads its parameter only after observation" {
       ticket,
       DispatchRunProduction(
         DispatchNumericObserveExpressionStep(
-          DispatchNumericObserveParameter(found)
-        )
-      )
+          DispatchNumericObserveParameter(found),
+        ),
+      ),
     ) => {
       inspect(found.id, content="2000")
       ticket
@@ -405,7 +405,7 @@ test "numeric base condition reads its parameter only after observation" {
   let read_ticket = match read_decision {
     DispatchPerform(
       ticket,
-      DispatchRunProduction(DispatchNumericReadParameter(found))
+      DispatchRunProduction(DispatchNumericReadParameter(found)),
     ) => {
       inspect(found.id, content="2000")
       ticket
@@ -424,9 +424,9 @@ test "numeric base condition reads its parameter only after observation" {
       ticket,
       DispatchRunProduction(
         DispatchNumericObserveExpressionStep(
-          DispatchNumericObserveNumber(value)
-        )
-      )
+          DispatchNumericObserveNumber(value),
+        ),
+      ),
     ) => {
       inspect(value, content="0")
       ticket
@@ -444,8 +444,8 @@ test "numeric base condition reads its parameter only after observation" {
     DispatchPerform(
       _,
       DispatchRunProduction(
-        DispatchNumericApplyBinaryRight(binary, Number(right))
-      )
+        DispatchNumericApplyBinaryRight(binary, Number(right)),
+      ),
     ) => {
       inspect(binary.op == @ast.EqEqEq, content="true")
       inspect(dispatch_test_value_tag(binary.left), content="0")
@@ -480,9 +480,9 @@ test "numeric base result completes return only after literal observation" {
       ticket,
       DispatchRunProduction(
         DispatchNumericObserveExpressionStep(
-          DispatchNumericObserveNumber(value)
-        )
-      )
+          DispatchNumericObserveNumber(value),
+        ),
+      ),
     ) => {
       inspect(value, content="0")
       ticket
@@ -499,7 +499,7 @@ test "numeric base result completes return only after literal observation" {
   match release_decision {
     DispatchPerform(
       _,
-      DispatchReleaseActivation(_, DispatchReturn(Number(value)))
+      DispatchReleaseActivation(_, DispatchReturn(Number(value))),
     ) => inspect(value, content="0")
     _ => fail("expected return completion after base literal observation")
   }
@@ -534,9 +534,9 @@ test "retained parameter is forwarded to the base result and recursive call" {
         _,
         DispatchNumericBinary(_, _, _, _),
         DispatchNumericRetainedParameter(found),
-        _
+        _,
       ),
-      _
+      _,
     ) => inspect(found.id, content="3300")
     _ => fail("expected the retained parameter in the recursive call")
   }
@@ -605,9 +605,9 @@ test "numeric recursive result preserves source order across child activation" {
       ticket,
       DispatchRunProduction(
         DispatchNumericObserveExpressionStep(
-          DispatchNumericObserveBinary(DispatchNumericAdd, loc)
-        )
-      )
+          DispatchNumericObserveBinary(DispatchNumericAdd, loc),
+        ),
+      ),
     ) => {
       trace.push("observe:add")
       inspect(loc.line.to_string() + ":" + loc.col.to_string(), content="5:5")
@@ -627,9 +627,9 @@ test "numeric recursive result preserves source order across child activation" {
       ticket,
       DispatchRunProduction(
         DispatchNumericObserveExpressionStep(
-          DispatchNumericObserveNumber(value)
-        )
-      )
+          DispatchNumericObserveNumber(value),
+        ),
+      ),
     ) => {
       trace.push("observe:1-left")
       inspect(value, content="1")
@@ -648,8 +648,8 @@ test "numeric recursive result preserves source order across child activation" {
     DispatchPerform(
       ticket,
       DispatchRunProduction(
-        DispatchNumericObserveExpressionStep(DispatchNumericObserveCall(loc))
-      )
+        DispatchNumericObserveExpressionStep(DispatchNumericObserveCall(loc)),
+      ),
     ) => {
       trace.push("observe:call")
       inspect(loc.line.to_string() + ":" + loc.col.to_string(), content="6:7")
@@ -669,9 +669,9 @@ test "numeric recursive result preserves source order across child activation" {
       ticket,
       DispatchRunProduction(
         DispatchNumericObserveExpressionStep(
-          DispatchNumericObserveTrustedCallee(found)
-        )
-      )
+          DispatchNumericObserveTrustedCallee(found),
+        ),
+      ),
     ) => {
       trace.push("observe:callee")
       inspect(found.id, content="2201")
@@ -689,7 +689,7 @@ test "numeric recursive result preserves source order across child activation" {
   let capture_ticket = match capture_decision {
     DispatchPerform(
       ticket,
-      DispatchRunProduction(DispatchNumericCaptureTrustedCallee(found))
+      DispatchRunProduction(DispatchNumericCaptureTrustedCallee(found)),
     ) => {
       trace.push("capture:callee")
       inspect(found.id, content="2201")
@@ -709,9 +709,9 @@ test "numeric recursive result preserves source order across child activation" {
       ticket,
       DispatchRunProduction(
         DispatchNumericObserveExpressionStep(
-          DispatchNumericObserveBinary(DispatchNumericSubtract, loc)
-        )
-      )
+          DispatchNumericObserveBinary(DispatchNumericSubtract, loc),
+        ),
+      ),
     ) => {
       trace.push("observe:subtract")
       inspect(loc.line.to_string() + ":" + loc.col.to_string(), content="8:9")
@@ -731,9 +731,9 @@ test "numeric recursive result preserves source order across child activation" {
       ticket,
       DispatchRunProduction(
         DispatchNumericObserveExpressionStep(
-          DispatchNumericObserveParameter(found)
-        )
-      )
+          DispatchNumericObserveParameter(found),
+        ),
+      ),
     ) => {
       trace.push("observe:parameter")
       inspect(found.id, content="2200")
@@ -751,7 +751,7 @@ test "numeric recursive result preserves source order across child activation" {
   let read_ticket = match read_decision {
     DispatchPerform(
       ticket,
-      DispatchRunProduction(DispatchNumericReadParameter(found))
+      DispatchRunProduction(DispatchNumericReadParameter(found)),
     ) => {
       trace.push("read:parameter")
       inspect(found.id, content="2200")
@@ -771,9 +771,9 @@ test "numeric recursive result preserves source order across child activation" {
       ticket,
       DispatchRunProduction(
         DispatchNumericObserveExpressionStep(
-          DispatchNumericObserveNumber(value)
-        )
-      )
+          DispatchNumericObserveNumber(value),
+        ),
+      ),
     ) => {
       trace.push("observe:1-right")
       inspect(value, content="1")
@@ -792,8 +792,8 @@ test "numeric recursive result preserves source order across child activation" {
     DispatchPerform(
       ticket,
       DispatchRunProduction(
-        DispatchNumericApplyBinaryRight(binary, Number(right))
-      )
+        DispatchNumericApplyBinaryRight(binary, Number(right)),
+      ),
     ) => {
       trace.push("apply:subtract")
       inspect(binary.op == @ast.Sub, content="true")
@@ -818,8 +818,8 @@ test "numeric recursive result preserves source order across child activation" {
     DispatchPerform(
       ticket,
       DispatchRunProduction(
-        DispatchNumericStartCapturedCall(found, argument, loc)
-      )
+        DispatchNumericStartCapturedCall(found, argument, loc),
+      ),
     ) => {
       trace.push("start:call")
       inspect(found.id, content="2201")
@@ -847,7 +847,7 @@ test "numeric recursive result preserves source order across child activation" {
   let child_entry_ticket = match child_entry_decision {
     DispatchPerform(
       ticket,
-      DispatchEnterActivation(DispatchCallActivation(found))
+      DispatchEnterActivation(DispatchCallActivation(found)),
     ) => {
       trace.push("enter:child")
       inspect(dispatch_test_value_tag(found.callee), content="captured:f")
@@ -884,7 +884,7 @@ test "numeric recursive result preserves source order across child activation" {
   let child_release_ticket = match child_release_decision {
     DispatchPerform(
       ticket,
-      DispatchReleaseActivation(_, DispatchNormal(Number(value)))
+      DispatchReleaseActivation(_, DispatchNormal(Number(value))),
     ) => {
       trace.push("release:child")
       inspect(value, content="2")
@@ -900,8 +900,8 @@ test "numeric recursive result preserves source order across child activation" {
     DispatchPerform(
       ticket,
       DispatchRunProduction(
-        DispatchNumericApplyBinaryRight(binary, Number(right))
-      )
+        DispatchNumericApplyBinaryRight(binary, Number(right)),
+      ),
     ) => {
       trace.push("apply:add")
       inspect(binary.op == @ast.Add, content="true")
@@ -925,7 +925,7 @@ test "numeric recursive result preserves source order across child activation" {
   match root_release_decision {
     DispatchPerform(
       _,
-      DispatchReleaseActivation(_, DispatchReturn(Number(value)))
+      DispatchReleaseActivation(_, DispatchReturn(Number(value))),
     ) => {
       trace.push("return:root")
       inspect(value, content="3")
@@ -961,8 +961,8 @@ test "numeric expression work rejects invalid payloads and propagates abrupt obs
     DispatchPerform(
       ticket,
       DispatchRunProduction(
-        DispatchNumericObserveExpressionStep(DispatchNumericObserveNumber(0.0))
-      )
+        DispatchNumericObserveExpressionStep(DispatchNumericObserveNumber(0.0)),
+      ),
     ) => ticket
     _ => fail("expected numeric literal observation")
   }
@@ -987,7 +987,7 @@ test "numeric expression work rejects invalid payloads and propagates abrupt obs
   match abrupt_decision {
     DispatchPerform(
       _,
-      DispatchReleaseActivation(_, DispatchThrow(JsException(String_(message))))
+      DispatchReleaseActivation(_, DispatchThrow(JsException(String_(message)))),
     ) => inspect(message, content="observer-abrupt")
     _ => fail("observation abrupt completion must skip numeric continuations")
   }
@@ -1012,9 +1012,9 @@ test "numeric expression work rejects invalid payloads and propagates abrupt obs
       ticket,
       DispatchRunProduction(
         DispatchNumericObserveExpressionStep(
-          DispatchNumericObserveParameter(found)
-        )
-      )
+          DispatchNumericObserveParameter(found),
+        ),
+      ),
     ) => {
       inspect(found.id, content="2400")
       ticket
@@ -1031,7 +1031,7 @@ test "numeric expression work rejects invalid payloads and propagates abrupt obs
   let read_ticket = match read_decision {
     DispatchPerform(
       ticket,
-      DispatchRunProduction(DispatchNumericReadParameter(found))
+      DispatchRunProduction(DispatchNumericReadParameter(found)),
     ) => {
       inspect(found.id, content="2400")
       ticket
@@ -1069,8 +1069,8 @@ test "numeric expression work rejects invalid payloads and propagates abrupt obs
     DispatchPerform(
       ticket,
       DispatchRunProduction(
-        DispatchNumericObserveExpressionStep(DispatchNumericObserveCall(_))
-      )
+        DispatchNumericObserveExpressionStep(DispatchNumericObserveCall(_)),
+      ),
     ) => ticket
     _ => fail("expected call observation")
   }
@@ -1086,9 +1086,9 @@ test "numeric expression work rejects invalid payloads and propagates abrupt obs
       ticket,
       DispatchRunProduction(
         DispatchNumericObserveExpressionStep(
-          DispatchNumericObserveTrustedCallee(found)
-        )
-      )
+          DispatchNumericObserveTrustedCallee(found),
+        ),
+      ),
     ) => {
       inspect(found.id, content="2500")
       ticket
@@ -1105,7 +1105,7 @@ test "numeric expression work rejects invalid payloads and propagates abrupt obs
   let capture_ticket = match capture_decision {
     DispatchPerform(
       ticket,
-      DispatchRunProduction(DispatchNumericCaptureTrustedCallee(found))
+      DispatchRunProduction(DispatchNumericCaptureTrustedCallee(found)),
     ) => {
       inspect(found.id, content="2500")
       ticket
@@ -1160,11 +1160,11 @@ test "mutual recursion expression retains only the selected peer recipe and toke
           DispatchNumericSubtract,
           DispatchNumericParameter(parameter),
           DispatchNumericNumber(decrement),
-          subtract_loc
+          subtract_loc,
         ),
-        call_loc
+        call_loc,
       ),
-      add_loc
+      add_loc,
     ) => {
       inspect(increment, content="1")
       inspect(decrement, content="1")

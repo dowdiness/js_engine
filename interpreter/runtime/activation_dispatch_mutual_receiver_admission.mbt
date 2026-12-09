@@ -170,7 +170,7 @@ fn mutual_receiver_this_member_access(
     @ast.ComputedMember(
       @ast.ThisExpr(_),
       @ast.StringLit(name, has_escape, @token.LexForm::LexNormal, key_loc),
-      member_loc
+      member_loc,
     ) if has_escape =>
       Some(
         (name, MutualReceiverComputedLiteral(key_loc, has_escape), member_loc),
@@ -188,7 +188,7 @@ fn mutual_receiver_ident_member_access(
     @ast.ComputedMember(
       @ast.Ident(base, _),
       @ast.StringLit(name, has_escape, @token.LexForm::LexNormal, key_loc),
-      member_loc
+      member_loc,
     ) if base == expected_base && has_escape =>
       Some(
         (name, MutualReceiverComputedLiteral(key_loc, has_escape), member_loc),
@@ -254,11 +254,11 @@ fn mutual_receiver_function_plan(
             @ast.EqEqEq,
             @ast.Ident(condition_parameter, _),
             base_condition,
-            base_condition_loc
+            base_condition_loc,
           ),
           @ast.ReturnStmt(Some(marker_expr), _),
           None,
-          _
+          _,
         ) if condition_parameter == parameter &&
           exact_numeric_recursion_number(base_condition, NUMERIC_RECURSION_BASE) =>
           match mutual_receiver_this_member_access(marker_expr) {
@@ -284,10 +284,10 @@ fn mutual_receiver_function_plan(
               @ast.Add,
               increment,
               @ast.Call(recursive_expr, args, recursive_call_loc),
-              recursive_add_loc
-            )
+              recursive_add_loc,
+            ),
           ),
-          _
+          _,
         ) if exact_numeric_recursion_number(increment, NUMERIC_RECURSION_STEP) => {
           let (recursive_property, recursive_access, recursive_member_loc) = match
             mutual_receiver_this_member_access(recursive_expr) {
@@ -306,7 +306,7 @@ fn mutual_receiver_function_plan(
               @ast.Sub,
               @ast.Ident(step_parameter, _),
               decrement,
-              recursive_subtract_loc
+              recursive_subtract_loc,
             ) if step_parameter == parameter &&
               exact_numeric_recursion_number(decrement, NUMERIC_RECURSION_STEP) =>
               (
@@ -375,7 +375,7 @@ fn classify_mutual_receiver_recursion_program(
       @ast.LetKind,
       receiver_name,
       Some(@ast.ObjectLit(properties, _)),
-      _
+      _,
     ) => {
       guard numeric_recursion_identifier_is_safe(receiver_name) &&
         properties.length() == 3 else {
@@ -613,7 +613,7 @@ fn mutual_receiver_root_statement_matches(
           @ast.LetKind,
           receiver_name,
           Some(@ast.ObjectLit(properties, _)),
-          _
+          _,
         ) => {
           guard receiver_name == plan.receiver_name && properties.length() == 3 else {
             return false
@@ -702,11 +702,11 @@ fn mutual_receiver_body_statement_matches(
             @ast.EqEqEq,
             @ast.Ident(parameter, _),
             base_condition,
-            base_condition_loc
+            base_condition_loc,
           ),
           @ast.ReturnStmt(Some(marker_expr), _),
           None,
-          _
+          _,
         ) => {
           let (marker_name, marker_access, marker_member_loc) = match
             mutual_receiver_this_member_access(marker_expr) {
@@ -737,10 +737,10 @@ fn mutual_receiver_body_statement_matches(
               @ast.Add,
               increment,
               @ast.Call(recursive_expr, args, recursive_call_loc),
-              recursive_add_loc
-            )
+              recursive_add_loc,
+            ),
           ),
-          _
+          _,
         ) => {
           let (property_name, recursive_access, recursive_member_loc) = match
             mutual_receiver_this_member_access(recursive_expr) {
@@ -765,7 +765,7 @@ fn mutual_receiver_body_statement_matches(
               @ast.Sub,
               @ast.Ident(parameter, _),
               decrement,
-              recursive_subtract_loc
+              recursive_subtract_loc,
             ) =>
               parameter == selected.parameter &&
               recursive_subtract_loc == selected.recipe.recursive_subtract_loc &&

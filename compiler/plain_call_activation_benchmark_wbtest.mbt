@@ -104,7 +104,7 @@ fn PlainCallActivationBenchmarkFixture::PlainCallActivationBenchmarkFixture() ->
   }
   let executable = match callee {
     @runtime.Object(
-      { callable: Some(@runtime.ExecutorCallable(executable)), .. }
+      { callable: Some(@runtime.ExecutorCallable(executable)), .. },
     ) => executable
     _ => abort("plain-call activation benchmark requires an executor callable")
   }

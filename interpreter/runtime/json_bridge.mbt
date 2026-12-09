@@ -1,8 +1,9 @@
 ///|
 /// Internal failure used by the stable Engine JSON boundary.
+#derive(Debug)
 pub(all) suberror JsonBridgeError {
   JsonBridgeFailure(String)
-} derive(Debug)
+}
 
 ///|
 pub extend JsonBridgeError with @debug.Debug::{to_repr}

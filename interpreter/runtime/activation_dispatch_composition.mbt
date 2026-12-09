@@ -183,7 +183,7 @@ fn composition_call_expression(
     @ast.Call(
       @ast.Ident(actual_name, _),
       [@ast.NumberLit(value, lex_form, argument_loc)],
-      call_loc
+      call_loc,
     ) if actual_name == expected_name &&
       lex_form == @token.LexForm::LexNormal &&
       exact_numeric_recursion_number(
@@ -459,7 +459,7 @@ fn expression_call_source(expr : @ast.Expr) -> DispatchExpressionCallSource? {
     @ast.Call(
       @ast.Ident(name, _),
       [@ast.NumberLit(argument, lex_form, argument_loc)],
-      call_loc
+      call_loc,
     ) if (name == "step" || name == "u") &&
       lex_form == @token.LexForm::LexNormal &&
       argument == NUMERIC_RECURSION_INITIAL_ARGUMENT =>

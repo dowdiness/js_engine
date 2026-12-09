@@ -152,19 +152,19 @@ fn collect_param_default_eval_var_conflicts(
 ) -> @set.Set[String] {
   let conflicts : @set.Set[String] = Default::default()
   if implicit_arguments {
-    conflicts.add("arguments")
+    conflicts.insert("arguments")
   }
   for param in params {
     match param.pattern {
       Some(pattern) =>
         for name in @static_semantics.bound_names(pattern) {
-          conflicts.add(name)
+          conflicts.insert(name)
         }
-      None => if !param.is_rest_pattern { conflicts.add(param.name) }
+      None => if !param.is_rest_pattern { conflicts.insert(param.name) }
     }
   }
   match rest_param {
-    Some(name) => conflicts.add(name)
+    Some(name) => conflicts.insert(name)
     None => ()
   }
   conflicts
@@ -895,10 +895,10 @@ fn mapped_arguments_accessor(desc : PropDescriptor) -> Bool {
   match (desc.getter, desc.setter) {
     (
       Some(
-        Object({ callable: Some(NativeCallable("[[MappedArgGetter]]", _)), .. })
+        Object({ callable: Some(NativeCallable("[[MappedArgGetter]]", _)), .. }),
       ),
       Some(
-        Object({ callable: Some(NativeCallable("[[MappedArgSetter]]", _)), .. })
+        Object({ callable: Some(NativeCallable("[[MappedArgSetter]]", _)), .. }),
       ),
     ) => true
     _ => false
@@ -910,8 +910,8 @@ fn mapped_arguments_value(desc : PropDescriptor) -> Value raise Error {
   match desc.getter {
     Some(
       Object(
-        { callable: Some(NativeCallable("[[MappedArgGetter]]", getter)), .. }
-      )
+        { callable: Some(NativeCallable("[[MappedArgGetter]]", getter)), .. },
+      ),
     ) => getter([])
     _ => Undefined
   }

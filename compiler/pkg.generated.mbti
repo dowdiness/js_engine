@@ -4,6 +4,7 @@ package "dowdiness/js_engine/compiler"
 import {
   "dowdiness/js_engine/ast",
   "dowdiness/js_engine/interpreter/runtime",
+  "moonbitlang/core/json",
 }
 
 // Values
@@ -15,7 +16,7 @@ pub fn compile_script_to_bytecode(Array[@ast.Stmt]) -> BytecodeProgram raise
 
 pub fn compile_script_to_closure(Array[@ast.Stmt]) -> (@runtime.Interpreter) -> @runtime.Value raise
 
-pub fn profile_candidate_route_plan_json(Array[@ast.Stmt]) -> Json raise
+pub fn profile_candidate_route_plan_json(Array[@ast.Stmt]) -> @json.Json raise
 
 pub fn run_bytecode_script(@runtime.Interpreter, Array[@ast.Stmt]) -> @runtime.Value raise
 

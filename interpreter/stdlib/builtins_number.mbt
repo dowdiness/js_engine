@@ -361,6 +361,11 @@ fn setup_number_builtins(
         buf.write_string("e+0")
         return Value::String_(buf.to_string())
       }
+      let is_undef_frac = args.length() == 0 || args[0] is Undefined
+      if is_undef_frac {
+        let formatted = format_exponential_shortest(abs_n)
+        return Value::String_(if is_neg { "-" + formatted } else { formatted })
+      }
       // Calculate exponent
       let log_val = @math.log10(abs_n)
       let mut exp = log_val.floor().to_int()
@@ -920,6 +925,17 @@ pub fn get_number_method(
             buf.write_string("e+0")
             return Value::String_(buf.to_string())
           }
+          let is_undef_frac = args.length() == 0 || args[0] is Undefined
+          if is_undef_frac {
+            let formatted = format_exponential_shortest(abs_n)
+            return Value::String_(
+              if is_neg {
+                "-" + formatted
+              } else {
+                formatted
+              },
+            )
+          }
           let log_val = @math.log10(abs_n)
           let mut exp = log_val.floor().to_int()
           let mut mantissa = abs_n / @math.pow(10.0, exp.to_double())
@@ -964,6 +980,71 @@ pub fn get_number_method(
       )
     _ => Undefined
   }
+}
+
+///|
+fn format_exponential_shortest(abs_n : Double) -> String raise Error {
+  let s = number_to_string(abs_n)
+  let chars = s.to_array()
+  let len = chars.length()
+  let mut e_idx = len
+  for i = 0; i < len; i = i + 1 {
+    if chars[i] == 'e' || chars[i] == 'E' {
+      e_idx = i
+      break
+    }
+  }
+  let mut base_exp = 0
+  if e_idx < len {
+    let mut sign = 1
+    let mut j = e_idx + 1
+    if j < len && chars[j] == '+' {
+      j = j + 1
+    } else if j < len && chars[j] == '-' {
+      sign = -1
+      j = j + 1
+    }
+    while j < len {
+      base_exp = base_exp * 10 + (chars[j].to_int() - '0'.to_int())
+      j = j + 1
+    }
+    base_exp = base_exp * sign
+  }
+  let digits : Array[Char] = []
+  let mut dot_pos = -1
+  for i = 0; i < e_idx; i = i + 1 {
+    if chars[i] == '.' {
+      dot_pos = digits.length()
+    } else {
+      digits.push(chars[i])
+    }
+  }
+  if dot_pos == -1 {
+    dot_pos = digits.length()
+  }
+  let mut first_nz = 0
+  while first_nz < digits.length() && digits[first_nz] == '0' {
+    first_nz = first_nz + 1
+  }
+  let mut last_nz = digits.length() - 1
+  while last_nz > first_nz && digits[last_nz] == '0' {
+    last_nz = last_nz - 1
+  }
+  let exp = base_exp + (dot_pos - first_nz - 1)
+  let buf = StringBuilder()
+  buf.write_char(digits[first_nz])
+  if last_nz > first_nz {
+    buf.write_char('.')
+    for i = first_nz + 1; i <= last_nz; i = i + 1 {
+      buf.write_char(digits[i])
+    }
+  }
+  buf.write_char('e')
+  if exp >= 0 {
+    buf.write_char('+')
+  }
+  buf.write_string(exp.to_string())
+  buf.to_string()
 }
 
 ///|

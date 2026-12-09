@@ -25,7 +25,7 @@ pub impl Compare for TimerTask with fn compare(
 }
 
 ///|
-pub extend TimerTask with Compare::{compare, op_ge, op_gt, op_le, op_lt}
+pub extend TimerTask with Compare::{compare, ge, gt, le, lt}
 
 ///|
 /// Enqueue a microtask to be executed when the current execution context completes.

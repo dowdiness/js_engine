@@ -139,17 +139,17 @@ fn classify_array_map_callback(
               @ast.Member(
                 @ast.Ident(actual_parameter, _),
                 actual_property,
-                member_call_loc
+                member_call_loc,
               ),
               [],
-              callback_call_loc
-            )
+              callback_call_loc,
+            ),
           ),
-          _
+          _,
         ),
       ],
       _,
-      _
+      _,
     ) if array_map_identifier_is_safe(callback_parameter) &&
       actual_parameter == callback_parameter &&
       actual_property == member_property_name =>
@@ -178,17 +178,17 @@ fn classify_array_map_next_function(
                   @ast.Sub,
                   @ast.Ident(actual_parameter, _),
                   decrement,
-                  subtract_loc
+                  subtract_loc,
                 ),
               ],
-              recursive_call_loc
-            )
+              recursive_call_loc,
+            ),
           ),
-          _
+          _,
         ),
       ],
       _,
-      _
+      _,
     ) if actual_name == function_name &&
       actual_parameter == parameter_name &&
       array_map_number(decrement, 1.0) =>
@@ -219,23 +219,23 @@ fn classify_array_map_direct_callback(
                   @ast.Sub,
                   @ast.Ident(actual_parameter, _),
                   decrement,
-                  subtract_loc
+                  subtract_loc,
                 ),
                 @ast.Ident(actual_value_parameter, _),
                 @ast.Unary(
                   @ast.Not,
                   @ast.Ident(actual_flag_parameter, _),
-                  not_loc
+                  not_loc,
                 ),
               ],
-              recursive_call_loc
-            )
+              recursive_call_loc,
+            ),
           ),
-          _
+          _,
         ),
       ],
       _,
-      _
+      _,
     ) if array_map_identifier_is_safe(callback_parameter) &&
       callback_parameter == value_parameter_name &&
       actual_name == function_name &&
@@ -273,11 +273,11 @@ fn classify_array_map_direct_body(
         @ast.EqEqEq,
         @ast.Ident(actual_parameter, _),
         base,
-        condition_loc
+        condition_loc,
       ),
       @ast.ReturnStmt(Some(base_result), _),
       None,
-      _
+      _,
     ) if actual_parameter == parameter_name &&
       array_map_number(base, 0.0) &&
       array_map_number(base_result, 0.0) => condition_loc
@@ -294,18 +294,18 @@ fn classify_array_map_direct_body(
               @ast.Member(
                 @ast.ArrayLit([@ast.Ident(actual_value_parameter, _)], _),
                 map_property_name,
-                map_call_loc
+                map_call_loc,
               ),
               [callback],
-              callback_call_loc
+              callback_call_loc,
             ),
             @ast.NumberLit(result_index, _, _),
-            result_member_loc
+            result_member_loc,
           ),
-          recursive_add_loc
-        )
+          recursive_add_loc,
+        ),
       ),
-      _
+      _,
     ) if actual_value_parameter == value_parameter_name &&
       map_property_name == "map" &&
       result_index == 0 &&
@@ -320,7 +320,7 @@ fn classify_array_map_direct_body(
             recursive_call_loc,
             recursive_subtract_loc,
             recursive_not_loc,
-          )
+          ),
         ) =>
           Some(
             (
@@ -350,14 +350,14 @@ fn classify_array_map_forwarding_callback(
             @ast.Call(
               @ast.Ident(actual_name, _),
               [@ast.Ident(actual_parameter, _)],
-              callback_call_loc
-            )
+              callback_call_loc,
+            ),
           ),
-          _
+          _,
         ),
       ],
       _,
-      _
+      _,
     ) if array_map_identifier_is_safe(callback_parameter) &&
       actual_name == function_name &&
       actual_parameter == callback_parameter =>
@@ -379,11 +379,11 @@ fn classify_array_map_forwarding_body(
         @ast.EqEqEq,
         @ast.Ident(actual_parameter, _),
         base,
-        condition_loc
+        condition_loc,
       ),
       @ast.ReturnStmt(Some(base_result), _),
       None,
-      _
+      _,
     ) if actual_parameter == parameter_name &&
       array_map_number(base, 0.0) &&
       array_map_number(base_result, 0.0) => condition_loc
@@ -395,10 +395,10 @@ fn classify_array_map_forwarding_body(
         @ast.Call(
           @ast.Ident(actual_name, _),
           [@ast.Ident(actual_parameter, _)],
-          call_loc
-        )
+          call_loc,
+        ),
       ),
-      _
+      _,
     ) if actual_name == function_name && actual_parameter == parameter_name =>
       Some((base_condition_loc, call_loc))
     _ => None
@@ -427,11 +427,11 @@ fn classify_array_map_forwarding_step_body(
         @ast.EqEqEq,
         @ast.Ident(actual_parameter, _),
         base,
-        condition_loc
+        condition_loc,
       ),
       @ast.ReturnStmt(Some(base_result), _),
       None,
-      _
+      _,
     ) if actual_parameter == parameter_name &&
       array_map_number(base, 0.0) &&
       array_map_number(base_result, 0.0) => condition_loc
@@ -452,25 +452,25 @@ fn classify_array_map_forwarding_step_body(
                       @ast.Sub,
                       @ast.Ident(actual_parameter, _),
                       decrement,
-                      subtract_loc
+                      subtract_loc,
                     ),
                     second,
                   ],
-                  _
+                  _,
                 ),
                 map_property_name,
-                map_call_loc
+                map_call_loc,
               ),
               [callback],
-              map_callback_call_loc
+              map_callback_call_loc,
             ),
             @ast.NumberLit(result_index, _, _),
-            result_member_loc
+            result_member_loc,
           ),
-          recursive_add_loc
-        )
+          recursive_add_loc,
+        ),
       ),
-      _
+      _,
     ) if actual_parameter == parameter_name &&
       map_property_name == "map" &&
       array_map_number(decrement, 1.0) &&
@@ -505,7 +505,7 @@ fn classify_array_map_items(
       @ast.VarKind::VarKind,
       actual_items_name,
       Some(@ast.ArrayLit([@ast.ObjectLit([property], _)], _)),
-      _
+      _,
     ) if actual_items_name == items_name &&
       property.kind == @ast.PropKind::Init &&
       !property.computed &&
@@ -547,11 +547,11 @@ fn classify_array_map_body(
         @ast.EqEqEq,
         @ast.Ident(actual_parameter, _),
         base,
-        condition_loc
+        condition_loc,
       ),
       @ast.ReturnStmt(Some(base_result), _),
       None,
-      _
+      _,
     ) if actual_parameter == parameter_name &&
       array_map_number(base, 0.0) &&
       array_map_number(base_result, 0.0) => condition_loc
@@ -586,18 +586,18 @@ fn classify_array_map_body(
               @ast.Member(
                 @ast.Ident(actual_items_name, _),
                 map_property_name,
-                map_loc
+                map_loc,
               ),
               [callback],
-              _
+              _,
             ),
             @ast.NumberLit(result_index, _, _),
-            result_loc
+            result_loc,
           ),
-          add_loc
-        )
+          add_loc,
+        ),
       ),
-      _
+      _,
     ) if actual_items_name == items_name &&
       map_property_name == "map" &&
       result_index == 0 &&
@@ -715,7 +715,7 @@ fn classify_array_map_recursion_program(
       let (root_call_loc, initial_count) = match stmts[1] {
         @ast.ExprStmt(
           @ast.Call(@ast.Ident(actual_name, _), [initial], call_loc),
-          _
+          _,
         ) if actual_name == function_name && array_map_number(initial, 256.0) =>
           (call_loc, 256.0)
         _ => return None
@@ -739,7 +739,7 @@ fn classify_array_map_recursion_program(
             callback_parameter,
             _,
             _,
-          )
+          ),
         ) =>
           Some(
             ArrayMapRecursionPlan(
@@ -782,9 +782,9 @@ fn classify_array_map_recursion_program(
           @ast.Call(
             @ast.Ident(actual_name, _),
             [initial, value, @ast.BoolLit(flag, _)],
-            call_loc
+            call_loc,
           ),
-          _
+          _,
         ) if actual_name == function_name &&
           array_map_number(initial, 256.0) &&
           array_map_number(value, 0.0) &&
@@ -803,7 +803,7 @@ fn classify_array_map_recursion_program(
             callback_call_loc,
             result_member_loc,
             callback_parameter,
-          )
+          ),
         ) =>
           Some(
             ArrayMapRecursionPlan(
@@ -1462,7 +1462,7 @@ fn array_map_direct_step_body_matches(
         callback_call_loc,
         result_member_loc,
         callback_parameter,
-      )
+      ),
     ) =>
       base_condition_loc == plan.base_condition_loc &&
       recursive_subtract_loc == plan.recursive_subtract_loc &&
@@ -1537,10 +1537,10 @@ fn array_map_forwarding_function_statement_matches(
         @ast.Call(
           @ast.Ident(actual_name, _),
           [@ast.Ident(actual_parameter, _)],
-          call_loc
-        )
+          call_loc,
+        ),
       ),
-      _
+      _,
     ) =>
       actual_name == plan.function_name &&
       actual_parameter == plan.forward_parameter_name &&
@@ -1560,11 +1560,11 @@ fn array_map_forwarding_base_statement_matches(
         @ast.EqEqEq,
         @ast.Ident(actual_parameter, _),
         base,
-        condition_loc
+        condition_loc,
       ),
       @ast.ReturnStmt(Some(base_result), _),
       None,
-      _
+      _,
     ) =>
       actual_parameter == plan.forward_parameter_name &&
       condition_loc == plan.forward_base_condition_loc &&
@@ -1595,7 +1595,7 @@ fn array_map_forwarding_step_body_matches(
         recursive_add_loc,
         callback_parameter,
         forward_callback_call_loc,
-      )
+      ),
     ) =>
       base_condition_loc == plan.base_condition_loc &&
       recursive_subtract_loc == plan.recursive_subtract_loc &&
@@ -1629,25 +1629,25 @@ fn array_map_forwarding_step_return_statement_matches(
                       @ast.Sub,
                       @ast.Ident(actual_parameter, _),
                       decrement,
-                      subtract_loc
+                      subtract_loc,
                     ),
                     second,
                   ],
-                  _
+                  _,
                 ),
                 map_property_name,
-                map_call_loc
+                map_call_loc,
               ),
               [callback],
-              callback_call_loc
+              callback_call_loc,
             ),
             @ast.NumberLit(result_index, _, _),
-            result_member_loc
+            result_member_loc,
           ),
-          recursive_add_loc
-        )
+          recursive_add_loc,
+        ),
       ),
-      _
+      _,
     ) =>
       actual_parameter == plan.parameter_name &&
       map_property_name == plan.map_property_name &&
@@ -1809,7 +1809,7 @@ fn Interpreter::seal_array_map_recursion_registry(
   }
   guard array_map_intrinsic_values(self)
     is Some(
-      (array_constructor, array_prototype, map_method, map_method_descriptor)
+      (array_constructor, array_prototype, map_method, map_method_descriptor),
     ) &&
     array_map_value_identity_matches(
       preflight.expected_array_constructor,

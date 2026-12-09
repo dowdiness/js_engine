@@ -1,9 +1,10 @@
 ///|
+#derive(Debug, Eq)
 pub struct ReleaseDiagnostic {
   code : String
   expected : String
   actual : String
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend ReleaseDiagnostic with @debug.Debug::{to_repr}

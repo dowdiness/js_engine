@@ -2,6 +2,7 @@
 const REPRESENTATION_ACCESS_SCHEMA_VERSION = 1
 
 ///|
+#derive(Debug)
 struct RepresentationPattern {
   id : String
   pattern : String
@@ -9,12 +10,13 @@ struct RepresentationPattern {
   reason : String
   tokens : Array[String]
   areas : Array[String]
-} derive(Debug)
+}
 
 ///|
 pub extend RepresentationPattern with @debug.Debug::{to_repr}
 
 ///|
+#derive(Debug)
 struct RepresentationDebt {
   path : String
   pattern_id : String
@@ -23,23 +25,25 @@ struct RepresentationDebt {
   owner : String
   retire_by_stage : String
   reason : String
-} derive(Debug)
+}
 
 ///|
 pub extend RepresentationDebt with @debug.Debug::{to_repr}
 
 ///|
+#derive(Debug)
 struct RepresentationRules {
   scan_roots : Array[String]
   ignore_globs : Array[String]
   representation_patterns : Array[RepresentationPattern]
   allowlisted_access : Array[RepresentationDebt]
-} derive(Debug)
+}
 
 ///|
 pub extend RepresentationRules with @debug.Debug::{to_repr}
 
 ///|
+#derive(Debug)
 struct RepresentationAccess {
   path : String
   line : Int32
@@ -48,7 +52,7 @@ struct RepresentationAccess {
   reason : String
   token : String
   signature : String
-} derive(Debug)
+}
 
 ///|
 pub extend RepresentationAccess with @debug.Debug::{to_repr}

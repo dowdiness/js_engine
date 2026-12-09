@@ -14,6 +14,7 @@ pub fn pattern_immediate_children_any(Pattern, (Pattern) -> Bool, (Expr) -> Bool
 // Errors
 
 // Types and methods
+#derive(Eq, @debug.Debug)
 pub(all) enum BinOp {
   Add
   Sub
@@ -40,7 +41,7 @@ pub(all) enum BinOp {
   Exp
   In
   Instanceof
-} derive(Eq, @debug.Debug)
+}
 pub fn BinOp::equal(Self, Self) -> Bool
 pub fn BinOp::not_equal(Self, Self) -> Bool
 pub fn BinOp::output(Self, &Logger) -> Unit
@@ -48,13 +49,14 @@ pub fn BinOp::to_repr(Self) -> @debug.Repr
 pub fn BinOp::to_string(Self) -> String
 pub impl Show for BinOp
 
+#derive(Eq, @debug.Debug)
 pub(all) struct ClassField {
   key : Expr
   initializer : Expr?
   computed : Bool
   is_static : Bool
   is_private : Bool
-} derive(Eq, @debug.Debug)
+}
 pub fn ClassField::equal(Self, Self) -> Bool
 pub fn ClassField::not_equal(Self, Self) -> Bool
 pub fn ClassField::output(Self, &Logger) -> Unit
@@ -62,11 +64,12 @@ pub fn ClassField::to_repr(Self) -> @debug.Repr
 pub fn ClassField::to_string(Self) -> String
 pub impl Show for ClassField
 
+#derive(Eq, @debug.Debug)
 pub(all) enum ClassMember {
   Method(ClassMethod)
   Field(ClassField)
   StaticBlock(Array[Stmt], @token.Loc)
-} derive(Eq, @debug.Debug)
+}
 pub fn ClassMember::equal(Self, Self) -> Bool
 pub fn ClassMember::not_equal(Self, Self) -> Bool
 pub fn ClassMember::output(Self, &Logger) -> Unit
@@ -74,6 +77,7 @@ pub fn ClassMember::to_repr(Self) -> @debug.Repr
 pub fn ClassMember::to_string(Self) -> String
 pub impl Show for ClassMember
 
+#derive(Eq, @debug.Debug)
 pub(all) struct ClassMethod {
   key : Expr
   value : Expr
@@ -81,7 +85,7 @@ pub(all) struct ClassMethod {
   computed : Bool
   is_static : Bool
   is_private : Bool
-} derive(Eq, @debug.Debug)
+}
 pub fn ClassMethod::equal(Self, Self) -> Bool
 pub fn ClassMethod::not_equal(Self, Self) -> Bool
 pub fn ClassMethod::output(Self, &Logger) -> Unit
@@ -89,6 +93,7 @@ pub fn ClassMethod::to_repr(Self) -> @debug.Repr
 pub fn ClassMethod::to_string(Self) -> String
 pub impl Show for ClassMethod
 
+#derive(Eq, @debug.Debug)
 pub(all) enum CompoundOp {
   AddAssign
   SubAssign
@@ -105,7 +110,7 @@ pub(all) enum CompoundOp {
   LogicalAndAssign
   LogicalOrAssign
   NullishAssign
-} derive(Eq, @debug.Debug)
+}
 pub fn CompoundOp::equal(Self, Self) -> Bool
 pub fn CompoundOp::not_equal(Self, Self) -> Bool
 pub fn CompoundOp::output(Self, &Logger) -> Unit
@@ -113,10 +118,11 @@ pub fn CompoundOp::to_repr(Self) -> @debug.Repr
 pub fn CompoundOp::to_string(Self) -> String
 pub impl Show for CompoundOp
 
+#derive(Eq, @debug.Debug)
 pub(all) struct ExportSpecifier {
   local_name : String
   exported : String
-} derive(Eq, @debug.Debug)
+}
 pub fn ExportSpecifier::equal(Self, Self) -> Bool
 pub fn ExportSpecifier::not_equal(Self, Self) -> Bool
 pub fn ExportSpecifier::output(Self, &Logger) -> Unit
@@ -124,6 +130,7 @@ pub fn ExportSpecifier::to_repr(Self) -> @debug.Repr
 pub fn ExportSpecifier::to_string(Self) -> String
 pub impl Show for ExportSpecifier
 
+#derive(Eq, @debug.Debug)
 pub(all) enum Expr {
   NumberLit(Double, @token.LexForm, @token.Loc)
   StringLit(String, Bool, @token.LexForm, @token.Loc)
@@ -184,7 +191,7 @@ pub(all) enum Expr {
   WebCompatCallAssign(Expr, Expr, @token.Loc)
   PrivateIdent(String, @token.Loc)
   PrivateMember(Expr, String, @token.Loc)
-} derive(Eq, @debug.Debug)
+}
 pub fn Expr::equal(Self, Self) -> Bool
 pub fn Expr::not_equal(Self, Self) -> Bool
 pub fn Expr::output(Self, &Logger) -> Unit
@@ -192,10 +199,11 @@ pub fn Expr::to_repr(Self) -> @debug.Repr
 pub fn Expr::to_string(Self) -> String
 pub impl Show for Expr
 
+#derive(Eq, @debug.Debug)
 pub(all) struct ImportSpecifier {
   local_name : String
   imported : String
-} derive(Eq, @debug.Debug)
+}
 pub fn ImportSpecifier::equal(Self, Self) -> Bool
 pub fn ImportSpecifier::not_equal(Self, Self) -> Bool
 pub fn ImportSpecifier::output(Self, &Logger) -> Unit
@@ -203,12 +211,13 @@ pub fn ImportSpecifier::to_repr(Self) -> @debug.Repr
 pub fn ImportSpecifier::to_string(Self) -> String
 pub impl Show for ImportSpecifier
 
+#derive(Eq, @debug.Debug)
 pub(all) struct Param {
   name : String
   default_val : Expr?
   pattern : Pattern?
   is_rest_pattern : Bool
-} derive(Eq, @debug.Debug)
+}
 pub fn Param::equal(Self, Self) -> Bool
 pub fn Param::not_equal(Self, Self) -> Bool
 pub fn Param::output(Self, &Logger) -> Unit
@@ -216,13 +225,14 @@ pub fn Param::to_repr(Self) -> @debug.Repr
 pub fn Param::to_string(Self) -> String
 pub impl Show for Param
 
+#derive(Eq, @debug.Debug)
 pub(all) enum Pattern {
   IdentPat(String)
   ArrayPat(Array[Pattern?], Pattern?)
   ObjectPat(Array[PropPat], Pattern?)
   DefaultPat(Pattern, Expr)
   AssignTarget(Expr)
-} derive(Eq, @debug.Debug)
+}
 pub fn Pattern::equal(Self, Self) -> Bool
 pub fn Pattern::not_equal(Self, Self) -> Bool
 pub fn Pattern::output(Self, &Logger) -> Unit
@@ -230,9 +240,10 @@ pub fn Pattern::to_repr(Self) -> @debug.Repr
 pub fn Pattern::to_string(Self) -> String
 pub impl Show for Pattern
 
+#derive(Eq, @debug.Debug)
 pub(all) struct Program {
   stmts : Array[Stmt]
-} derive(Eq, @debug.Debug)
+}
 pub fn Program::equal(Self, Self) -> Bool
 pub fn Program::not_equal(Self, Self) -> Bool
 pub fn Program::output(Self, &Logger) -> Unit
@@ -240,12 +251,13 @@ pub fn Program::to_repr(Self) -> @debug.Repr
 pub fn Program::to_string(Self) -> String
 pub impl Show for Program
 
+#derive(Eq, @debug.Debug)
 pub(all) enum PropKind {
   Init
   Get
   Set
   Spread
-} derive(Eq, @debug.Debug)
+}
 pub fn PropKind::equal(Self, Self) -> Bool
 pub fn PropKind::not_equal(Self, Self) -> Bool
 pub fn PropKind::output(Self, &Logger) -> Unit
@@ -253,6 +265,7 @@ pub fn PropKind::to_repr(Self) -> @debug.Repr
 pub fn PropKind::to_string(Self) -> String
 pub impl Show for PropKind
 
+#derive(Eq, @debug.Debug)
 pub(all) struct PropPat {
   key : String
   key_lex_form : @token.LexForm
@@ -260,7 +273,7 @@ pub(all) struct PropPat {
   value : Pattern
   default_val : Expr?
   computed_key : Expr?
-} derive(Eq, @debug.Debug)
+}
 pub fn PropPat::equal(Self, Self) -> Bool
 pub fn PropPat::not_equal(Self, Self) -> Bool
 pub fn PropPat::output(Self, &Logger) -> Unit
@@ -268,13 +281,14 @@ pub fn PropPat::to_repr(Self) -> @debug.Repr
 pub fn PropPat::to_string(Self) -> String
 pub impl Show for PropPat
 
+#derive(Eq, @debug.Debug)
 pub(all) struct Property {
   key : Expr
   value : Expr
   kind : PropKind
   computed : Bool
   is_method : Bool
-} derive(Eq, @debug.Debug)
+}
 pub fn Property::equal(Self, Self) -> Bool
 pub fn Property::not_equal(Self, Self) -> Bool
 pub fn Property::output(Self, &Logger) -> Unit
@@ -282,6 +296,7 @@ pub fn Property::to_repr(Self) -> @debug.Repr
 pub fn Property::to_string(Self) -> String
 pub impl Show for Property
 
+#derive(Eq, @debug.Debug)
 pub(all) enum Stmt {
   ExprStmt(Expr, @token.Loc)
   VarDecl(VarKind, String, Expr?, @token.Loc)
@@ -322,7 +337,7 @@ pub(all) enum Stmt {
   ExportNamedDecl(Stmt?, Array[ExportSpecifier], String?, @token.LexForm, @token.Loc)
   ExportDefaultDecl(Expr, @token.Loc)
   ExportAllDecl(String?, String, @token.LexForm, @token.Loc)
-} derive(Eq, @debug.Debug)
+}
 pub fn Stmt::equal(Self, Self) -> Bool
 pub fn Stmt::not_equal(Self, Self) -> Bool
 pub fn Stmt::output(Self, &Logger) -> Unit
@@ -330,10 +345,11 @@ pub fn Stmt::to_repr(Self) -> @debug.Repr
 pub fn Stmt::to_string(Self) -> String
 pub impl Show for Stmt
 
+#derive(Eq, @debug.Debug)
 pub(all) struct SwitchCase {
   condition : Expr?
   body : Array[Stmt]
-} derive(Eq, @debug.Debug)
+}
 pub fn SwitchCase::equal(Self, Self) -> Bool
 pub fn SwitchCase::not_equal(Self, Self) -> Bool
 pub fn SwitchCase::output(Self, &Logger) -> Unit
@@ -341,6 +357,7 @@ pub fn SwitchCase::to_repr(Self) -> @debug.Repr
 pub fn SwitchCase::to_string(Self) -> String
 pub impl Show for SwitchCase
 
+#derive(Eq, @debug.Debug)
 pub(all) enum UnaryOp {
   Neg
   Pos
@@ -349,7 +366,7 @@ pub(all) enum UnaryOp {
   Void
   Delete
   BitNot
-} derive(Eq, @debug.Debug)
+}
 pub fn UnaryOp::equal(Self, Self) -> Bool
 pub fn UnaryOp::not_equal(Self, Self) -> Bool
 pub fn UnaryOp::output(Self, &Logger) -> Unit
@@ -357,10 +374,11 @@ pub fn UnaryOp::to_repr(Self) -> @debug.Repr
 pub fn UnaryOp::to_string(Self) -> String
 pub impl Show for UnaryOp
 
+#derive(Eq, @debug.Debug)
 pub(all) enum UpdateOp {
   Increment
   Decrement
-} derive(Eq, @debug.Debug)
+}
 pub fn UpdateOp::equal(Self, Self) -> Bool
 pub fn UpdateOp::not_equal(Self, Self) -> Bool
 pub fn UpdateOp::output(Self, &Logger) -> Unit
@@ -368,11 +386,12 @@ pub fn UpdateOp::to_repr(Self) -> @debug.Repr
 pub fn UpdateOp::to_string(Self) -> String
 pub impl Show for UpdateOp
 
+#derive(Eq, @debug.Debug)
 pub(all) enum VarKind {
   LetKind
   ConstKind
   VarKind
-} derive(Eq, @debug.Debug)
+}
 pub fn VarKind::equal(Self, Self) -> Bool
 pub fn VarKind::not_equal(Self, Self) -> Bool
 pub fn VarKind::output(Self, &Logger) -> Unit

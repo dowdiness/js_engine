@@ -213,7 +213,7 @@ test "direct-return admission owns a result-fed leaf call plan" {
             argument_sources: [DirectReturnLeafCarriedResult(inner_loc)],
           },
         ],
-      }
+      },
     ) &&
     outer_loc != inner_loc else {
     fail("expected one sealed recursive-result argument source")
@@ -243,7 +243,7 @@ test "direct-return admission owns an ordered two-helper carried-result plan" {
   ])
   guard plan.entry.syntax.recursive_completion
     is DirectReturnRecursiveResultFedCallChain(
-      { calls: [inner_call, outer_call], }
+      { calls: [inner_call, outer_call], },
     ) else {
     fail("expected the ordered two-stage carried-result chain")
   }
@@ -373,13 +373,13 @@ test "direct-return admission owns ordered closed and recursive argument sources
                 {
                   literal: DirectReturnClosedString("ignored"),
                   loc: closed_loc,
-                }
+                },
               ),
               DirectReturnLeafCarriedResult(inner_loc),
             ],
           },
         ],
-      }
+      },
     ) &&
     outer_loc != inner_loc &&
     closed_loc != inner_loc else {
@@ -418,12 +418,12 @@ test "direct-return admission owns recursive and closed argument sources in orde
                 {
                   literal: DirectReturnClosedString("ignored"),
                   loc: closed_loc,
-                }
+                },
               ),
             ],
           },
         ],
-      }
+      },
     ) &&
     outer_loc != inner_loc &&
     closed_loc != inner_loc else {
@@ -647,17 +647,17 @@ test "direct-return syntax snapshots payload leaf plans" {
       {
         argument_sources: [
           DirectReturnLeafClosedArgument(
-            { literal: DirectReturnClosedString("done"), .. }
+            { literal: DirectReturnClosedString("done"), .. },
           ),
         ],
         ..
-      }
+      },
     ) else {
     fail("expected syntax to own an immutable leaf-plan snapshot")
   }
   guard syntax.recursive_completion
     is DirectReturnRecursiveResultFedCallChain(
-      { calls: [{ argument_sources: [DirectReturnLeafCarriedResult(_)], .. }], }
+      { calls: [{ argument_sources: [DirectReturnLeafCarriedResult(_)], .. }], },
     ) else {
     fail("expected recursive syntax to own an immutable leaf-plan snapshot")
   }
@@ -686,11 +686,11 @@ test "direct-return admission owns a bound leaf argument plan" {
       {
         argument_sources: [
           DirectReturnLeafClosedArgument(
-            { literal: DirectReturnClosedString("done"), .. }
+            { literal: DirectReturnClosedString("done"), .. },
           ),
         ],
         ..
-      }
+      },
     ) else {
     fail("expected one sealed string call argument with its location")
   }
@@ -719,14 +719,14 @@ test "direct-return admission owns an ordered argument vector plan" {
       {
         argument_sources: [
           DirectReturnLeafClosedArgument(
-            { literal: DirectReturnClosedString("ignored"), loc: first_loc, }
+            { literal: DirectReturnClosedString("ignored"), loc: first_loc, },
           ),
           DirectReturnLeafClosedArgument(
-            { literal: DirectReturnClosedString("done"), loc: second_loc, }
+            { literal: DirectReturnClosedString("done"), loc: second_loc, },
           ),
         ],
         ..
-      }
+      },
     ) &&
     first_loc != second_loc else {
     fail("expected two ordered sealed arguments with distinct locations")
@@ -1689,12 +1689,12 @@ test "direct-return trust rejects post-seal closed leaf location drift" {
   guard original_stmt
     is @ast.ReturnStmt(
       Some(@ast.StringLit(_, _, @token.LexForm::LexNormal, original_loc)),
-      _
+      _,
     ) &&
     replacement_stmt
     is @ast.ReturnStmt(
       Some(@ast.StringLit(_, _, @token.LexForm::LexNormal, replacement_loc)),
-      _
+      _,
     ) &&
     original_loc != replacement_loc else {
     fail("expected the replacement literal to have a different location")

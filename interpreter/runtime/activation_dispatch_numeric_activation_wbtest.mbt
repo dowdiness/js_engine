@@ -202,7 +202,7 @@ test "numeric parameter and callee capabilities enforce live one-owner use" {
       ),
     ) {
     DispatchWorkSuspended(
-      DispatchSuspendCall(request, DispatchDeliverCallResult)
+      DispatchSuspendCall(request, DispatchDeliverCallResult),
     ) => request
     _ => fail("expected a captured numeric call request")
   }
@@ -452,7 +452,7 @@ fn numeric_activation_test_cleanup_completion(
   )
   dispatch_shell_test_install_realm_sentinel(interp, sentinel)
   let saved_conflicts : @set.Set[String] = Default::default()
-  saved_conflicts.add("saved")
+  saved_conflicts.insert("saved")
   interp.in_nonarrow_param_default_eval = true
   interp.param_default_eval_var_conflicts = Some(saved_conflicts)
   let (cleanup, _) = numeric_activation_test_enter(
@@ -494,7 +494,7 @@ test "numeric setup rejection retains state until exactly one rollback" {
   )
   dispatch_shell_test_install_realm_sentinel(interp, 36)
   let saved_conflicts : @set.Set[String] = Default::default()
-  saved_conflicts.add("rejected")
+  saved_conflicts.insert("rejected")
   interp.in_nonarrow_param_default_eval = true
   interp.param_default_eval_var_conflicts = Some(saved_conflicts)
   let callee = registry.require_named(interp, "f")
@@ -520,7 +520,7 @@ test "numeric setup rejection retains state until exactly one rollback" {
   let cleanup = match rejected {
     DispatchActivationRejected(
       cleanup,
-      DispatchEntryGuestThrow(@errors.SyntaxError(message~))
+      DispatchEntryGuestThrow(@errors.SyntaxError(message~)),
     ) => {
       inspect(message, content="numeric setup failed")
       cleanup
@@ -647,7 +647,7 @@ test "numeric cleanup restores every nested activation after a shell failure" {
   )
   dispatch_shell_test_install_realm_sentinel(interp, 34)
   let saved_conflicts : @set.Set[String] = Default::default()
-  saved_conflicts.add("outer")
+  saved_conflicts.insert("outer")
   interp.in_nonarrow_param_default_eval = true
   interp.param_default_eval_var_conflicts = Some(saved_conflicts)
   let (_, parent_start) = numeric_activation_test_enter(
@@ -723,7 +723,7 @@ test "numeric expression observation consumes exactly one execution step" {
         ),
       ) {
       DispatchWorkCompleted(
-        DispatchRuntimeAbrupt(ExecutionControlError(ExecutionLimit))
+        DispatchRuntimeAbrupt(ExecutionControlError(ExecutionLimit)),
       ) => ()
       _ => fail("expected one execution-limit completion")
     }
@@ -863,7 +863,7 @@ test "numeric root owns its registry and child activations in LIFO order" {
         DispatchNumericSingleArgumentCall(
           capture,
           DispatchNumericNumber(argument),
-          loc
+          loc,
         ) => {
           inspect(argument, content="256")
           inspect(loc == plan.root_call_loc, content="true")

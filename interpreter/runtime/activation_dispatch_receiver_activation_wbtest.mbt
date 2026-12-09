@@ -83,7 +83,7 @@ fn receiver_activation_test_cleanup_completion(
   let (interp, shell, _, plan, callee, receiver) = receiver_activation_test_fixture()
   dispatch_shell_test_install_realm_sentinel(interp, sentinel)
   let saved_conflicts : @set.Set[String] = Default::default()
-  saved_conflicts.add("saved")
+  saved_conflicts.insert("saved")
   interp.in_nonarrow_param_default_eval = true
   interp.param_default_eval_var_conflicts = Some(saved_conflicts)
   let (cleanup, _) = receiver_activation_test_enter(
@@ -108,7 +108,7 @@ test "trusted receiver entry owns this and restores dynamic state" {
   dispatch_shell_test_install_realm_sentinel(interp, 61)
   interp.realm_state.active_source_identity.val = Some("caller.js")
   let saved_conflicts : @set.Set[String] = Default::default()
-  saved_conflicts.add("caller")
+  saved_conflicts.insert("caller")
   interp.in_nonarrow_param_default_eval = true
   interp.param_default_eval_var_conflicts = Some(saved_conflicts)
 
@@ -313,7 +313,7 @@ test "receiver body observes five expression steps before recursive call" {
     }
     let completion = match result {
       DispatchWorkCompleted(
-        DispatchRuntimeAbrupt(ExecutionControlError(ExecutionLimit))
+        DispatchRuntimeAbrupt(ExecutionControlError(ExecutionLimit)),
       ) => DispatchRuntimeAbrupt(ExecutionControlError(ExecutionLimit))
       _ => fail("expected the fifth receiver expression step to hit the limit")
     }

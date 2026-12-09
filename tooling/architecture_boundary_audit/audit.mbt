@@ -2,26 +2,29 @@
 const BOUNDARY_RULES_SCHEMA_VERSION = 1
 
 ///|
+#derive(Debug)
 struct PackageGroup {
   name : String
   packages : Array[String]
-} derive(Debug)
+}
 
 ///|
 pub extend PackageGroup with @debug.Debug::{to_repr}
 
 ///|
+#derive(Debug)
 struct ImportRule {
   from : String
   to : String
   scope : String
   reason : String
-} derive(Debug)
+}
 
 ///|
 pub extend ImportRule with @debug.Debug::{to_repr}
 
 ///|
+#derive(Debug)
 struct ImportDebt {
   from : String
   to : String
@@ -29,22 +32,24 @@ struct ImportDebt {
   owner : String
   retire_by_stage : String
   reason : String
-} derive(Debug)
+}
 
 ///|
 pub extend ImportDebt with @debug.Debug::{to_repr}
 
 ///|
+#derive(Debug)
 struct BoundaryRules {
   groups : Array[PackageGroup]
   allowed_imports : Array[ImportRule]
   allowlisted_import_debt : Array[ImportDebt]
-} derive(Debug)
+}
 
 ///|
 pub extend BoundaryRules with @debug.Debug::{to_repr}
 
 ///|
+#derive(Debug)
 struct ImportEdge {
   from : String
   to : String
@@ -52,18 +57,19 @@ struct ImportEdge {
   scope : String
   manifest_path : String
   is_local : Bool
-} derive(Debug)
+}
 
 ///|
 pub extend ImportEdge with @debug.Debug::{to_repr}
 
 ///|
+#derive(Debug)
 enum ImportClassification {
   Allowed(String)
   Debt(retire_by_stage~ : String, String)
   Ignored(String)
   Unclassified
-} derive(Debug)
+}
 
 ///|
 pub extend ImportClassification with @debug.Debug::{to_repr}

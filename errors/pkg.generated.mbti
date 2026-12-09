@@ -11,6 +11,7 @@ pub fn format_if_js_error(Error) -> String?
 pub fn name_message_if_js_error(Error) -> (String, String)?
 
 // Errors
+#derive(@debug.Debug)
 pub(all) suberror JsError {
   TypeError(message~ : String)
   ReferenceError(message~ : String)
@@ -20,7 +21,7 @@ pub(all) suberror JsError {
   EvalError(message~ : String)
   AggregateError(message~ : String, errors~ : Array[Error])
   InternalError(message~ : String)
-} derive(@debug.Debug)
+}
 pub fn JsError::format(Self) -> String
 pub fn JsError::get_message(Self) -> String
 pub fn JsError::name(Self) -> String

@@ -98,7 +98,7 @@ fn DispatchObservationProbe::port(
                   source_before,
                   parameter_eval_before,
                   conflicts_before,
-                )
+                ),
               ),
             ) => {
               let object_proto_restored = match
@@ -315,7 +315,7 @@ test "observed activation releases after restoring its owned runtime state" {
   )
   dispatch_shell_test_install_realm_sentinel(interp, 72)
   let saved_conflicts : @set.Set[String] = Default::default()
-  saved_conflicts.add("observation-release")
+  saved_conflicts.insert("observation-release")
   interp.in_nonarrow_param_default_eval = true
   interp.param_default_eval_var_conflicts = Some(saved_conflicts)
   let probe = DispatchObservationProbe(observed_interp=Some(interp))
@@ -559,7 +559,7 @@ test "restore all cleanup releases nested observations after state restoration" 
   )
   dispatch_shell_test_install_realm_sentinel(interp, 73)
   let saved_conflicts : @set.Set[String] = Default::default()
-  saved_conflicts.add("restore-all-observation")
+  saved_conflicts.insert("restore-all-observation")
   interp.realm_state.active_source_identity.val = Some("restore-all-caller.js")
   interp.in_nonarrow_param_default_eval = true
   interp.param_default_eval_var_conflicts = Some(saved_conflicts)
@@ -578,7 +578,7 @@ test "restore all cleanup releases nested observations after state restoration" 
   )
   dispatch_shell_test_install_realm_sentinel(interp, 74)
   let nested_conflicts : @set.Set[String] = Default::default()
-  nested_conflicts.add("nested-restore-all-observation")
+  nested_conflicts.insert("nested-restore-all-observation")
   interp.realm_state.active_source_identity.val = Some("nested-caller.js")
   interp.in_nonarrow_param_default_eval = true
   interp.param_default_eval_var_conflicts = Some(nested_conflicts)
@@ -643,7 +643,7 @@ test "direct numeric root call reports every managed activation in strict LIFO o
   let registry = direct_numeric_recursion_registry_or_fail(interp, callee)
   dispatch_shell_test_install_realm_sentinel(interp, 75)
   let saved_conflicts : @set.Set[String] = Default::default()
-  saved_conflicts.add("direct-root-observation")
+  saved_conflicts.insert("direct-root-observation")
   interp.realm_state.active_source_identity.val = Some("direct-root-caller.js")
   interp.in_nonarrow_param_default_eval = true
   interp.param_default_eval_var_conflicts = Some(saved_conflicts)

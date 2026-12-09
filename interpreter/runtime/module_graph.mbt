@@ -420,7 +420,7 @@ fn add_module_export_name(
   name : String,
 ) -> Unit {
   if !seen.contains(name) {
-    seen.add(name)
+    seen.insert(name)
     names.push(name)
   }
 }
@@ -704,7 +704,7 @@ fn Interpreter::module_get_exported_names_driver(
               returned = Some([])
               continue
             }
-            seen_modules.add(record.specifier)
+            seen_modules.insert(record.specifier)
             let names : Array[String] = []
             let seen_names : @set.Set[String] = Default::default()
             for stmt in record.stmts {
@@ -898,7 +898,7 @@ fn Interpreter::resolve_module_export_driver(
               control = Return(NotFound)
               continue
             }
-            resolve_set.add(resolve_key)
+            resolve_set.insert(resolve_key)
             match
               module_record_direct_export_binding_name(record, export_name) {
               Some(binding_name) => {
@@ -1035,7 +1035,7 @@ fn module_dependency_path_exists(
     if seen.contains(current) {
       continue
     }
-    seen.add(current)
+    seen.insert(current)
     match records_by_specifier.get(current) {
       Some(record) => {
         let dependencies = record.dependencies()

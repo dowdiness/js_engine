@@ -633,7 +633,7 @@ fn make_arguments_object(
       while idx >= 0 {
         let pname = mapped_names[idx]
         if !mapped_set.contains(pname) {
-          mapped_set.add(pname)
+          mapped_set.insert(pname)
           mapped_indices[idx] = true
         }
         idx = idx - 1
@@ -1279,8 +1279,8 @@ fn Interpreter::construct_value_impl(
               materializer,
               private_brand,
               ..
-            }
-          )
+            },
+          ),
         ) => {
           // Class bodies are always strict mode
           let class_ctx : ExecContext = {

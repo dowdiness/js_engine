@@ -163,7 +163,7 @@ fn generator_params_contain_yield(
       Expr(YieldExpr(_, _, _)) => return true
       Expr(
         ArrowFuncExt(params, _, _, _, _)
-        | AsyncArrowFuncExt(params, _, _, _, _)
+        | AsyncArrowFuncExt(params, _, _, _, _),
       ) =>
         for param in params {
           scheduled.push(Param(param))
@@ -179,7 +179,7 @@ fn generator_params_contain_yield(
         | AsyncArrowFunc(_, _, _, _)
         | AsyncGeneratorExpr(_, _, _, _, _)
         | AsyncGeneratorExprExt(_, _, _, _, _, _)
-        | ArrowFunc(_, _, _, _)
+        | ArrowFunc(_, _, _, _),
       ) => ()
       Expr(ClassExpr(_, superclass, members, _, _)) => {
         match superclass {

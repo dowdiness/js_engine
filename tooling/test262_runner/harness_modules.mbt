@@ -124,7 +124,7 @@ fn visit_fixture(
   let fixture_src = @fs.read_file_to_string(abs_path) catch {
     err => fail("Failed to read fixture \{abs_path}: \{@debug.to_string(err)}")
   }
-  stack.add(abs_path)
+  stack.insert(abs_path)
   for nested_spec in import_relative_specifiers(fixture_src) {
     visit_fixture(
       nested_spec,

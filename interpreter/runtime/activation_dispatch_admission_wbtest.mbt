@@ -282,9 +282,9 @@ test "numeric recursion admission retains normalized protected control recipes" 
         try_completion: NumericRecursionRootCallValue,
         catch_recipe: NumericRecursionNoCatch,
         finalizer_recipe: NumericRecursionFinalizer(
-          NumericRecursionClosedNumberValue(value)
+          NumericRecursionClosedNumberValue(value),
         ),
-      }
+      },
     ) => inspect(value, content="0")
     _ => fail("unexpected protected self root recipe")
   }
@@ -306,12 +306,12 @@ test "numeric recursion admission retains normalized protected control recipes" 
         try_completion: NumericRecursionRootCallThrow,
         catch_recipe: NumericRecursionCatch(
           Some("e"),
-          NumericRecursionClosedBindingValue
+          NumericRecursionClosedBindingValue,
         ),
         finalizer_recipe: NumericRecursionFinalizer(
-          NumericRecursionClosedNumberValue(value)
+          NumericRecursionClosedNumberValue(value),
         ),
-      }
+      },
     ) => inspect(value, content="0")
     _ => fail("unexpected protected mutual root recipe")
   }
@@ -332,12 +332,12 @@ test "numeric recursion admission retains normalized protected control recipes" 
         try_completion: NumericRecursionRootCallThrow,
         catch_recipe: NumericRecursionCatch(
           None,
-          NumericRecursionClosedNumberValue(catch_value)
+          NumericRecursionClosedNumberValue(catch_value),
         ),
         finalizer_recipe: NumericRecursionFinalizer(
-          NumericRecursionClosedNumberThrow(finalizer_value)
+          NumericRecursionClosedNumberThrow(finalizer_value),
         ),
-      }
+      },
     ) => {
       inspect(catch_value, content="1")
       inspect(finalizer_value, content="7")

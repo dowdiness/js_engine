@@ -137,7 +137,7 @@ fn dispatch_stack_safety_route_protected_completion(
   let catch_ticket = match catch_decision {
     DispatchPerform(
       ticket,
-      DispatchRun(DispatchExecuteCatch(found_work, found_error))
+      DispatchRun(DispatchExecuteCatch(found_work, found_error)),
     ) => {
       inspect(dispatch_test_work_label(found_work.body), content="30001")
       inspect(physical_equal(found_error, original), content="true")

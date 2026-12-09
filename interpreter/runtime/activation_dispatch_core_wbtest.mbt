@@ -360,7 +360,7 @@ test "accepted call starts parameter progress and resumes its body once" {
   let child_release_ticket = match child_release_decision {
     DispatchPerform(
       ticket,
-      DispatchReleaseActivation(_, DispatchNormal(Number(value)))
+      DispatchReleaseActivation(_, DispatchNormal(Number(value))),
     ) => {
       inspect(value, content="41")
       ticket
@@ -377,9 +377,9 @@ test "accepted call starts parameter progress and resumes its body once" {
       DispatchRun(
         DispatchResumeContinuation(
           DispatchBindParameterDefault(progress),
-          Number(value)
-        )
-      )
+          Number(value),
+        ),
+      ),
     ) => {
       inspect(progress.next_index, content="1")
       inspect(value, content="41")
@@ -444,7 +444,7 @@ test "accepted call starts parameter progress and resumes its body once" {
   let release_ticket = match release_decision {
     DispatchPerform(
       ticket,
-      DispatchReleaseActivation(_, DispatchNormal(Number(value)))
+      DispatchReleaseActivation(_, DispatchNormal(Number(value))),
     ) => {
       inspect(value, content="42")
       ticket
@@ -497,7 +497,7 @@ test "accepted call discards a normal body value" {
   let release_ticket = match release_decision {
     DispatchPerform(
       ticket,
-      DispatchReleaseActivation(_, DispatchNormal(Undefined))
+      DispatchReleaseActivation(_, DispatchNormal(Undefined)),
     ) => ticket
     _ => fail("ordinary function completion must return undefined")
   }
@@ -558,7 +558,7 @@ test "rejected activation rolls back without acquired release" {
   let rollback_ticket = match rollback_decision {
     DispatchPerform(
       ticket,
-      DispatchRollbackRejectedEntry(found, DispatchRuntimeAbrupt(error))
+      DispatchRollbackRejectedEntry(found, DispatchRuntimeAbrupt(error)),
     ) => {
       inspect(found.id, content="11")
       inspect(physical_equal(error, rejection), content="true")
@@ -642,7 +642,7 @@ test "guest entry rejection rolls back then enters the parent catch" {
   let rollback_ticket = match rollback_decision {
     DispatchPerform(
       ticket,
-      DispatchRollbackRejectedEntry(found, DispatchThrow(error))
+      DispatchRollbackRejectedEntry(found, DispatchThrow(error)),
     ) => {
       inspect(found.id, content=(id + 7).to_string())
       inspect(physical_equal(error, rejected_error), content="true")
@@ -671,7 +671,7 @@ test "guest entry rejection rolls back then enters the parent catch" {
   let release_ticket = match release_decision {
     DispatchPerform(
       ticket,
-      DispatchReleaseActivation(_, DispatchNormal(Number(value)))
+      DispatchReleaseActivation(_, DispatchNormal(Number(value))),
     ) => {
       inspect(value, content="6")
       ticket
@@ -950,7 +950,7 @@ test "catch consumes guest throw and returns its completion" {
   let catch_ticket = match catch_decision {
     DispatchPerform(
       ticket,
-      DispatchRun(DispatchExecuteCatch(catch_state, value))
+      DispatchRun(DispatchExecuteCatch(catch_state, value)),
     ) => {
       inspect(
         dispatch_test_work_label(catch_state.body),
@@ -1079,7 +1079,7 @@ test "bindingless catch runs before its pending finalizer" {
   let release_ticket = match release_decision {
     DispatchPerform(
       ticket,
-      DispatchReleaseActivation(_, DispatchNormal(Number(value)))
+      DispatchReleaseActivation(_, DispatchNormal(Number(value))),
     ) => {
       inspect(value, content="5")
       ticket
@@ -1128,7 +1128,7 @@ test "catch bypasses runtime abrupt completion" {
   let release_ticket = match release_decision {
     DispatchPerform(
       ticket,
-      DispatchReleaseActivation(_, DispatchRuntimeAbrupt(found))
+      DispatchReleaseActivation(_, DispatchRuntimeAbrupt(found)),
     ) => {
       inspect(physical_equal(found, runtime_error), content="true")
       ticket
@@ -1243,9 +1243,9 @@ test "child result resumes binary then return once after child release" {
       DispatchRun(
         DispatchResumeContinuation(
           DispatchApplyBinaryRight(found),
-          Number(right)
-        )
-      )
+          Number(right),
+        ),
+      ),
     ) => {
       inspect(found.op == @ast.Add, content="true")
       inspect(dispatch_test_value_tag(found.left), content="1")
@@ -1336,7 +1336,7 @@ test "normal call result resumes its caller once after child release" {
   let child_release_ticket = match child_release_decision {
     DispatchPerform(
       ticket,
-      DispatchReleaseActivation(_, DispatchNormal(Number(value)))
+      DispatchReleaseActivation(_, DispatchNormal(Number(value))),
     ) => {
       inspect(value, content="8")
       ticket
@@ -1350,7 +1350,7 @@ test "normal call result resumes its caller once after child release" {
   let root_release_ticket = match root_release_decision {
     DispatchPerform(
       ticket,
-      DispatchReleaseActivation(_, DispatchNormal(Number(value)))
+      DispatchReleaseActivation(_, DispatchNormal(Number(value))),
     ) => {
       inspect(value, content="8")
       ticket
@@ -1537,7 +1537,7 @@ test "result pipeline preserves runtime abrupt result without entering helper" {
   let release_ticket = match release_decision {
     DispatchPerform(
       ticket,
-      DispatchReleaseActivation(_, DispatchRuntimeAbrupt(found))
+      DispatchReleaseActivation(_, DispatchRuntimeAbrupt(found)),
     ) => {
       inspect(physical_equal(found, runtime_error), content="true")
       ticket
@@ -1785,7 +1785,7 @@ fn expect_direct_return_two_stage_failure(
   let inner_entry_ticket = match inner_decision {
     DispatchPerform(
       ticket,
-      DispatchEnterActivation(DispatchCallActivation(request))
+      DispatchEnterActivation(DispatchCallActivation(request)),
     ) => {
       guard request.callee is String_("inner") else {
         fail("two-stage plan did not enter inner first")
@@ -1823,7 +1823,7 @@ fn expect_direct_return_two_stage_failure(
     let inner_release_ticket = match inner_release_decision {
       DispatchPerform(
         ticket,
-        DispatchReleaseActivation(_, DispatchNormal(Number(value)))
+        DispatchReleaseActivation(_, DispatchNormal(Number(value))),
       ) => {
         inspect(value, content="42")
         ticket
@@ -1837,7 +1837,7 @@ fn expect_direct_return_two_stage_failure(
     let outer_entry_ticket = match outer_decision {
       DispatchPerform(
         ticket,
-        DispatchEnterActivation(DispatchCallActivation(request))
+        DispatchEnterActivation(DispatchCallActivation(request)),
       ) => {
         guard request.callee is String_("outer") else {
           fail("two-stage plan did not enter outer second")
@@ -1912,7 +1912,7 @@ fn expect_direct_return_three_stage_runtime_abrupt(
   let inner_entry_ticket = match inner_decision {
     DispatchPerform(
       ticket,
-      DispatchEnterActivation(DispatchCallActivation(request))
+      DispatchEnterActivation(DispatchCallActivation(request)),
     ) => {
       guard request.callee is String_("inner") else {
         fail("three-stage plan did not enter inner first")
@@ -1950,7 +1950,7 @@ fn expect_direct_return_three_stage_runtime_abrupt(
   let inner_release_ticket = match inner_release_decision {
     DispatchPerform(
       ticket,
-      DispatchReleaseActivation(_, DispatchNormal(Number(value)))
+      DispatchReleaseActivation(_, DispatchNormal(Number(value))),
     ) => {
       inspect(value, content="42")
       ticket
@@ -1964,7 +1964,7 @@ fn expect_direct_return_three_stage_runtime_abrupt(
   let middle_entry_ticket = match middle_decision {
     DispatchPerform(
       ticket,
-      DispatchEnterActivation(DispatchCallActivation(request))
+      DispatchEnterActivation(DispatchCallActivation(request)),
     ) => {
       guard request.callee is String_("middle") else {
         fail("three-stage plan did not enter middle second")
@@ -2002,7 +2002,7 @@ fn expect_direct_return_three_stage_runtime_abrupt(
   let middle_release_ticket = match middle_release_decision {
     DispatchPerform(
       ticket,
-      DispatchReleaseActivation(_, DispatchNormal(Number(value)))
+      DispatchReleaseActivation(_, DispatchNormal(Number(value))),
     ) => {
       inspect(value, content="43")
       ticket
@@ -2016,7 +2016,7 @@ fn expect_direct_return_three_stage_runtime_abrupt(
   let outer_entry_ticket = match outer_decision {
     DispatchPerform(
       ticket,
-      DispatchEnterActivation(DispatchCallActivation(request))
+      DispatchEnterActivation(DispatchCallActivation(request)),
     ) => {
       guard request.callee is String_("outer") else {
         fail("three-stage plan did not enter outer third")
@@ -2173,7 +2173,7 @@ fn start_proxy_invariant_dispatch(
   let property_ticket = match property_decision {
     DispatchPerform(
       ticket,
-      DispatchRunProduction(DispatchPropertyExecute(work))
+      DispatchRunProduction(DispatchPropertyExecute(work)),
     ) => {
       inspect(
         dispatch_test_property_key(work.property_key),
@@ -2234,7 +2234,7 @@ fn start_proxy_invariant_dispatch(
   let (invariant_ticket, invariant_effect) = match invariant_decision {
     DispatchPerform(
       ticket,
-      DispatchRunProduction(DispatchPropertyCheckProxyGetResult(work, value))
+      DispatchRunProduction(DispatchPropertyCheckProxyGetResult(work, value)),
     ) => {
       inspect(
         dispatch_test_property_key(work.property_key),
@@ -2294,7 +2294,7 @@ fn expect_proxy_invariant_error_route(
   let restore_ticket = match restore_decision {
     DispatchPerform(
       ticket,
-      DispatchRestorePropertyScope(found, DispatchThrow(error))
+      DispatchRestorePropertyScope(found, DispatchThrow(error)),
     ) => {
       inspect(found.id, content=property_cleanup.id.to_string())
       inspect(physical_equal(error, invariant_error), content="true")
@@ -2469,7 +2469,7 @@ test "Proxy handler lookup restores its nested property scope before trap resolu
   let handler_ticket = match handler_decision {
     DispatchPerform(
       ticket,
-      DispatchRunProduction(DispatchPropertyExecute(work))
+      DispatchRunProduction(DispatchPropertyExecute(work)),
     ) => {
       inspect(
         dispatch_test_property_key(work.property_key),
@@ -2490,7 +2490,7 @@ test "Proxy handler lookup restores its nested property scope before trap resolu
   let handler_restore_ticket = match handler_restore_decision {
     DispatchPerform(
       ticket,
-      DispatchRestorePropertyScope(found, DispatchNormal(value))
+      DispatchRestorePropertyScope(found, DispatchNormal(value)),
     ) => {
       inspect(found.id, content=(id + 12).to_string())
       inspect(dispatch_test_value_tag(value), content="trap")
@@ -2505,7 +2505,7 @@ test "Proxy handler lookup restores its nested property scope before trap resolu
   let trap_resolution_ticket = match trap_resolution_decision {
     DispatchPerform(
       ticket,
-      DispatchRunProduction(DispatchPropertyResolveProxyGetTrap(found, value))
+      DispatchRunProduction(DispatchPropertyResolveProxyGetTrap(found, value)),
     ) => {
       inspect(
         dispatch_test_value_tag(found.proxy),
@@ -2542,7 +2542,7 @@ test "Proxy handler lookup restores its nested property scope before trap resolu
   let outer_restore_ticket = match outer_restore_decision {
     DispatchPerform(
       ticket,
-      DispatchRestorePropertyScope(found, DispatchNormal(value))
+      DispatchRestorePropertyScope(found, DispatchNormal(value)),
     ) => {
       inspect(found.id, content=(id + 10).to_string())
       inspect(dispatch_test_value_tag(value), content="9")
@@ -2627,7 +2627,7 @@ test "abrupt Proxy handler lookup restores inner and outer property scopes" {
   let handler_restore_ticket = match handler_restore_decision {
     DispatchPerform(
       ticket,
-      DispatchRestorePropertyScope(found, DispatchThrow(completion_error))
+      DispatchRestorePropertyScope(found, DispatchThrow(completion_error)),
     ) => {
       inspect(found.id, content=(id + 12).to_string())
       inspect(physical_equal(completion_error, lookup_error), content="true")
@@ -2642,7 +2642,7 @@ test "abrupt Proxy handler lookup restores inner and outer property scopes" {
   let outer_restore_ticket = match outer_restore_decision {
     DispatchPerform(
       ticket,
-      DispatchRestorePropertyScope(found, DispatchThrow(completion_error))
+      DispatchRestorePropertyScope(found, DispatchThrow(completion_error)),
     ) => {
       inspect(found.id, content=(id + 10).to_string())
       inspect(physical_equal(completion_error, lookup_error), content="true")
@@ -2709,8 +2709,8 @@ test "abrupt property work restores its scope before activation release" {
       ticket,
       DispatchRestorePropertyScope(
         found,
-        DispatchRuntimeAbrupt(completion_error)
-      )
+        DispatchRuntimeAbrupt(completion_error),
+      ),
     ) => {
       inspect(found.id, content=(id + 2).to_string())
       inspect(physical_equal(completion_error, runtime_error), content="true")
@@ -2725,7 +2725,7 @@ test "abrupt property work restores its scope before activation release" {
   let release_ticket = match release_decision {
     DispatchPerform(
       ticket,
-      DispatchReleaseActivation(_, DispatchRuntimeAbrupt(found))
+      DispatchReleaseActivation(_, DispatchRuntimeAbrupt(found)),
     ) => {
       inspect(physical_equal(found, runtime_error), content="true")
       ticket
@@ -2823,7 +2823,7 @@ fn run_escaped_function_control(
   let child_release_ticket = match child_release_decision {
     DispatchPerform(
       ticket,
-      DispatchReleaseActivation(found, DispatchThrow(error))
+      DispatchReleaseActivation(found, DispatchThrow(error)),
     ) => {
       inspect(found.id, content=(id + 6).to_string())
       inspect(physical_equal(error, normalized_error), content="true")
@@ -2838,7 +2838,7 @@ fn run_escaped_function_control(
   let catch_ticket = match catch_decision {
     DispatchPerform(
       ticket,
-      DispatchRun(DispatchExecuteCatch(catch_state, caught))
+      DispatchRun(DispatchExecuteCatch(catch_state, caught)),
     ) => {
       inspect(
         dispatch_test_work_label(catch_state.body),
@@ -3015,7 +3015,7 @@ test "statement cursor advances once and declarations preserve the last value" {
   match sequential_release {
     DispatchPerform(
       _,
-      DispatchReleaseActivation(_, DispatchNormal(Number(value)))
+      DispatchReleaseActivation(_, DispatchNormal(Number(value))),
     ) => inspect(value, content="6")
     _ => fail("expected statement cursor completion")
   }
@@ -3044,7 +3044,7 @@ test "statement cursor advances once and declarations preserve the last value" {
   match declaration_release {
     DispatchPerform(
       _,
-      DispatchReleaseActivation(_, DispatchNormal(Number(value)))
+      DispatchReleaseActivation(_, DispatchNormal(Number(value))),
     ) => inspect(value, content="4")
     _ => fail("declaration completion must preserve the previous value")
   }
@@ -3096,7 +3096,7 @@ test "finally routes break and continue through structural control frames" {
   match continue_release {
     DispatchPerform(
       _,
-      DispatchReleaseActivation(_, DispatchNormal(Number(value)))
+      DispatchReleaseActivation(_, DispatchNormal(Number(value))),
     ) => inspect(value, content="4")
     _ => fail("activation release must wait for loop advancement")
   }
@@ -3120,7 +3120,7 @@ test "finally routes break and continue through structural control frames" {
   match break_decision {
     DispatchPerform(
       _,
-      DispatchReleaseActivation(_, DispatchNormal(Number(value)))
+      DispatchReleaseActivation(_, DispatchNormal(Number(value))),
     ) => inspect(value, content="3")
     _ => fail("matching break must exit the loop after finally")
   }
@@ -3162,8 +3162,8 @@ test "finally routes break and continue through structural control frames" {
       _,
       DispatchReleaseActivation(
         _,
-        DispatchBreak(Some(Number(value)), Some(label))
-      )
+        DispatchBreak(Some(Number(value)), Some(label)),
+      ),
     ) => {
       inspect(value, content="3")
       inspect(label, content="other")
@@ -3179,8 +3179,8 @@ test "finally routes break and continue through structural control frames" {
       _,
       DispatchReleaseActivation(
         _,
-        DispatchContinue(Some(Number(value)), Some(label))
-      )
+        DispatchContinue(Some(Number(value)), Some(label)),
+      ),
     ) => {
       inspect(value, content="3")
       inspect(label, content="other")
@@ -3316,7 +3316,7 @@ test "structural suspensions install loop switch and label frames" {
   let release_ticket = match release_decision {
     DispatchPerform(
       ticket,
-      DispatchReleaseActivation(_, DispatchNormal(Number(value)))
+      DispatchReleaseActivation(_, DispatchNormal(Number(value))),
     ) => {
       inspect(value, content="4")
       ticket
@@ -3349,7 +3349,7 @@ test "switch and label frames consume only their matching break" {
   match switch_decision {
     DispatchPerform(
       _,
-      DispatchReleaseActivation(_, DispatchNormal(Number(value)))
+      DispatchReleaseActivation(_, DispatchNormal(Number(value))),
     ) => inspect(value, content="7")
     _ => fail("switch must consume only unlabelled break")
   }
@@ -3371,8 +3371,8 @@ test "switch and label frames consume only their matching break" {
       _,
       DispatchReleaseActivation(
         _,
-        DispatchBreak(Some(Number(value)), Some(label))
-      )
+        DispatchBreak(Some(Number(value)), Some(label)),
+      ),
     ) => {
       inspect(value, content="7")
       inspect(label, content="outer")
@@ -3388,8 +3388,8 @@ test "switch and label frames consume only their matching break" {
       _,
       DispatchReleaseActivation(
         _,
-        DispatchContinue(Some(Number(value)), Some(label))
-      )
+        DispatchContinue(Some(Number(value)), Some(label)),
+      ),
     ) => {
       inspect(value, content="7")
       inspect(label, content="outer")
@@ -3407,7 +3407,7 @@ test "switch and label frames consume only their matching break" {
   match label_decision {
     DispatchPerform(
       _,
-      DispatchReleaseActivation(_, DispatchNormal(Number(value)))
+      DispatchReleaseActivation(_, DispatchNormal(Number(value))),
     ) => inspect(value, content="8")
     _ => fail("label must consume its matching break")
   }
@@ -3420,8 +3420,8 @@ test "switch and label frames consume only their matching break" {
       _,
       DispatchReleaseActivation(
         _,
-        DispatchBreak(Some(Number(value)), Some(label))
-      )
+        DispatchBreak(Some(Number(value)), Some(label)),
+      ),
     ) => {
       inspect(value, content="9")
       inspect(label, content="other")
@@ -3584,7 +3584,7 @@ test "binary accessor and parameter continuations retain semantic payloads" {
       Number(2.0),
     ) {
     DispatchRun(
-      DispatchResumeContinuation(DispatchApplyBinaryRight(found), Number(right))
+      DispatchResumeContinuation(DispatchApplyBinaryRight(found), Number(right)),
     ) => {
       inspect(found.op == @ast.Add, content="true")
       inspect(dispatch_test_value_tag(found.left), content="1")
@@ -3608,7 +3608,7 @@ test "binary accessor and parameter continuations retain semantic payloads" {
       Number(4.0),
     ) {
     DispatchRunProduction(
-      DispatchPropertyApplyBinaryRight(found, Number(right))
+      DispatchPropertyApplyBinaryRight(found, Number(right)),
     ) => {
       inspect(found.op == @ast.Add, content="true")
       inspect(dispatch_test_value_tag(found.left), content="3")
@@ -3624,7 +3624,7 @@ test "binary accessor and parameter continuations retain semantic payloads" {
       Number(3.0),
     ) {
     DispatchRunProduction(
-      DispatchPropertyDeliverAccessorResult(found, Number(value))
+      DispatchPropertyDeliverAccessorResult(found, Number(value)),
     ) => {
       inspect(
         dispatch_test_property_key(found.property_key),
@@ -3654,8 +3654,8 @@ test "binary accessor and parameter continuations retain semantic payloads" {
     DispatchRun(
       DispatchResumeContinuation(
         DispatchBindParameterDefault(found),
-        Number(value)
-      )
+        Number(value),
+      ),
     ) => {
       inspect(found.next_index, content="4")
       inspect(found.effective_param_count, content="3")

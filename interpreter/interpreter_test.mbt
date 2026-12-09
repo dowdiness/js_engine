@@ -24290,15 +24290,16 @@ test "§15.7.5.1: implicit-ctor derived chain constructs successfully" {
 /// §15.7.5.1: when a derived constructor returns a primitive that is not
 /// undefined, it must throw TypeError — even when called as an intermediate
 /// superclass (not the outermost `new` target).
-test "panic §15.7.5.1: intermediate derived super returning primitive throws TypeError" {
-  let _ = run_output(
+test "§15.7.5.1: intermediate derived super returning primitive throws TypeError" {
+  let output = run_output(
     (
       #|class A {}
       #|class B extends A { constructor() { super(); return 1; } }
       #|class D extends B { constructor() { super(); } }
-      #|new D();
+      #|try { new D(); console.log("NO_ERROR"); } catch (e) { console.log(e.name); }
     ),
   )
+  json_inspect(output, content=["TypeError"])
 }
 
 ///|
@@ -24403,14 +24404,15 @@ test "§15.7.5.1: base ctor param-default resolves super.prop via direct new" {
 /// §10.2.11 step 21: forward-referring class constructor default must throw
 /// ReferenceError when the referenced param is still in TDZ. Tested via
 /// SuperCall path (D calls super() → B, where B has `constructor(x=y, y=1)`).
-test "panic §10.2.11: forward-ref class ctor default throws ReferenceError via super()" {
-  let _ = run_output(
+test "§10.2.11: forward-ref class ctor default throws ReferenceError via super()" {
+  let output = run_output(
     (
       #|class B { constructor(x = y, y = 1) {} }
       #|class D extends B { constructor() { super(); } }
-      #|new D();
+      #|try { new D(); console.log("NO_ERROR"); } catch (e) { console.log(e.name); }
     ),
   )
+  json_inspect(output, content=["ReferenceError"])
 }
 
 ///|
@@ -24429,13 +24431,14 @@ test "§10.2.11: backward-ref class ctor default works via super()" {
 
 ///|
 /// §10.2.11 step 21: same forward-reference check via direct construction path.
-test "panic §10.2.11: forward-ref class ctor default throws ReferenceError via new" {
-  let _ = run_output(
+test "§10.2.11: forward-ref class ctor default throws ReferenceError via new" {
+  let output = run_output(
     (
       #|class B { constructor(x = y, y = 1) {} }
-      #|new B();
+      #|try { new B(); console.log("NO_ERROR"); } catch (e) { console.log(e.name); }
     ),
   )
+  json_inspect(output, content=["ReferenceError"])
 }
 
 ///|
@@ -24470,14 +24473,15 @@ test "§10.2.11: class ctor with destructuring rest param does not create spurio
 /// earlier defaults. x = y should throw ReferenceError because {y} declares y
 /// as a TDZ binding before the binding loop starts; without this pre-pass the
 /// outer `let y = 1` would be read instead.
-test "panic §10.2.11: forward-ref to destructuring param bound name throws ReferenceError" {
-  let _ = run_output(
+test "§10.2.11: forward-ref to destructuring param bound name throws ReferenceError" {
+  let output = run_output(
     (
       #|let y = 1;
       #|class B { constructor(x = y, {y}) {} }
-      #|new B({y: 2});
+      #|try { new B(undefined, {y: 2}); console.log("NO_ERROR"); } catch (e) { console.log(e.name); }
     ),
   )
+  json_inspect(output, content=["ReferenceError"])
 }
 
 ///|

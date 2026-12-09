@@ -61,11 +61,11 @@ priv enum ExecutorDeleteHasPropertyPhase {
   ExecutorDeleteHasPropertyHaveTrapResult(Value, Bool)
   ExecutorDeleteHasPropertyAwaitTargetDescriptor(
     Value,
-    ExecutorDeleteGetOwnOperation
+    ExecutorDeleteGetOwnOperation,
   )
   ExecutorDeleteHasPropertyAwaitTargetExtensible(
     Value,
-    ExecutorDeleteIsExtensibleOperation
+    ExecutorDeleteIsExtensibleOperation,
   )
   ExecutorDeleteHasPropertyComplete
 }
@@ -423,7 +423,7 @@ priv enum ExecutorDeleteDescriptorParsePhase {
   ExecutorDeleteDescriptorNeedField(ExecutorDeleteDescriptorField)
   ExecutorDeleteDescriptorAwaitHasProperty(
     ExecutorDeleteDescriptorField,
-    ExecutorDeleteHasPropertyOperation
+    ExecutorDeleteHasPropertyOperation,
   )
   ExecutorDeleteDescriptorAwaitValue(ExecutorDeleteDescriptorField)
   ExecutorDeleteDescriptorComplete(ExecutorDeleteDescriptorInfo)
@@ -1309,10 +1309,10 @@ priv enum ExecutorPropertyDeletePhase {
   ExecutorPropertyDeleteHaveTrapResult(Value, Value, Value)
   ExecutorPropertyDeleteAwaitTargetDescriptor(
     Value,
-    ExecutorDeleteGetOwnOperation
+    ExecutorDeleteGetOwnOperation,
   )
   ExecutorPropertyDeleteAwaitTargetExtensible(
-    ExecutorDeleteIsExtensibleOperation
+    ExecutorDeleteIsExtensibleOperation,
   )
   ExecutorPropertyDeleteComplete(Value)
 }

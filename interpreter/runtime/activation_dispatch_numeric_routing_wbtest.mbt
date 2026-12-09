@@ -106,9 +106,9 @@ test "numeric routing emits production work for root observations" {
       _,
       DispatchRunProduction(
         DispatchNumericObserveStatementStep(
-          DispatchNumericObserveRootDeclaration(0)
-        )
-      )
+          DispatchNumericObserveRootDeclaration(0),
+        ),
+      ),
     ) => ()
     _ => fail("expected numeric root observation to use production work")
   }
@@ -142,9 +142,9 @@ test "numeric routing root observes statements before the admitted call" {
       ticket,
       DispatchRunProduction(
         DispatchNumericObserveStatementStep(
-          DispatchNumericObserveRootDeclaration(index)
-        )
-      )
+          DispatchNumericObserveRootDeclaration(index),
+        ),
+      ),
     ) => {
       inspect(index, content="0")
       ticket
@@ -163,9 +163,9 @@ test "numeric routing root observes statements before the admitted call" {
       ticket,
       DispatchRunProduction(
         DispatchNumericObserveStatementStep(
-          DispatchNumericObserveRootExpressionStatement
-        )
-      )
+          DispatchNumericObserveRootExpressionStatement,
+        ),
+      ),
     ) => ticket
     _ => fail("expected the root expression-statement observation")
   }
@@ -180,8 +180,8 @@ test "numeric routing root observes statements before the admitted call" {
     DispatchPerform(
       _,
       DispatchRunProduction(
-        DispatchNumericObserveExpressionStep(DispatchNumericObserveCall(loc))
-      )
+        DispatchNumericObserveExpressionStep(DispatchNumericObserveCall(loc)),
+      ),
     ) => inspect(loc == plan.root_call_loc, content="true")
     _ => fail("expected the admitted root call observation")
   }
@@ -215,9 +215,9 @@ test "numeric routing installs protected frames only after the root try observat
       ticket,
       DispatchRunProduction(
         DispatchNumericObserveStatementStep(
-          DispatchNumericObserveRootDeclaration(0)
-        )
-      )
+          DispatchNumericObserveRootDeclaration(0),
+        ),
+      ),
     ) => ticket
     _ => fail("expected protected root declaration observation")
   }
@@ -233,9 +233,9 @@ test "numeric routing installs protected frames only after the root try observat
       ticket,
       DispatchRunProduction(
         DispatchNumericObserveStatementStep(
-          DispatchNumericObserveRootTryStatement
-        )
-      )
+          DispatchNumericObserveRootTryStatement,
+        ),
+      ),
     ) => ticket
     _ => fail("expected the outer TryCatchStmt observation")
   }
@@ -243,13 +243,13 @@ test "numeric routing installs protected frames only after the root try observat
     DispatchFrameStackNode(
       DispatchContinuationFrame(
         DispatchContinueNumericStatement(
-          DispatchAfterNumericRootTryStatement(_)
-        )
+          DispatchAfterNumericRootTryStatement(_),
+        ),
       ),
       DispatchFrameStackNode(
         DispatchActivationFrame(_, DispatchRootExit),
-        DispatchFrameStackEmpty
-      )
+        DispatchFrameStackEmpty,
+      ),
     ) => ()
     _ => fail("catch/finally frames must not precede the root try observation")
   }
@@ -267,10 +267,10 @@ test "numeric routing installs protected frames only after the root try observat
         DispatchNumericObserveStatementStep(
           DispatchNumericObserveProtectedStatement(
             DispatchNumericTryBody,
-            DispatchNumericThrowStatement
-          )
-        )
-      )
+            DispatchNumericThrowStatement,
+          ),
+        ),
+      ),
     ) => ()
     _ => fail("expected the protected ThrowStmt observation")
   }
@@ -278,8 +278,8 @@ test "numeric routing installs protected frames only after the root try observat
     DispatchFrameStackNode(
       DispatchContinuationFrame(
         DispatchContinueNumericStatement(
-          DispatchAfterNumericProtectedStatement(_)
-        )
+          DispatchAfterNumericProtectedStatement(_),
+        ),
       ),
       DispatchFrameStackNode(
         DispatchNumericCatchFrame(_),
@@ -287,10 +287,10 @@ test "numeric routing installs protected frames only after the root try observat
           DispatchNumericFinallyFrame(_),
           DispatchFrameStackNode(
             DispatchActivationFrame(_, DispatchRootExit),
-            DispatchFrameStackEmpty
-          )
-        )
-      )
+            DispatchFrameStackEmpty,
+          ),
+        ),
+      ),
     ) => ()
     _ => fail("protected frames must be installed before the inner statement")
   }
@@ -310,9 +310,9 @@ test "numeric routing installs a function finalizer before evaluating its protec
       ticket,
       DispatchRunProduction(
         DispatchNumericObserveStatementStep(
-          DispatchNumericObserveFunctionTryStatement
-        )
-      )
+          DispatchNumericObserveFunctionTryStatement,
+        ),
+      ),
     ) => ticket
     _ => fail("expected the admitted function TryCatchStmt observation")
   }
@@ -320,13 +320,13 @@ test "numeric routing installs a function finalizer before evaluating its protec
     DispatchFrameStackNode(
       DispatchContinuationFrame(
         DispatchContinueNumericStatement(
-          DispatchAfterNumericFunctionTryStatement(_)
-        )
+          DispatchAfterNumericFunctionTryStatement(_),
+        ),
       ),
       DispatchFrameStackNode(
         DispatchActivationFrame(_, DispatchFunctionExit),
-        DispatchFrameStackEmpty
-      )
+        DispatchFrameStackEmpty,
+      ),
     ) => ()
     _ => fail("function finalizer must not precede its try observation")
   }
@@ -345,25 +345,25 @@ test "numeric routing installs a function finalizer before evaluating its protec
         DispatchNumericObserveStatementStep(
           DispatchNumericObserveProtectedStatement(
             DispatchNumericTryBody,
-            DispatchNumericReturnStatement
-          )
-        )
-      )
+            DispatchNumericReturnStatement,
+          ),
+        ),
+      ),
     ) => ticket
     _ => fail("expected the protected ReturnStmt observation")
   }
   match observing_return.frames {
     DispatchFrameStackNode(
       DispatchContinuationFrame(
-        DispatchContinueNumericStatement(DispatchAfterNumericReturnStatement(_))
+        DispatchContinueNumericStatement(DispatchAfterNumericReturnStatement(_)),
       ),
       DispatchFrameStackNode(
         DispatchNumericFinallyFrame(NumericRecursionClosedNumberValue(value)),
         DispatchFrameStackNode(
           DispatchActivationFrame(_, DispatchFunctionExit),
-          DispatchFrameStackEmpty
-        )
-      )
+          DispatchFrameStackEmpty,
+        ),
+      ),
     ) => inspect(value, content="0")
     _ => fail("function finalizer must own the protected return")
   }
@@ -380,9 +380,9 @@ test "numeric routing installs a function finalizer before evaluating its protec
       _,
       DispatchRunProduction(
         DispatchNumericObserveExpressionStep(
-          DispatchNumericObserveBinary(DispatchNumericAdd, _)
-        )
-      )
+          DispatchNumericObserveBinary(DispatchNumericAdd, _),
+        ),
+      ),
     ) => ()
     _ => fail("expected the protected return binary expression")
   }
@@ -390,8 +390,8 @@ test "numeric routing installs a function finalizer before evaluating its protec
     DispatchFrameStackNode(
       DispatchContinuationFrame(
         DispatchContinueNumericExpression(
-          DispatchAfterNumericExpressionObservation(_)
-        )
+          DispatchAfterNumericExpressionObservation(_),
+        ),
       ),
       DispatchFrameStackNode(
         DispatchContinuationFrame(DispatchCompleteReturn),
@@ -399,10 +399,10 @@ test "numeric routing installs a function finalizer before evaluating its protec
           DispatchNumericFinallyFrame(_),
           DispatchFrameStackNode(
             DispatchActivationFrame(_, DispatchFunctionExit),
-            DispatchFrameStackEmpty
-          )
-        )
-      )
+            DispatchFrameStackEmpty,
+          ),
+        ),
+      ),
     ) => ()
     _ =>
       fail("return and finalizer continuations must survive expression entry")
@@ -449,8 +449,8 @@ test "numeric routing catch rethrow is replaced by an abrupt finalizer" {
     DispatchPerform(
       ticket,
       DispatchRunProduction(
-        DispatchNumericEnterCatch(found, JsException(Number(value)))
-      )
+        DispatchNumericEnterCatch(found, JsException(Number(value))),
+      ),
     ) => {
       inspect(found.token.id, content="2730")
       inspect(value, content="256")
@@ -472,10 +472,10 @@ test "numeric routing catch rethrow is replaced by an abrupt finalizer" {
         DispatchNumericObserveStatementStep(
           DispatchNumericObserveProtectedStatement(
             DispatchNumericCatchBody,
-            DispatchNumericThrowStatement
-          )
-        )
-      )
+            DispatchNumericThrowStatement,
+          ),
+        ),
+      ),
     ) => ticket
     _ => fail("expected catch ThrowStmt observation")
   }
@@ -491,9 +491,9 @@ test "numeric routing catch rethrow is replaced by an abrupt finalizer" {
       ticket,
       DispatchRunProduction(
         DispatchNumericObserveExpressionStep(
-          DispatchNumericObserveCatchBinding(found)
-        )
-      )
+          DispatchNumericObserveCatchBinding(found),
+        ),
+      ),
     ) => {
       inspect(found.id, content="2730")
       ticket
@@ -510,7 +510,7 @@ test "numeric routing catch rethrow is replaced by an abrupt finalizer" {
   let binding_read_ticket = match binding_read_decision {
     DispatchPerform(
       ticket,
-      DispatchRunProduction(DispatchNumericReadCatchBinding(found))
+      DispatchRunProduction(DispatchNumericReadCatchBinding(found)),
     ) => {
       inspect(found.id, content="2730")
       ticket
@@ -531,10 +531,10 @@ test "numeric routing catch rethrow is replaced by an abrupt finalizer" {
         DispatchNumericObserveStatementStep(
           DispatchNumericObserveProtectedStatement(
             DispatchNumericFinalizerBody,
-            DispatchNumericThrowStatement
-          )
-        )
-      )
+            DispatchNumericThrowStatement,
+          ),
+        ),
+      ),
     ) => ticket
     _ => fail("expected finalizer ThrowStmt observation")
   }
@@ -550,9 +550,9 @@ test "numeric routing catch rethrow is replaced by an abrupt finalizer" {
       ticket,
       DispatchRunProduction(
         DispatchNumericObserveExpressionStep(
-          DispatchNumericObserveNumber(value)
-        )
-      )
+          DispatchNumericObserveNumber(value),
+        ),
+      ),
     ) => {
       inspect(value, content="7")
       ticket
@@ -571,8 +571,8 @@ test "numeric routing catch rethrow is replaced by an abrupt finalizer" {
       ticket,
       DispatchReleaseActivation(
         cleanup,
-        DispatchThrow(JsException(Number(value)))
-      )
+        DispatchThrow(JsException(Number(value))),
+      ),
     ) => {
       inspect(cleanup.id, content="2730")
       inspect(value, content="7")
@@ -626,10 +626,10 @@ test "numeric routing runtime abrupt skips catch and crosses a normal finalizer"
         DispatchNumericObserveStatementStep(
           DispatchNumericObserveProtectedStatement(
             DispatchNumericFinalizerBody,
-            DispatchNumericExpressionStatement
-          )
-        )
-      )
+            DispatchNumericExpressionStatement,
+          ),
+        ),
+      ),
     ) => ticket
     _ => fail("runtime abrupt must skip catch and enter the finalizer")
   }
@@ -645,9 +645,9 @@ test "numeric routing runtime abrupt skips catch and crosses a normal finalizer"
       ticket,
       DispatchRunProduction(
         DispatchNumericObserveExpressionStep(
-          DispatchNumericObserveNumber(value)
-        )
-      )
+          DispatchNumericObserveNumber(value),
+        ),
+      ),
     ) => {
       inspect(value, content="0")
       ticket
@@ -666,8 +666,8 @@ test "numeric routing runtime abrupt skips catch and crosses a normal finalizer"
       _,
       DispatchReleaseActivation(
         cleanup,
-        DispatchRuntimeAbrupt(ExecutionControlError(ExecutionLimit))
-      )
+        DispatchRuntimeAbrupt(ExecutionControlError(ExecutionLimit)),
+      ),
     ) => inspect(cleanup.id, content="2740")
     _ => fail("normal finalizer must resume the original runtime abrupt")
   }
@@ -703,9 +703,9 @@ test "numeric routing mutual root observes both declarations in source order" {
       ticket,
       DispatchRunProduction(
         DispatchNumericObserveStatementStep(
-          DispatchNumericObserveRootDeclaration(index)
-        )
-      )
+          DispatchNumericObserveRootDeclaration(index),
+        ),
+      ),
     ) => {
       inspect(index, content="0")
       ticket
@@ -724,9 +724,9 @@ test "numeric routing mutual root observes both declarations in source order" {
       _,
       DispatchRunProduction(
         DispatchNumericObserveStatementStep(
-          DispatchNumericObserveRootDeclaration(index)
-        )
-      )
+          DispatchNumericObserveRootDeclaration(index),
+        ),
+      ),
     ) => inspect(index, content="1")
     _ => fail("expected the second declaration observation")
   }
@@ -759,8 +759,8 @@ test "numeric routing call observes IfStmt before its base condition" {
     DispatchPerform(
       ticket,
       DispatchRunProduction(
-        DispatchNumericObserveStatementStep(DispatchNumericObserveIfStatement)
-      )
+        DispatchNumericObserveStatementStep(DispatchNumericObserveIfStatement),
+      ),
     ) => ticket
     _ => fail("expected the numeric IfStmt observation")
   }
@@ -776,9 +776,9 @@ test "numeric routing call observes IfStmt before its base condition" {
       _,
       DispatchRunProduction(
         DispatchNumericObserveExpressionStep(
-          DispatchNumericObserveBinary(DispatchNumericStrictEqual, loc)
-        )
-      )
+          DispatchNumericObserveBinary(DispatchNumericStrictEqual, loc),
+        ),
+      ),
     ) => inspect(loc == start.recipe.base_condition_loc, content="true")
     _ => fail("expected the numeric base-condition observation")
   }
@@ -798,9 +798,9 @@ test "numeric routing base condition observes ReturnStmt before its expression" 
       ticket,
       DispatchRunProduction(
         DispatchNumericObserveStatementStep(
-          DispatchNumericObserveReturnStatement
-        )
-      )
+          DispatchNumericObserveReturnStatement,
+        ),
+      ),
     ) => ticket
     _ => fail("expected the base ReturnStmt observation")
   }
@@ -816,9 +816,9 @@ test "numeric routing base condition observes ReturnStmt before its expression" 
       _,
       DispatchRunProduction(
         DispatchNumericObserveExpressionStep(
-          DispatchNumericObserveNumber(value)
-        )
-      )
+          DispatchNumericObserveNumber(value),
+        ),
+      ),
     ) => inspect(value, content="0")
     _ => fail("expected the numeric base result")
   }
@@ -831,9 +831,9 @@ test "numeric routing base condition observes ReturnStmt before its expression" 
       ticket,
       DispatchRunProduction(
         DispatchNumericObserveStatementStep(
-          DispatchNumericObserveReturnStatement
-        )
-      )
+          DispatchNumericObserveReturnStatement,
+        ),
+      ),
     ) => ticket
     _ => fail("expected the recursive ReturnStmt observation")
   }
@@ -849,9 +849,9 @@ test "numeric routing base condition observes ReturnStmt before its expression" 
       _,
       DispatchRunProduction(
         DispatchNumericObserveExpressionStep(
-          DispatchNumericObserveBinary(DispatchNumericAdd, loc)
-        )
-      )
+          DispatchNumericObserveBinary(DispatchNumericAdd, loc),
+        ),
+      ),
     ) => inspect(loc == start.recipe.recursive_add_loc, content="true")
     _ => fail("expected the numeric recursive result")
   }
@@ -887,8 +887,8 @@ test "numeric routing abrupt base condition releases exactly once" {
       ticket,
       DispatchReleaseActivation(
         found,
-        DispatchRuntimeAbrupt(ExecutionControlError(ExecutionLimit))
-      )
+        DispatchRuntimeAbrupt(ExecutionControlError(ExecutionLimit)),
+      ),
     ) => {
       inspect(found.id, content="3101")
       ticket
@@ -937,8 +937,8 @@ test "numeric routing abrupt statement observation releases exactly once" {
     DispatchPerform(
       ticket,
       DispatchRunProduction(
-        DispatchNumericObserveStatementStep(DispatchNumericObserveIfStatement)
-      )
+        DispatchNumericObserveStatementStep(DispatchNumericObserveIfStatement),
+      ),
     ) => ticket
     _ => fail("expected the numeric IfStmt observation")
   }
@@ -955,8 +955,8 @@ test "numeric routing abrupt statement observation releases exactly once" {
       ticket,
       DispatchReleaseActivation(
         found,
-        DispatchRuntimeAbrupt(ExecutionControlError(ExecutionLimit))
-      )
+        DispatchRuntimeAbrupt(ExecutionControlError(ExecutionLimit)),
+      ),
     ) => {
       inspect(found.id, content="3201")
       ticket

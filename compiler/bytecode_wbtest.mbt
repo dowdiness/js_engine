@@ -1369,7 +1369,7 @@ test "RED: private finalization rejects malformed source metadata" {
     fail("expected typed verifier defect")
   } catch {
     BytecodeVerifierDefect(
-      { function_path, instruction_index, invariant, expected, actual, }
+      { function_path, instruction_index, invariant, expected, actual, },
     ) => {
       assert_eq(function_path, [])
       assert_eq(instruction_index, None)
@@ -1660,7 +1660,7 @@ test "managed disposition corresponds to a typed VM suspension" {
       {
         continuation: PushValue,
         request: @runtime.ExecutorActivationPropertyGet(_),
-      }
+      },
     ) => ()
     _ => fail("static property access must return a typed property request")
   }
@@ -1679,7 +1679,7 @@ test "managed disposition corresponds to a typed VM suspension" {
       {
         continuation: PushValue,
         request: @runtime.ExecutorActivationComputedPropertyGet(_),
-      }
+      },
     ) => ()
     _ => fail("computed access must return a typed preparation request")
   }
@@ -1711,7 +1711,7 @@ test "bytecode primitive addition bypasses child activation" {
       {
         continuation: PushValue,
         request: @runtime.ExecutorActivationCoercingAddition(_),
-      }
+      },
     ) => ()
     BytecodeFrameSuspensionReady(_) =>
       fail("object addition must request coercing addition")
@@ -1746,7 +1746,7 @@ test "bytecode primitive subtraction bypasses child activation" {
       {
         continuation: PushValue,
         request: @runtime.ExecutorActivationCoercingSubtraction(_),
-      }
+      },
     ) => ()
     BytecodeFrameSuspensionReady(_) =>
       fail("object subtraction must request coercing subtraction")
@@ -1781,7 +1781,7 @@ test "bytecode primitive less-than-or-equal bypasses child activation" {
       {
         continuation: PushValue,
         request: @runtime.ExecutorActivationCoercingRelational(_),
-      }
+      },
     ) => ()
     BytecodeFrameSuspensionReady(_) =>
       fail("object less-than-or-equal must request its runtime operation")
@@ -1816,7 +1816,7 @@ test "bytecode primitive less-than bypasses child activation" {
       {
         continuation: PushValue,
         request: @runtime.ExecutorActivationCoercingRelational(_),
-      }
+      },
     ) => ()
     BytecodeFrameSuspensionReady(_) =>
       fail("object less-than must request its runtime operation")
@@ -1850,7 +1850,7 @@ test "bytecode primitive greater relational operators bypass child activation" {
       {
         continuation: PushValue,
         request: @runtime.ExecutorActivationCoercingRelational(_),
-      }
+      },
     ) => ()
     BytecodeFrameSuspensionReady(_) =>
       fail(

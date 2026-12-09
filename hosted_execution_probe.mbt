@@ -65,7 +65,7 @@ pub(all) suberror HostedError {
     primary~ : HostedValue,
     secondary~ : HostedValue,
     primary_diagnostic~ : EngineDiagnostic,
-    secondary_diagnostic~ : EngineDiagnostic
+    secondary_diagnostic~ : EngineDiagnostic,
   )
   HostedTerminal(Error, EngineDiagnostic, Array[EngineDiagnostic]?)
   HostedHostFailure(Error, EngineDiagnostic, Array[EngineDiagnostic]?)
@@ -185,7 +185,7 @@ fn HostedSession::dispatch_callback(
           primary~,
           secondary~,
           primary_diagnostic~,
-          secondary_diagnostic=_
+          secondary_diagnostic=_,
         ) => {
           let ownership : Result[Unit, HostedError] = Ok(
             self.require_owner(secondary),
@@ -550,7 +550,7 @@ fn HostedSession::remember_secondary_error(
       primary=_,
       secondary=_,
       primary_diagnostic~,
-      secondary_diagnostic~
+      secondary_diagnostic~,
     ) => {
       self.push_secondary(primary_diagnostic)
       self.push_secondary(secondary_diagnostic)
@@ -603,8 +603,8 @@ fn HostedSession::take_terminal_secondaries(
         primary=_,
         secondary=_,
         primary_diagnostic~,
-        secondary_diagnostic~
-      )
+        secondary_diagnostic~,
+      ),
     ) =>
       match self.secondary_diagnostics {
         Some(diagnostics) => {

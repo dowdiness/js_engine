@@ -299,12 +299,12 @@ priv enum ExecutorBindingPhase {
   ExecutorBindingAwaitHas(
     Environment,
     Value,
-    ExecutorDeleteHasPropertyOperation
+    ExecutorDeleteHasPropertyOperation,
   )
   ExecutorBindingAwaitRecheck(
     Environment,
     Value,
-    ExecutorDeleteHasPropertyOperation
+    ExecutorDeleteHasPropertyOperation,
   )
   ExecutorBindingAwaitUnscopables(Environment, Value)
   ExecutorBindingHaveUnscopables(Environment, Value, Value)

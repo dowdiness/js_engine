@@ -248,7 +248,7 @@ fn load_completed_task_keys(
           Some(value) => json_to_string(value)
           None => "non-strict"
         }
-        completed.add(
+        completed.insert(
           normalize_test262_path(path, test262_dir~) + "\u0000" + mode,
         )
       }

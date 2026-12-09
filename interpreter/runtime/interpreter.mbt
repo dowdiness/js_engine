@@ -390,7 +390,7 @@ fn check_duplicate_params(params : Array[String]) -> Unit raise Error {
         message="Duplicate parameter name not allowed in this context",
       )
     }
-    seen.add(p)
+    seen.insert(p)
   }
 }
 
@@ -415,7 +415,7 @@ fn check_duplicate_binding_name(
       message="Duplicate parameter name not allowed in this context",
     )
   }
-  seen.add(name)
+  seen.insert(name)
 }
 
 ///|
@@ -573,7 +573,7 @@ pub fn validate_function_constructor_params(
           message="Duplicate parameter name not allowed in this context",
         )
       }
-      seen.add(p)
+      seen.insert(p)
     }
     match rest_name {
       Some(n) =>

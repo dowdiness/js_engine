@@ -381,8 +381,8 @@ test "expression reducer keeps postfix call order and returns one value" {
       waiting,
       DispatchPerform(
         ticket,
-        DispatchEnterActivation(DispatchCallActivation(request))
-      )
+        DispatchEnterActivation(DispatchCallActivation(request)),
+      ),
     ) => {
       inspect(
         array_map_value_identity_matches(request.callee, middle),
@@ -407,9 +407,9 @@ test "expression reducer keeps postfix call order and returns one value" {
       DispatchPerform(
         ticket,
         DispatchRunProduction(
-          DispatchNumericApplyBinaryRight(binary, Number(right_value))
-        )
-      )
+          DispatchNumericApplyBinaryRight(binary, Number(right_value)),
+        ),
+      ),
     ) => {
       inspect(binary.left, content="3")
       inspect(right_value, content="2")
@@ -451,8 +451,8 @@ test "expression reducer keeps postfix call order and returns one value" {
     DispatchPerform(
       ticket,
       DispatchRunProduction(
-        DispatchNumericApplyBinaryRight(binary, Number(right_value))
-      )
+        DispatchNumericApplyBinaryRight(binary, Number(right_value)),
+      ),
     ) => {
       inspect(binary.left, content="5")
       inspect(right_value, content="4")
@@ -491,8 +491,8 @@ test "expression reducer keeps the exact seven-step call and binary order" {
       _,
       DispatchPerform(
         _,
-        DispatchEnterActivation(DispatchCallActivation(request))
-      )
+        DispatchEnterActivation(DispatchCallActivation(request)),
+      ),
     ) =>
       inspect(
         array_map_value_identity_matches(request.callee, middle),
@@ -511,9 +511,9 @@ test "expression reducer keeps the exact seven-step call and binary order" {
       DispatchPerform(
         _,
         DispatchRunProduction(
-          DispatchNumericApplyBinaryRight(binary, Number(right))
-        )
-      )
+          DispatchNumericApplyBinaryRight(binary, Number(right)),
+        ),
+      ),
     ) => {
       inspect(binary.left, content="3")
       inspect(right, content="2")
@@ -532,8 +532,8 @@ test "expression reducer keeps the exact seven-step call and binary order" {
       _,
       DispatchPerform(
         _,
-        DispatchEnterActivation(DispatchCallActivation(request))
-      )
+        DispatchEnterActivation(DispatchCallActivation(request)),
+      ),
     ) =>
       inspect(
         array_map_value_identity_matches(request.callee, third),
@@ -552,9 +552,9 @@ test "expression reducer keeps the exact seven-step call and binary order" {
       DispatchPerform(
         _,
         DispatchRunProduction(
-          DispatchNumericApplyBinaryRight(binary, Number(right))
-        )
-      )
+          DispatchNumericApplyBinaryRight(binary, Number(right)),
+        ),
+      ),
     ) => {
       inspect(binary.left, content="5")
       inspect(right, content="4")
@@ -571,8 +571,8 @@ test "expression reducer keeps the exact seven-step call and binary order" {
       _,
       DispatchPerform(
         _,
-        DispatchEnterActivation(DispatchCallActivation(request))
-      )
+        DispatchEnterActivation(DispatchCallActivation(request)),
+      ),
     ) =>
       inspect(
         array_map_value_identity_matches(request.callee, last),
@@ -591,9 +591,9 @@ test "expression reducer keeps the exact seven-step call and binary order" {
       DispatchPerform(
         _,
         DispatchRunProduction(
-          DispatchNumericApplyBinaryRight(binary, Number(right))
-        )
-      )
+          DispatchNumericApplyBinaryRight(binary, Number(right)),
+        ),
+      ),
     ) => {
       inspect(binary.left, content="9")
       inspect(right, content="1")
@@ -641,8 +641,8 @@ test "expression reducer keeps the exact nine-step call and binary order" {
         _,
         DispatchPerform(
           _,
-          DispatchEnterActivation(DispatchCallActivation(request))
-        )
+          DispatchEnterActivation(DispatchCallActivation(request)),
+        ),
       ) => (request.callee, call_case.1)
       _ => fail("nine-step plan must schedule each call leaf in source order")
     }
@@ -665,9 +665,9 @@ test "expression reducer keeps the exact nine-step call and binary order" {
         DispatchPerform(
           _,
           DispatchRunProduction(
-            DispatchNumericApplyBinaryRight(binary, Number(right))
-          )
-        )
+            DispatchNumericApplyBinaryRight(binary, Number(right)),
+          ),
+        ),
       ) => {
         inspect(binary.left, content=result_value.to_string())
         inspect(right, content=operand.to_string())
@@ -790,8 +790,8 @@ fn expression_test_expect_binary_abrupt(
       waiting,
       DispatchPerform(
         ticket,
-        DispatchRunProduction(DispatchNumericApplyBinaryRight(_, _))
-      )
+        DispatchRunProduction(DispatchNumericApplyBinaryRight(_, _)),
+      ),
     ) => (waiting, ticket)
     _ => fail("binary completion must schedule numeric production")
   }
@@ -1660,7 +1660,7 @@ test "composition reducer schedules one right call then applies binary once" {
   let right_ticket = match right_decision {
     DispatchPerform(
       ticket,
-      DispatchEnterActivation(DispatchCallActivation(request))
+      DispatchEnterActivation(DispatchCallActivation(request)),
     ) => {
       inspect(
         array_map_value_identity_matches(request.callee, right_callee),
@@ -1682,7 +1682,7 @@ test "composition reducer schedules one right call then applies binary once" {
   let binary_ticket = match binary_decision {
     DispatchPerform(
       ticket,
-      DispatchRunProduction(DispatchNumericApplyBinaryRight(binary, right))
+      DispatchRunProduction(DispatchNumericApplyBinaryRight(binary, right)),
     ) => {
       inspect(binary.left, content="3")
       inspect(right, content="2")
@@ -1845,7 +1845,7 @@ test "composition reducer releases left and right children before binary" {
   let left_release_ticket = match left_release_decision {
     DispatchPerform(
       ticket,
-      DispatchReleaseActivation(found, DispatchNormal(Number(value)))
+      DispatchReleaseActivation(found, DispatchNormal(Number(value))),
     ) => {
       inspect(found.id, content="2211")
       inspect(value, content="3")
@@ -1866,7 +1866,7 @@ test "composition reducer releases left and right children before binary" {
   let right_entry_ticket = match right_entry_decision {
     DispatchPerform(
       ticket,
-      DispatchEnterActivation(DispatchCallActivation(request))
+      DispatchEnterActivation(DispatchCallActivation(request)),
     ) => {
       inspect(
         array_map_value_identity_matches(request.callee, right_callee),
@@ -1901,7 +1901,7 @@ test "composition reducer releases left and right children before binary" {
   let right_release_ticket = match right_release_decision {
     DispatchPerform(
       ticket,
-      DispatchReleaseActivation(found, DispatchNormal(Number(value)))
+      DispatchReleaseActivation(found, DispatchNormal(Number(value))),
     ) => {
       inspect(found.id, content="2221")
       inspect(value, content="2")
@@ -1917,8 +1917,8 @@ test "composition reducer releases left and right children before binary" {
     DispatchPerform(
       ticket,
       DispatchRunProduction(
-        DispatchNumericApplyBinaryRight(binary, Number(right))
-      )
+        DispatchNumericApplyBinaryRight(binary, Number(right)),
+      ),
     ) => {
       inspect(binary.left, content="3")
       inspect(right, content="2")
@@ -1936,7 +1936,7 @@ test "composition reducer releases left and right children before binary" {
   let root_release_ticket = match root_release_decision {
     DispatchPerform(
       ticket,
-      DispatchReleaseActivation(found, DispatchNormal(Number(value)))
+      DispatchReleaseActivation(found, DispatchNormal(Number(value))),
     ) => {
       inspect(found.id, content="2201")
       inspect(value, content="5")

@@ -7,10 +7,11 @@ pub suberror ReleaseContractError {
 }
 
 ///|
+#derive(Debug, Eq)
 pub struct UnitTestCounts {
   passed : Int32
   executed : Int32
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend UnitTestCounts with @debug.Debug::{to_repr}
@@ -27,12 +28,13 @@ fn UnitTestCounts::UnitTestCounts(
 }
 
 ///|
+#derive(Debug, Eq)
 pub struct ConformanceCounts {
   passed : Int32
   executed : Int32
   discovered : Int32
   skipped : Int32
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend ConformanceCounts with @debug.Debug::{to_repr}
@@ -51,6 +53,7 @@ fn ConformanceCounts::ConformanceCounts(
 }
 
 ///|
+#derive(Debug, Eq)
 pub struct Test262Evidence {
   run_id : String
   source_commit : String
@@ -62,7 +65,7 @@ pub struct Test262Evidence {
   edition_report_sha256 : String
   strict : ConformanceCounts
   non_strict : ConformanceCounts
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend Test262Evidence with @debug.Debug::{to_repr}
@@ -98,10 +101,11 @@ fn Test262Evidence::Test262Evidence(
 }
 
 ///|
+#derive(Debug, Eq)
 pub struct PackageEvidence {
   content_sha256 : String
   file_count : Int32
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend PackageEvidence with @debug.Debug::{to_repr}
@@ -118,6 +122,7 @@ fn PackageEvidence::PackageEvidence(
 }
 
 ///|
+#derive(Debug, Eq)
 pub struct ReleaseCandidateManifest {
   schema_version : Int32
   version : String
@@ -125,7 +130,7 @@ pub struct ReleaseCandidateManifest {
   unit_tests : UnitTestCounts
   test262 : Test262Evidence
   package_evidence : PackageEvidence
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend ReleaseCandidateManifest with @debug.Debug::{to_repr}

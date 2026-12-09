@@ -41,7 +41,7 @@ fn destructuring_mark_used_key(
   symbol_keys : Map[Int32, Bool],
 ) -> Unit {
   match key {
-    String_(s) => string_keys.add(s)
+    String_(s) => string_keys.insert(s)
     Symbol(sym) => symbol_keys[sym.id] = true
     _ => ()
   }

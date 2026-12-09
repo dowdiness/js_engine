@@ -2333,7 +2333,7 @@ pub fn collect_for_in_keys(
                 )
                 match desc_opt {
                   Some((d, _)) => {
-                    seen.add(s)
+                    seen.insert(s)
                     if d.enumerable {
                       keys.push(s)
                     }
@@ -2369,7 +2369,7 @@ pub fn collect_for_in_keys(
                 i,
                 interp.realm_state,
               ) {
-              seen.add(k)
+              seen.insert(k)
               keys.push(k)
             }
           }
@@ -2382,7 +2382,7 @@ pub fn collect_for_in_keys(
         for k in sorted {
           interp.observe_execution_step()
           if !seen.contains(k) {
-            seen.add(k)
+            seen.insert(k)
             let enumerable = if data.class_name == "Module" {
               interp.observe_execution_step()
               match interp.get_own_property(Object(data), String_(k)) {
@@ -2417,7 +2417,7 @@ pub fn collect_for_in_keys(
               Some(d) => d.enumerable
               None => true
             }
-            seen.add(k)
+            seen.insert(k)
             if enumerable {
               keys.push(k)
             }
@@ -2431,7 +2431,7 @@ pub fn collect_for_in_keys(
               Some(d) => d.enumerable
               None => true
             }
-            seen.add(k)
+            seen.insert(k)
             if enumerable {
               keys.push(k)
             }
