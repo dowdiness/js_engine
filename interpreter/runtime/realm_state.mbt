@@ -82,6 +82,7 @@ pub(all) struct RealmState {
   set_prototype : Ref[Value?]
   regexp_prototype : Ref[Value?]
   promise_prototype : Ref[Value?]
+  promise_constructor : Ref[Value?]
   weakmap_prototype : Ref[Value?]
   weakset_prototype : Ref[Value?]
   arraybuffer_state : ArrayBufferState
@@ -138,6 +139,7 @@ pub fn RealmState::from_symbols(symbols : SymbolState) -> RealmState {
     set_prototype: { val: None, },
     regexp_prototype: { val: None, },
     promise_prototype: { val: None, },
+    promise_constructor: { val: None, },
     weakmap_prototype: { val: None, },
     weakset_prototype: { val: None, },
     arraybuffer_state,
@@ -252,6 +254,14 @@ pub fn RealmState::get_promise_proto(self : RealmState) -> Value {
   match self.promise_prototype.val {
     Some(proto) => proto
     None => Null
+  }
+}
+
+///|
+pub fn RealmState::get_promise_ctor(self : RealmState) -> Value {
+  match self.promise_constructor.val {
+    Some(ctor) => ctor
+    None => Undefined
   }
 }
 

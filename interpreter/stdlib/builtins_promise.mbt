@@ -1240,6 +1240,7 @@ pub fn setup_promise(
     prototype_install=@runtime.BuiltinCtorPrototypeInstall::AssignAtInstall,
     wire_proto_constructor=true,
   )
+  realm_state.promise_constructor.val = Some(promise_ctor)
 
   // Array.fromAsync needs the intrinsic Promise capability after realm setup.
   let array_ctor = env.get("Array") catch { _ => Undefined }

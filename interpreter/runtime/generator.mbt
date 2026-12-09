@@ -1595,24 +1595,18 @@ fn promise_resolve_value(
   match value {
     Promise(_) => {
       let ctor = interp.get_property(value, "constructor", loc)
-      let intrinsic_ctor = interp.global.get("Promise") catch { _ => Undefined }
-      if strict_equal(ctor, intrinsic_ctor) {
+      let intrinsic_ctor = interp.realm_state.get_promise_ctor()
+      if !(intrinsic_ctor is Undefined) && strict_equal(ctor, intrinsic_ctor) {
         return value
       }
-      let data = new_promise_data()
-      data.prototype = Some(promise_proto)
-      let (resolve, _) = create_resolving_functions(interp, data)
-      let _ = interp.call_value(resolve, Undefined, [value], loc)
-      Promise(data)
     }
-    _ => {
-      let data = new_promise_data()
-      data.prototype = Some(promise_proto)
-      let (resolve, _) = create_resolving_functions(interp, data)
-      let _ = interp.call_value(resolve, Undefined, [value], loc)
-      Promise(data)
-    }
+    _ => ()
   }
+  let data = new_promise_data()
+  data.prototype = Some(promise_proto)
+  let (resolve, _) = create_resolving_functions(interp, data)
+  let _ = interp.call_value(resolve, Undefined, [value], loc)
+  Promise(data)
 }
 
 ///|

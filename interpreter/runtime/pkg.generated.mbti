@@ -1423,6 +1423,7 @@ pub(all) struct RealmState {
   set_prototype : @ref.Ref[Value?]
   regexp_prototype : @ref.Ref[Value?]
   promise_prototype : @ref.Ref[Value?]
+  promise_constructor : @ref.Ref[Value?]
   weakmap_prototype : @ref.Ref[Value?]
   weakset_prototype : @ref.Ref[Value?]
   arraybuffer_state : ArrayBufferState
@@ -1451,6 +1452,7 @@ pub fn RealmState::get_iterator_proto(Self) -> Value
 pub fn RealmState::get_map_proto(Self) -> Value
 pub fn RealmState::get_number_proto(Self) -> Value
 pub fn RealmState::get_obj_proto(Self) -> Value
+pub fn RealmState::get_promise_ctor(Self) -> Value
 pub fn RealmState::get_promise_proto(Self) -> Value
 pub fn RealmState::get_set_proto(Self) -> Value
 pub fn RealmState::get_string_iterator_proto(Self) -> Value

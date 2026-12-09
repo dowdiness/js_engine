@@ -714,6 +714,22 @@ fn async_generator_step(
   reject_fn : Value,
 ) -> Unit {
   let loc = @token.Loc::default()
+  // Guard against re-entrant calls while the generator is executing or
+  // awaiting an async delegate .return() close (which leaves state at
+  // SuspendedYield) so we reject without corrupting active delegation state.
+  match get_generator_object(ip, gen_val) {
+    Some(g) if g.state is Executing || g.delegate_closing_for_throw => {
+      let err = js_error_to_value_with_env(
+        @errors.TypeError(message="Generator is already running"),
+        Some(ip.global),
+      )
+      let _ = ip.call_value(reject_fn, Undefined, [err], loc) catch {
+        _ => Undefined
+      }
+      return
+    }
+    _ => ()
+  }
   let result : Value = generator_resume(ip, gen_val, resume_kind) catch {
     JsException(e) => {
       // If delegate_resume raised after setting gen.state = Executing,
@@ -791,7 +807,8 @@ fn async_generator_step(
         if gen_obj.delegating &&
           gen_obj.is_async &&
           gen_obj.delegate_closing_for_throw {
-          gen_obj.delegate_closing_for_throw = false
+          // Keep delegate_closing_for_throw = true while awaiting .return()
+          // so re-entrant calls are rejected until on_fulfill/on_reject runs.
           // Async yield* no-.throw() path (ES2026 §15.5.5 / §7.4.11):
           // Await .return() Promise before validating IsObject and throwing
           // TypeError (or propagating rejection).

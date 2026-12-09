@@ -364,3 +364,98 @@ test "async delegation no-throw handles non-Promise, thenable, and missing .retu
     "[\"g1:TypeError:Iterator close result is not an object\",\"g2:thenable-err\",\"g3:TypeError\"]",
   ])
 }
+
+///|
+test "async delegation no-throw uses intrinsic %Promise% when globalThis.Promise is overwritten" {
+  let source =
+    #|var trace = [];
+    #|var OrigPromise = Promise;
+    #|var resolveClose;
+    #|var closePromise = new OrigPromise(r => { resolveClose = r; });
+    #|var iterable = {
+    #|  [Symbol.asyncIterator]() { return this; },
+    #|  next() { return OrigPromise.resolve({ value: 1, done: false }); },
+    #|  return() {
+    #|    trace.push("return-called");
+    #|    return closePromise;
+    #|  }
+    #|};
+    #|async function* sample() {
+    #|  yield* iterable;
+    #|}
+    #|var gen = sample();
+    #|gen.next().then(() => {
+    #|  globalThis.Promise = function() {
+    #|    trace.push("fake-Promise-called");
+    #|    throw new Error("should not be called");
+    #|  };
+    #|  var throwPromise = gen.throw("boom");
+    #|  throwPromise.then(
+    #|    () => trace.push("unexpected-fulfill"),
+    #|    err => trace.push("rejected:" + err.name)
+    #|  );
+    #|  resolveClose({ done: true });
+    #|  // Without extra wrapping, throwPromise settles in 2 microtask ticks after resolveClose:
+    #|  // tick 1: closePromise reaction runs on_fulfill -> async_generator_step -> rejects throwPromise
+    #|  // tick 2: throwPromise.then rejection handler runs
+    #|  OrigPromise.resolve().then(() => {
+    #|    trace.push("tick1");
+    #|  }).then(() => {
+    #|    trace.push("tick2");
+    #|  }).then(() => {
+    #|    console.log(JSON.stringify(trace));
+    #|  });
+    #|});
+  let output = run_output_async(source)
+  json_inspect(output, content=[
+    "[\"return-called\",\"tick1\",\"rejected:TypeError\",\"tick2\"]",
+  ])
+}
+
+///|
+test "async delegation no-throw rejects re-entrant calls while .return() is closing" {
+  let source =
+    #|var trace = [];
+    #|var resolveClose;
+    #|var gen;
+    #|var iterable = {
+    #|  [Symbol.asyncIterator]() { return this; },
+    #|  next() {
+    #|    trace.push("delegate-next");
+    #|    return Promise.resolve({ value: 1, done: false });
+    #|  },
+    #|  return() {
+    #|    trace.push("return-start");
+    #|    gen.next().then(
+    #|      () => trace.push("sync-reentrant-unexpected"),
+    #|      e => trace.push("sync-reentrant:" + e.name)
+    #|    );
+    #|    return new Promise(r => { resolveClose = r; });
+    #|  }
+    #|};
+    #|async function* sample() {
+    #|  yield* iterable;
+    #|}
+    #|gen = sample();
+    #|gen.next().then(() => {
+    #|  var throwPromise = gen.throw("boom");
+    #|  throwPromise.then(
+    #|    () => trace.push("throw-unexpected"),
+    #|    e => trace.push("throw-rejected:" + e.name)
+    #|  );
+    #|  gen.next().then(
+    #|    () => trace.push("async-reentrant-unexpected"),
+    #|    e => trace.push("async-reentrant:" + e.name)
+    #|  );
+    #|  return Promise.resolve().then(() => {
+    #|    trace.push("before-resolve-close");
+    #|    resolveClose({ done: true });
+    #|  });
+    #|}).then(() => Promise.resolve()).then(() => {
+    #|  console.log(JSON.stringify(trace));
+    #|});
+  let output = run_output_async(source)
+  json_inspect(output, content=[
+    "[\"delegate-next\",\"return-start\",\"sync-reentrant:TypeError\",\"async-reentrant:TypeError\",\"before-resolve-close\",\"throw-rejected:TypeError\"]",
+  ])
+}
