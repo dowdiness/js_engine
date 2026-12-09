@@ -760,15 +760,15 @@ pub fn to_number(
         return 0.0
       }
       if trimmed.length() > 2 {
-        let prefix = trimmed.view()[:2].to_owned()
+        let prefix = trimmed[:2].to_owned()
         if prefix == "0x" || prefix == "0X" {
-          return parse_hex_string(trimmed.view()[2:].to_owned())
+          return parse_hex_string(trimmed[2:].to_owned())
         }
         if prefix == "0b" || prefix == "0B" {
-          return parse_binary_string(trimmed.view()[2:].to_owned())
+          return parse_binary_string(trimmed[2:].to_owned())
         }
         if prefix == "0o" || prefix == "0O" {
-          return parse_octal_string(trimmed.view()[2:].to_owned())
+          return parse_octal_string(trimmed[2:].to_owned())
         }
       }
       if trimmed == "Infinity" || trimmed == "+Infinity" {

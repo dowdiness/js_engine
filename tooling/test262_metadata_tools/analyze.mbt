@@ -1,13 +1,15 @@
 ///|
+#derive(Debug)
 struct CategoryInfo {
   relevance : String
   notes : String
-} derive(Debug)
+}
 
 ///|
 pub extend CategoryInfo with @debug.Debug::{to_repr}
 
 ///|
+#derive(Debug)
 struct StaticAnalysis {
   path : String
   classification : String
@@ -21,7 +23,7 @@ struct StaticAnalysis {
   uses_new : Bool
   uses_this : Bool
   uses_prototype : Bool
-} derive(Debug)
+}
 
 ///|
 pub extend StaticAnalysis with @debug.Debug::{to_repr}
@@ -285,7 +287,7 @@ fn pct_string(numerator : Int32, denominator : Int32, places : Int32) -> String 
 
 ///|
 fn json_int(value : Int32) -> Json {
-  Json::number(Double::from_int(value), repr=value.to_string())
+  Json::number(value.to_double(), repr=value.to_string())
 }
 
 ///|

@@ -160,10 +160,11 @@ pub fn SessionBindings::SessionBindings(
 
 ///|
 /// Invalid combinations of a fixed Host Capability Set and Session Bindings.
+#derive(Debug)
 pub(all) suberror SessionCreationError {
   BindingForAbsentCapability(String)
   MissingBindingForCapability(String)
-} derive(Debug)
+}
 
 ///|
 pub extend SessionCreationError with @debug.Debug::{to_repr}

@@ -5,6 +5,7 @@ const REPORT_GH_TIMEOUT_MS = 120000
 const REPORT_CLASSIFIER_TIMEOUT_MS = 120000
 
 ///|
+#derive(Debug)
 pub struct ReportConfig {
   priv run_id : Int64?
   priv repo : String?
@@ -15,7 +16,7 @@ pub struct ReportConfig {
   priv baseline : String
   priv no_baseline : Bool
   priv repo_root : String?
-} derive(Debug)
+}
 
 ///|
 pub extend ReportConfig with @debug.Debug::{to_repr}
@@ -46,17 +47,19 @@ pub fn ReportConfig::ReportConfig(
 }
 
 ///|
+#derive(Debug)
 struct RunInfo {
   id : Int64
   sha : String
   created_at : String
   url : String
-} derive(Debug)
+}
 
 ///|
 pub extend RunInfo with @debug.Debug::{to_repr}
 
 ///|
+#derive(Debug)
 struct Test262Summary {
   total : Int32
   passed : Int32
@@ -64,17 +67,18 @@ struct Test262Summary {
   skipped : Int32
   timeout : Int32
   error : Int32
-} derive(Debug)
+}
 
 ///|
 pub extend Test262Summary with @debug.Debug::{to_repr}
 
 ///|
+#derive(Debug)
 struct BaselineInfo {
   strict_min : Int32
   nonstrict_min : Int32
   updated : String
-} derive(Debug)
+}
 
 ///|
 pub extend BaselineInfo with @debug.Debug::{to_repr}

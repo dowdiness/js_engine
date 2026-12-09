@@ -3,6 +3,7 @@
 ///|
 /// JsError - Unified error type for all JavaScript errors
 /// Each variant maps to a specific ECMAScript error type with named fields
+#derive(Debug)
 pub(all) suberror JsError {
   /// TypeError - Operation could not be performed due to incompatible type
   /// https://tc39.es/ecma262/#sec-native-error-types-used-in-this-standard-typeerror
@@ -27,7 +28,7 @@ pub(all) suberror JsError {
   AggregateError(message~ : String, errors~ : Array[Error])
   /// InternalError - Engine internal error (non-standard but useful for debugging)
   InternalError(message~ : String)
-} derive(Debug)
+}
 
 ///|
 pub extend JsError with @debug.Debug::{to_repr}

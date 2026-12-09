@@ -2,10 +2,11 @@
 // Candidate routing is deliberately represented as a closed lifecycle.  The
 // only legal transition after preparation is one executor start followed by a
 // completion; there is no fallback or replay event in this model.
+#derive(Eq)
 priv enum CandidateRouteExecutor {
   CandidateBytecodeExecutor
   CandidateTreeWalkerExecutor
-} derive(Eq)
+}
 
 ///|
 priv struct CandidateRoutePrepared {

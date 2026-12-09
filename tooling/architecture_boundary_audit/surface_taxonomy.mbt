@@ -2,51 +2,56 @@
 const TAXONOMY_SCHEMA_VERSION = 1
 
 ///|
+#derive(Debug)
 struct PackageDefault {
   pkg : String
   category : String
   reason : String
-} derive(Debug)
+}
 
 ///|
 pub extend PackageDefault with @debug.Debug::{to_repr}
 
 ///|
+#derive(Debug)
 struct SymbolOverride {
   pkg : String
   symbol : String
   category : String
   reason : String
-} derive(Debug)
+}
 
 ///|
 pub extend SymbolOverride with @debug.Debug::{to_repr}
 
 ///|
+#derive(Debug)
 struct TaxonomyRules {
   package_defaults : Array[PackageDefault]
   symbol_overrides : Array[SymbolOverride]
-} derive(Debug)
+}
 
 ///|
 pub extend TaxonomyRules with @debug.Debug::{to_repr}
 
 ///|
+#derive(Debug)
 struct PackageSurface {
   pkg : String
   mbti_path : String
   symbols : Array[String]
-} derive(Debug)
+}
 
 ///|
 pub extend PackageSurface with @debug.Debug::{to_repr}
 
 ///|
+#derive(Debug, Eq)
 enum SurfaceClassification {
   ClassifiedDefault(String, String)
   ClassifiedOverride(String, String)
   Unclassified
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend SurfaceClassification with @debug.Debug::{to_repr}

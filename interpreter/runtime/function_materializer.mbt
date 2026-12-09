@@ -2,6 +2,7 @@
 // Executor-neutral function creation capability.  The runtime owns the
 // request shape and callable shell; compiler code may provide a materializer
 // without importing compiler representations into this package.
+#derive(Eq)
 pub(all) enum FunctionMaterializationForm {
   FunctionDeclaration
   FunctionExpression
@@ -9,7 +10,7 @@ pub(all) enum FunctionMaterializationForm {
   MethodFunction
   ComputedMethodFunction
   ArrowFunction
-} derive(Eq)
+}
 
 ///|
 pub extend FunctionMaterializationForm with Eq::{equal, not_equal}

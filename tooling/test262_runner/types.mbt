@@ -109,30 +109,33 @@ fn atomics_timeout_profile_preamble(profile : String) -> String {
 }
 
 ///|
+#derive(Debug)
 pub struct ToolRun {
   stdout : String
   stderr : String
   code : Int32
-} derive(Debug)
+}
 
 ///|
 pub extend ToolRun with @debug.Debug::{to_repr}
 
 ///|
+#derive(Debug)
 struct ProcessCapture {
   code : Int32
   stdout : String
   stderr : String
-} derive(Debug)
+}
 
 ///|
 pub extend ProcessCapture with @debug.Debug::{to_repr}
 
 ///|
+#derive(Debug)
 pub struct HarnessOptions {
   priv helpers : Array[String]
   priv atomics_timeout_profile : String
-} derive(Debug)
+}
 
 ///|
 pub extend HarnessOptions with @debug.Debug::{to_repr}
@@ -287,6 +290,7 @@ fn HarnessOptions::transform_include(
 }
 
 ///|
+#derive(Debug)
 pub struct RunnerConfig {
   priv engine : String?
   priv test262 : String
@@ -306,7 +310,7 @@ pub struct RunnerConfig {
   priv mode : String
   priv harness_options : HarnessOptions
   priv repo_root : String
-} derive(Debug)
+}
 
 ///|
 pub extend RunnerConfig with @debug.Debug::{to_repr}
@@ -355,6 +359,7 @@ pub fn RunnerConfig::RunnerConfig(
 }
 
 ///|
+#derive(Debug)
 struct TestMetadata {
   description : String
   info : String
@@ -366,19 +371,20 @@ struct TestMetadata {
   es6id : String
   esid : String
   raw : Bool
-} derive(Debug)
+}
 
 ///|
 pub extend TestMetadata with @debug.Debug::{to_repr}
 
 ///|
+#derive(Debug)
 struct TestResult {
   path : String
   status : String
   reason : String
   duration_ms : Double
   mode : String
-} derive(Debug)
+}
 
 ///|
 pub extend TestResult with @debug.Debug::{to_repr}
@@ -395,6 +401,7 @@ fn TestResult::TestResult(
 }
 
 ///|
+#derive(Debug)
 struct CategoryStats {
   mut total : Int32
   mut passed : Int32
@@ -402,7 +409,7 @@ struct CategoryStats {
   mut skipped : Int32
   mut timeout : Int32
   mut error : Int32
-} derive(Debug)
+}
 
 ///|
 pub extend CategoryStats with @debug.Debug::{to_repr}
@@ -423,10 +430,11 @@ fn CategoryStats::pass_rate(self : CategoryStats) -> Double {
 }
 
 ///|
+#derive(Debug)
 struct AggregatedResults {
   overall : CategoryStats
   categories : Map[String, CategoryStats]
-} derive(Debug)
+}
 
 ///|
 pub extend AggregatedResults with @debug.Debug::{to_repr}

@@ -797,7 +797,7 @@ pub fn proxy_own_property_keys(
             message="'ownKeys' on proxy: trap returned duplicate key '\{s}'",
           )
         }
-        seen_strings.add(s)
+        seen_strings.insert(s)
       }
       Value::Symbol(sym) => {
         if seen_symbols.contains(sym.id) {

@@ -1,5 +1,6 @@
 ///|
 #warnings("-unused_value")
+#derive(Eq)
 priv enum BytecodeUnsupportedReason {
   AsyncArrowFunction
   AsyncFunctionDeclaration
@@ -41,7 +42,7 @@ priv enum BytecodeUnsupportedReason {
   UpdateTarget
   WebCompatCallAssign
   WithStatement
-} derive(Eq)
+}
 
 ///|
 priv struct BytecodeUnsupported {

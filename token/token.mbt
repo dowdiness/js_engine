@@ -1,9 +1,10 @@
 ///|
+#derive(Eq, Debug)
 pub(all) struct Loc {
   line : Int32
   col : Int32
   offset : Int32
-} derive(Eq, Debug)
+}
 
 ///|
 pub extend Loc with Eq::{equal, not_equal}
@@ -26,10 +27,11 @@ pub fn Loc::default() -> Loc noraise {
 
 ///|
 /// A half-open source range expressed in JavaScript source coordinates.
+#derive(Eq, Debug)
 pub struct SourceSpan {
   start_ : Loc
   end_ : Loc
-} derive(Eq, Debug)
+}
 
 ///|
 pub extend SourceSpan with Eq::{equal, not_equal}
@@ -53,12 +55,13 @@ pub fn SourceSpan::end(self : SourceSpan) -> Loc {
 }
 
 ///|
+#derive(Eq, Debug)
 pub(all) enum LexForm {
   LexNormal
   StringLegacyOctalEscape
   NumberLegacyOctalInt
   NumberNonOctalDecimalInt
-} derive(Eq, Debug)
+}
 
 ///|
 pub extend LexForm with Eq::{equal, not_equal}
@@ -75,6 +78,7 @@ pub impl Show for LexForm with fn output(self, logger) {
 pub extend LexForm with Show::{output, to_string}
 
 ///|
+#derive(Eq, Debug)
 pub(all) enum TokenKind {
   // Literals
   Number(Double)
@@ -203,7 +207,7 @@ pub(all) enum TokenKind {
   // Special
   Of
   EOF
-} derive(Eq, Debug)
+}
 
 ///|
 pub extend TokenKind with Eq::{equal, not_equal}
@@ -220,13 +224,14 @@ pub impl Show for TokenKind with fn output(self, logger) {
 pub extend TokenKind with Show::{output, to_string}
 
 ///|
+#derive(Eq, Debug)
 pub(all) struct Token {
   kind : TokenKind
   loc : Loc
   raw : String
   lex_form : LexForm
   end_offset : Int32
-} derive(Eq, Debug)
+}
 
 ///|
 pub extend Token with Eq::{equal, not_equal}

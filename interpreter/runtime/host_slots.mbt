@@ -5,9 +5,10 @@ let host_slot_id_counter : Ref[Int32] = { val: 0, }
 
 ///|
 /// Embedder-owned slot identity. Construct only via `HostSlotKey::reserve`.
+#derive(Eq, Hash, Debug)
 pub(all) struct HostSlotKey {
   priv id : Int32
-} derive(Eq, Hash, Debug)
+}
 
 ///|
 pub extend HostSlotKey with Eq::{equal, not_equal}

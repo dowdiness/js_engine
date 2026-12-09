@@ -66,7 +66,7 @@ test "trusted mutual receiver entry owns its node and restores dynamic state" {
   dispatch_shell_test_install_realm_sentinel(interp, 71)
   interp.realm_state.active_source_identity.val = Some("caller.js")
   let saved_conflicts : @set.Set[String] = Default::default()
-  saved_conflicts.add("caller")
+  saved_conflicts.insert("caller")
   interp.in_nonarrow_param_default_eval = true
   interp.param_default_eval_var_conflicts = Some(saved_conflicts)
 

@@ -8,26 +8,29 @@ pub const DEFAULT_BENCH_COMMAND = "moon run benchmarks --target js --release -- 
 const DEFAULT_PROCESS_TIMEOUT_MS = 3600000
 
 ///|
+#derive(Debug)
 pub struct ToolRun {
   stdout : String
   stderr : String
   code : Int32
-} derive(Debug)
+}
 
 ///|
 pub extend ToolRun with @debug.Debug::{to_repr}
 
 ///|
+#derive(Debug)
 struct ProcessCapture {
   code : Int32
   stdout : String
   stderr : String
-} derive(Debug)
+}
 
 ///|
 pub extend ProcessCapture with @debug.Debug::{to_repr}
 
 ///|
+#derive(Debug)
 pub struct BenchConfig {
   priv runs : Int32
   priv rows : Array[String]
@@ -36,7 +39,7 @@ pub struct BenchConfig {
   priv timestamp : String?
   priv fail_on_missing : Bool
   priv command_timeout_ms : Int32
-} derive(Debug)
+}
 
 ///|
 pub extend BenchConfig with @debug.Debug::{to_repr}
@@ -63,6 +66,7 @@ pub fn BenchConfig::BenchConfig(
 }
 
 ///|
+#derive(Debug)
 struct BenchSummary {
   name : String
   runs : Int32
@@ -72,7 +76,7 @@ struct BenchSummary {
   max_ms : Double
   run_cv_pct : Double
   median_in_run_cv_pct : Double
-} derive(Debug)
+}
 
 ///|
 pub extend BenchSummary with @debug.Debug::{to_repr}

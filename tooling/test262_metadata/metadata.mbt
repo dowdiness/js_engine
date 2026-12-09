@@ -6,11 +6,12 @@ const SKIP_METADATA_SCHEMA_VERSION = 1
 ///
 /// Keep the fields private so consumers use `skip_reason` instead of copying
 /// classification logic.
+#derive(Debug)
 pub struct SkipMetadata {
   priv features : @set.Set[String]
   priv flags : @set.Set[String]
   priv path_suffixes : Map[String, String]
-} derive(Debug)
+}
 
 ///|
 pub extend SkipMetadata with @debug.Debug::{to_repr}
@@ -87,7 +88,7 @@ fn decode_string_array(
     if seen.contains(value) {
       schema_error(path, "\{key} must not contain duplicate entries: \{value}")
     }
-    seen.add(value)
+    seen.insert(value)
   }
   values
 }

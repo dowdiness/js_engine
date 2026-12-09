@@ -1024,7 +1024,7 @@ fn regex_name_summary_union_into(
   source : RegexNameSummary,
 ) -> Unit {
   for name in source.names {
-    target.names.add(name)
+    target.names.insert(name)
   }
 }
 
@@ -1058,7 +1058,7 @@ fn regex_name_summary_for_node(
       if summary.names.contains(name) {
         regex_raise_duplicate_group_name()
       }
-      summary.names.add(name)
+      summary.names.insert(name)
       summary
     }
     Group(children, _, None)

@@ -1340,6 +1340,8 @@ def _peek_definition(
                 json_detail=result.stdout,
             )
         )
+    moon_home = Path(os.environ.get("MOON_HOME", str(Path.home() / ".moon"))).resolve()
+    moon_core_lib = moon_home / "lib" / "core"
     definitions: list[SourceLocation | BuiltinConstructor] = []
     for item in payload:
         if (
@@ -1351,6 +1353,20 @@ def _peek_definition(
         ):
             definitions.append(BuiltinConstructor("Some"))
             continue
+        if (
+            isinstance(item, dict)
+            and isinstance(item.get("path"), str)
+            and isinstance(item.get("range"), str)
+            and SOURCE_RANGE.fullmatch(item["range"]) is not None
+        ):
+            raw_path = Path(item["path"])
+            if raw_path.is_absolute():
+                resolved_path = raw_path.resolve()
+                if resolved_path.is_relative_to(moon_core_lib) and resolved_path.is_file():
+                    builtin_def = BuiltinConstructor(candidate.spelling)
+                    if builtin_def not in definitions:
+                        definitions.append(builtin_def)
+                    continue
         location = _location_from_entry(root, item)
         if location is None or not _location_is_valid(root, location):
             return UnresolvedCandidate(

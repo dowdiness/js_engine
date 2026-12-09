@@ -547,10 +547,8 @@ fn PrimitiveProgramDispatchShell::reserve_program_cleanup_id(
 ///|
 fn PrimitiveProgramDispatchShell::begin_managed_activation_observation(
   self : PrimitiveProgramDispatchShell,
-) -> Result[ActivationEntryAttempt, Error] {
-  Ok(observe_activation_entry(self.activation_observation_port)) catch {
-    error => Err(error)
-  }
+) -> ActivationEntryAttempt raise Error {
+  observe_activation_entry(self.activation_observation_port)
 }
 
 ///|
@@ -1737,9 +1735,8 @@ fn PrimitiveProgramDispatchShell::enter_numeric_call(
     )
   }
   let id = self.reserve_program_cleanup_id()
-  let observation = match self.begin_managed_activation_observation() {
-    Ok(attempt) => attempt
-    Err(error) =>
+  let observation = self.begin_managed_activation_observation() catch {
+    error =>
       return self.reject_denied_managed_activation(
         id,
         RejectedNumericCall,
@@ -1798,9 +1795,8 @@ fn PrimitiveProgramDispatchShell::enter_direct_return_call(
     )
   }
   let id = self.reserve_program_cleanup_id()
-  let observation = match self.begin_managed_activation_observation() {
-    Ok(attempt) => attempt
-    Err(error) =>
+  let observation = self.begin_managed_activation_observation() catch {
+    error =>
       return self.reject_denied_managed_activation(
         id,
         RejectedDirectReturnCall,
@@ -2317,9 +2313,8 @@ fn PrimitiveProgramDispatchShell::enter_getter_call(
     )
   }
   let id = self.reserve_program_cleanup_id()
-  let observation = match self.begin_managed_activation_observation() {
-    Ok(attempt) => attempt
-    Err(error) =>
+  let observation = self.begin_managed_activation_observation() catch {
+    error =>
       return self.reject_denied_managed_activation(
         id,
         RejectedGetterCall,
@@ -2406,9 +2401,8 @@ fn PrimitiveProgramDispatchShell::enter_proxy_call(
     )
   }
   let id = self.reserve_program_cleanup_id()
-  let observation = match self.begin_managed_activation_observation() {
-    Ok(attempt) => attempt
-    Err(error) =>
+  let observation = self.begin_managed_activation_observation() catch {
+    error =>
       return self.reject_denied_managed_activation(id, RejectedProxyCall, error)
   }
   let cleared_realm = begin_cleared_active_callee_realm(self.interp.realm_state)
@@ -2487,9 +2481,8 @@ fn PrimitiveProgramDispatchShell::enter_receiver_call(
   let data = validation.data
   let throw_type_error = validation.throw_type_error
   let id = self.reserve_program_cleanup_id()
-  let observation = match self.begin_managed_activation_observation() {
-    Ok(attempt) => attempt
-    Err(error) =>
+  let observation = self.begin_managed_activation_observation() catch {
+    error =>
       return self.reject_denied_managed_activation(
         id,
         RejectedReceiverCall,
@@ -2596,9 +2589,8 @@ fn PrimitiveProgramDispatchShell::enter_constructor_activation(
     )
   }
   let id = self.reserve_program_cleanup_id()
-  let observation = match self.begin_managed_activation_observation() {
-    Ok(attempt) => attempt
-    Err(error) =>
+  let observation = self.begin_managed_activation_observation() catch {
+    error =>
       return self.reject_denied_managed_activation(
         id,
         RejectedConstructorCall,

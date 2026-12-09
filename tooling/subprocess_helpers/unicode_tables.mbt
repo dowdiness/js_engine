@@ -102,12 +102,13 @@ const CASE_FOLD_LOOKUP_FNS =
   #|
 
 ///|
+#derive(Debug)
 pub struct UnicodeConfig {
   priv unicode_version : String
   priv output : String
   priv case_fold_output : String?
   priv fetch_timeout_ms : Int32
-} derive(Debug)
+}
 
 ///|
 pub extend UnicodeConfig with @debug.Debug::{to_repr}
@@ -144,7 +145,7 @@ fn table_name(prop : String) -> String {
 
 ///|
 fn parse_codepoint(raw : StringView) -> Int32 raise {
-  @string.parse_int(raw.trim(), base=16)
+  @string.parse_int(raw.trim(), radix=16)
 }
 
 ///|

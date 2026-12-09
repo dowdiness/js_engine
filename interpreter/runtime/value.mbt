@@ -148,6 +148,7 @@ pub(all) struct PropDescriptor {
 }
 
 ///|
+#derive(Eq, Hash, Debug)
 pub(all) enum InternalSlotKey {
   StringData
   NumberData
@@ -169,7 +170,7 @@ pub(all) enum InternalSlotKey {
   SyncNextMethod
   SourceText
   PrivateBrandStore
-} derive(Eq, Hash, Debug)
+}
 
 ///|
 pub extend InternalSlotKey with Eq::{equal, not_equal}

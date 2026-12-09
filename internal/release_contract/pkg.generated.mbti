@@ -18,41 +18,45 @@ pub suberror ReleaseContractError {
 }
 
 // Types and methods
+#derive(Eq, @debug.Debug)
 pub struct ConformanceCounts {
-  passed : Int
-  executed : Int
-  discovered : Int
-  skipped : Int
-} derive(Eq, @debug.Debug)
+  passed : Int32
+  executed : Int32
+  discovered : Int32
+  skipped : Int32
+}
 pub fn ConformanceCounts::equal(Self, Self) -> Bool
 pub fn ConformanceCounts::not_equal(Self, Self) -> Bool
 pub fn ConformanceCounts::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug)
 pub struct PackageEvidence {
   content_sha256 : String
-  file_count : Int
-} derive(Eq, @debug.Debug)
+  file_count : Int32
+}
 pub fn PackageEvidence::equal(Self, Self) -> Bool
 pub fn PackageEvidence::not_equal(Self, Self) -> Bool
 pub fn PackageEvidence::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug)
 pub struct ReleaseCandidateManifest {
-  schema_version : Int
+  schema_version : Int32
   version : String
   candidate_tree : String
   unit_tests : UnitTestCounts
   test262 : Test262Evidence
   package_evidence : PackageEvidence
-} derive(Eq, @debug.Debug)
+}
 pub fn ReleaseCandidateManifest::equal(Self, Self) -> Bool
 pub fn ReleaseCandidateManifest::not_equal(Self, Self) -> Bool
 pub fn ReleaseCandidateManifest::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug)
 pub struct ReleaseDiagnostic {
   code : String
   expected : String
   actual : String
-} derive(Eq, @debug.Debug)
+}
 pub fn ReleaseDiagnostic::actual(Self) -> String
 pub fn ReleaseDiagnostic::code(Self) -> String
 pub fn ReleaseDiagnostic::equal(Self, Self) -> Bool
@@ -67,26 +71,28 @@ pub struct ReleaseValidation {
 pub fn ReleaseValidation::allowed(Self) -> Bool
 pub fn ReleaseValidation::diagnostics(Self) -> Array[ReleaseDiagnostic]
 
+#derive(Eq, @debug.Debug)
 pub struct Test262Evidence {
   run_id : String
   source_commit : String
   source_tree : String
   corpus_commit : String
-  result_schema_version : Int
+  result_schema_version : Int32
   summary_sha256 : String
   skip_metadata_sha256 : String
   edition_report_sha256 : String
   strict : ConformanceCounts
   non_strict : ConformanceCounts
-} derive(Eq, @debug.Debug)
+}
 pub fn Test262Evidence::equal(Self, Self) -> Bool
 pub fn Test262Evidence::not_equal(Self, Self) -> Bool
 pub fn Test262Evidence::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug)
 pub struct UnitTestCounts {
-  passed : Int
-  executed : Int
-} derive(Eq, @debug.Debug)
+  passed : Int32
+  executed : Int32
+}
 pub fn UnitTestCounts::equal(Self, Self) -> Bool
 pub fn UnitTestCounts::not_equal(Self, Self) -> Bool
 pub fn UnitTestCounts::to_repr(Self) -> @debug.Repr

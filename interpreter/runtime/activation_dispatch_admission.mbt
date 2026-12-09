@@ -55,11 +55,12 @@ fn NumericRecursionExpressionRecipe::NumericRecursionExpressionRecipe(
 
 ///|
 #warnings("-unused_constructor-unused_field")
+#derive(Eq)
 priv enum NumericRecursionInvocationRecipe {
   NumericRecursionDirectCall
   NumericRecursionIntrinsicApplyArray
   NumericRecursionIntrinsicApplyMappedArguments
-} derive(Eq)
+}
 
 ///|
 #warnings("-unused_field")

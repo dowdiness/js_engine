@@ -1,13 +1,15 @@
 ///|
+#derive(Debug)
 struct FailureRecord {
   path : String
   reason : String
-} derive(Debug)
+}
 
 ///|
 pub extend FailureRecord with @debug.Debug::{to_repr}
 
 ///|
+#derive(Debug)
 struct EditionBucket {
   total : Int32
   passed : Int32
@@ -16,26 +18,28 @@ struct EditionBucket {
   timeout : Int32
   error : Int32
   failures : Array[FailureRecord]
-} derive(Debug)
+}
 
 ///|
 pub extend EditionBucket with @debug.Debug::{to_repr}
 
 ///|
+#derive(Debug)
 struct ResultRecord {
   path : String
   status : String
   reason : String
-} derive(Debug)
+}
 
 ///|
 pub extend ResultRecord with @debug.Debug::{to_repr}
 
 ///|
+#derive(Debug)
 struct ResultFileData {
   mode : String
   results : Array[ResultRecord]
-} derive(Debug)
+}
 
 ///|
 pub extend ResultFileData with @debug.Debug::{to_repr}
@@ -508,7 +512,7 @@ fn classify_path_by_edition(
   for feature in features {
     match feature_map.get(feature) {
       Some(edition) => editions.push(edition)
-      None => unmapped_seen.add(feature)
+      None => unmapped_seen.insert(feature)
     }
   }
   let unmapped : Array[String] = []

@@ -1,4 +1,5 @@
 ///|
+#derive(Debug)
 struct ParityCase {
   name : String
   filepath : String
@@ -6,7 +7,7 @@ struct ParityCase {
   flags : Array[String]
   mode : String?
   reason : String?
-} derive(Debug)
+}
 
 ///|
 pub extend ParityCase with @debug.Debug::{to_repr}

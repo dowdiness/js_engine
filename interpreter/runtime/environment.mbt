@@ -1,4 +1,5 @@
 ///|
+#derive(Debug, Eq)
 pub(all) enum BindingKind {
   LetBinding
   ConstBinding
@@ -7,7 +8,7 @@ pub(all) enum BindingKind {
   // TypeError only in strict mode; non-strict assignment is silently ignored.
   // Used for named function expression self-name bindings per §14.1.22.
   FunctionNameBinding
-} derive(Debug, Eq)
+}
 
 ///|
 pub extend BindingKind with @debug.Debug::{to_repr}

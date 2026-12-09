@@ -5,6 +5,7 @@ import {
   "dowdiness/js_engine/ast",
   "dowdiness/js_engine/token",
   "moonbitlang/core/debug",
+  "moonbitlang/core/json",
   "moonbitlang/core/priority_queue",
   "moonbitlang/core/ref",
   "moonbitlang/core/set",
@@ -75,7 +76,7 @@ pub fn call_callable_direct(Value, Value, Array[Value], interp? : Interpreter?) 
 
 pub fn check_proxy_set_trap_invariants(Value, Value, Value) -> Unit raise
 
-pub fn cleanup_holes_above_length(Map[Int, Unit], Int64) -> Unit
+pub fn cleanup_holes_above_length(Map[Int32, Unit], Int64) -> Unit
 
 pub fn clear_array_length_override(ArrayData) -> Unit
 
@@ -95,7 +96,7 @@ pub fn create_resolving_functions(Interpreter, PromiseData) -> (Value, Value)
 
 pub fn default_stdlib_hooks() -> StdlibHooks
 
-pub fn delete_array_like_element(Value, Int) -> Unit
+pub fn delete_array_like_element(Value, Int32) -> Unit
 
 pub fn delete_host_slot(ObjectData, HostSlotKey) -> Unit
 
@@ -109,7 +110,7 @@ pub fn destructure_plan_object(Array[DestructurePropertyPlan], DestructurePlan?)
 
 pub fn destructure_plan_property(String, DestructurePlan) -> DestructurePropertyPlan
 
-pub fn detach_keyed_collection_iterator_target(ObjectData, Int) -> Unit
+pub fn detach_keyed_collection_iterator_target(ObjectData, Int32) -> Unit
 
 pub fn enqueue_promise_reaction_job(Interpreter, PromiseReaction, Value) -> Unit
 
@@ -199,7 +200,7 @@ pub fn executor_activation_return(Value) -> ExecutorActivationStep
 
 pub fn executor_iterable_spread_batch_values(Value) -> Array[Value] raise
 
-pub fn flatten_array_val(Array[Value], Int, Array[Value]) -> Unit
+pub fn flatten_array_val(Array[Value], Int32, Array[Value]) -> Unit
 
 pub fn fulfill_promise(Interpreter, PromiseData, Value) -> Unit
 
@@ -221,7 +222,7 @@ pub fn get_array_prototype(RealmState, ArrayData) -> Value
 
 pub fn get_array_prototype_override(ArrayData) -> Value?
 
-pub fn get_array_symbol_prop(ArrayData, Int) -> Value?
+pub fn get_array_symbol_prop(ArrayData, Int32) -> Value?
 
 pub fn get_arraybuffer_byte_length(ObjectData) -> Value?
 
@@ -235,19 +236,19 @@ pub fn get_boolean_proto(realm_state? : RealmState?) -> Value
 
 pub fn get_bound_func_name(Value) -> String
 
-pub fn get_func_length(Callable) -> Int
+pub fn get_func_length(Callable) -> Int32
 
 pub fn get_func_proto(realm_state? : RealmState?) -> Value
 
-pub fn get_function_length(Value) -> Int
+pub fn get_function_length(Value) -> Int32
 
 pub fn get_host_slot(ObjectData, HostSlotKey) -> Value?
 
-pub fn get_keyed_collection_iterator_kind(ObjectData, Int) -> Value?
+pub fn get_keyed_collection_iterator_kind(ObjectData, Int32) -> Value?
 
-pub fn get_keyed_collection_iterator_next_index(ObjectData, Int) -> Value?
+pub fn get_keyed_collection_iterator_next_index(ObjectData, Int32) -> Value?
 
-pub fn get_keyed_collection_iterator_target(ObjectData, Int) -> Value?
+pub fn get_keyed_collection_iterator_target(ObjectData, Int32) -> Value?
 
 pub fn get_map_proto(realm_state? : RealmState?) -> Value
 
@@ -311,13 +312,13 @@ pub fn install_builtin_method(ObjectData, String, Value) -> Unit
 
 pub fn install_builtin_non_writable(ObjectData, String, Value) -> Unit
 
-pub fn install_builtin_symbol_accessor(ObjectData, Int, Value) -> Unit
+pub fn install_builtin_symbol_accessor(ObjectData, Int32, Value) -> Unit
 
-pub fn install_builtin_symbol_frozen_data(ObjectData, Int, Value) -> Unit
+pub fn install_builtin_symbol_frozen_data(ObjectData, Int32, Value) -> Unit
 
-pub fn install_builtin_symbol_method(ObjectData, Int, Value) -> Unit
+pub fn install_builtin_symbol_method(ObjectData, Int32, Value) -> Unit
 
-pub fn install_builtin_symbol_string(ObjectData, Int, String) -> Unit
+pub fn install_builtin_symbol_string(ObjectData, Int32, String) -> Unit
 
 pub fn install_realm_pinned_builtin_constructor(Environment, @ref.Ref[Value?], String, Value, Value, prototype_install? : BuiltinCtorPrototypeInstall, wire_proto_constructor? : Bool) -> Unit
 
@@ -331,7 +332,7 @@ pub fn is_constructor_value(Value) -> Bool
 
 pub fn is_engine_stack_depth_error(Value) -> Bool
 
-pub fn is_es_whitespace_cp(Int) -> Bool
+pub fn is_es_whitespace_cp(Int32) -> Bool
 
 pub fn is_function_value(Value) -> Bool
 
@@ -351,15 +352,15 @@ pub fn js_error_to_value(Error) -> Value
 
 pub fn js_error_to_value_with_env(Error, Environment?) -> Value
 
-pub fn json_to_realm_value(RealmState, Json) -> Value raise JsonBridgeError
+pub fn json_to_realm_value(RealmState, @json.Json) -> Value raise JsonBridgeError
 
 pub fn load_direct_eval_callee(Environment) -> Value raise
 
-pub fn lookup_symbol_property_chain(Value, ObjectData, Int, interp? : Interpreter?) -> Value? raise
+pub fn lookup_symbol_property_chain(Value, ObjectData, Int32, interp? : Interpreter?) -> Value? raise
 
 pub fn make_array(Array[Value]) -> Value
 
-pub fn make_array_with_holes(Array[Value], Array[Int]) -> Value
+pub fn make_array_with_holes(Array[Value], Array[Int32]) -> Value
 
 pub fn make_array_with_prototype(Array[Value], Value) -> Value
 
@@ -381,17 +382,17 @@ pub fn make_func_ext(FuncDataExt) -> Value
 
 pub fn make_host_object(name~ : String, proto? : Value, methods? : Map[String, Value], accessors? : Map[String, (Value?, Value?)], non_writable? : Map[String, Value], frozen? : Map[String, Value], host_slots? : Map[HostSlotKey, Value], extensible? : Bool) -> Value
 
-pub fn make_interp_method_func(name~ : String, length? : Int, realm_state? : RealmState?, (Interpreter, Value, Array[Value]) -> Value raise) -> Value
+pub fn make_interp_method_func(name~ : String, length? : Int32, realm_state? : RealmState?, (Interpreter, Value, Array[Value]) -> Value raise) -> Value
 
-pub fn make_interp_method_func_with_context(name~ : String, length? : Int, (Interpreter, CallContext, Value, Array[Value]) -> Value raise) -> Value
+pub fn make_interp_method_func_with_context(name~ : String, length? : Int32, (Interpreter, CallContext, Value, Array[Value]) -> Value raise) -> Value
 
-pub fn make_interp_static_func(name~ : String, length? : Int, (Interpreter, Array[Value]) -> Value raise) -> Value
+pub fn make_interp_static_func(name~ : String, length? : Int32, (Interpreter, Array[Value]) -> Value raise) -> Value
 
 pub fn make_materialized_tree_function(FunctionMaterializationRequest, FunctionMaterializer?) -> Value
 
-pub fn make_method_func(name~ : String, length? : Int, realm_state? : RealmState?, (Value, Array[Value]) -> Value raise) -> Value
+pub fn make_method_func(name~ : String, length? : Int32, realm_state? : RealmState?, (Value, Array[Value]) -> Value raise) -> Value
 
-pub fn make_native_func(name~ : String, length? : Int, realm_state? : RealmState?, (Array[Value]) -> Value raise) -> Value
+pub fn make_native_func(name~ : String, length? : Int32, realm_state? : RealmState?, (Array[Value]) -> Value raise) -> Value
 
 pub fn make_object(Map[String, Value], Value, Callable?, String, Map[String, PropDescriptor], Bool) -> Value
 
@@ -469,7 +470,7 @@ pub fn proxy_set_prototype_of(Interpreter, ProxyData, Value) -> Bool raise
 
 pub fn raise_js_exception(Value) -> Unit raise
 
-pub fn realm_value_to_json(RealmState, Value) -> Json raise JsonBridgeError
+pub fn realm_value_to_json(RealmState, Value) -> @json.Json raise JsonBridgeError
 
 pub fn reflect_get_with_receiver(Interpreter, Value, Value, Value, @token.Loc) -> Value raise
 
@@ -489,7 +490,7 @@ pub fn set_array_named_prop(ArrayData, String, Value) -> Unit
 
 pub fn set_array_prototype_override(ArrayData, Value) -> Unit
 
-pub fn set_array_symbol_prop(ArrayData, Int, Value) -> Unit
+pub fn set_array_symbol_prop(ArrayData, Int32, Value) -> Unit
 
 pub fn set_function_name(Value, String) -> Unit
 
@@ -499,7 +500,7 @@ pub fn set_integrity_frozen(Interpreter, Value) -> Value raise
 
 pub fn set_integrity_sealed(Interpreter, Value) -> Value raise
 
-pub fn set_keyed_collection_iterator_next_index(ObjectData, Int, Value) -> Unit
+pub fn set_keyed_collection_iterator_next_index(ObjectData, Int32, Value) -> Unit
 
 pub fn set_private_field(Value, Value, String, Value) -> Unit raise
 
@@ -519,7 +520,7 @@ pub fn stamp_function_realm_with(Value, Value, Value, string_proto? : Value, num
 
 pub fn strict_equal(Value, Value) -> Bool
 
-pub fn string_to_utf16(String) -> Array[Int]
+pub fn string_to_utf16(String) -> Array[Int32]
 
 pub fn strip_self_name_binding(Value) -> Value
 
@@ -535,7 +536,7 @@ pub fn to_array_like_length_interp(Value, Interpreter) -> Int64 raise
 
 pub fn to_index(Value, interp? : Interpreter?) -> Int64 raise
 
-pub fn to_int32(Double) -> Int
+pub fn to_int32(Double) -> Int32
 
 pub fn to_js_string(Value, interp? : Interpreter?) -> String raise
 
@@ -551,7 +552,7 @@ pub fn type_of(Value) -> String
 
 pub fn unwrap_grouping(@ast.Expr) -> @ast.Expr
 
-pub fn utf16_length(String) -> Int
+pub fn utf16_length(String) -> Int32
 
 pub fn validate_compiled_script_early_errors(Array[@ast.Stmt], Bool) -> Unit raise
 
@@ -580,9 +581,10 @@ pub suberror JsException {
   JsException(Value)
 }
 
+#derive(@debug.Debug)
 pub(all) suberror JsonBridgeError {
   JsonBridgeFailure(String)
-} derive(@debug.Debug)
+}
 pub fn JsonBridgeError::to_repr(Self) -> @debug.Repr
 
 pub suberror YieldSignal {
@@ -591,9 +593,9 @@ pub suberror YieldSignal {
 
 // Types and methods
 pub(all) struct ArrayBufferState {
-  id_counter : @ref.Ref[Int]
-  store : Map[Int, Array[Int]]
-  detached : Map[Int, Bool]
+  id_counter : @ref.Ref[Int32]
+  store : Map[Int32, Array[Int32]]
+  detached : Map[Int32, Bool]
 }
 pub fn ArrayBufferState::ArrayBufferState() -> Self
 
@@ -601,7 +603,7 @@ pub(all) struct ArrayData {
   elements : Array[Value]
   bag : PropertyBag
   mut length_writable : Bool
-  holes : Map[Int, Unit]
+  holes : Map[Int32, Unit]
   mut extensible : Bool
 }
 
@@ -613,12 +615,13 @@ pub(all) struct Binding {
   is_parameter : Bool
 }
 
+#derive(Eq, @debug.Debug)
 pub(all) enum BindingKind {
   LetBinding
   ConstBinding
   VarBinding
   FunctionNameBinding
-} derive(Eq, @debug.Debug)
+}
 pub fn BindingKind::equal(Self, Self) -> Bool
 pub fn BindingKind::not_equal(Self, Self) -> Bool
 pub fn BindingKind::output(Self, &Logger) -> Unit
@@ -839,7 +842,7 @@ pub struct ExecutorCallableData {
   // private fields
 }
 pub fn ExecutorCallableData::is_constructable(Self) -> Bool
-pub fn ExecutorCallableData::length(Self) -> Int
+pub fn ExecutorCallableData::length(Self) -> Int32
 pub fn ExecutorCallableData::name(Self) -> String
 pub fn ExecutorCallableData::source_text(Self) -> String?
 pub fn ExecutorCallableData::start_frame(Self, Interpreter, PreparedExecutorActivation) -> &ExecutorActivationFrame raise
@@ -1012,6 +1015,7 @@ pub struct FunctionExecutionHooks {
 }
 pub fn FunctionExecutionHooks::FunctionExecutionHooks(start~ : () -> Unit raise, complete~ : (Bool) -> Unit raise) -> Self
 
+#derive(Eq)
 pub(all) enum FunctionMaterializationForm {
   FunctionDeclaration
   FunctionExpression
@@ -1019,7 +1023,7 @@ pub(all) enum FunctionMaterializationForm {
   MethodFunction
   ComputedMethodFunction
   ArrowFunction
-} derive(Eq)
+}
 pub fn FunctionMaterializationForm::equal(Self, Self) -> Bool
 pub fn FunctionMaterializationForm::not_equal(Self, Self) -> Bool
 
@@ -1068,7 +1072,7 @@ pub(all) enum GenState {
 }
 
 pub(all) struct GeneratorObject {
-  id : Int
+  id : Int32
   mut state : GenState
   body : Array[@ast.Stmt]
   strict : Bool
@@ -1082,18 +1086,18 @@ pub(all) struct GeneratorObject {
   args : Array[Value]
   this_val : Value
   mut env : Environment?
-  mut pc : Int
+  mut pc : Int32
   mut yield_value : Value
   mut resuming : Bool
   mut resume_action : ResumeAction
-  mut try_resume_phase : Int
-  mut try_resume_yield_base : Int
+  mut try_resume_phase : Int32
+  mut try_resume_yield_base : Int32
   mut try_resume_error : Value
   mut try_resume_result : Signal
   mut try_resume_pending_error : Error?
   loop_env_stack : Array[Environment]
-  loop_yield_base_stack : Array[Int]
-  stmt_resume_index_stack : Array[Int]
+  loop_yield_base_stack : Array[Int32]
+  stmt_resume_index_stack : Array[Int32]
   stmt_resume_env_stack : Array[Environment]
   stmt_resume_value_stack : Array[Value]
   mut for_of_iterator : Value
@@ -1106,9 +1110,9 @@ pub(all) struct GeneratorObject {
   mut delegate_iterator : Value
   mut delegate_next : Value
   mut delegating : Bool
-  mut yield_index : Int
-  mut resume_at_yield : Int
-  mut yield_resume_values : Map[Int, Value]
+  mut yield_index : Int32
+  mut resume_at_yield : Int32
+  mut yield_resume_values : Map[Int32, Value]
 }
 
 pub(all) struct HostEnv {
@@ -1116,23 +1120,25 @@ pub(all) struct HostEnv {
   console_output_sink : ((ConsoleOutputKind, String) -> Unit raise)?
   microtask_queue : Array[Microtask]
   timer_queue : @priority_queue.PriorityQueue[TimerTask]
-  timer_id_counter : @ref.Ref[Int]
-  timer_insertion_counter : @ref.Ref[Int]
-  cancelled_timer_ids : Map[Int, Bool]
+  timer_id_counter : @ref.Ref[Int32]
+  timer_insertion_counter : @ref.Ref[Int32]
+  cancelled_timer_ids : Map[Int32, Bool]
   module_loader : ModuleLoader?
 }
 pub fn HostEnv::emit_console_output(Self, ConsoleOutputKind, String) -> Unit raise
 
+#derive(Eq, Hash, @debug.Debug)
 pub(all) struct HostSlotKey {
   // private fields
-} derive(Eq, Hash, @debug.Debug)
+}
 pub fn HostSlotKey::equal(Self, Self) -> Bool
-pub fn HostSlotKey::hash(Self) -> Int
+pub fn HostSlotKey::hash(Self) -> Int32
 pub fn HostSlotKey::hash_combine(Self, Hasher) -> Unit
 pub fn HostSlotKey::not_equal(Self, Self) -> Bool
 pub fn HostSlotKey::reserve() -> Self
 pub fn HostSlotKey::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, Hash, @debug.Debug)
 pub(all) enum InternalSlotKey {
   StringData
   NumberData
@@ -1154,9 +1160,9 @@ pub(all) enum InternalSlotKey {
   SyncNextMethod
   SourceText
   PrivateBrandStore
-} derive(Eq, Hash, @debug.Debug)
+}
 pub fn InternalSlotKey::equal(Self, Self) -> Bool
-pub fn InternalSlotKey::hash(Self) -> Int
+pub fn InternalSlotKey::hash(Self) -> Int32
 pub fn InternalSlotKey::hash_combine(Self, Hasher) -> Unit
 pub fn InternalSlotKey::not_equal(Self, Self) -> Bool
 pub fn InternalSlotKey::to_repr(Self) -> @debug.Repr
@@ -1170,8 +1176,8 @@ pub(all) struct Interpreter {
   module_registry : Map[String, Map[String, Value]]
   mut module_exports : Map[String, Value]
   mut module_export_bindings : Array[(String, String)]
-  generator_objects : Map[Int, GeneratorObject]
-  gen_id_counter : @ref.Ref[Int]
+  generator_objects : Map[Int32, GeneratorObject]
+  gen_id_counter : @ref.Ref[Int32]
   symbols : SymbolState
   mut stdlib_hooks : StdlibHooks
   mut in_nonarrow_param_default_eval : Bool
@@ -1265,8 +1271,8 @@ pub fn InterruptionHandle::request(Self) -> Unit
 
 pub(all) struct MapData {
   entries : Array[(Value, Value)]
-  entry_ids : Array[Int]
-  mut next_entry_id : Int
+  entry_ids : Array[Int32]
+  mut next_entry_id : Int32
   mut prototype : Value?
   bag : PropertyBag
   mut extensible : Bool
@@ -1376,11 +1382,11 @@ pub(all) struct PropDescriptor {
 
 pub(all) struct PropertyBag {
   properties : Map[String, Value]
-  symbol_properties : Map[Int, Value]
+  symbol_properties : Map[Int32, Value]
   descriptors : Map[String, PropDescriptor]
-  symbol_descriptors : Map[Int, PropDescriptor]
+  symbol_descriptors : Map[Int32, PropDescriptor]
   internal_slots : Map[InternalSlotKey, Value]
-  host_slots : Map[Int, Value]
+  host_slots : Map[Int32, Value]
 }
 pub fn PropertyBag::PropertyBag() -> Self
 pub fn PropertyBag::delete_host_slot(Self, HostSlotKey) -> Unit
@@ -1419,15 +1425,15 @@ pub(all) struct RealmState {
   weakmap_prototype : @ref.Ref[Value?]
   weakset_prototype : @ref.Ref[Value?]
   arraybuffer_state : ArrayBufferState
-  arraybuffer_id_counter : @ref.Ref[Int]
-  arraybuffer_store : Map[Int, Array[Int]]
-  detached_buffers : Map[Int, Bool]
-  weakmap_id_counter : @ref.Ref[Int]
-  weakmap_storage : Map[Int, Array[(Value, Value)]]
-  weakmap_id_table : Array[(ObjectData, Int)]
-  weakset_id_counter : @ref.Ref[Int]
-  weakset_storage : Map[Int, Array[Value]]
-  weakset_id_table : Array[(ObjectData, Int)]
+  arraybuffer_id_counter : @ref.Ref[Int32]
+  arraybuffer_store : Map[Int32, Array[Int32]]
+  detached_buffers : Map[Int32, Bool]
+  weakmap_id_counter : @ref.Ref[Int32]
+  weakmap_storage : Map[Int32, Array[(Value, Value)]]
+  weakmap_id_table : Array[(ObjectData, Int32)]
+  weakset_id_counter : @ref.Ref[Int32]
+  weakset_storage : Map[Int32, Array[Value]]
+  weakset_id_table : Array[(ObjectData, Int32)]
   // private fields
 }
 #alias(new)
@@ -1489,14 +1495,14 @@ pub(all) struct RuntimeIteratorPrototypeCaches {
 
 pub(all) struct SetData {
   values : Array[Value]
-  mut tombstones : @set.Set[Int]?
-  mut iteration_depth : Int
+  mut tombstones : @set.Set[Int32]?
+  mut iteration_depth : Int32
   mut prototype : Value?
   bag : PropertyBag
   mut extensible : Bool
 }
 pub fn SetData::SetData(Array[Value], prototype? : Value?) -> Self
-pub fn SetData::effective_size(Self) -> Int
+pub fn SetData::effective_size(Self) -> Int32
 
 pub(all) enum Signal {
   Normal(Value)
@@ -1520,25 +1526,25 @@ pub(all) struct StdlibHooks {
   get_set_method : (SetData, String, RealmState) -> Value
   get_promise_method : (PromiseData, String, RealmState) -> Value
   make_regexp_object : (RealmState, String, String) -> Value raise
-  typedarray_get_index : (ObjectData, Int, RealmState) -> Value
-  typedarray_set_index : (ObjectData, Int, Double, RealmState) -> Unit
-  typedarray_is_valid_index : (ObjectData, Int, RealmState) -> Bool
+  typedarray_get_index : (ObjectData, Int32, RealmState) -> Value
+  typedarray_set_index : (ObjectData, Int32, Double, RealmState) -> Unit
+  typedarray_is_valid_index : (ObjectData, Int32, RealmState) -> Bool
   create_realm : () -> Interpreter
 }
 
 pub(all) struct SymbolData {
-  id : Int
+  id : Int32
   description : String?
 }
 
 pub(all) struct SymbolState {
-  symbol_id_counter : @ref.Ref[Int]
-  all_symbols : Map[Int, SymbolData]
+  symbol_id_counter : @ref.Ref[Int32]
+  all_symbols : Map[Int32, SymbolData]
   global_symbol_registry : Map[String, SymbolData]
-  symbol_registry_reverse : Map[Int, String]
+  symbol_registry_reverse : Map[Int32, String]
   well_known_symbols_cache : @ref.Ref[WellKnownSymbols?]
 }
-pub fn SymbolState::get_symbol_by_id(Self, Int) -> SymbolData?
+pub fn SymbolState::get_symbol_by_id(Self, Int32) -> SymbolData?
 pub fn SymbolState::new() -> Self
 pub fn SymbolState::new_symbol(Self, String?) -> SymbolData
 pub fn SymbolState::well_known_symbols(Self) -> WellKnownSymbols
@@ -1560,21 +1566,21 @@ pub enum TimerRunFailurePhase {
 }
 
 pub(all) struct TimerTask {
-  id : Int
+  id : Int32
   callback : Value
   args : Array[Value]
-  delay : Int
-  period : Int
+  delay : Int32
+  period : Int32
   is_interval : Bool
-  insertion_order : Int
+  insertion_order : Int32
 }
-pub fn TimerTask::compare(Self, Self) -> Int
+pub fn TimerTask::compare(Self, Self) -> Int32
 pub fn TimerTask::equal(Self, Self) -> Bool
+pub fn TimerTask::ge(Self, Self) -> Bool
+pub fn TimerTask::gt(Self, Self) -> Bool
+pub fn TimerTask::le(Self, Self) -> Bool
+pub fn TimerTask::lt(Self, Self) -> Bool
 pub fn TimerTask::not_equal(Self, Self) -> Bool
-pub fn TimerTask::op_ge(Self, Self) -> Bool
-pub fn TimerTask::op_gt(Self, Self) -> Bool
-pub fn TimerTask::op_le(Self, Self) -> Bool
-pub fn TimerTask::op_lt(Self, Self) -> Bool
 pub impl Compare for TimerTask
 pub impl Eq for TimerTask
 

@@ -328,7 +328,7 @@ test "Task 4D: loop-head frame does not leak to later siblings" {
 ///|
 test "Task 4D: excluded candidate does not suppress later eligible candidate" {
   let excluded : @set.Set[String] = Default::default()
-  excluded.add("parameter")
+  excluded.insert("parameter")
   json_inspect(
     annex_b_tagged_names(
       "{ function parameter() {} function eligible() {} }",

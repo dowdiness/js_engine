@@ -1,39 +1,43 @@
 ///|
+#derive(Debug)
 pub struct ToolRun {
   stdout_lines : Array[String]
   stderr_lines : Array[String]
   code : Int32
-} derive(Debug)
+}
 
 ///|
 pub extend ToolRun with @debug.Debug::{to_repr}
 
 ///|
+#derive(Debug)
 struct TestFile {
   full_path : String
   rel_path : String
-} derive(Debug)
+}
 
 ///|
 pub extend TestFile with @debug.Debug::{to_repr}
 
 ///|
+#derive(Debug)
 struct SuiteMetadata {
   files_scanned : Int32
   features : @set.Set[String]
   flags : @set.Set[String]
   paths : Array[String]
-} derive(Debug)
+}
 
 ///|
 pub extend SuiteMetadata with @debug.Debug::{to_repr}
 
 ///|
+#derive(Debug)
 struct ValidationIssue {
   kind : String
   entry : String
   detail : String
-} derive(Debug)
+}
 
 ///|
 pub extend ValidationIssue with @debug.Debug::{to_repr}
@@ -146,10 +150,10 @@ fn collect_suite_metadata(test262_root : String) -> SuiteMetadata raise {
     let source = python_text_newlines(@fs.read_file_to_string(file.full_path))
     let data = @utils.parse_yaml_frontmatter(source)
     for feature in metadata_list_strings(data, "features") {
-      features.add(feature)
+      features.insert(feature)
     }
     for flag in metadata_list_strings(data, "flags") {
-      flags.add(flag)
+      flags.insert(flag)
     }
   }
 

@@ -89,7 +89,7 @@ fn assert_user_func_call_test_gate_restored(
 test "simple UserFunc parameter gate scopes restore nested state in LIFO order" {
   let interp = Interpreter::new()
   let outer_conflicts : @set.Set[String] = Default::default()
-  outer_conflicts.add("outer")
+  outer_conflicts.insert("outer")
   interp.in_nonarrow_param_default_eval = true
   interp.param_default_eval_var_conflicts = Some(outer_conflicts)
 
@@ -98,7 +98,7 @@ test "simple UserFunc parameter gate scopes restore nested state in LIFO order" 
   inspect(interp.param_default_eval_var_conflicts is None, content="true")
 
   let inner_conflicts : @set.Set[String] = Default::default()
-  inner_conflicts.add("inner")
+  inner_conflicts.insert("inner")
   interp.in_nonarrow_param_default_eval = true
   interp.param_default_eval_var_conflicts = Some(inner_conflicts)
   let inner_scope = interp.begin_simple_user_func_parameter_gate()
@@ -123,7 +123,7 @@ test "simple UserFunc preparation binds parameters without executing its body" {
   let body = @parser.parse("body_probe();").stmts
   let (data, callee) = user_func_call_test_fixture(interp.global, body)
   let saved_conflicts : @set.Set[String] = Default::default()
-  saved_conflicts.add("saved")
+  saved_conflicts.insert("saved")
   interp.in_nonarrow_param_default_eval = true
   interp.param_default_eval_var_conflicts = Some(saved_conflicts)
 
@@ -215,7 +215,7 @@ test "simple UserFunc successful call restores parameter gate" {
     @parser.parse("body_probe(); return value;").stmts,
   )
   let saved_conflicts : @set.Set[String] = Default::default()
-  saved_conflicts.add("saved")
+  saved_conflicts.insert("saved")
   interp.in_nonarrow_param_default_eval = true
   interp.param_default_eval_var_conflicts = Some(saved_conflicts)
 
@@ -272,7 +272,7 @@ test "simple UserFunc setup failure preserves error and restores parameter gate"
     @parser.parse("body_probe();").stmts,
   )
   let saved_conflicts : @set.Set[String] = Default::default()
-  saved_conflicts.add("saved")
+  saved_conflicts.insert("saved")
   interp.in_nonarrow_param_default_eval = true
   interp.param_default_eval_var_conflicts = Some(saved_conflicts)
 
@@ -314,7 +314,7 @@ test "simple UserFunc body failure preserves error and restores parameter gate" 
     @parser.parse("body_probe();").stmts,
   )
   let saved_conflicts : @set.Set[String] = Default::default()
-  saved_conflicts.add("saved")
+  saved_conflicts.insert("saved")
   interp.in_nonarrow_param_default_eval = true
   interp.param_default_eval_var_conflicts = Some(saved_conflicts)
 

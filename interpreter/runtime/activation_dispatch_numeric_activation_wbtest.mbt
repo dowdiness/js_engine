@@ -452,7 +452,7 @@ fn numeric_activation_test_cleanup_completion(
   )
   dispatch_shell_test_install_realm_sentinel(interp, sentinel)
   let saved_conflicts : @set.Set[String] = Default::default()
-  saved_conflicts.add("saved")
+  saved_conflicts.insert("saved")
   interp.in_nonarrow_param_default_eval = true
   interp.param_default_eval_var_conflicts = Some(saved_conflicts)
   let (cleanup, _) = numeric_activation_test_enter(
@@ -494,7 +494,7 @@ test "numeric setup rejection retains state until exactly one rollback" {
   )
   dispatch_shell_test_install_realm_sentinel(interp, 36)
   let saved_conflicts : @set.Set[String] = Default::default()
-  saved_conflicts.add("rejected")
+  saved_conflicts.insert("rejected")
   interp.in_nonarrow_param_default_eval = true
   interp.param_default_eval_var_conflicts = Some(saved_conflicts)
   let callee = registry.require_named(interp, "f")
@@ -647,7 +647,7 @@ test "numeric cleanup restores every nested activation after a shell failure" {
   )
   dispatch_shell_test_install_realm_sentinel(interp, 34)
   let saved_conflicts : @set.Set[String] = Default::default()
-  saved_conflicts.add("outer")
+  saved_conflicts.insert("outer")
   interp.in_nonarrow_param_default_eval = true
   interp.param_default_eval_var_conflicts = Some(saved_conflicts)
   let (_, parent_start) = numeric_activation_test_enter(

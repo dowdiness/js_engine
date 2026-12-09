@@ -1,28 +1,31 @@
 ///|
+#derive(Debug)
 struct ParseFrontmatterCase {
   name : String
   source : String
   expected : Json
-} derive(Debug)
+}
 
 ///|
 pub extend ParseFrontmatterCase with @debug.Debug::{to_repr}
 
 ///|
+#derive(Debug)
 struct AsListCase {
   name : String
   input : Json
   expected : Array[Json]
-} derive(Debug)
+}
 
 ///|
 pub extend AsListCase with @debug.Debug::{to_repr}
 
 ///|
+#derive(Debug)
 struct UtilityParityCases {
   parse_cases : Array[ParseFrontmatterCase]
   as_list_cases : Array[AsListCase]
-} derive(Debug)
+}
 
 ///|
 pub extend UtilityParityCases with @debug.Debug::{to_repr}

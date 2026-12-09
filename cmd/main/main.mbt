@@ -223,7 +223,7 @@ fn main {
                   exit_with_error()
                   return
                 }
-                registered_specifiers.add(specifier)
+                registered_specifiers.insert(specifier)
               }
               if registered_specifiers.contains(main_module_specifier) {
                 println(

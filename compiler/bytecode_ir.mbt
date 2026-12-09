@@ -3,14 +3,16 @@
 // produce numerically distinct handles; the owning program provides the
 // identity boundary, while every nested function shares this source unit.
 #warnings("-unused_value")
-priv struct SourceUnitHandle(Int32) derive(Eq, Debug)
+#derive(Eq, Debug)
+priv struct SourceUnitHandle(Int32)
 
 ///|
 const MAX_SOURCE_POINT_OWNER_ID : Int32 = 0x7FFFFFFF
 
 ///|
 #warnings("-unused_value")
-priv struct SourcePointOwnerId(Int32) derive(Eq, Debug)
+#derive(Eq, Debug)
+priv struct SourcePointOwnerId(Int32)
 
 ///|
 priv struct SourcePointOwnerAllocator {
@@ -52,10 +54,12 @@ fn allocate_source_point_owner(
 // separate program identity remains the private facade boundary.
 
 ///|
-priv struct SourcePointId(SourceUnitHandle, SourcePointOwnerId, Int32) derive(Eq)
+#derive(Eq)
+priv struct SourcePointId(SourceUnitHandle, SourcePointOwnerId, Int32)
 
 ///|
 #warnings("-unused_value")
+#derive(Eq, Debug)
 priv enum SourcePointRole {
   StatementEntry
   ExpressionEntry
@@ -70,7 +74,7 @@ priv enum SourcePointRole {
   Spread
   DirectEval
   Iterator
-} derive(Eq, Debug)
+}
 
 ///|
 #warnings("-unused_field")
@@ -100,10 +104,11 @@ priv enum BytecodeObservationBarrierKind {
 // verifier uses this typed, source-linked context to distinguish a legal edge
 // that skips an unevaluated region from an edge that enters that region after
 // its mandatory observation barrier.
+#derive(Eq)
 priv enum BytecodeObservationContextEntry {
   StatementObservation(SourcePointId)
   ExpressionObservation(SourcePointId)
-} derive(Eq)
+}
 
 ///|
 priv struct BytecodeObservationContext {
@@ -820,6 +825,7 @@ priv struct BytecodeFunctionDeclaration {
 // The closed bytecode consumer is the independent authority for a child's
 // effective signature policy.  Its payload is retained only for named forms.
 #warnings("-unused_constructor")
+#derive(Eq)
 priv enum BytecodeFunctionConsumerForm {
   DeclareFunctionConsumer(String)
   FunctionConsumer
@@ -827,7 +833,7 @@ priv enum BytecodeFunctionConsumerForm {
   MethodFunctionConsumer
   ComputedMethodFunctionConsumer
   ArrowFunctionConsumer
-} derive(Eq)
+}
 
 ///|
 // A function's source identity is composed from an opaque per-compilation
@@ -1030,10 +1036,11 @@ fn BytecodePreparation::copy(self : BytecodePreparation) -> BytecodePreparation 
 
 ///|
 #warnings("-unused_field")
+#derive(Eq)
 priv enum BytecodeActivationKind {
   ScriptRootActivation
   FunctionActivation
-} derive(Eq)
+}
 
 ///|
 #warnings("-unused_field")

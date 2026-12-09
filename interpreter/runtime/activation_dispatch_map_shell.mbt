@@ -338,9 +338,8 @@ fn PrimitiveProgramDispatchShell::enter_array_map_call(
     }
   }
   let id = self.reserve_program_cleanup_id()
-  let observation = match self.begin_managed_activation_observation() {
-    Ok(attempt) => attempt
-    Err(error) =>
+  let observation = self.begin_managed_activation_observation() catch {
+    error =>
       return self.reject_denied_managed_activation(
         id,
         RejectedArrayMapCall,

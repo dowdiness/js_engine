@@ -633,7 +633,7 @@ fn make_arguments_object(
       while idx >= 0 {
         let pname = mapped_names[idx]
         if !mapped_set.contains(pname) {
-          mapped_set.add(pname)
+          mapped_set.insert(pname)
           mapped_indices[idx] = true
         }
         idx = idx - 1

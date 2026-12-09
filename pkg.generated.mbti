@@ -4,6 +4,7 @@ package "dowdiness/js_engine"
 import {
   "dowdiness/js_engine/interpreter/runtime",
   "moonbitlang/core/debug",
+  "moonbitlang/core/json",
 }
 
 // Values
@@ -34,6 +35,7 @@ pub fn run_timer_checkpoint(@runtime.Interpreter) -> Unit raise
 pub fn run_with_event_loop(String, annex_b? : Bool) -> (@runtime.Interpreter, @runtime.Value) raise
 
 // Errors
+#derive(@debug.Debug)
 pub(all) suberror EngineError {
   ParseError(String)
   JavaScriptException(String)
@@ -41,7 +43,7 @@ pub(all) suberror EngineError {
   NotCallable(String)
   JsonConversionError(String)
   InternalError(String)
-} derive(@debug.Debug)
+}
 pub fn EngineError::output(Self, &Logger) -> Unit
 pub fn EngineError::to_repr(Self) -> @debug.Repr
 pub fn EngineError::to_string(Self) -> String
@@ -75,10 +77,11 @@ pub(all) suberror HostedError {
   HostedExpectedString
 }
 
+#derive(@debug.Debug)
 pub(all) suberror SessionCreationError {
   BindingForAbsentCapability(String)
   MissingBindingForCapability(String)
-} derive(@debug.Debug)
+}
 pub fn SessionCreationError::output(Self, &Logger) -> Unit
 pub fn SessionCreationError::to_repr(Self) -> @debug.Repr
 pub fn SessionCreationError::to_string(Self) -> String
@@ -95,15 +98,15 @@ pub struct Engine {
   interp : @runtime.Interpreter
 }
 pub fn Engine::Engine(annex_b? : Bool) -> Self
-pub fn Engine::call_json(Self, String, Array[Json]) -> Json raise EngineError
-pub fn Engine::call_json_bounded(Self, String, Array[Json], @runtime.ExecutionPolicy) -> Result[Json, EngineDiagnostic]
-pub fn Engine::call_json_diagnostic(Self, String, Array[Json]) -> Result[Json, EngineDiagnostic]
+pub fn Engine::call_json(Self, String, Array[@json.Json]) -> @json.Json raise EngineError
+pub fn Engine::call_json_bounded(Self, String, Array[@json.Json], @runtime.ExecutionPolicy) -> Result[@json.Json, EngineDiagnostic]
+pub fn Engine::call_json_diagnostic(Self, String, Array[@json.Json]) -> Result[@json.Json, EngineDiagnostic]
 pub fn Engine::eval(Self, String) -> Unit raise EngineError
 pub fn Engine::eval_bounded(Self, String, @runtime.ExecutionPolicy, source_id? : String) -> Result[Unit, EngineDiagnostic]
 pub fn Engine::eval_diagnostic(Self, String, source_id? : String) -> Result[Unit, EngineDiagnostic]
 pub fn Engine::has_pending_microtasks(Self) -> Bool
 pub fn Engine::has_pending_timers(Self) -> Bool
-pub fn Engine::inject_json(Self, String, Json) -> Result[Unit, EngineDiagnostic]
+pub fn Engine::inject_json(Self, String, @json.Json) -> Result[Unit, EngineDiagnostic]
 pub fn Engine::run_microtask_checkpoint(Self) -> Bool raise EngineError
 pub fn Engine::run_microtask_checkpoint_bounded(Self, @runtime.ExecutionPolicy) -> Result[Bool, EngineDiagnostic]
 pub fn Engine::run_microtask_checkpoint_diagnostic(Self) -> Result[Bool, EngineDiagnostic]
@@ -143,7 +146,7 @@ pub(all) enum EngineIntegrity {
 pub struct ExecutionSession {
   // private fields
 }
-pub fn ExecutionSession::call_json(Self, String, Array[Json]) -> Json raise ExecutionSessionError
+pub fn ExecutionSession::call_json(Self, String, Array[@json.Json]) -> @json.Json raise ExecutionSessionError
 pub fn ExecutionSession::close(Self) -> Unit raise ExecutionSessionError
 pub fn ExecutionSession::evaluate(Self, String) -> Unit raise ExecutionSessionError
 pub fn ExecutionSession::resume_scheduled_turn(Self, ScheduledTurn) -> Unit raise ExecutionSessionError
@@ -171,7 +174,7 @@ pub fn HostedSession::HostedSession(@runtime.ExecutionPolicy) -> Self raise Host
 pub fn HostedSession::bool(Self, Bool) -> HostedValue raise HostedError
 pub fn HostedSession::close(Self) -> Unit raise HostedError
 pub fn HostedSession::define_function(Self, String, (HostCallbackContext, Array[HostedValue]) -> HostedValue raise) -> Unit raise HostedError
-pub fn HostedSession::effect_count(Self) -> Int
+pub fn HostedSession::effect_count(Self) -> Int32
 pub fn HostedSession::evaluate(Self, String) -> HostedValue raise HostedError
 pub fn HostedSession::global(Self, String) -> HostedValue raise HostedError
 pub fn HostedSession::number(Self, Double) -> HostedValue raise HostedError
@@ -248,18 +251,18 @@ pub fn SourceLocation::end(Self) -> SourcePosition?
 pub fn SourceLocation::start(Self) -> SourcePosition
 
 pub struct SourcePosition {
-  line_ : Int
-  column_ : Int
-  offset_ : Int
+  line_ : Int32
+  column_ : Int32
+  offset_ : Int32
 }
-pub fn SourcePosition::column(Self) -> Int
-pub fn SourcePosition::line(Self) -> Int
-pub fn SourcePosition::offset(Self) -> Int
+pub fn SourcePosition::column(Self) -> Int32
+pub fn SourcePosition::line(Self) -> Int32
+pub fn SourcePosition::offset(Self) -> Int32
 
 pub struct TimerSchedule {
   // private fields
 }
-pub fn TimerSchedule::delay_milliseconds(Self) -> Int
+pub fn TimerSchedule::delay_milliseconds(Self) -> Int32
 pub fn TimerSchedule::turn(Self) -> ScheduledTurn
 
 // Type aliases

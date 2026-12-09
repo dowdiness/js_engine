@@ -8,7 +8,7 @@ fn add_lexical_decl_name(
       message="Identifier '\{name}' has already been declared",
     )
   }
-  lexical_names.add(name)
+  lexical_names.insert(name)
 }
 
 ///|
@@ -21,7 +21,7 @@ fn collect_pattern_decl_names(
     if lexical {
       add_lexical_decl_name(names, name)
     } else {
-      names.add(name)
+      names.insert(name)
     }
   }
 }
@@ -53,7 +53,7 @@ fn collect_block_lexical_decl_names_from_stmt(
             )
           }
         } else {
-          lexical_names.add(name)
+          lexical_names.insert(name)
         }
         block_function_kinds[name] = 1
       }
@@ -67,7 +67,7 @@ fn collect_block_lexical_decl_names_from_stmt(
             )
           }
         } else {
-          lexical_names.add(name)
+          lexical_names.insert(name)
         }
         block_function_kinds[name] = 1
       }
@@ -78,7 +78,7 @@ fn collect_block_lexical_decl_names_from_stmt(
             message="Identifier '\{name}' has already been declared",
           )
         } else {
-          lexical_names.add(name)
+          lexical_names.insert(name)
         }
         block_function_kinds[name] = 2
       }
@@ -89,7 +89,7 @@ fn collect_block_lexical_decl_names_from_stmt(
             message="Identifier '\{name}' has already been declared",
           )
         } else {
-          lexical_names.add(name)
+          lexical_names.insert(name)
         }
         block_function_kinds[name] = 2
       }
@@ -100,7 +100,7 @@ fn collect_block_lexical_decl_names_from_stmt(
             message="Identifier '\{name}' has already been declared",
           )
         } else {
-          lexical_names.add(name)
+          lexical_names.insert(name)
         }
         block_function_kinds[name] = 2
       }
@@ -111,7 +111,7 @@ fn collect_block_lexical_decl_names_from_stmt(
             message="Identifier '\{name}' has already been declared",
           )
         } else {
-          lexical_names.add(name)
+          lexical_names.insert(name)
         }
         block_function_kinds[name] = 2
       }
@@ -122,7 +122,7 @@ fn collect_block_lexical_decl_names_from_stmt(
             message="Identifier '\{name}' has already been declared",
           )
         } else {
-          lexical_names.add(name)
+          lexical_names.insert(name)
         }
         block_function_kinds[name] = 2
       }
@@ -133,7 +133,7 @@ fn collect_block_lexical_decl_names_from_stmt(
             message="Identifier '\{name}' has already been declared",
           )
         } else {
-          lexical_names.add(name)
+          lexical_names.insert(name)
         }
         block_function_kinds[name] = 2
       }
@@ -188,7 +188,7 @@ fn validate_block_statement_list_early_errors(
       stmts,
       include_funcs=include_function_decls_in_var_names,
     ) {
-    var_name_set.add(name)
+    var_name_set.insert(name)
   }
   for name in lexical_names {
     if var_name_set.contains(name) {
@@ -244,7 +244,7 @@ fn validate_for_binding_early_errors(
 ) -> Unit raise Error {
   let lexical_names : @set.Set[String] = Default::default()
   if kind is (Some(LetKind) | Some(ConstKind)) {
-    lexical_names.add(name)
+    lexical_names.insert(name)
   }
   validate_loop_lexical_body_conflicts(lexical_names, body)
 }
@@ -956,8 +956,8 @@ fn add_stmt_lex_names(
 ) -> Unit raise Error {
   match stmt {
     VarDecl(LetKind, name, _, _) | VarDecl(ConstKind, name, _, _) =>
-      names.add(name)
-    ClassDecl(name, _, _, _, _) => names.add(name)
+      names.insert(name)
+    ClassDecl(name, _, _, _, _) => names.insert(name)
     DestructureDecl(LetKind, pattern, _, _)
     | DestructureDecl(ConstKind, pattern, _, _) =>
       collect_pattern_lex_names(pattern, names)
@@ -978,7 +978,7 @@ fn collect_pattern_lex_names(
   names : @set.Set[String],
 ) -> Unit {
   for name in @static_semantics.bound_names(pattern) {
-    names.add(name)
+    names.insert(name)
   }
 }
 
@@ -1022,7 +1022,7 @@ fn check_global_function_declarations(
               message="Cannot declare global function '\{name}': property is non-configurable",
             )
           }
-          declared.add(name) |> ignore
+          declared.insert(name) |> ignore
         }
       }
     }
@@ -1043,7 +1043,7 @@ fn check_global_var_declarations(
     Value::Object(data) => {
       let function_set : @set.Set[String] = Default::default()
       for name in function_names {
-        function_set.add(name)
+        function_set.insert(name)
       }
       for name in var_names {
         if !function_set.contains(name) {
@@ -1185,7 +1185,7 @@ fn hoist_eval_annex_b_candidates(
           Some(IdentPat(_)) => ()
           Some(pattern) =>
             for name in @static_semantics.bound_names(pattern) {
-              catch_frame.add(name)
+              catch_frame.insert(name)
             }
           None => ()
         }
@@ -1279,7 +1279,7 @@ fn visit_eval_annex_b_stmt(
     ForInStmt(kind, name, _, body, _) => {
       let frame : @set.Set[String] = Default::default()
       if kind is (Some(LetKind) | Some(ConstKind)) {
-        frame.add(name)
+        frame.insert(name)
       }
       schedule_annex_b_enclosed_body(work, lex_stack, body, frame)
     }
@@ -1287,7 +1287,7 @@ fn visit_eval_annex_b_stmt(
     | AsyncForOfStmt(kind, name, _, body, _) => {
       let frame : @set.Set[String] = Default::default()
       if kind is (Some(LetKind) | Some(ConstKind)) {
-        frame.add(name)
+        frame.insert(name)
       }
       schedule_annex_b_enclosed_body(work, lex_stack, body, frame)
     }
@@ -1710,11 +1710,11 @@ fn Interpreter::hoist_declarations(
     }
     for name, binding in scan_env.bindings {
       if binding.is_parameter {
-        excluded.add(name)
+        excluded.insert(name)
       }
     }
     match scan_env.bindings.get("arguments") {
-      Some(b) => if b.kind == VarBinding { excluded.add("arguments") }
+      Some(b) => if b.kind == VarBinding { excluded.insert("arguments") }
       None => ()
     }
     hoist_eval_annex_b_candidates(_self, stmts, env, top_lex, excluded~)

@@ -181,7 +181,7 @@ fn setup_set_builtins(
             Some(i) =>
               match data.tombstones {
                 Some(ts) => {
-                  ts.add(i)
+                  ts.insert(i)
                   Value::Bool(true)
                 }
                 None => {
@@ -222,7 +222,7 @@ fn setup_set_builtins(
                 Some(ts) => ts
               }
               for i in 0..<n {
-                ts.add(i)
+                ts.insert(i)
               }
             }
           } else {

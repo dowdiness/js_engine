@@ -112,7 +112,7 @@ fn normalize_parse_error(message : String) -> String {
 
 ///|
 async fn exit_runtime_error(message : String) -> Unit {
-  let rendered = match message.view() {
+  let rendered = match message[:] {
     [.. "Error: ", ..] => message
     _ => "Error: " + message
   }
