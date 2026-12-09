@@ -402,22 +402,14 @@ fn Interpreter::assign_pattern(
         // Advance iterator one step for this element position. Elisions only
         // perform IteratorStep; they must not perform IteratorValue.
         match elements[i] {
-          Some(pat) => {
-            // For AssignTarget patterns, pre-evaluate the lref before consuming
+          Some(pat) =>
+            // For leaf assignment targets, pre-evaluate the lref before consuming
             // from the iterator so that lref errors fire before next() is called.
-            let assign_expr : @ast.Expr? = match pat {
-              AssignTarget(expr) => Some(expr)
-              DefaultPat(AssignTarget(expr), _) => Some(expr)
-              IdentPat(name) => Some(@ast.Ident(name, @token.Loc::default()))
-              DefaultPat(IdentPat(name), _) =>
-                Some(@ast.Ident(name, @token.Loc::default()))
-              _ => None
-            }
-            match assign_expr {
-              Some(expr) => {
+            match leaf_assignment_target(pat, allow_default=true) {
+              Some((target, default_expr_opt)) => {
                 // Phase 1: evaluate lref (may throw before any iterator call)
                 let lref = with_destructuring_iterator_error_cleanup(
-                  fn() raise { self.eval_lref_of_expr(ctx, expr, env) },
+                  fn() raise { self.eval_leaf_lref(ctx, target, env) },
                   fn() {
                     if !iter_done_a {
                       match ctx.current_generator {
@@ -455,34 +447,28 @@ fn Interpreter::assign_pattern(
                   }
                 }
                 // Phase 3: apply default initializer if element is undefined
-                let final_val : Value = match pat {
-                  DefaultPat(inner_pat, default_expr) =>
-                    if val is Undefined {
-                      with_destructuring_iterator_error_cleanup(
-                        fn() raise {
-                          match inner_pat {
-                            IdentPat(name) =>
-                              self.eval_named_expr(ctx, default_expr, env, name)
-                            _ => self.eval_expr(ctx, default_expr, env)
+                let final_val : Value = match default_expr_opt {
+                  Some(default_expr) if val is Undefined =>
+                    with_destructuring_iterator_error_cleanup(
+                      fn() raise {
+                        self.eval_leaf_default_expr(
+                          ctx, target, default_expr, env,
+                        )
+                      },
+                      fn() {
+                        if !iter_done_a {
+                          match ctx.current_generator {
+                            Some(g) => g.dstr_iterator_stack.push(iterator_a)
+                            None => ()
                           }
-                        },
-                        fn() {
-                          if !iter_done_a {
-                            match ctx.current_generator {
-                              Some(g) => g.dstr_iterator_stack.push(iterator_a)
-                              None => ()
-                            }
-                          }
-                        },
-                        fn() {
-                          if !iter_done_a {
-                            self.iterator_close_throw(iterator_a, loc_dstr)
-                          }
-                        },
-                      )
-                    } else {
-                      val
-                    }
+                        }
+                      },
+                      fn() {
+                        if !iter_done_a {
+                          self.iterator_close_throw(iterator_a, loc_dstr)
+                        }
+                      },
+                    )
                   _ => val
                 }
                 // Phase 4: assign via the pre-evaluated lref
@@ -530,7 +516,6 @@ fn Interpreter::assign_pattern(
                 )
               }
             }
-          }
           None =>
             if !iter_done_a {
               match
@@ -542,17 +527,16 @@ fn Interpreter::assign_pattern(
         }
       }
       // Handle rest pattern: collect remaining iterator values.
-      // For AssignTarget rest, lref is evaluated BEFORE consuming rest values.
-      let rest_assign_expr : @ast.Expr? = match rest {
-        Some(AssignTarget(expr)) => Some(expr)
-        Some(IdentPat(name)) => Some(@ast.Ident(name, @token.Loc::default()))
-        _ => None
+      // For leaf assignment rest targets, lref is evaluated BEFORE consuming rest values.
+      let rest_leaf = match rest {
+        Some(rest_pat) => leaf_assignment_target(rest_pat)
+        None => None
       }
-      match rest_assign_expr {
-        Some(expr) => {
+      match rest_leaf {
+        Some((target, _)) => {
           // Pre-evaluate lref before consuming rest values from iterator
           let lref = with_destructuring_iterator_error_cleanup(
-            fn() raise { self.eval_lref_of_expr(ctx, expr, env) },
+            fn() raise { self.eval_leaf_lref(ctx, target, env) },
             fn() {
               if !iter_done_a {
                 match ctx.current_generator {
@@ -633,17 +617,9 @@ fn Interpreter::assign_pattern(
         destructuring_mark_used_key(
           property_key, used_string_keys, used_symbol_keys,
         )
-        let target_expr : @ast.Expr? = match prop.value {
-          AssignTarget(expr) => Some(expr)
-          DefaultPat(AssignTarget(expr), _) => Some(expr)
-          IdentPat(name) => Some(@ast.Ident(name, @token.Loc::default()))
-          DefaultPat(IdentPat(name), _) =>
-            Some(@ast.Ident(name, @token.Loc::default()))
-          _ => None
-        }
-        match target_expr {
-          Some(expr) => {
-            let lref = self.eval_lref_of_expr(ctx, expr, env)
+        match leaf_assignment_target(prop.value, allow_default=true) {
+          Some((target, inner_default_opt)) => {
+            let lref = self.eval_leaf_lref(ctx, target, env)
             let val : Value = self.get_computed_property(
               value,
               property_key,
@@ -651,24 +627,12 @@ fn Interpreter::assign_pattern(
             )
             let default_expr_opt : @ast.Expr? = match prop.default_val {
               Some(d) => Some(d)
-              None =>
-                match prop.value {
-                  DefaultPat(_, d) => Some(d)
-                  _ => None
-                }
+              None => inner_default_opt
             }
-            let final_val : Value = if val is Undefined {
-              match default_expr_opt {
-                Some(default_expr) =>
-                  match prop.value {
-                    IdentPat(name) | DefaultPat(IdentPat(name), _) =>
-                      self.eval_named_expr(ctx, default_expr, env, name)
-                    _ => self.eval_expr(ctx, default_expr, env)
-                  }
-                None => Undefined
-              }
-            } else {
-              val
+            let final_val : Value = match default_expr_opt {
+              Some(default_expr) if val is Undefined =>
+                self.eval_leaf_default_expr(ctx, target, default_expr, env)
+              _ => val
             }
             self.put_lref(ctx, lref, final_val, env)
           }
@@ -678,18 +642,10 @@ fn Interpreter::assign_pattern(
               property_key,
               @token.Loc::default(),
             )
-            let final_val : Value = if val is Undefined {
-              match prop.default_val {
-                Some(default_expr) =>
-                  match prop.value {
-                    IdentPat(name) =>
-                      self.eval_named_expr(ctx, default_expr, env, name)
-                    _ => self.eval_expr(ctx, default_expr, env)
-                  }
-                None => Undefined
-              }
-            } else {
-              val
+            let final_val : Value = match prop.default_val {
+              Some(default_expr) if val is Undefined =>
+                self.eval_expr(ctx, default_expr, env)
+              _ => val
             }
             self.assign_pattern(ctx, prop.value, final_val, env)
           }
@@ -698,14 +654,9 @@ fn Interpreter::assign_pattern(
       match rest {
         Some(rest_pat) => {
           let loc_rest_a = @token.Loc::default()
-          let rest_target_expr : @ast.Expr? = match rest_pat {
-            AssignTarget(expr) => Some(expr)
-            IdentPat(name) => Some(@ast.Ident(name, loc_rest_a))
-            _ => None
-          }
-          match rest_target_expr {
-            Some(expr) => {
-              let lref = self.eval_lref_of_expr(ctx, expr, env)
+          match leaf_assignment_target(rest_pat) {
+            Some((target, _)) => {
+              let lref = self.eval_leaf_lref(ctx, target, env)
               let rest_obj = self.copy_object_rest_properties(
                 value, used_string_keys, used_symbol_keys, loc_rest_a,
               )
@@ -811,6 +762,65 @@ fn Interpreter::assign_to_expr(
 
 // A pre-evaluated assignment reference: the LHS components are resolved eagerly
 // before consuming from the iterator, so that lref errors fire before any next() call.
+
+///|
+priv enum LeafAssignmentTarget {
+  IdentTarget(String)
+  ExprTarget(@ast.Expr)
+}
+
+///|
+fn leaf_assignment_target(
+  pat : @ast.Pattern,
+  allow_default~ : Bool = false,
+) -> (LeafAssignmentTarget, @ast.Expr?)? {
+  match pat {
+    IdentPat(name) => Some((IdentTarget(name), None))
+    AssignTarget(expr) => Some((ExprTarget(expr), None))
+    DefaultPat(IdentPat(name), default_expr) if allow_default =>
+      Some((IdentTarget(name), Some(default_expr)))
+    DefaultPat(AssignTarget(expr), default_expr) if allow_default =>
+      Some((ExprTarget(expr), Some(default_expr)))
+    _ => None
+  }
+}
+
+///|
+fn Interpreter::eval_leaf_lref(
+  self : Interpreter,
+  ctx : ExecContext,
+  target : LeafAssignmentTarget,
+  env : Environment,
+) -> EvalLRef raise Error {
+  match target {
+    IdentTarget(name) => {
+      @static_semantics.validate_strict_assignment_target_name(ctx.strict, name)
+      IdentLRef(
+        self.run_binding_reference_resolution(
+          ctx,
+          env,
+          name,
+          @token.Loc::default(),
+        ),
+      )
+    }
+    ExprTarget(expr) => self.eval_lref_of_expr(ctx, expr, env)
+  }
+}
+
+///|
+fn Interpreter::eval_leaf_default_expr(
+  self : Interpreter,
+  ctx : ExecContext,
+  target : LeafAssignmentTarget,
+  default_expr : @ast.Expr,
+  env : Environment,
+) -> Value raise Error {
+  match target {
+    IdentTarget(name) => self.eval_named_expr(ctx, default_expr, env, name)
+    ExprTarget(_) => self.eval_expr(ctx, default_expr, env)
+  }
+}
 
 ///|
 priv enum EvalLRef {
