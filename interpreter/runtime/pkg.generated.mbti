@@ -729,6 +729,7 @@ pub(all) struct Environment {
   mut with_object : Value?
   mut realm_state : RealmState?
   mut interpreter_context : Interpreter?
+  mut private_env : PrivateEnvironment?
   error_class_names : Map[String, Unit]
   markers : Map[String, Bool]
 }
@@ -1337,6 +1338,18 @@ pub struct PreparedExecutorActivation {
 pub fn PreparedExecutorActivation::arguments(Self) -> ArrayView[Value]
 pub fn PreparedExecutorActivation::context(Self) -> ExecContext
 pub fn PreparedExecutorActivation::environment(Self) -> Environment
+
+pub(all) struct PrivateEnvironment {
+  outer : PrivateEnvironment?
+  names : Map[String, PrivateNameEntry]
+}
+pub fn PrivateEnvironment::new(outer? : Self?) -> Self
+pub fn PrivateEnvironment::resolve(Self, String) -> PrivateNameEntry?
+
+pub(all) enum PrivateNameEntry {
+  PrivateField(Value)
+  PrivateMethod(Value, Value)
+}
 
 pub(all) struct PromiseData {
   mut state : PromiseState

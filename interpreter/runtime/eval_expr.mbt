@@ -1183,41 +1183,25 @@ fn Interpreter::eval_chain_expr(
 ///|
 
 ///|
-priv struct ResolvedPrivateScope {
-  brand : Value
-  methods_obj : Value
+fn resolve_private_name(env : Environment, name : String) -> PrivateNameEntry? {
+  match env.private_env {
+    Some(pe) => pe.resolve(name)
+    None => None
+  }
 }
 
 ///|
-/// Walk the lexical environment chain to find the innermost enclosing class
-/// that declares private name `#name`, returning its brand and methods map.
-fn resolve_private_scope(
+fn require_private_name(
   env : Environment,
   name : String,
-) -> ResolvedPrivateScope? {
-  let mut cur : Environment? = Some(env)
-  while cur is Some(e) {
-    match e.bindings.get("[[PrivateNames]]") {
-      Some(binding) =>
-        match binding.value {
-          Object(names_data) =>
-            match names_data.bag.properties.get(name) {
-              Some(brand) => {
-                let methods_obj = match e.bindings.get("[[PrivateMethods]]") {
-                  Some(mb) => mb.value
-                  None => Undefined
-                }
-                return Some({ brand, methods_obj, })
-              }
-              None => ()
-            }
-          _ => ()
-        }
-      None => ()
-    }
-    cur = e.parent
+) -> PrivateNameEntry raise Error {
+  match resolve_private_name(env, name) {
+    Some(entry) => entry
+    None =>
+      raise @errors.ReferenceError(
+        message="Private field '#\{name}' must be declared in an enclosing class",
+      )
   }
-  None
 }
 
 ///|
@@ -1226,28 +1210,17 @@ fn get_private_member(
   name : String,
   env : Environment,
 ) -> Value raise Error {
-  guard resolve_private_scope(env, name) is Some({ brand, methods_obj, }) else {
-    raise @errors.ReferenceError(
-      message="Private field '#\{name}' must be declared in an enclosing class",
-    )
-  }
-  // Check private methods first (shared per-class, not instance-specific)
-  match methods_obj {
-    Object(mobj_data) =>
-      match mobj_data.bag.properties.get(name) {
-        Some(method_val) => {
-          if !has_brand(obj, brand) {
-            raise @errors.TypeError(
-              message="Cannot read private member #\{name} from object of different class",
-            )
-          }
-          return method_val
-        }
-        None => ()
+  match require_private_name(env, name) {
+    PrivateMethod(brand, method_val) => {
+      if !has_brand(obj, brand) {
+        raise @errors.TypeError(
+          message="Cannot read private member #\{name} from object of different class",
+        )
       }
-    _ => ()
+      method_val
+    }
+    PrivateField(brand) => get_private_field(obj, brand, name)
   }
-  get_private_field(obj, brand, name)
 }
 
 ///|
@@ -1257,21 +1230,13 @@ fn set_private_member(
   value : Value,
   env : Environment,
 ) -> Unit raise Error {
-  guard resolve_private_scope(env, name) is Some({ brand, methods_obj, }) else {
-    raise @errors.ReferenceError(
-      message="Private field '#\{name}' must be declared in an enclosing class",
-    )
+  match require_private_name(env, name) {
+    PrivateMethod(_, _) =>
+      raise @errors.TypeError(
+        message="Private method '#\{name}' is not writable",
+      )
+    PrivateField(brand) => set_private_field(obj, brand, name, value)
   }
-  match methods_obj {
-    Object(mobj_data) =>
-      if mobj_data.bag.properties.contains(name) {
-        raise @errors.TypeError(
-          message="Private method '#\{name}' is not writable",
-        )
-      }
-    _ => ()
-  }
-  set_private_field(obj, brand, name, value)
 }
 
 ///|
@@ -2478,17 +2443,10 @@ fn Interpreter::eval_binary(
               message="Cannot use 'in' operator to search for '\{right.to_string()}' in \{type_of(right)}",
             )
           }
-          match resolve_private_scope(env, name) {
-            Some({ brand, methods_obj, }) => {
-              match methods_obj {
-                Object(mobj_data) =>
-                  if mobj_data.bag.properties.contains(name) {
-                    return Bool(has_brand(right, brand))
-                  }
-                _ => ()
-              }
+          match resolve_private_name(env, name) {
+            Some(PrivateMethod(brand, _)) => Bool(has_brand(right, brand))
+            Some(PrivateField(brand)) =>
               Bool(has_private_field(right, brand, name))
-            }
             None => Bool(false)
           }
         }
