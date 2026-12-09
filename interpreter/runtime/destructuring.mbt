@@ -336,19 +336,16 @@ fn Interpreter::assign_pattern(
   env : Environment,
 ) -> Unit raise Error {
   match pattern {
-    IdentPat(name) =>
-      env.assign_with_strict(name, value, ctx.strict) catch {
-        @errors.ReferenceError(message~) =>
-          if !ctx.strict && message == "\{name} is not defined" {
-            // Sloppy mode: implicit global creation for unbound names only.
-            // TDZ errors ("Cannot access before initialization") must propagate.
-            self.global.def(name, value, VarBinding)
-            self.mirror_to_global(name, value, configurable=true)
-          } else {
-            raise @errors.ReferenceError(message~)
-          }
-        other => raise other
-      }
+    IdentPat(name) => {
+      @static_semantics.validate_strict_assignment_target_name(ctx.strict, name)
+      let reference = self.run_binding_reference_resolution(
+        ctx,
+        env,
+        name,
+        @token.Loc::default(),
+      )
+      let _ = self.run_binding_reference_put(reference, value)
+    }
     DefaultPat(inner_pat, default_expr) => {
       let final_val : Value = if value is Undefined {
         match inner_pat {
@@ -411,6 +408,9 @@ fn Interpreter::assign_pattern(
             let assign_expr : @ast.Expr? = match pat {
               AssignTarget(expr) => Some(expr)
               DefaultPat(AssignTarget(expr), _) => Some(expr)
+              IdentPat(name) => Some(@ast.Ident(name, @token.Loc::default()))
+              DefaultPat(IdentPat(name), _) =>
+                Some(@ast.Ident(name, @token.Loc::default()))
               _ => None
             }
             match assign_expr {
@@ -436,29 +436,36 @@ fn Interpreter::assign_pattern(
                 let val : Value = if iter_done_a {
                   Undefined
                 } else {
-                  let step = with_destructuring_iterator_error_cleanup(
-                    fn() raise {
-                      self.iterator_step_result(
-                        iterator_a, next_method_a, loc_dstr,
-                      )
-                    },
-                    fn() { self.iterator_close_throw(iterator_a, loc_dstr) },
-                    fn() { self.iterator_close_throw(iterator_a, loc_dstr) },
+                  let step = self.iterator_step_result(
+                    iterator_a, next_method_a, loc_dstr,
                   )
                   match step {
                     None => {
                       iter_done_a = true
                       Undefined
                     }
-                    Some(result) => self.iterator_result_value(result, loc_dstr)
+                    Some(result) =>
+                      with_destructuring_iterator_error_cleanup(
+                        fn() raise {
+                          self.iterator_result_value(result, loc_dstr)
+                        },
+                        fn() { self.iterator_close_throw(iterator_a, loc_dstr) },
+                        fn() { self.iterator_close_throw(iterator_a, loc_dstr) },
+                      )
                   }
                 }
                 // Phase 3: apply default initializer if element is undefined
                 let final_val : Value = match pat {
-                  DefaultPat(_, default_expr) =>
+                  DefaultPat(inner_pat, default_expr) =>
                     if val is Undefined {
                       with_destructuring_iterator_error_cleanup(
-                        fn() raise { self.eval_expr(ctx, default_expr, env) },
+                        fn() raise {
+                          match inner_pat {
+                            IdentPat(name) =>
+                              self.eval_named_expr(ctx, default_expr, env, name)
+                            _ => self.eval_expr(ctx, default_expr, env)
+                          }
+                        },
                         fn() {
                           if !iter_done_a {
                             match ctx.current_generator {
@@ -536,8 +543,13 @@ fn Interpreter::assign_pattern(
       }
       // Handle rest pattern: collect remaining iterator values.
       // For AssignTarget rest, lref is evaluated BEFORE consuming rest values.
-      match rest {
-        Some(AssignTarget(expr)) => {
+      let rest_assign_expr : @ast.Expr? = match rest {
+        Some(AssignTarget(expr)) => Some(expr)
+        Some(IdentPat(name)) => Some(@ast.Ident(name, @token.Loc::default()))
+        _ => None
+      }
+      match rest_assign_expr {
+        Some(expr) => {
           // Pre-evaluate lref before consuming rest values from iterator
           let lref = with_destructuring_iterator_error_cleanup(
             fn() raise { self.eval_lref_of_expr(ctx, expr, env) },
@@ -586,25 +598,30 @@ fn Interpreter::assign_pattern(
             },
           )
         }
-        Some(rest_pat) => {
-          let rest_elements : Array[Value] = []
-          if iter_done_a {
-            // iterator already exhausted, rest is empty
-          } else {
-            while true {
-              match
-                self.iterator_step_value(iterator_a, next_method_a, loc_dstr) {
-                None => break
-                Some(value) => rest_elements.push(value)
-              }
-            }
-          }
-          self.assign_pattern(ctx, rest_pat, make_array(rest_elements), env)
-        }
         None =>
-          // Per spec: IteratorClose — call iterator.return() if not exhausted
-          if iter_done_a == false {
-            self.iterator_close(iterator_a, loc_dstr)
+          match rest {
+            Some(rest_pat) => {
+              let rest_elements : Array[Value] = []
+              if iter_done_a {
+                // iterator already exhausted, rest is empty
+              } else {
+                while true {
+                  match
+                    self.iterator_step_value(
+                      iterator_a, next_method_a, loc_dstr,
+                    ) {
+                    None => break
+                    Some(value) => rest_elements.push(value)
+                  }
+                }
+              }
+              self.assign_pattern(ctx, rest_pat, make_array(rest_elements), env)
+            }
+            None =>
+              // Per spec: IteratorClose — call iterator.return() if not exhausted
+              if iter_done_a == false {
+                self.iterator_close(iterator_a, loc_dstr)
+              }
           }
       }
     }
@@ -622,37 +639,94 @@ fn Interpreter::assign_pattern(
         destructuring_mark_used_key(
           property_key, used_string_keys, used_symbol_keys,
         )
-        let val : Value = self.get_computed_property(
-          value,
-          property_key,
-          @token.Loc::default(),
-        )
-        let final_val : Value = if val is Undefined {
-          match prop.default_val {
-            Some(default_expr) =>
-              match prop.value {
-                IdentPat(name) =>
-                  self.eval_named_expr(ctx, default_expr, env, name)
-                _ => self.eval_expr(ctx, default_expr, env)
-              }
-            None => Undefined
-          }
-        } else {
-          val
+        let target_expr : @ast.Expr? = match prop.value {
+          AssignTarget(expr) => Some(expr)
+          DefaultPat(AssignTarget(expr), _) => Some(expr)
+          IdentPat(name) => Some(@ast.Ident(name, @token.Loc::default()))
+          DefaultPat(IdentPat(name), _) =>
+            Some(@ast.Ident(name, @token.Loc::default()))
+          _ => None
         }
-        self.assign_pattern(ctx, prop.value, final_val, env)
+        match target_expr {
+          Some(expr) => {
+            let lref = self.eval_lref_of_expr(ctx, expr, env)
+            let val : Value = self.get_computed_property(
+              value,
+              property_key,
+              @token.Loc::default(),
+            )
+            let default_expr_opt : @ast.Expr? = match prop.default_val {
+              Some(d) => Some(d)
+              None =>
+                match prop.value {
+                  DefaultPat(_, d) => Some(d)
+                  _ => None
+                }
+            }
+            let final_val : Value = if val is Undefined {
+              match default_expr_opt {
+                Some(default_expr) =>
+                  match prop.value {
+                    IdentPat(name) | DefaultPat(IdentPat(name), _) =>
+                      self.eval_named_expr(ctx, default_expr, env, name)
+                    _ => self.eval_expr(ctx, default_expr, env)
+                  }
+                None => Undefined
+              }
+            } else {
+              val
+            }
+            self.put_lref(ctx, lref, final_val, env)
+          }
+          None => {
+            let val : Value = self.get_computed_property(
+              value,
+              property_key,
+              @token.Loc::default(),
+            )
+            let final_val : Value = if val is Undefined {
+              match prop.default_val {
+                Some(default_expr) =>
+                  match prop.value {
+                    IdentPat(name) =>
+                      self.eval_named_expr(ctx, default_expr, env, name)
+                    _ => self.eval_expr(ctx, default_expr, env)
+                  }
+                None => Undefined
+              }
+            } else {
+              val
+            }
+            self.assign_pattern(ctx, prop.value, final_val, env)
+          }
+        }
       }
       match rest {
         Some(rest_pat) => {
           let loc_rest_a = @token.Loc::default()
-          self.assign_pattern(
-            ctx,
-            rest_pat,
-            self.copy_object_rest_properties(
-              value, used_string_keys, used_symbol_keys, loc_rest_a,
-            ),
-            env,
-          )
+          let rest_target_expr : @ast.Expr? = match rest_pat {
+            AssignTarget(expr) => Some(expr)
+            IdentPat(name) => Some(@ast.Ident(name, loc_rest_a))
+            _ => None
+          }
+          match rest_target_expr {
+            Some(expr) => {
+              let lref = self.eval_lref_of_expr(ctx, expr, env)
+              let rest_obj = self.copy_object_rest_properties(
+                value, used_string_keys, used_symbol_keys, loc_rest_a,
+              )
+              self.put_lref(ctx, lref, rest_obj, env)
+            }
+            None =>
+              self.assign_pattern(
+                ctx,
+                rest_pat,
+                self.copy_object_rest_properties(
+                  value, used_string_keys, used_symbol_keys, loc_rest_a,
+                ),
+                env,
+              )
+          }
         }
         None => ()
       }
@@ -681,19 +755,13 @@ fn Interpreter::assign_to_expr(
   env : Environment,
 ) -> Unit raise Error {
   match expr {
-    Ident(name, _) =>
-      env.assign_with_strict(name, value, ctx.strict) catch {
-        @errors.ReferenceError(message~) =>
-          if !ctx.strict && message == "\{name} is not defined" {
-            // Sloppy mode: implicit global creation for unbound names only.
-            // TDZ errors must propagate as ReferenceError.
-            self.global.def(name, value, VarBinding)
-            self.mirror_to_global(name, value, configurable=true)
-          } else {
-            raise @errors.ReferenceError(message~)
-          }
-        e => raise e
-      }
+    Ident(name, ident_loc) => {
+      @static_semantics.validate_strict_assignment_target_name(ctx.strict, name)
+      let reference = self.run_binding_reference_resolution(
+        ctx, env, name, ident_loc,
+      )
+      let _ = self.run_binding_reference_put(reference, value)
+    }
     Member(obj_expr, prop, loc) => {
       let obj = self.eval_expr(ctx, obj_expr, env)
       let _ = self.set_property(obj, prop, value, loc, strict=ctx.strict)
@@ -752,7 +820,7 @@ fn Interpreter::assign_to_expr(
 
 ///|
 priv enum EvalLRef {
-  IdentLRef(String)
+  IdentLRef(ResolvedBindingReference)
   MemberLRef(Value, String, @token.Loc)
   ComputedLRef(Value, Value, @token.Loc)
 }
@@ -767,7 +835,12 @@ fn Interpreter::eval_lref_of_expr(
   env : Environment,
 ) -> EvalLRef raise Error {
   match expr {
-    Ident(name, _) => IdentLRef(name)
+    Ident(name, ident_loc) => {
+      @static_semantics.validate_strict_assignment_target_name(ctx.strict, name)
+      IdentLRef(
+        self.run_binding_reference_resolution(ctx, env, name, ident_loc),
+      )
+    }
     Member(obj_expr, prop, loc) => {
       let obj = self.eval_expr(ctx, obj_expr, env)
       MemberLRef(obj, prop, loc)
@@ -791,20 +864,12 @@ fn Interpreter::put_lref(
   ctx : ExecContext,
   lref : EvalLRef,
   value : Value,
-  env : Environment,
+  _env : Environment,
 ) -> Unit raise Error {
   match lref {
-    IdentLRef(name) =>
-      env.assign_with_strict(name, value, ctx.strict) catch {
-        @errors.ReferenceError(_) =>
-          if !ctx.strict {
-            self.global.def(name, value, VarBinding)
-            self.mirror_to_global(name, value, configurable=true)
-          } else {
-            raise @errors.ReferenceError(message="\{name} is not defined")
-          }
-        e => raise e
-      }
+    IdentLRef(reference) => {
+      let _ = self.run_binding_reference_put(reference, value)
+    }
     MemberLRef(obj, prop, loc) => {
       let _ = self.set_property(obj, prop, value, loc, strict=ctx.strict)
     }

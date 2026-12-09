@@ -261,3 +261,242 @@ test "issue 423 with-statement unscopables outer fallback and shadowed immutable
     #|})();
   let _ = engine.eval(source)
 }
+
+///|
+test "issue 423 with-statement destructuring assignment PutValue targets scope object" {
+  let engine = @js_engine.Engine()
+  let source =
+    #|function assertThrows(label, ctor, fn) {
+    #|  var threw = false;
+    #|  try { fn(); } catch (e) {
+    #|    threw = true;
+    #|    if (!(e instanceof ctor)) throw new Error(label + ' wrong error: ' + e);
+    #|  }
+    #|  if (!threw) throw new Error(label + ' did not throw');
+    #|}
+    #|
+    #|// Array destructuring: iterator next() deletes scope.x after lref resolved
+    #|(function() {
+    #|  var x = 0;
+    #|  var scope = { x: 1 };
+    #|  var iter = {
+    #|    [Symbol.iterator]: function() {
+    #|      return {
+    #|        next: function() {
+    #|          delete scope.x;
+    #|          return { value: 42, done: false };
+    #|        }
+    #|      };
+    #|    }
+    #|  };
+    #|  with (scope) { [x] = iter; }
+    #|  if (scope.x !== 42 || x !== 0) throw new Error('array destructure [x] failed');
+    #|})();
+    #|
+    #|// Array rest destructuring: iterator next() deletes scope.x after lref resolved
+    #|(function() {
+    #|  var x = 0;
+    #|  var scope = { x: 1 };
+    #|  var iter = {
+    #|    [Symbol.iterator]: function() {
+    #|      var i = 0;
+    #|      return {
+    #|        next: function() {
+    #|          if (i++ === 0) {
+    #|            delete scope.x;
+    #|            return { value: 7, done: false };
+    #|          }
+    #|          return { done: true };
+    #|        }
+    #|      };
+    #|    }
+    #|  };
+    #|  with (scope) { [...x] = iter; }
+    #|  if (!Array.isArray(scope.x) || scope.x[0] !== 7 || x !== 0) {
+    #|    throw new Error('array destructure [...x] failed');
+    #|  }
+    #|})();
+    #|
+    #|// Object destructuring: source getter deletes scope.x after lref resolved
+    #|(function() {
+    #|  var x = 0;
+    #|  var scope = { x: 1 };
+    #|  with (scope) {
+    #|    ({ a: x } = { get a() { delete scope.x; return 42; } });
+    #|  }
+    #|  if (scope.x !== 42 || x !== 0) throw new Error('object destructure {a: x} failed');
+    #|})();
+    #|
+    #|// Object destructuring with default value deleting scope.x
+    #|(function() {
+    #|  var x = 0;
+    #|  var scope = { x: 1 };
+    #|  with (scope) {
+    #|    ({ x = (delete scope.x, 42) } = {});
+    #|  }
+    #|  if (scope.x !== 42 || x !== 0) throw new Error('object destructure default failed');
+    #|})();
+    #|
+    #|// Object rest destructuring: source getter deletes scope.x after lref resolved
+    #|(function() {
+    #|  var x = 0;
+    #|  var scope = { x: 1 };
+    #|  with (scope) {
+    #|    ({ ...x } = { get a() { delete scope.x; return 99; } });
+    #|  }
+    #|  if (!scope.x || scope.x.a !== 99 || x !== 0) throw new Error('object rest destructure failed');
+    #|})();
+    #|
+    #|// Strict closure destructuring: deleted scope.x throws ReferenceError
+    #|(function() {
+    #|  var x = 0;
+    #|  var scope = { x: 1 };
+    #|  var f;
+    #|  with (scope) {
+    #|    f = function() {
+    #|      'use strict';
+    #|      ({ a: x } = { get a() { delete scope.x; return 42; } });
+    #|    };
+    #|  }
+    #|  assertThrows('strict destructure deleted', ReferenceError, f);
+    #|  if (x !== 0 || ('x' in scope)) throw new Error('strict destructure mutated');
+    #|})();
+  let _ = engine.eval(source)
+}
+
+///|
+test "issue 423 with-statement proxy traps and strict function edge cases" {
+  let engine = @js_engine.Engine()
+  let source =
+    #|function assertThrows(label, ctor, fn) {
+    #|  var threw = false;
+    #|  try { fn(); } catch (e) {
+    #|    threw = true;
+    #|    if (!(e instanceof ctor)) throw new Error(label + ' wrong error: ' + e);
+    #|  }
+    #|  if (!threw) throw new Error(label + ' did not throw');
+    #|}
+    #|
+    #|function makeTrackedProxy(target, log, setResult) {
+    #|  return new Proxy(target, {
+    #|    has: function(t, k) {
+    #|      log.push('has:' + String(k));
+    #|      return Reflect.has(t, k);
+    #|    },
+    #|    get: function(t, k, r) {
+    #|      log.push('get:' + (typeof k === 'symbol' ? 'unscopables' : String(k)));
+    #|      return Reflect.get(t, k, r);
+    #|    },
+    #|    set: function(t, k, v, r) {
+    #|      log.push('set:' + String(k) + '=' + v);
+    #|      if (setResult === false) return false;
+    #|      return Reflect.set(t, k, v, r);
+    #|    }
+    #|  });
+    #|}
+    #|
+    #|// Proxy with simple assignment where RHS deletes target.x
+    #|(function() {
+    #|  var x = 0;
+    #|  var target = { x: 1 };
+    #|  var log = [];
+    #|  var proxy = makeTrackedProxy(target, log, true);
+    #|  with (proxy) { x = (delete target.x, 42); }
+    #|  if (target.x !== 42 || x !== 0) throw new Error('proxy simple assign failed');
+    #|  var expected = 'has:x,get:unscopables,has:target,has:x,set:x=42';
+    #|  if (log.join(',') !== expected) throw new Error('proxy simple log: ' + log.join(','));
+    #|})();
+    #|
+    #|// Proxy with logical assignments (&&=, ||=, ??=)
+    #|(function() {
+    #|  var x = 0;
+    #|  var log1 = [];
+    #|  var t1 = { get x() { delete t1.x; return 2; } };
+    #|  with (makeTrackedProxy(t1, log1, true)) { x &&= 3; }
+    #|  if (t1.x !== 3 || x !== 0) throw new Error('proxy &&= failed');
+    #|  if (log1.join(',') !== 'has:x,get:unscopables,has:x,get:x,has:x,set:x=3') {
+    #|    throw new Error('proxy &&= log: ' + log1.join(','));
+    #|  }
+    #|
+    #|  var log2 = [];
+    #|  var t2 = { get x() { delete t2.x; return 0; } };
+    #|  with (makeTrackedProxy(t2, log2, true)) { x ||= 3; }
+    #|  if (t2.x !== 3 || x !== 0) throw new Error('proxy ||= failed');
+    #|  if (log2.join(',') !== 'has:x,get:unscopables,has:x,get:x,has:x,set:x=3') {
+    #|    throw new Error('proxy ||= log: ' + log2.join(','));
+    #|  }
+    #|
+    #|  var log3 = [];
+    #|  var t3 = { get x() { delete t3.x; return undefined; } };
+    #|  with (makeTrackedProxy(t3, log3, true)) { x ??= 3; }
+    #|  if (t3.x !== 3 || x !== 0) throw new Error('proxy ??= failed');
+    #|  if (log3.join(',') !== 'has:x,get:unscopables,has:x,get:x,has:x,set:x=3') {
+    #|    throw new Error('proxy ??= log: ' + log3.join(','));
+    #|  }
+    #|})();
+    #|
+    #|// Proxy where has returns false: falls back to outer without calling set on proxy
+    #|(function() {
+    #|  var x = 10;
+    #|  var target = {};
+    #|  var log = [];
+    #|  var proxy = makeTrackedProxy(target, log, true);
+    #|  with (proxy) { x = 25; }
+    #|  if (x !== 25 || ('x' in target)) throw new Error('proxy fallback failed');
+    #|  if (log.join(',') !== 'has:x') throw new Error('proxy fallback log: ' + log.join(','));
+    #|})();
+    #|
+    #|// Proxy set trap returning false: sloppy ignores, strict throws TypeError
+    #|(function() {
+    #|  var x = 0;
+    #|  var target = { x: 1 };
+    #|  var log = [];
+    #|  var proxy = makeTrackedProxy(target, log, false);
+    #|  with (proxy) { var r = (x = 99); }
+    #|  if (r !== 99 || target.x !== 1 || x !== 0) throw new Error('proxy sloppy set=false failed');
+    #|
+    #|  var f;
+    #|  with (proxy) { f = function() { 'use strict'; x = 99; }; }
+    #|  assertThrows('proxy strict set=false', TypeError, f);
+    #|  if (target.x !== 1 || x !== 0) throw new Error('proxy strict set=false mutated');
+    #|})();
+    #|
+    #|// Strict function defined outside with and called from inside with: uses lexical scope
+    #|(function() {
+    #|  var x = 10;
+    #|  var scope = { x: 999 };
+    #|  function strictOuter() {
+    #|    'use strict';
+    #|    x = 20;
+    #|    return x;
+    #|  }
+    #|  var res;
+    #|  with (scope) { res = strictOuter(); }
+    #|  if (res !== 20 || x !== 20 || scope.x !== 999) {
+    #|    throw new Error('strict outer called inside with failed');
+    #|  }
+    #|})();
+    #|
+    #|// Strict function defined inside with: simple assign and logical assigns throw ReferenceError if deleted
+    #|(function() {
+    #|  var x = 0;
+    #|  var s1 = { x: 1 };
+    #|  var f1;
+    #|  with (s1) { f1 = function() { 'use strict'; x = (delete s1.x, 42); }; }
+    #|  assertThrows('strict simple assign deleted', ReferenceError, f1);
+    #|  if (x !== 0 || ('x' in s1)) throw new Error('strict simple assign mutated');
+    #|
+    #|  var s2 = { get x() { delete this.x; return 0; } };
+    #|  var f2;
+    #|  with (s2) { f2 = function() { 'use strict'; x ||= 3; }; }
+    #|  assertThrows('strict ||= deleted', ReferenceError, f2);
+    #|  if (x !== 0 || ('x' in s2)) throw new Error('strict ||= mutated');
+    #|
+    #|  var s3 = { get x() { delete this.x; return null; } };
+    #|  var f3;
+    #|  with (s3) { f3 = function() { 'use strict'; x ??= 3; }; }
+    #|  assertThrows('strict ??= deleted', ReferenceError, f3);
+    #|  if (x !== 0 || ('x' in s3)) throw new Error('strict ??= mutated');
+    #|})();
+  let _ = engine.eval(source)
+}

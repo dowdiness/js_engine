@@ -1280,70 +1280,13 @@ fn Interpreter::eval_expr(
     Binary(op, left, right, loc) =>
       self.eval_binary(ctx, op, left, right, env, loc)
     Unary(op, operand, loc) => self.eval_unary(ctx, op, operand, env, loc)
-    Assign(name, value_expr, _) => {
+    Assign(name, value_expr, ident_loc) => {
       @static_semantics.validate_strict_assignment_target_name(ctx.strict, name)
-      let resolved_env = env.resolve_binding_env(name)
-      let resolved_global_object_binding = match resolved_env {
-        None => self.has_property_key(self.global_this, String_(name))
-        Some(_) => false
-      }
+      let reference = self.run_binding_reference_resolution(
+        ctx, env, name, ident_loc,
+      )
       let value = self.eval_named_expr(ctx, value_expr, env, name)
-      // Check if the target is a non-writable property on the global object
-      // (e.g. undefined, NaN, Infinity). In strict mode this is a TypeError;
-      // in non-strict mode the assignment is silently ignored.
-      // Check both unresolvable references AND global-env bindings, since
-      // undefined/NaN/Infinity are installed as global env bindings.
-      let is_global_or_missing = match resolved_env {
-        None => true
-        Some(e) => e.parent is None
-      }
-      if is_global_or_missing && self.is_immutable_global(name) {
-        if ctx.strict {
-          raise @errors.TypeError(
-            message="Cannot assign to read only property '\{name}' of object '[object global]'",
-          )
-        }
-        return value
-      }
-      match resolved_env {
-        Some(target_env) =>
-          target_env.assign_resolved(name, value, ctx.strict) catch {
-            @errors.ReferenceError(message~) => {
-              // The pre-RHS resolved binding was deleted by RHS evaluation.
-              // In non-strict mode, fall back to implicit global; in strict
-              // mode, propagate the ReferenceError.
-              if ctx.strict {
-                raise @errors.ReferenceError(message~)
-              }
-              self.global.def(name, value, VarBinding)
-              self.mirror_to_global(name, value, configurable=true)
-            }
-            e => raise e
-          }
-        None =>
-          if resolved_global_object_binding {
-            if ctx.strict &&
-              !self.has_property_key(self.global_this, String_(name)) {
-              raise @errors.ReferenceError(message="\{name} is not defined")
-            }
-            let _ = self.set_property(
-              self.global_this,
-              name,
-              value,
-              @token.Loc::default(),
-              strict=ctx.strict,
-            )
-          } else if ctx.strict {
-            raise @errors.ReferenceError(message="\{name} is not defined")
-          } else {
-            // In non-strict mode, assigning to an undeclared variable creates
-            // a global property (sloppy mode implicit global) using the
-            // reference resolution result captured before RHS evaluation.
-            self.global.def(name, value, VarBinding)
-            self.mirror_to_global(name, value, configurable=true)
-          }
-      }
-      value
+      self.run_binding_reference_put(reference, value)
     }
     Ternary(cond, then_expr, else_expr, _) =>
       if is_truthy(self.eval_expr(ctx, cond, env)) {
