@@ -708,6 +708,12 @@ pub(all) enum ConsoleOutputKind {
   Error
 }
 
+pub(all) enum DelegationState {
+  NotDelegating
+  Delegating(Value, Value)
+  ClosingForThrow
+}
+
 pub struct DestructurePlan {
   // private fields
 }
@@ -1107,10 +1113,7 @@ pub(all) struct GeneratorObject {
   mut for_of_resume : Bool
   mut for_of_awaiting_next : Bool
   dstr_iterator_stack : Array[Value]
-  mut delegate_iterator : Value
-  mut delegate_next : Value
-  mut delegating : Bool
-  mut delegate_closing_for_throw : Bool
+  mut delegation : DelegationState
   mut yield_index : Int32
   mut resume_at_yield : Int32
   mut yield_resume_values : Map[Int32, Value]

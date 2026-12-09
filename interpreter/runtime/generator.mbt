@@ -24,6 +24,14 @@ pub(all) enum ResumeAction {
 }
 
 ///|
+/// yield* delegation state machine
+pub(all) enum DelegationState {
+  NotDelegating
+  Delegating(Value, Value) // (iterator, next_method)
+  ClosingForThrow // awaiting async .return() before throwing TypeError
+}
+
+///|
 /// Generator object stored as internal data on an ObjectData
 pub(all) struct GeneratorObject {
   id : Int32 // generator object ID for cleanup
@@ -76,10 +84,7 @@ pub(all) struct GeneratorObject {
   // re-running assign_pattern (which would call iterator.next() again).
   dstr_iterator_stack : Array[Value]
   // yield* delegation state
-  mut delegate_iterator : Value // the delegate iterator (or Undefined if not delegating)
-  mut delegate_next : Value // the delegate's next method
-  mut delegating : Bool // true if currently in yield* delegation
-  mut delegate_closing_for_throw : Bool // true if awaiting async .return() before throwing TypeError
+  mut delegation : DelegationState
   // Yield index tracking for nested yields (e.g. yield yield 1)
   mut yield_index : Int32 // counter incremented each time eval_yield is called
   mut resume_at_yield : Int32 // index of the yield that was suspended
@@ -94,10 +99,7 @@ fn complete_generator(gen : GeneratorObject) -> Unit {
   // the object in the map so subsequent .next/.throw/.return calls
   // correctly return {done: true} instead of "incompatible receiver".
   gen.env = None
-  gen.delegate_iterator = Undefined
-  gen.delegate_next = Undefined
-  gen.delegating = false
-  gen.delegate_closing_for_throw = false
+  gen.delegation = NotDelegating
   gen.for_of_iterator = Undefined
   gen.for_of_next = Undefined
   gen.for_of_iterator_stack.clear()
@@ -1063,10 +1065,7 @@ fn create_generator_instance(
       for_of_resume: false,
       for_of_awaiting_next: false,
       dstr_iterator_stack: [],
-      delegate_iterator: Undefined,
-      delegate_next: Undefined,
-      delegating: false,
-      delegate_closing_for_throw: false,
+      delegation: NotDelegating,
       yield_index: 0,
       resume_at_yield: 0,
     }
@@ -1170,32 +1169,36 @@ fn generator_resume(
         }
       }
     SuspendedYield =>
-      if gen.delegating {
-        // Forward to delegate iterator
-        gen.state = Executing
-        delegate_resume(interp, gen, resume_kind)
-      } else {
-        match resume_kind {
-          Next(v) => {
-            gen.state = Executing
-            gen.yield_value = v
-            gen.yield_resume_values[gen.resume_at_yield] = v
-            gen.resume_action = NextAction
-            generator_continue(interp, gen)
-          }
-          Throw(e) => {
-            gen.state = Executing
-            gen.yield_value = Undefined
-            gen.resume_action = ThrowAction(e)
-            generator_continue(interp, gen)
-          }
-          Return(v) => {
-            gen.state = Executing
-            gen.yield_value = v
-            gen.resume_action = ReturnAction(v)
-            generator_continue(interp, gen)
-          }
+      match gen.delegation {
+        ClosingForThrow =>
+          raise @errors.TypeError(message="Generator is already running")
+        Delegating(iterator, next_method) => {
+          // Forward to delegate iterator
+          gen.state = Executing
+          delegate_resume(interp, gen, resume_kind, iterator, next_method)
         }
+        NotDelegating =>
+          match resume_kind {
+            Next(v) => {
+              gen.state = Executing
+              gen.yield_value = v
+              gen.yield_resume_values[gen.resume_at_yield] = v
+              gen.resume_action = NextAction
+              generator_continue(interp, gen)
+            }
+            Throw(e) => {
+              gen.state = Executing
+              gen.yield_value = Undefined
+              gen.resume_action = ThrowAction(e)
+              generator_continue(interp, gen)
+            }
+            Return(v) => {
+              gen.state = Executing
+              gen.yield_value = v
+              gen.resume_action = ReturnAction(v)
+              generator_continue(interp, gen)
+            }
+          }
       }
   }
   if observe_hosted {
@@ -1255,7 +1258,7 @@ fn run_generator_body(
         YieldSignal(yielded_value) => {
           // Statement yielded. DON'T advance pc — on resume we'll replay this stmt.
           gen.state = SuspendedYield
-          if gen.delegating && !gen.is_async {
+          if gen.delegation is Delegating(_, _) && !gen.is_async {
             return yielded_value
           }
           return create_iter_result(yielded_value, false)
@@ -1411,17 +1414,7 @@ fn Interpreter::eval_yield(
                 message="Result of the Symbol.asyncIterator method is not an object",
               )
           }
-          // Save async iterator delegation state on generator BEFORE calling first
-          // .next() — the Promise from .next() is yielded and resolved asynchronously
-          // by async_generator_step, which needs the delegate state to handle it.
-          // (Sync yield* calls .next() first and only saves state if not immediately
-          // done — async yield* always yields because .next() returns a Promise.)
           let async_next = get_iterator_next(self, async_iterator)
-          gen.delegate_iterator = async_iterator
-          gen.delegate_next = async_next
-          gen.delegating = true
-          gen.resume_at_yield = current_yield_index
-          gen.yield_resume_values[current_yield_index] = Undefined
           // Start delegation by calling async .next() — returns a Promise
           let first_result = self.call_value(
             async_next,
@@ -1429,7 +1422,11 @@ fn Interpreter::eval_yield(
             [],
             loc,
           )
-          // Yield the Promise for async_generator_step to await and handle the result
+          // Save async iterator delegation state before yielding the Promise for
+          // async_generator_step to await and handle the result.
+          gen.delegation = Delegating(async_iterator, async_next)
+          gen.resume_at_yield = current_yield_index
+          gen.yield_resume_values[current_yield_index] = Undefined
           raise YieldSignal(first_result)
         } else {
           // Sync yield*: get iterator via Symbol.iterator
@@ -1489,9 +1486,7 @@ fn Interpreter::eval_yield(
             // iterator result through YieldSignal. The runner returns this
             // object directly for synchronous delegation, preserving its
             // identity and delaying any value access while done is false.
-            gen.delegate_iterator = iterator
-            gen.delegate_next = next_method
-            gen.delegating = true
+            gen.delegation = Delegating(iterator, next_method)
             gen.resume_at_yield = current_yield_index
             raise YieldSignal(first_result)
           }
@@ -1536,10 +1531,7 @@ fn inject_error(
   gen : GeneratorObject,
   error : Error,
 ) -> Value raise Error {
-  gen.delegating = false
-  gen.delegate_iterator = Undefined
-  gen.delegate_next = Undefined
-  gen.delegate_closing_for_throw = false
+  gen.delegation = NotDelegating
   let v = match error {
     JsException(js_val) => js_val
     _ => js_error_to_value_with_env(error, Some(interp.global))
@@ -1570,9 +1562,7 @@ fn process_delegate_result(
   let done = is_truthy(interp.get_property(result, "done", loc))
   if done {
     let value = interp.get_property(result, "value", loc)
-    gen.delegating = false
-    gen.delegate_iterator = Undefined
-    gen.delegate_next = Undefined
+    gen.delegation = NotDelegating
     gen.yield_value = value
     gen.resume_action = make_resume_action(value)
     generator_continue(interp, gen)
@@ -1614,10 +1604,10 @@ fn delegate_resume(
   interp : Interpreter,
   gen : GeneratorObject,
   resume_kind : ResumeKind,
+  iterator : Value,
+  next_method : Value,
 ) -> Value raise Error {
   let loc = @token.Loc::default()
-  let iterator = gen.delegate_iterator
-  let next_method = gen.delegate_next
   // Forward the resume to the delegate
   match resume_kind {
     Next(v) =>
@@ -1658,7 +1648,7 @@ fn delegate_resume(
                   let awaited_promise = promise_resolve_value(
                     interp, close_result,
                   )
-                  gen.delegate_closing_for_throw = true
+                  gen.delegation = ClosingForThrow
                   gen.state = SuspendedYield
                   create_iter_result(awaited_promise, false)
                 } else {
@@ -1667,18 +1657,14 @@ fn delegate_resume(
                       message="Iterator close result is not an object",
                     )
                   }
-                  gen.delegating = false
-                  gen.delegate_iterator = Undefined
-                  gen.delegate_next = Undefined
+                  gen.delegation = NotDelegating
                   raise @errors.TypeError(
                     message="Iterator does not have a 'throw' method",
                   )
                 }
               }
               None => {
-                gen.delegating = false
-                gen.delegate_iterator = Undefined
-                gen.delegate_next = Undefined
+                gen.delegation = NotDelegating
                 raise @errors.TypeError(
                   message="Iterator does not have a 'throw' method",
                 )
@@ -1706,9 +1692,7 @@ fn delegate_resume(
           }
           None => {
             // No .return: propagate return through outer body for finally blocks
-            gen.delegating = false
-            gen.delegate_iterator = Undefined
-            gen.delegate_next = Undefined
+            gen.delegation = NotDelegating
             gen.yield_value = v
             gen.resume_action = ReturnAction(v)
             generator_continue(interp, gen)
