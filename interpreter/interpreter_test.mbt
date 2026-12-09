@@ -22060,7 +22060,7 @@ test "new Function with strict directive and legacy octal" {
   let src =
     #|new Function('"use strict"; "\\1"');
   expect_throw(
-    src, "SyntaxError: Octal escape sequences are not allowed in strict mode at line 3, col 15",
+    src, "SyntaxError: Octal escape sequences are not allowed in strict mode at line 1, col 15",
   )
 }
 
@@ -22070,7 +22070,7 @@ test "new GeneratorFunction with strict directive and legacy octal" {
     #|let GF = (function*(){}).constructor;
     #|new GF('"use strict"; "\\1"');
   expect_throw(
-    src, "SyntaxError: Octal escape sequences are not allowed in strict mode at line 3, col 15",
+    src, "SyntaxError: Octal escape sequences are not allowed in strict mode at line 1, col 15",
   )
 }
 
@@ -22080,7 +22080,7 @@ test "new AsyncFunction with strict directive and legacy octal" {
     #|let AF = (async function(){}).constructor;
     #|new AF('"use strict"; "\\1"');
   expect_throw(
-    src, "SyntaxError: Octal escape sequences are not allowed in strict mode at line 3, col 15",
+    src, "SyntaxError: Octal escape sequences are not allowed in strict mode at line 1, col 15",
   )
 }
 
@@ -25080,4 +25080,68 @@ test "CoverInitializedName __proto__ destructuring with defaults" {
     ),
   )
   inspect(result, content="true:1:true:1")
+
+///|
+test "dynamic Function constructors: reject hashbang and wrapper breakout, allow HTML comments" {
+  let output = run_output_async(
+    (
+      #|function expectSyntaxError(fn) {
+      #|  try {
+      #|    fn();
+      #|    return "no-error";
+      #|  } catch (e) {
+      #|    return e instanceof SyntaxError ? "SyntaxError" : e.name;
+      #|  }
+      #|}
+      #|const AsyncFunction = (async function () {}).constructor;
+      #|const GeneratorFunction = (function* () {}).constructor;
+      #|const AsyncGeneratorFunction = (async function* () {}).constructor;
+      #|
+      #|console.log(expectSyntaxError(() => new Function("#!foo\nreturn 1")));
+      #|console.log(expectSyntaxError(() => new Function("#!foo\na", "return a")));
+      #|console.log(expectSyntaxError(() => new Function("a) { return 1; } //", "")));
+      #|console.log(expectSyntaxError(() => new Function("", "return 1; } function evil() {")));
+      #|console.log(new Function("<!-- comment\nreturn 42")());
+      #|console.log(new Function("a", "return a + 1").toString());
+      #|
+      #|// AsyncFunction
+      #|console.log(expectSyntaxError(() => AsyncFunction("#!foo\nreturn 1")));
+      #|console.log(expectSyntaxError(() => AsyncFunction("a) { return 1; } //", "")));
+      #|console.log(expectSyntaxError(() => AsyncFunction("", "return 1; } function evil() {")));
+      #|console.log(expectSyntaxError(() => AsyncFunction("a = await 1", "return a")));
+      #|console.log(expectSyntaxError(() => AsyncFunction("await", "return 1")));
+      #|const af = AsyncFunction("x", "return await Promise.resolve(x + 1);");
+      #|console.log(af.toString());
+      #|af(41).then((v) => console.log("async:" + v));
+      #|
+      #|// GeneratorFunction
+      #|console.log(expectSyntaxError(() => GeneratorFunction("#!foo\nyield 1")));
+      #|console.log(expectSyntaxError(() => GeneratorFunction("a) { yield 1; } //", "")));
+      #|console.log(expectSyntaxError(() => GeneratorFunction("", "yield 1; } function evil() {")));
+      #|console.log(expectSyntaxError(() => GeneratorFunction("a = yield 1", "yield a")));
+      #|console.log(expectSyntaxError(() => GeneratorFunction("yield", "yield 1")));
+      #|const gf = GeneratorFunction("x", "yield x; yield x + 1;");
+      #|console.log(gf.toString());
+      #|const g = gf(10);
+      #|console.log("gen:" + g.next().value + "," + g.next().value);
+      #|
+      #|// AsyncGeneratorFunction
+      #|console.log(expectSyntaxError(() => AsyncGeneratorFunction("#!foo\nyield 1")));
+      #|console.log(expectSyntaxError(() => AsyncGeneratorFunction("a) { yield 1; } //", "")));
+      #|console.log(expectSyntaxError(() => AsyncGeneratorFunction("", "yield 1; } function evil() {")));
+      #|console.log(expectSyntaxError(() => AsyncGeneratorFunction("a = await 1", "yield a")));
+      #|console.log(expectSyntaxError(() => AsyncGeneratorFunction("a = yield 1", "yield a")));
+      #|const agf = AsyncGeneratorFunction("x", "yield await Promise.resolve(x * 2);");
+      #|console.log(agf.toString());
+      #|agf(21).next().then((r) => console.log("asyncgen:" + r.value));
+    ),
+  )
+  json_inspect(output, content=[
+    "SyntaxError", "SyntaxError", "SyntaxError", "SyntaxError", "42", "function anonymous(a\n) {\nreturn a + 1\n}",
+    "SyntaxError", "SyntaxError", "SyntaxError", "SyntaxError", "SyntaxError", "async function anonymous(x\n) {\nreturn await Promise.resolve(x + 1);\n}",
+    "SyntaxError", "SyntaxError", "SyntaxError", "SyntaxError", "SyntaxError", "function* anonymous(x\n) {\nyield x; yield x + 1;\n}",
+    "gen:10,11", "SyntaxError", "SyntaxError", "SyntaxError", "SyntaxError", "SyntaxError",
+    "async function* anonymous(x\n) {\nyield await Promise.resolve(x * 2);\n}", "async:42",
+    "asyncgen:42",
+  ])
 }
