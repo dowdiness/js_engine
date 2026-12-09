@@ -25022,3 +25022,52 @@ test "Task 4B: generator destructuring parameters predeclare TDZ names in source
     content="ReferenceError: Cannot access 'later' before initialization",
   )
 }
+
+///|
+test "object literal shorthand __proto__ and identifier do not infer function name" {
+  let result = run(
+    (
+      #|const __proto__ = (0, function() {});
+      #|const f = (0, function() {});
+      #|const o = { __proto__, f };
+      #|`${o.__proto__.name}:${o.f.name}:${__proto__.name}:${f.name}`;
+    ),
+  )
+  inspect(result, content=":::")
+}
+
+///|
+test "duplicate __proto__ in object literal throws SyntaxError while mixed shorthand is allowed" {
+  let err1 = run_throws("({ __proto__: {}, __proto__: {} });")
+  assert_true(err1.contains("SyntaxError"))
+  let err2 = run_throws("({ \"__proto__\": 1, __proto__: 2 });")
+  assert_true(err2.contains("SyntaxError"))
+  let ok = run(
+    (
+      #|var p = { a: 1 };
+      #|var __proto__ = 2;
+      #|var o = { __proto__, __proto__: p };
+      #|`${o.__proto__}:${Object.getPrototypeOf(o) === p}:${o.a}`;
+    ),
+  )
+  inspect(ok, content="2:true:1")
+}
+
+///|
+test "CoverInitializedName __proto__ destructuring with defaults" {
+  let result = run(
+    (
+      #|var __proto__, x;
+      #|({ __proto__ = { a: 1 } } = {});
+      #|var r1 = __proto__ === Object.prototype;
+      #|({ __proto__ = { a: 1 } } = Object.create(null));
+      #|var r2 = __proto__.a;
+      #|({ __proto__: x = { a: 1 } } = {});
+      #|var r3 = x === Object.prototype;
+      #|({ __proto__: x = { a: 1 } } = Object.create(null));
+      #|var r4 = x.a;
+      #|`${r1}:${r2}:${r3}:${r4}`;
+    ),
+  )
+  inspect(result, content="true:1:true:1")
+}

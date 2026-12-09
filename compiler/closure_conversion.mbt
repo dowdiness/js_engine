@@ -46,10 +46,12 @@ priv enum CompiledObjectProp {
   StaticData(
     String,
     (Interpreter, ExecContext, Environment) -> Value raise Error,
+    Bool,
   )
   ComputedData(
     (Interpreter, ExecContext, Environment) -> Value raise Error,
     (Interpreter, ExecContext, Environment) -> Value raise Error,
+    Bool,
   )
 }
 
@@ -342,12 +344,15 @@ fn compile_object_lit(
   let compiled : Array[CompiledObjectProp] = []
   for prop in props {
     match prop.kind {
-      Init =>
+      Init => {
+        let infer_name = !prop.shorthand &&
+          bytecode_is_anonymous_function_definition(prop.value)
         if prop.computed {
           compiled.push(
             ComputedData(
               compile_expr_to_closure_inner(prop.key),
               compile_property_value(prop),
+              infer_name,
             ),
           )
         } else {
@@ -355,9 +360,12 @@ fn compile_object_lit(
           if key == "__proto__" && !prop.shorthand {
             compiled.push(StaticProto(compile_property_value(prop)))
           } else {
-            compiled.push(StaticData(key, compile_property_value(prop)))
+            compiled.push(
+              StaticData(key, compile_property_value(prop), infer_name),
+            )
           }
         }
+      }
       Get | Set => return unsupported_expr("object literal accessor property")
       Spread => return unsupported_expr("object literal spread property")
     }
@@ -403,12 +411,14 @@ fn compile_object_lit(
             _ => properties["__proto__"] = value
           }
         }
-        StaticData(key, value_fn) => {
+        StaticData(key, value_fn, infer_name) => {
           let value = value_fn(interp, ctx, method_env)
-          @runtime.set_function_name(value, key)
+          if infer_name {
+            @runtime.set_function_name(value, key)
+          }
           properties[key] = value
         }
-        ComputedData(key_fn, value_fn) => {
+        ComputedData(key_fn, value_fn, infer_name) => {
           let key = @runtime.to_property_key(
             key_fn(interp, ctx, method_env),
             interp=Some(interp),
@@ -416,15 +426,19 @@ fn compile_object_lit(
           let value = value_fn(interp, ctx, method_env)
           match key {
             Value::Symbol(sym) => {
-              let sym_name = match sym.description {
-                Some(d) => "[\{d}]"
-                None => ""
+              if infer_name {
+                let sym_name = match sym.description {
+                  Some(d) => "[\{d}]"
+                  None => ""
+                }
+                @runtime.set_function_name(value, sym_name)
               }
-              @runtime.set_function_name(value, sym_name)
               symbol_properties[sym.id] = value
             }
             Value::String_(key_str) => {
-              @runtime.set_function_name(value, key_str)
+              if infer_name {
+                @runtime.set_function_name(value, key_str)
+              }
               properties[key_str] = value
             }
             _ => abort("to_property_key returned non-property key")

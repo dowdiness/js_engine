@@ -4284,3 +4284,49 @@ test "bytecode treats names inside nested computed assignments as captured" {
   }
   json_inspect(bytecode.main_for_wb().children[0].local_names, content=[])
 }
+
+///|
+test "bytecode does not emit SetFunctionName for shorthand or non-anonymous object properties" {
+  let shorthand = parse_bytecode_for_wb(
+    "const f = (0, function() {}); const __proto__ = (0, function() {}); var o = { f, __proto__ };",
+  )
+  for instr in shorthand.main_for_wb().code {
+    match instr {
+      SetFunctionName(_) =>
+        abort("unexpected SetFunctionName for shorthand object properties")
+      _ => ()
+    }
+  }
+
+  let incremental = parse_bytecode_for_wb(
+    "const f = (0, function() {}); var o = { ...{}, f };",
+  )
+  for instr in incremental.main_for_wb().code {
+    match instr {
+      SetFunctionName(_) =>
+        abort("unexpected SetFunctionName for incremental shorthand property")
+      _ => ()
+    }
+  }
+
+  let non_anon = parse_bytecode_for_wb("var o = { f: (0, function() {}) };")
+  for instr in non_anon.main_for_wb().code {
+    match instr {
+      SetFunctionName(_) =>
+        abort("unexpected SetFunctionName for non-anonymous property value")
+      _ => ()
+    }
+  }
+
+  let anon = parse_bytecode_for_wb("var o = { f: function() {} };")
+  let mut saw_set_name = false
+  for instr in anon.main_for_wb().code {
+    match instr {
+      SetFunctionName("f") => saw_set_name = true
+      _ => ()
+    }
+  }
+  guard saw_set_name else {
+    abort("expected SetFunctionName(\"f\") for anonymous function property")
+  }
+}

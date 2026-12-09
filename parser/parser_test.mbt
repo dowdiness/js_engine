@@ -1030,3 +1030,32 @@ test "parser distinguishes __proto__ shorthand from colon and computed forms" {
     _ => fail("expected ExprStmt(Grouping(ObjectLit(...)))")
   }
 }
+
+///|
+test "parser rejects duplicate __proto__ in object literals per §13.2.5.1" {
+  let invalid_cases = [
+    "({ __proto__: a, __proto__: b })", "({ \"__proto__\": a, __proto__: b })", "({ a: 1, __proto__: x, b: 2, __proto__: y })",
+    "function f() { return { __proto__: {}, __proto__: {} }; }", "({ x = { __proto__: a, __proto__: b } } = {})",
+  ]
+  for src in invalid_cases {
+    let mut threw = false
+    try {
+      let _ = @parser.parse(src)
+    } catch {
+      @errors.SyntaxError(_) => threw = true
+      e => fail("expected SyntaxError for " + src + ", got: " + e.to_string())
+    }
+    if !threw {
+      fail("expected SyntaxError for duplicate __proto__ in: " + src)
+    }
+  }
+
+  let valid_cases = [
+    "({ __proto__, __proto__: p })", "({ __proto__: p, __proto__ })", "({ __proto__: a, get __proto__() {}, set __proto__(v) {}, ['__proto__']: b })",
+    "({ __proto__: a, __proto__() {} })", "({ __proto__: a, __proto__: b } = {})",
+    "([{ __proto__: a, __proto__: b }] = [{}])", "for ({ __proto__: a, __proto__: b } of [{}]) {}",
+  ]
+  for src in valid_cases {
+    let _ = @parser.parse(src)
+  }
+}

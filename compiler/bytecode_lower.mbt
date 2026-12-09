@@ -4491,7 +4491,10 @@ fn BytecodeBuilder::compile_object_lit(
       if key == "__proto__" && !prop.shorthand {
         let _ = self.emit(ObjectSetProto)
       } else {
-        let _ = self.emit(SetFunctionName(key))
+        if !prop.shorthand &&
+          bytecode_is_anonymous_function_definition(prop.value) {
+          let _ = self.emit(SetFunctionName(key))
+        }
         let _ = self.emit(ObjectSetStatic(key))
       }
     }
@@ -4543,7 +4546,10 @@ fn BytecodeBuilder::compile_object_lit(
       }
       bytecode_reject_object_data_property_super(prop.value)
       self.compile_expr(prop.value)
-      let _ = self.emit(SetFunctionName(key))
+      if !prop.shorthand &&
+        bytecode_is_anonymous_function_definition(prop.value) {
+        let _ = self.emit(SetFunctionName(key))
+      }
       keys.push(key)
     }
     let _ = self.emit(MakeObject(keys))

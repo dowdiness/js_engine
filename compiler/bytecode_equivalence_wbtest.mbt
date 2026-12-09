@@ -4253,3 +4253,21 @@ test "bytecode call frame fast path captured param via closure" {
     #|(function(a) { return (function() { return a; })(); })(42);
   inspect(bytecode_compare(src), content="value:42")
 }
+
+///|
+test "bytecode object literal shorthand does not infer function name" {
+  let src =
+    #|const __proto__ = (0, function() {});
+    #|const f = (0, function() {});
+    #|const o1 = { __proto__, f };
+    #|const o2 = { ...{}, __proto__, f };
+    #|const o3 = { f: (0, function() {}) };
+    #|const o4 = { f: function() {} };
+    #|(o1.__proto__.name === "") + "," +
+    #|  (o1.f.name === "") + "," +
+    #|  (o2.__proto__.name === "") + "," +
+    #|  (o2.f.name === "") + "," +
+    #|  (o3.f.name === "") + "," +
+    #|  (o4.f.name === "f");
+  inspect(bytecode_compare(src), content="value:true,true,true,true,true,true")
+}
