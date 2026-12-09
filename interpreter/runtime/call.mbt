@@ -895,10 +895,10 @@ fn mapped_arguments_accessor(desc : PropDescriptor) -> Bool {
   match (desc.getter, desc.setter) {
     (
       Some(
-        Object({ callable: Some(NativeCallable("[[MappedArgGetter]]", _)), .. })
+        Object({ callable: Some(NativeCallable("[[MappedArgGetter]]", _)), .. }),
       ),
       Some(
-        Object({ callable: Some(NativeCallable("[[MappedArgSetter]]", _)), .. })
+        Object({ callable: Some(NativeCallable("[[MappedArgSetter]]", _)), .. }),
       ),
     ) => true
     _ => false
@@ -910,8 +910,8 @@ fn mapped_arguments_value(desc : PropDescriptor) -> Value raise Error {
   match desc.getter {
     Some(
       Object(
-        { callable: Some(NativeCallable("[[MappedArgGetter]]", getter)), .. }
-      )
+        { callable: Some(NativeCallable("[[MappedArgGetter]]", getter)), .. },
+      ),
     ) => getter([])
     _ => Undefined
   }

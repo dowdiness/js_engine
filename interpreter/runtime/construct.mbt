@@ -1279,8 +1279,8 @@ fn Interpreter::construct_value_impl(
               materializer,
               private_brand,
               ..
-            }
-          )
+            },
+          ),
         ) => {
           // Class bodies are always strict mode
           let class_ctx : ExecContext = {

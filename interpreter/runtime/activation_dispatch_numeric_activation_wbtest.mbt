@@ -202,7 +202,7 @@ test "numeric parameter and callee capabilities enforce live one-owner use" {
       ),
     ) {
     DispatchWorkSuspended(
-      DispatchSuspendCall(request, DispatchDeliverCallResult)
+      DispatchSuspendCall(request, DispatchDeliverCallResult),
     ) => request
     _ => fail("expected a captured numeric call request")
   }
@@ -520,7 +520,7 @@ test "numeric setup rejection retains state until exactly one rollback" {
   let cleanup = match rejected {
     DispatchActivationRejected(
       cleanup,
-      DispatchEntryGuestThrow(@errors.SyntaxError(message~))
+      DispatchEntryGuestThrow(@errors.SyntaxError(message~)),
     ) => {
       inspect(message, content="numeric setup failed")
       cleanup
@@ -723,7 +723,7 @@ test "numeric expression observation consumes exactly one execution step" {
         ),
       ) {
       DispatchWorkCompleted(
-        DispatchRuntimeAbrupt(ExecutionControlError(ExecutionLimit))
+        DispatchRuntimeAbrupt(ExecutionControlError(ExecutionLimit)),
       ) => ()
       _ => fail("expected one execution-limit completion")
     }
@@ -863,7 +863,7 @@ test "numeric root owns its registry and child activations in LIFO order" {
         DispatchNumericSingleArgumentCall(
           capture,
           DispatchNumericNumber(argument),
-          loc
+          loc,
         ) => {
           inspect(argument, content="256")
           inspect(loc == plan.root_call_loc, content="true")

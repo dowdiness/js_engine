@@ -408,7 +408,7 @@ priv enum TreeExecutorGraphAdmissionNodeDecision {
   TreeExecutorGraphAdmissionAlreadyVisited
   TreeExecutorGraphAdmissionLeaf
   TreeExecutorGraphAdmissionFollow(
-    Array[ExecutorActivationDirectCallRequirement]
+    Array[ExecutorActivationDirectCallRequirement],
   )
 }
 

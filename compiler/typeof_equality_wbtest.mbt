@@ -98,7 +98,7 @@ test "other loose comparisons retain typed fallback and coercion" {
     match
       prepare_candidate_program(@parser.parse(source).stmts).root.selection {
       UseTreeWalker(
-        CandidateActivationUnsupported({ reason: BinaryOperation, .. })
+        CandidateActivationUnsupported({ reason: BinaryOperation, .. }),
       ) => ()
       _ => fail("comparison lost loose-equality fallback: " + expression)
     }

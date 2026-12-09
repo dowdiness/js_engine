@@ -228,11 +228,11 @@ fn numeric_recursion_base_condition_loc(
         @ast.EqEqEq,
         @ast.Ident(condition_parameter, _),
         base_condition,
-        base_condition_loc
+        base_condition_loc,
       ),
       @ast.ReturnStmt(Some(base_result), _),
       None,
-      _
+      _,
     ) => {
       let base_result_matches = match retained_parameter {
         None =>
@@ -291,7 +291,7 @@ fn classify_numeric_recursion_step_detail(
   match stmt {
     @ast.ReturnStmt(
       Some(@ast.Binary(@ast.Add, increment, call_expr, recursive_add_loc)),
-      _
+      _,
     ) => {
       guard exact_numeric_recursion_number(increment, NUMERIC_RECURSION_STEP) else {
         return None
@@ -317,7 +317,7 @@ fn classify_numeric_recursion_step_detail(
               @ast.Sub,
               @ast.Ident(step_parameter, _),
               decrement,
-              recursive_subtract_loc
+              recursive_subtract_loc,
             ) if step_parameter == parameter &&
               exact_numeric_recursion_number(decrement, NUMERIC_RECURSION_STEP) =>
               Some(
@@ -335,7 +335,7 @@ fn classify_numeric_recursion_step_detail(
         @ast.Call(
           @ast.Member(@ast.Ident(recursive_callee, _), "apply", _),
           args,
-          recursive_call_loc
+          recursive_call_loc,
         ) => {
           guard retained_parameter is None && args.length() == 2 else {
             return None
@@ -348,7 +348,7 @@ fn classify_numeric_recursion_step_detail(
                   @ast.Sub,
                   @ast.Ident(step_parameter, _),
                   decrement,
-                  recursive_subtract_loc
+                  recursive_subtract_loc,
                 ) if step_parameter == parameter &&
                   exact_numeric_recursion_number(
                     decrement,
@@ -400,7 +400,7 @@ fn classify_numeric_recursion_function_return(
             Some(
               NumericRecursionClosedBodyEmpty
               | NumericRecursionClosedNumberValue(_)
-              | NumericRecursionClosedNumberThrow(_) as finalizer
+              | NumericRecursionClosedNumberThrow(_) as finalizer,
             ) => Some((step, NumericRecursionProtectedReturn(finalizer)))
             _ => None
           }
@@ -424,11 +424,11 @@ fn classify_numeric_recursion_mapped_apply_assignment(
           @ast.Sub,
           @ast.Ident(step_parameter, _),
           decrement,
-          subtract_loc
+          subtract_loc,
         ),
-        _
+        _,
       ),
-      _
+      _,
     ) if step_parameter == parameter &&
       exact_numeric_recursion_number(decrement, NUMERIC_RECURSION_STEP) =>
       Some(subtract_loc)
@@ -450,12 +450,12 @@ fn classify_numeric_recursion_mapped_apply_step(
           @ast.Call(
             @ast.Member(@ast.Ident(recursive_callee, _), "apply", _),
             args,
-            recursive_call_loc
+            recursive_call_loc,
           ),
-          recursive_add_loc
-        )
+          recursive_add_loc,
+        ),
       ),
-      _
+      _,
     ) => {
       guard exact_numeric_recursion_number(increment, NUMERIC_RECURSION_STEP) &&
         args.length() == 2 else {
@@ -749,7 +749,7 @@ fn classify_numeric_recursion_catch(
         Some(
           NumericRecursionClosedBodyEmpty
           | NumericRecursionClosedNumberValue(_)
-          | NumericRecursionClosedNumberThrow(_) as recipe
+          | NumericRecursionClosedNumberThrow(_) as recipe,
         ) => Some(NumericRecursionCatch(None, recipe))
         _ => None
       }
@@ -759,7 +759,7 @@ fn classify_numeric_recursion_catch(
         Some(
           NumericRecursionClosedBodyEmpty
           | NumericRecursionClosedBindingValue
-          | NumericRecursionClosedBindingThrow as recipe
+          | NumericRecursionClosedBindingThrow as recipe,
         ) => Some(NumericRecursionCatch(Some(name), recipe))
         _ => None
       }
@@ -779,7 +779,7 @@ fn classify_numeric_recursion_finalizer(
         Some(
           NumericRecursionClosedBodyEmpty
           | NumericRecursionClosedNumberValue(_)
-          | NumericRecursionClosedNumberThrow(_) as recipe
+          | NumericRecursionClosedNumberThrow(_) as recipe,
         ) => Some(NumericRecursionFinalizer(recipe))
         _ => None
       }
@@ -870,7 +870,7 @@ fn classify_self_numeric_recursion_program(
         retained_argument,
         root_call_loc,
         root_control,
-      )
+      ),
     ) else {
     return None
   }
@@ -921,7 +921,7 @@ fn classify_mutual_numeric_recursion_program(
         retained_argument,
         root_call_loc,
         root_control,
-      )
+      ),
     ) else {
     return None
   }

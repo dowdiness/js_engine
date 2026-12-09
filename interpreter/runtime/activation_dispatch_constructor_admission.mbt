@@ -145,9 +145,9 @@ fn constructor_recursion_function_plan(
             @ast.ThisExpr(_),
             property,
             @ast.Ident(value_parameter, value_loc),
-            _
+            _,
           ),
-          _
+          _,
         ) if value_parameter == parameter => (property, value_loc)
         _ => return None
       }
@@ -164,7 +164,7 @@ fn constructor_recursion_function_plan(
             @ast.Gt,
             @ast.Ident(condition_parameter, _),
             @ast.NumberLit(base, @token.LexForm::LexNormal, condition_loc),
-            _
+            _,
           ),
           @ast.Block(
             [
@@ -181,22 +181,22 @@ fn constructor_recursion_function_plan(
                         @ast.NumberLit(
                           decrement,
                           @token.LexForm::LexNormal,
-                          subtract_loc
+                          subtract_loc,
                         ),
-                        _
+                        _,
                       ),
                     ],
-                    construct_loc
+                    construct_loc,
                   ),
-                  _
+                  _,
                 ),
-                _
+                _,
               ),
             ],
-            _
+            _,
           ),
           None,
-          _
+          _,
         ) if condition_parameter == parameter &&
           subtract_parameter == parameter &&
           base == 0.0 &&
@@ -290,12 +290,12 @@ fn classify_constructor_recursion_program(
         @ast.NewExpr(
           @ast.Ident(name, _),
           [@ast.NumberLit(value, @token.LexForm::LexNormal, _)],
-          _
+          _,
         ),
         property,
-        root_member_loc
+        root_member_loc,
       ),
-      _
+      _,
     ) => (name, value, root_member_loc)
     _ => return None
   }
@@ -355,12 +355,12 @@ fn constructor_recursion_root_expression_matches(
         @ast.NewExpr(
           @ast.Ident(name, _),
           [@ast.NumberLit(value, @token.LexForm::LexNormal, _)],
-          _
+          _,
         ),
         property,
-        root_member_loc
+        root_member_loc,
       ),
-      _
+      _,
     ) =>
       name == plan.root_name &&
       property == plan.value_property &&
@@ -389,9 +389,9 @@ fn constructor_recursion_body_statement_matches(
             @ast.ThisExpr(_),
             property,
             @ast.Ident(parameter, _),
-            _
+            _,
           ),
-          _
+          _,
         ) =>
           property == plan.functions[function_index].value_property &&
           parameter == plan.functions[function_index].parameter
@@ -404,7 +404,7 @@ fn constructor_recursion_body_statement_matches(
             @ast.Gt,
             @ast.Ident(condition_parameter, _),
             @ast.NumberLit(base, @token.LexForm::LexNormal, condition_loc),
-            _
+            _,
           ),
           @ast.Block(
             [
@@ -421,22 +421,22 @@ fn constructor_recursion_body_statement_matches(
                         @ast.NumberLit(
                           decrement,
                           @token.LexForm::LexNormal,
-                          subtract_loc
+                          subtract_loc,
                         ),
-                        _
+                        _,
                       ),
                     ],
-                    construct_loc
+                    construct_loc,
                   ),
-                  _
+                  _,
                 ),
-                _
+                _,
               ),
             ],
-            _
+            _,
           ),
           None,
-          _
+          _,
         ) =>
           condition_parameter == plan.functions[function_index].parameter &&
           base == 0.0 &&

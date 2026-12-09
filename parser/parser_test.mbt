@@ -596,12 +596,12 @@ test "parse regexp after logical assignment" {
     [
       ExprStmt(
         CompoundAssign(LogicalAndAssign, _, RegexLit("and", "", _), _),
-        _
+        _,
       ),
       ExprStmt(CompoundAssign(LogicalOrAssign, _, RegexLit("or", "", _), _), _),
       ExprStmt(
         CompoundAssign(NullishAssign, _, RegexLit("nullish", "", _), _),
-        _
+        _,
       ),
     ] => ()
     _ => fail("Expected logical assignments with regexp RHS expressions")

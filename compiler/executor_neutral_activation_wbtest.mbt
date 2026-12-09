@@ -15,7 +15,7 @@ test "runtime reuses the closure when no activation environment is observable" {
   let function = interp.global.get("leaf")
   let executable = match function {
     @runtime.Object(
-      { callable: Some(@runtime.ExecutorCallable(executable)), .. }
+      { callable: Some(@runtime.ExecutorCallable(executable)), .. },
     ) => executable
     _ => fail("leaf must be a prepared bytecode function")
   }
@@ -303,12 +303,12 @@ fn assert_grouped_optional_member_source_for_wb(
         @ast.OptionalCall(
           @ast.Grouping(@ast.Member(@ast.Ident("receiver", _), "step", _), _),
           _,
-          _
+          _,
         ),
         "next",
-        _
+        _,
       ),
-      _
+      _,
     ) => ()
     _ =>
       fail(

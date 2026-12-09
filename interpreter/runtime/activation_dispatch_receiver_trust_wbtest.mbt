@@ -221,10 +221,10 @@ fn receiver_recursion_toggle_escaped_access(
           condition,
           @ast.ReturnStmt(
             Some(@ast.ComputedMember(base, key, member_loc)),
-            return_loc
+            return_loc,
           ),
           alternate,
-          stmt_loc
+          stmt_loc,
         ) =>
           body[0] = @ast.IfStmt(
             condition,
@@ -247,12 +247,12 @@ fn receiver_recursion_toggle_escaped_access(
               @ast.Call(
                 @ast.ComputedMember(base, key, member_loc),
                 args,
-                call_loc
+                call_loc,
               ),
-              add_loc
-            )
+              add_loc,
+            ),
           ),
-          return_loc
+          return_loc,
         ) =>
           body[1] = @ast.ReturnStmt(
             Some(
@@ -276,7 +276,7 @@ fn receiver_recursion_toggle_escaped_access(
     guard stmts[2]
       is @ast.ExprStmt(
         @ast.Call(@ast.ComputedMember(base, key, member_loc), args, call_loc),
-        stmt_loc
+        stmt_loc,
       ) else {
       fail("expected the escaped root member call")
     }

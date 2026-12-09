@@ -109,8 +109,8 @@ test "body guest throw remains primary over checkpoint guest throw" {
         primary~,
         secondary~,
         primary_diagnostic~,
-        secondary_diagnostic~
-      )
+        secondary_diagnostic~,
+      ),
     ) => {
       assert_eq(primary_diagnostic.phase_code(), "body")
       assert_eq(secondary_diagnostic.phase_code(), "checkpoint")
@@ -703,7 +703,7 @@ test "R2 public completion preserves throws and retains unselected jobs" {
           primary~,
           secondary~,
           primary_diagnostic~,
-          secondary_diagnostic~
+          secondary_diagnostic~,
         ) => {
           assert_eq(primary_diagnostic.phase_code(), "body")
           assert_eq(secondary_diagnostic.phase_code(), "checkpoint")

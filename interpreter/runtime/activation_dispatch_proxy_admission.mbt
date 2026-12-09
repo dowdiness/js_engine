@@ -118,11 +118,11 @@ fn classify_proxy_get_recursion_body(
         @ast.EqEqEq,
         @ast.Ident(condition_counter, _),
         base_condition,
-        condition_loc
+        condition_loc,
       ),
       @ast.ReturnStmt(Some(base_result), _),
       None,
-      _
+      _,
     ) if condition_counter == counter_name &&
       exact_numeric_recursion_number(base_condition, NUMERIC_RECURSION_BASE) &&
       exact_numeric_recursion_number(base_result, NUMERIC_RECURSION_BASE) =>
@@ -137,11 +137,11 @@ fn classify_proxy_get_recursion_body(
           @ast.Sub,
           @ast.Ident(decrement_counter, _),
           decrement,
-          subtraction_loc
+          subtraction_loc,
         ),
-        _
+        _,
       ),
-      _
+      _,
     ) if assignment_counter == counter_name &&
       decrement_counter == counter_name &&
       exact_numeric_recursion_number(decrement, NUMERIC_RECURSION_STEP) =>
@@ -157,12 +157,12 @@ fn classify_proxy_get_recursion_body(
           @ast.Member(
             @ast.Ident(recursive_proxy, _),
             recursive_property,
-            member_loc
+            member_loc,
           ),
-          add_loc
-        )
+          add_loc,
+        ),
       ),
-      _
+      _,
     ) if recursive_proxy == proxy_name &&
       recursive_property == property_name &&
       exact_numeric_recursion_number(increment, NUMERIC_RECURSION_STEP) =>
@@ -227,9 +227,9 @@ fn classify_proxy_get_recursion_setup(
       @ast.Assign(
         assignment_name,
         @ast.NewExpr(@ast.Ident(constructor_name, _), args, _),
-        _
+        _,
       ),
-      _
+      _,
     ) if assignment_name == proxy_name &&
       constructor_name == PROXY_GET_RECURSION_CONSTRUCTOR_NAME &&
       args.length() == 2 => {
@@ -388,11 +388,11 @@ fn proxy_get_recursion_body_statement_matches(
             @ast.EqEqEq,
             @ast.Ident(counter_name, _),
             base_condition,
-            _
+            _,
           ),
           @ast.ReturnStmt(Some(base_result), _),
           None,
-          _
+          _,
         ) =>
           counter_name == plan.counter_name &&
           exact_numeric_recursion_number(base_condition, NUMERIC_RECURSION_BASE) &&
@@ -408,11 +408,11 @@ fn proxy_get_recursion_body_statement_matches(
               @ast.Sub,
               @ast.Ident(decrement_counter, _),
               decrement,
-              _
+              _,
             ),
-            _
+            _,
           ),
-          _
+          _,
         ) =>
           assignment_counter == plan.counter_name &&
           decrement_counter == plan.counter_name &&
@@ -427,10 +427,10 @@ fn proxy_get_recursion_body_statement_matches(
               @ast.Add,
               increment,
               @ast.Member(@ast.Ident(proxy_name, _), property_name, _),
-              _
-            )
+              _,
+            ),
           ),
-          _
+          _,
         ) =>
           proxy_name == plan.proxy_name &&
           property_name == plan.property_name &&

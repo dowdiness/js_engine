@@ -416,19 +416,19 @@ test "array map forwarding requests own arguments in source order" {
                 @ast.Call(
                   @ast.Member(@ast.ArrayLit(_, _), _, _),
                   [@ast.FuncExpr(_, _, [stmt], _, _)],
-                  _
+                  _,
                 ),
                 _,
-                _
+                _,
               ),
-              _
-            )
+              _,
+            ),
           ),
-          _
+          _,
         ),
       ],
       _,
-      _
+      _,
     ) => stmt
     _ => fail("expected the forwarding callback body statement")
   }

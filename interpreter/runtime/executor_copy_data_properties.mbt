@@ -16,7 +16,7 @@ priv enum ExecutorOwnPropertyKeysPhase {
   ExecutorOwnPropertyKeysHaveIndex(Value)
   ExecutorOwnPropertyKeysNeedTargetExtensible
   ExecutorOwnPropertyKeysAwaitTargetExtensible(
-    ExecutorDeleteIsExtensibleOperation
+    ExecutorDeleteIsExtensibleOperation,
   )
   ExecutorOwnPropertyKeysNeedTargetKeys
   ExecutorOwnPropertyKeysAwaitTargetKeys(ExecutorOwnPropertyKeysOperation)

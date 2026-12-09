@@ -459,7 +459,7 @@ fn classify_direct_return_result_fed_call_chain(
           @ast.Sub,
           @ast.Ident(step_parameter, _),
           @ast.NumberLit(decrement, @token.LexForm::LexNormal, subtract_loc),
-          _
+          _,
         ),
       ] if next_name == entry_name &&
         step_parameter == parameter &&
@@ -548,11 +548,11 @@ fn classify_direct_return_function_syntax(
         @ast.EqEqEq,
         @ast.Ident(condition_parameter, _),
         @ast.NumberLit(base, @token.LexForm::LexNormal, _),
-        condition_loc
+        condition_loc,
       ),
       base_stmt,
       None,
-      _
+      _,
     ) if condition_parameter == parameter &&
       base == DIRECT_RETURN_RECURSION_BASE_ARGUMENT => {
       let completion = match base_stmt {
@@ -615,13 +615,13 @@ fn classify_direct_return_function_syntax(
               @ast.Sub,
               @ast.Ident(step_parameter, _),
               @ast.NumberLit(decrement, @token.LexForm::LexNormal, subtract_loc),
-              _
+              _,
             ),
           ],
-          call_loc
-        )
+          call_loc,
+        ),
       ),
-      _
+      _,
     ) if direct_return_identifier_is_safe(callee_name) &&
       step_parameter == parameter &&
       decrement == DIRECT_RETURN_RECURSION_STEP &&
@@ -629,7 +629,7 @@ fn classify_direct_return_function_syntax(
       (callee_name, call_loc, subtract_loc, DirectReturnRecursiveSelfCall)
     @ast.ReturnStmt(
       Some(@ast.Call(@ast.Ident(helper_name, _), args, helper_call_loc)),
-      _
+      _,
     ) if direct_return_identifier_is_safe(helper_name) &&
       helper_name != name &&
       helper_name != parameter =>
@@ -771,10 +771,10 @@ fn classify_direct_return_wrapper(
             @ast.Call(
               @ast.Ident(callee_name, _),
               [@ast.NumberLit(argument, @token.LexForm::LexNormal, _)],
-              inner_call_loc
-            )
+              inner_call_loc,
+            ),
           ),
-          return_loc
+          return_loc,
         ) if callee_name == entry.syntax.name &&
           argument == DIRECT_RETURN_RECURSION_INITIAL_ARGUMENT =>
           Some(
@@ -847,9 +847,9 @@ fn classify_direct_return_result_fed_program(
       @ast.Call(
         @ast.Ident(root_name, _),
         [@ast.NumberLit(argument, @token.LexForm::LexNormal, root_call_loc)],
-        _
+        _,
       ),
-      _
+      _,
     ) if root_name == entry.syntax.name &&
       argument == DIRECT_RETURN_RECURSION_INITIAL_ARGUMENT =>
       DirectReturnEntryInvocation(
@@ -889,12 +889,12 @@ fn classify_direct_return_recursion_program(
                   @ast.NumberLit(
                     argument,
                     @token.LexForm::LexNormal,
-                    root_call_loc
+                    root_call_loc,
                   ),
                 ],
-                _
+                _,
               ),
-              _
+              _,
             ) if root_name == entry.syntax.name &&
               argument == DIRECT_RETURN_RECURSION_INITIAL_ARGUMENT =>
               (
@@ -953,12 +953,12 @@ fn classify_direct_return_recursion_program(
                 @ast.NumberLit(
                   argument,
                   @token.LexForm::LexNormal,
-                  root_call_loc
+                  root_call_loc,
                 ),
               ],
-              _
+              _,
             ),
-            _
+            _,
           ) if root_name == entry.syntax.name &&
             argument == DIRECT_RETURN_RECURSION_INITIAL_ARGUMENT =>
             (
@@ -978,7 +978,7 @@ fn classify_direct_return_recursion_program(
         match stmts[3] {
           @ast.ExprStmt(
             @ast.Call(@ast.Ident(root_name, _), [], root_call_loc),
-            _
+            _,
           ) if root_name == "entry" => {
             let wrapper = match
               classify_direct_return_wrapper(

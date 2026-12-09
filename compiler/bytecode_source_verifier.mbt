@@ -2192,12 +2192,12 @@ fn verify_observation_source_point(
   let SourcePointId(
     expected_source_unit,
     expected_source_point_owner,
-    expected_source_point_index
+    expected_source_point_index,
   ) = metadata_source_id
   let SourcePointId(
     actual_source_unit,
     actual_source_point_owner,
-    actual_source_point_index
+    actual_source_point_index,
   ) = source_id
   guard expected_source_unit == actual_source_unit &&
     expected_source_point_owner == actual_source_point_owner &&

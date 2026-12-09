@@ -62,7 +62,7 @@ priv enum ExecutorArrayForEachPhase {
     Int64,
     Value,
     Int64,
-    ExecutorDeleteHasPropertyOperation
+    ExecutorDeleteHasPropertyOperation,
   )
   ExecutorArrayForEachAwaitGet(Value, Int64, Value, Int64)
   ExecutorArrayForEachHaveGetValue(Value, Int64, Value, Int64, Value)
@@ -245,7 +245,7 @@ fn ExecutorArrayForEachFrame::step_frame(
       length,
       callback,
       index,
-      operation
+      operation,
     ) =>
       match operation.step(interp) {
         ExecutorActivationNormal(Bool(has_property)) =>

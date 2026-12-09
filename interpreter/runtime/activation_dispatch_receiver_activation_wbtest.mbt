@@ -313,7 +313,7 @@ test "receiver body observes five expression steps before recursive call" {
     }
     let completion = match result {
       DispatchWorkCompleted(
-        DispatchRuntimeAbrupt(ExecutionControlError(ExecutionLimit))
+        DispatchRuntimeAbrupt(ExecutionControlError(ExecutionLimit)),
       ) => DispatchRuntimeAbrupt(ExecutionControlError(ExecutionLimit))
       _ => fail("expected the fifth receiver expression step to hit the limit")
     }

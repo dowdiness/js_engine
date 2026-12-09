@@ -371,12 +371,12 @@ test "numeric recursion trust seals protected control and rejects semantic drift
         try_completion: NumericRecursionRootCallThrow,
         catch_recipe: NumericRecursionCatch(
           Some("e"),
-          NumericRecursionClosedBindingValue
+          NumericRecursionClosedBindingValue,
         ),
         finalizer_recipe: NumericRecursionFinalizer(
-          NumericRecursionClosedNumberValue(value)
+          NumericRecursionClosedNumberValue(value),
         ),
-      }
+      },
     ) => inspect(value, content="0")
     _ => fail("sealed registry lost protected control semantics")
   }

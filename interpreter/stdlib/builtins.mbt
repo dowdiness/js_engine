@@ -756,9 +756,7 @@ fn setup_builtins_with_realm_state_active(
           props["length"] = Value::Number(str.length().to_double())
           // Add indexed character properties
           for i = 0; i < str.length(); i = i + 1 {
-            props[i.to_string()] = Value::String_(
-              str[i:i + 1].to_owned(),
-            )
+            props[i.to_string()] = Value::String_(str[i:i + 1].to_owned())
           }
           let descs : Map[String, PropDescriptor] = Map([])
           descs["length"] = {

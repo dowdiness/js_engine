@@ -522,7 +522,7 @@ fn array_map_step_statement_matches(
           2,
           @ast.ReturnStmt(
             Some(@ast.Binary(@ast.Add, _, @ast.ComputedMember(_, _, _), _)),
-            _
+            _,
           ),
         ) => true
         _ => false
@@ -554,10 +554,10 @@ fn array_map_single_callback_statement_matches(
         @ast.Call(
           @ast.Member(@ast.Ident(actual_parameter, _), actual_property, _),
           [],
-          _
-        )
+          _,
+        ),
       ),
-      _
+      _,
     ) =>
       actual_parameter == parameter_name &&
       actual_property == member_property_name
@@ -580,15 +580,15 @@ fn array_map_single_direct_callback_statement_matches(
               @ast.Sub,
               @ast.Ident(actual_parameter, _),
               decrement,
-              subtract_loc
+              subtract_loc,
             ),
             @ast.Ident(actual_value_parameter, _),
             @ast.Unary(@ast.Not, @ast.Ident(actual_flag_parameter, _), not_loc),
           ],
-          recursive_call_loc
-        )
+          recursive_call_loc,
+        ),
       ),
-      _
+      _,
     ) =>
       actual_name == plan.function_name &&
       actual_parameter == plan.parameter_name &&
@@ -613,11 +613,11 @@ fn array_map_direct_base_statement_matches(
         @ast.EqEqEq,
         @ast.Ident(actual_parameter, _),
         base,
-        condition_loc
+        condition_loc,
       ),
       @ast.ReturnStmt(Some(base_result), _),
       None,
-      _
+      _,
     ) =>
       actual_parameter == plan.parameter_name &&
       condition_loc == plan.base_condition_loc &&
@@ -665,18 +665,18 @@ fn array_map_direct_step_statement_matches(
               @ast.Member(
                 @ast.ArrayLit([@ast.Ident(actual_value_parameter, _)], _),
                 actual_map_property,
-                map_call_loc
+                map_call_loc,
               ),
               [callback],
-              callback_call_loc
+              callback_call_loc,
             ),
             @ast.NumberLit(result_index, _, _),
-            result_member_loc
+            result_member_loc,
           ),
-          recursive_add_loc
-        )
+          recursive_add_loc,
+        ),
       ),
-      _
+      _,
     ) =>
       actual_value_parameter == plan.value_parameter_name &&
       actual_map_property == plan.map_property_name &&
@@ -703,10 +703,10 @@ fn array_map_single_next_statement_matches(
         @ast.Call(
           @ast.Ident(actual_name, _),
           [@ast.Binary(@ast.Sub, @ast.Ident(actual_parameter, _), decrement, _)],
-          _
-        )
+          _,
+        ),
       ),
-      _
+      _,
     ) =>
       actual_name == function_name &&
       actual_parameter == parameter_name &&
@@ -919,7 +919,7 @@ fn array_map_registry_is_stable(
       match array_map_intrinsic_values(interp) {
         Some(
           (array_constructor, array_prototype, map_method, map_method_descriptor
-          )
+          ),
         ) => {
           let species_stable = match
             array_map_species_snapshot(
@@ -985,7 +985,7 @@ fn PrimitiveProgramDispatchShell::execute_array_map_body_statement(
           name == plan.items_name => true
         @ast.ReturnStmt(
           Some(@ast.Binary(@ast.Add, _, @ast.ComputedMember(_, _, _), _)),
-          _
+          _,
         ) if step.index == 2 => true
         _ => false
       }
@@ -1088,12 +1088,12 @@ fn PrimitiveProgramDispatchShell::execute_array_map_body_statement(
             @ast.ComputedMember(
               @ast.Call(@ast.Member(_, _, _), [callback], _),
               _,
-              _
+              _,
             ),
-            _
-          )
+            _,
+          ),
         ),
-        _
+        _,
       ) => callback
       _ =>
         invalid_activation_dispatch_shell(

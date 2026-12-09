@@ -135,7 +135,7 @@ priv enum BytecodeObservationAuthorityContextEntries {
   EmptyObservationAuthorityContext
   MoreObservationAuthorityContext(
     BytecodeObservationContextEntry,
-    BytecodeObservationAuthorityContextEntries
+    BytecodeObservationAuthorityContextEntries,
   )
 }
 
@@ -144,7 +144,7 @@ priv enum BytecodeObservationAuthoritySuccessors {
   EmptyObservationAuthoritySuccessors
   MoreObservationAuthoritySuccessors(
     Int32,
-    BytecodeObservationAuthoritySuccessors
+    BytecodeObservationAuthoritySuccessors,
   )
 }
 
@@ -159,7 +159,7 @@ priv enum BytecodeObservationAuthorityInstructions {
   EmptyObservationAuthorityInstructions
   MoreObservationAuthorityInstructions(
     BytecodeObservationAuthorityInstruction,
-    BytecodeObservationAuthorityInstructions
+    BytecodeObservationAuthorityInstructions,
   )
 }
 

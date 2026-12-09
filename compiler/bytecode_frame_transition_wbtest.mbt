@@ -28,7 +28,7 @@ test "normal completion follows its bytecode continuation" {
     )
     is BytecodeResumePushReceiverAndValue(
       String_("receiver"),
-      String_("callee")
+      String_("callee"),
     ) else {
     fail("PushReceiverAndValue did not preserve stack order")
   }

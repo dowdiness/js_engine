@@ -447,7 +447,7 @@ pub fn validate_compiled_script_early_errors(
         stmts,
         include_funcs,
         allow_duplicates,
-        include_funcs_in_var
+        include_funcs_in_var,
       ) =>
         validate_block_statement_list_early_errors(
           stmts,
@@ -1650,7 +1650,7 @@ fn Interpreter::hoist_declarations(
       }
       ExportDefaultDecl(
         FuncExprExt(Some(name), params, rest_param, body, loc, source_text),
-        _
+        _,
       ) => {
         validate_function_signature_ext(
           strict,

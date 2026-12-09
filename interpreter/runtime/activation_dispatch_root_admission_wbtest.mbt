@@ -17,7 +17,7 @@ fn root_admission_test_kind(
     ActivationDispatchManagedRoot(ActivationDispatchNumericMapExpressionRoot(_)) =>
       "numeric map expression"
     ActivationDispatchManagedRoot(
-      ActivationDispatchNumericMapCompositionRoot(_)
+      ActivationDispatchNumericMapCompositionRoot(_),
     ) => "numeric map composition"
     ActivationDispatchManagedRoot(ActivationDispatchArrayMapRoot(_)) =>
       "array map"

@@ -182,7 +182,7 @@ fn validate_row_metadata(
       | "host-json-conversion"
       | "fixed-size-bookkeeping"
       | "already-observed-loop"
-      | "script-controlled-execution-time-loop"
+      | "script-controlled-execution-time-loop",
     ) => ()
     Ok(value) =>
       return Err(path + ": invalid contract_observation_category: " + value)

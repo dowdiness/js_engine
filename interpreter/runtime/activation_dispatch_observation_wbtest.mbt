@@ -98,7 +98,7 @@ fn DispatchObservationProbe::port(
                   source_before,
                   parameter_eval_before,
                   conflicts_before,
-                )
+                ),
               ),
             ) => {
               let object_proto_restored = match

@@ -110,11 +110,11 @@ fn numeric_recursion_root_catch_binding_state(
 ) -> DispatchNumericCatchBindingState {
   match root_control {
     NumericRecursionProtectedRoot(
-      { catch_recipe: NumericRecursionCatch(_, _), .. }
+      { catch_recipe: NumericRecursionCatch(_, _), .. },
     ) => DispatchNumericCatchBindingArmed
     NumericRecursionDirectRoot
     | NumericRecursionProtectedRoot(
-      { catch_recipe: NumericRecursionNoCatch, .. }
+      { catch_recipe: NumericRecursionNoCatch, .. },
     ) => DispatchNumericCatchBindingDisabled
   }
 }
@@ -4631,40 +4631,40 @@ fn PrimitiveProgramDispatchShell::perform_effect(
     | DispatchRun(DispatchResumeContinuation(DispatchCompleteThrow, _))
     | DispatchRun(DispatchResumeContinuation(DispatchDeliverCallResult, _))
     | DispatchRun(
-      DispatchResumeContinuation(DispatchApplyConstructProperty(_), _)
+      DispatchResumeContinuation(DispatchApplyConstructProperty(_), _),
     )
     | DispatchRun(
-      DispatchResumeContinuation(DispatchAssignConstructResult(_), _)
+      DispatchResumeContinuation(DispatchAssignConstructResult(_), _),
     )
     | DispatchRun(DispatchResumeContinuation(DispatchApplyBinaryRight(_), _))
     | DispatchRun(
-      DispatchResumeContinuation(DispatchApplyPropertyBinaryRight(_), _)
+      DispatchResumeContinuation(DispatchApplyPropertyBinaryRight(_), _),
     )
     | DispatchRun(
-      DispatchResumeContinuation(DispatchApplyNumericBinaryRight(_), _)
+      DispatchResumeContinuation(DispatchApplyNumericBinaryRight(_), _),
     )
     | DispatchRun(DispatchResumeContinuation(DispatchComposeBinaryRight(_), _))
     | DispatchRun(
-      DispatchResumeContinuation(DispatchDeliverAccessorResult(_), _)
+      DispatchResumeContinuation(DispatchDeliverAccessorResult(_), _),
     )
     | DispatchRun(DispatchResumeContinuation(DispatchResolveProxyGetTrap(_), _))
     | DispatchRun(DispatchResumeContinuation(DispatchCheckProxyGetResult(_), _))
     | DispatchRun(
-      DispatchResumeContinuation(DispatchContinueExpressionPlan(_), _)
+      DispatchResumeContinuation(DispatchContinueExpressionPlan(_), _),
     )
     | DispatchRun(
-      DispatchResumeContinuation(DispatchContinueResultPipeline(_), _)
+      DispatchResumeContinuation(DispatchContinueResultPipeline(_), _),
     )
     | DispatchRun(DispatchResumeContinuation(DispatchContinueMap(_), _))
     | DispatchRun(DispatchResumeContinuation(DispatchMapStartMemberCall(_), _))
     | DispatchRun(
-      DispatchResumeContinuation(DispatchBindParameterDefault(_), _)
+      DispatchResumeContinuation(DispatchBindParameterDefault(_), _),
     )
     | DispatchRun(
-      DispatchResumeContinuation(DispatchContinueNumericExpression(_), _)
+      DispatchResumeContinuation(DispatchContinueNumericExpression(_), _),
     )
     | DispatchRun(
-      DispatchResumeContinuation(DispatchContinueNumericStatement(_), _)
+      DispatchResumeContinuation(DispatchContinueNumericStatement(_), _),
     ) =>
       invalid_activation_dispatch_shell(
         "program shell received unsupported managed work",

@@ -457,7 +457,7 @@ fn Interpreter::create_class(
             rest,
             body,
             _,
-            method_source_text
+            method_source_text,
           ) => {
             let strict_body = ensure_strict_body(body)
             validate_function_signature_ext(

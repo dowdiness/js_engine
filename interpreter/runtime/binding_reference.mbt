@@ -672,12 +672,12 @@ priv enum ExecutorBindingReferencePhase {
   ExecutorBindingReferenceNeedEnvironment(Environment)
   ExecutorBindingReferenceAwaitGlobalHas(
     Value,
-    ExecutorDeleteHasPropertyOperation
+    ExecutorDeleteHasPropertyOperation,
   )
   ExecutorBindingReferenceAwaitHas(
     Environment,
     Value,
-    ExecutorDeleteHasPropertyOperation
+    ExecutorDeleteHasPropertyOperation,
   )
   ExecutorBindingReferenceAwaitUnscopables(Environment, Value)
   ExecutorBindingReferenceHaveUnscopables(Environment, Value, Value)

@@ -213,7 +213,7 @@ impl ExecutorActivationFrame for ExecutorCoercingRelationalFrame with fn deliver
 pub enum ExecutorCoercingLessThanOrEqualStart {
   ExecutorCoercingLessThanOrEqualCompleted(Value)
   ExecutorCoercingLessThanOrEqualSuspended(
-    ExecutorCoercingLessThanOrEqualRequest
+    ExecutorCoercingLessThanOrEqualRequest,
   )
 }
 

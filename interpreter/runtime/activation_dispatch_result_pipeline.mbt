@@ -97,7 +97,7 @@ fn snapshot_dispatch_result_pipeline_cursor(
 priv enum DispatchResultPipelineDecision {
   DispatchResultPipelineSuspend(
     DispatchCallRequest,
-    DispatchResultPipelineCursor
+    DispatchResultPipelineCursor,
   )
   DispatchResultPipelineComplete(Value)
 }

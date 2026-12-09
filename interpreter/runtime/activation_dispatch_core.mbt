@@ -479,7 +479,7 @@ priv enum DispatchNumericStatementObservation {
   DispatchNumericObserveFunctionTryStatement
   DispatchNumericObserveProtectedStatement(
     DispatchNumericProtectedRegion,
-    DispatchNumericClosedStatementKind
+    DispatchNumericClosedStatementKind,
   )
   DispatchNumericObserveIfStatement
   DispatchNumericObserveReturnStatement
@@ -909,13 +909,13 @@ priv enum DispatchProductionWork {
   DispatchNumericStartCapturedCall(
     DispatchCalleeCaptureToken,
     Double,
-    @token.Loc
+    @token.Loc,
   )
   DispatchNumericStartCapturedTwoArgumentCall(
     DispatchCalleeCaptureToken,
     Double,
     Double,
-    @token.Loc
+    @token.Loc,
   )
   DispatchReceiverStartCall(DispatchCallRequest, DispatchContinuation)
   DispatchConstructStart(DispatchConstructRequest, DispatchContinuation)
@@ -940,18 +940,18 @@ priv enum DispatchSuspension {
   DispatchSuspendContinue(DispatchContinuation, DispatchWork)
   DispatchSuspendContinueProduction(
     DispatchContinuation,
-    DispatchProductionWork
+    DispatchProductionWork,
   )
   DispatchSuspendCall(DispatchCallRequest, DispatchContinuation)
   DispatchSuspendConstruct(DispatchConstructRequest, DispatchContinuation)
   DispatchSuspendNumericExpression(
     DispatchNumericExpression,
-    DispatchContinuation?
+    DispatchContinuation?,
   )
   DispatchSuspendProtected(
     DispatchStatementCursor,
     DispatchCatchResume?,
-    DispatchStatementCursor?
+    DispatchStatementCursor?,
   )
   DispatchSuspendLoopIteration(DispatchLoopResume, DispatchStatementCursor)
   DispatchSuspendSwitch(Value, DispatchStatementCursor)
@@ -959,7 +959,7 @@ priv enum DispatchSuspension {
   DispatchSuspendProperty(
     DispatchPropertyCleanup,
     DispatchPropertyGetResume,
-    DispatchContinuation
+    DispatchContinuation,
   )
 }
 
@@ -973,7 +973,7 @@ priv enum DispatchEffect {
   DispatchRestorePropertyScope(DispatchPropertyCleanup, DispatchCompletion)
   DispatchRollbackRejectedEntry(
     DispatchRejectedEntryCleanup,
-    DispatchCompletion
+    DispatchCompletion,
   )
   DispatchNormalizeEscapedControl(DispatchCompletion)
 }
@@ -984,12 +984,12 @@ priv enum DispatchEffectResult {
   DispatchProgramAccepted(DispatchActivationCleanup)
   DispatchNumericProgramAccepted(
     DispatchActivationCleanup,
-    DispatchNumericProgramStart
+    DispatchNumericProgramStart,
   )
   DispatchCallAccepted(DispatchActivationCleanup, DispatchCallStart)
   DispatchActivationRejected(
     DispatchRejectedEntryCleanup,
-    DispatchEntryRejection
+    DispatchEntryRejection,
   )
   DispatchEscapedControlNormalized(Error)
   DispatchWorkCompleted(DispatchCompletion)

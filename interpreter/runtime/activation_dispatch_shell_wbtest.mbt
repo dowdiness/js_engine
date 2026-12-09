@@ -1018,7 +1018,7 @@ fn dispatch_shell_test_start_property(
       DispatchRunProduction(DispatchPropertyStart(work, consumer)),
     ) {
     DispatchWorkSuspended(
-      DispatchSuspendProperty(cleanup, found_work, found_consumer)
+      DispatchSuspendProperty(cleanup, found_work, found_consumer),
     ) => (cleanup, found_work, found_consumer)
     _ => fail("expected property work to acquire a cleanup scope")
   }

@@ -58,11 +58,11 @@ fn lower_changing_receiver_activation(
         @ast.EqEqEq,
         @ast.Ident(condition_parameter, _),
         base_value,
-        condition_loc
+        condition_loc,
       ),
       @ast.ReturnStmt(Some(return_value), _),
       None,
-      _
+      _,
     ) if condition_parameter == parameter &&
       exact_numeric_recursion_number(base_value, NUMERIC_RECURSION_BASE) &&
       exact_numeric_recursion_number(return_value, NUMERIC_RECURSION_BASE) =>
@@ -79,22 +79,22 @@ fn lower_changing_receiver_activation(
             @ast.Member(
               @ast.Member(@ast.ThisExpr(_), next_property, next_member_loc),
               method_property,
-              method_member_loc
+              method_member_loc,
             ),
             [
               @ast.Binary(
                 @ast.Sub,
                 @ast.Ident(argument_parameter, _),
                 decrement,
-                recursive_subtract_loc
+                recursive_subtract_loc,
               ),
             ],
-            recursive_call_loc
+            recursive_call_loc,
           ),
-          recursive_add_loc
-        )
+          recursive_add_loc,
+        ),
       ),
-      _
+      _,
     ) if argument_parameter == parameter &&
       next_property != "__proto__" &&
       method_property != "__proto__" &&

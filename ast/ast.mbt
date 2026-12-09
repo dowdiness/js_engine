@@ -211,7 +211,7 @@ pub(all) enum Expr {
     String?,
     Array[Stmt],
     @token.Loc,
-    String?
+    String?,
   ) // name, params, rest_param, body, source_text
   // Yield expression
   YieldExpr(Expr?, Bool, @token.Loc) // argument, delegate (yield* vs yield)
@@ -223,7 +223,7 @@ pub(all) enum Expr {
     String?,
     Array[Stmt],
     @token.Loc,
-    String?
+    String?,
   ) // name, params, rest_param, body, source_text
   // Async arrow functions
   AsyncArrowFunc(Array[String], Array[Stmt], @token.Loc, String?) // params, body, source_text
@@ -236,7 +236,7 @@ pub(all) enum Expr {
     String?,
     Array[Stmt],
     @token.Loc,
-    String?
+    String?,
   ) // name, params, rest_param, body, source_text
   // Await expression
   AwaitExpr(Expr, @token.Loc) // argument
@@ -413,7 +413,7 @@ pub(all) enum Stmt {
     String?,
     Array[Stmt],
     @token.Loc,
-    String?
+    String?,
   ) // name, params, rest_param, body, source_text
   // Async function declarations
   AsyncFuncDecl(String, Array[String], Array[Stmt], @token.Loc, String?) // name, params, body, source_text
@@ -423,7 +423,7 @@ pub(all) enum Stmt {
     String?,
     Array[Stmt],
     @token.Loc,
-    String?
+    String?,
   ) // name, params, rest_param, body, source_text
   // Async generator declarations
   AsyncGeneratorDecl(String, Array[String], Array[Stmt], @token.Loc, String?) // name, params, body, source_text
@@ -433,7 +433,7 @@ pub(all) enum Stmt {
     String?,
     Array[Stmt],
     @token.Loc,
-    String?
+    String?,
   ) // name, params, rest_param, body, source_text
   // Class declaration
   ClassDecl(String, Expr?, Array[ClassMember], @token.Loc, String?) // name, superclass, members, source_text
@@ -450,7 +450,7 @@ pub(all) enum Stmt {
     String?, // namespace import: * as name
     String, // module source string
     @token.LexForm, // source_lex_form: provenance for strict validator
-    @token.Loc
+    @token.Loc,
   )
   // export { spec1, spec2 }
   // export { spec1 } from 'source' (re-export)
@@ -459,7 +459,7 @@ pub(all) enum Stmt {
     Array[ExportSpecifier], // named specifiers
     String?, // source for re-export
     @token.LexForm, // source_lex_form: LexNormal if no source
-    @token.Loc
+    @token.Loc,
   )
   // export default expression
   ExportDefaultDecl(Expr, @token.Loc)
@@ -469,7 +469,7 @@ pub(all) enum Stmt {
     String?, // optional alias: export * as name
     String, // source module
     @token.LexForm, // source_lex_form: provenance for strict validator
-    @token.Loc
+    @token.Loc,
   )
 }
 

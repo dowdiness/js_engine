@@ -149,13 +149,13 @@ fn receiver_recursion_this_member_access(
     @ast.ComputedMember(
       @ast.ThisExpr(_),
       @ast.StringLit(name, false, @token.LexForm::LexNormal, key_loc),
-      member_loc
+      member_loc,
     ) =>
       Some((name, ReceiverRecursionComputedLiteral(key_loc, false), member_loc))
     @ast.ComputedMember(
       @ast.ThisExpr(_),
       @ast.StringLit(name, true, @token.LexForm::LexNormal, key_loc),
-      member_loc
+      member_loc,
     ) =>
       Some((name, ReceiverRecursionComputedLiteral(key_loc, true), member_loc))
     _ => None
@@ -173,13 +173,13 @@ fn receiver_recursion_ident_member_access(
     @ast.ComputedMember(
       @ast.Ident(base, _),
       @ast.StringLit(name, false, @token.LexForm::LexNormal, key_loc),
-      member_loc
+      member_loc,
     ) if base == expected_base =>
       Some((name, ReceiverRecursionComputedLiteral(key_loc, false), member_loc))
     @ast.ComputedMember(
       @ast.Ident(base, _),
       @ast.StringLit(name, true, @token.LexForm::LexNormal, key_loc),
-      member_loc
+      member_loc,
     ) if base == expected_base =>
       Some((name, ReceiverRecursionComputedLiteral(key_loc, true), member_loc))
     _ => None
@@ -239,11 +239,11 @@ fn classify_receiver_recursion_function(
             @ast.EqEqEq,
             @ast.Ident(condition_parameter, _),
             base_condition,
-            base_condition_loc
+            base_condition_loc,
           ),
           @ast.ReturnStmt(Some(marker_expr), _),
           None,
-          _
+          _,
         ) if condition_parameter == parameter &&
           exact_numeric_recursion_number(base_condition, NUMERIC_RECURSION_BASE) =>
           match receiver_recursion_this_member_access(marker_expr) {
@@ -268,10 +268,10 @@ fn classify_receiver_recursion_function(
               @ast.Add,
               increment,
               @ast.Call(recursive_expr, args, recursive_call_loc),
-              recursive_add_loc
-            )
+              recursive_add_loc,
+            ),
           ),
-          _
+          _,
         ) if exact_numeric_recursion_number(increment, NUMERIC_RECURSION_STEP) => {
           let (recursive_property, recursive_access, recursive_member_loc) = match
             receiver_recursion_this_member_access(recursive_expr) {
@@ -299,7 +299,7 @@ fn classify_receiver_recursion_function(
               @ast.Sub,
               @ast.Ident(step_parameter, _),
               decrement,
-              recursive_subtract_loc
+              recursive_subtract_loc,
             ) if step_parameter == parameter &&
               exact_numeric_recursion_number(decrement, NUMERIC_RECURSION_STEP) =>
               (
@@ -357,7 +357,7 @@ fn classify_receiver_recursion_program(
       @ast.LetKind,
       receiver_name,
       Some(@ast.ObjectLit(properties, _)),
-      _
+      _,
     ) => {
       guard numeric_recursion_identifier_is_safe(receiver_name) &&
         properties.length() == 2 else {
@@ -476,7 +476,7 @@ fn receiver_recursion_root_statement_matches(
           @ast.LetKind,
           receiver_name,
           Some(@ast.ObjectLit(properties, _)),
-          _
+          _,
         ) => {
           guard receiver_name == plan.receiver_name && properties.length() == 2 else {
             return false
@@ -553,11 +553,11 @@ fn receiver_recursion_body_statement_matches(
             @ast.EqEqEq,
             @ast.Ident(parameter, _),
             base_condition,
-            base_condition_loc
+            base_condition_loc,
           ),
           @ast.ReturnStmt(Some(marker_expr), _),
           None,
-          _
+          _,
         ) => {
           let (marker_name, marker_access, marker_member_loc) = match
             receiver_recursion_this_member_access(marker_expr) {
@@ -584,10 +584,10 @@ fn receiver_recursion_body_statement_matches(
               @ast.Add,
               increment,
               @ast.Call(recursive_expr, args, recursive_call_loc),
-              recursive_add_loc
-            )
+              recursive_add_loc,
+            ),
           ),
-          _
+          _,
         ) => {
           let (property_name, recursive_access, recursive_member_loc) = match
             receiver_recursion_this_member_access(recursive_expr) {
@@ -611,7 +611,7 @@ fn receiver_recursion_body_statement_matches(
               @ast.Sub,
               @ast.Ident(parameter, _),
               decrement,
-              recursive_subtract_loc
+              recursive_subtract_loc,
             ) =>
               parameter == plan.parameter &&
               recursive_subtract_loc == plan.recipe.recursive_subtract_loc &&

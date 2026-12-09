@@ -128,7 +128,7 @@ fn constructor_root_test_result(
 test "constructor root observes five source steps before suspension" {
   match constructor_root_test_result(4) {
     DispatchWorkCompleted(
-      DispatchRuntimeAbrupt(ExecutionControlError(ExecutionLimit))
+      DispatchRuntimeAbrupt(ExecutionControlError(ExecutionLimit)),
     ) => ()
     _ => fail("expected the fifth root expression step to hit the limit")
   }
@@ -164,7 +164,7 @@ test "constructor recursive edge observes five steps before construct" {
     }
     let completion = match result {
       DispatchWorkCompleted(
-        DispatchRuntimeAbrupt(ExecutionControlError(ExecutionLimit))
+        DispatchRuntimeAbrupt(ExecutionControlError(ExecutionLimit)),
       ) => DispatchRuntimeAbrupt(ExecutionControlError(ExecutionLimit))
       _ =>
         fail("expected the fifth constructor expression step to hit the limit")

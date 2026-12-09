@@ -78,7 +78,7 @@ test "issue 989 retained class constructor uses its own child plan" {
   )
   match defining_program.root.children[0].selection {
     UseTreeWalker(
-      CandidateLoweringUnsupported({ reason: ClassConstructor, .. })
+      CandidateLoweringUnsupported({ reason: ClassConstructor, .. }),
     ) => ()
     UseTreeWalker(_) => fail("class constructor lost its typed route reason")
     UseBytecode(_) => fail("class constructor selected Bytecode")

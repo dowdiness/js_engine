@@ -22,7 +22,7 @@ pub enum ExecutorActivationStep {
   ExecutorActivationCoercingRelational(ExecutorCoercingRelationalRequest)
   ExecutorActivationCoercingSubtraction(ExecutorCoercingSubtractionRequest)
   ExecutorActivationCoercingMultiplicative(
-    ExecutorCoercingMultiplicativeRequest
+    ExecutorCoercingMultiplicativeRequest,
   )
   ExecutorActivationNumericConversion(ExecutorNumericConversionRequest)
   ExecutorActivationPropertyDelete(ExecutorPropertyDeleteRequest)
@@ -31,7 +31,7 @@ pub enum ExecutorActivationStep {
   ExecutorActivationBinding(ExecutorBindingRequest)
   ExecutorActivationBindingReference(ExecutorBindingReferenceRequest)
   ExecutorActivationBindingReferenceAccess(
-    ExecutorBindingReferenceAccessRequest
+    ExecutorBindingReferenceAccessRequest,
   )
   ExecutorActivationBindingUpdate(ExecutorBindingUpdateRequest)
   ExecutorActivationReference(ResolvedBindingReference)
@@ -1334,13 +1334,13 @@ priv enum ExecutorBindingUpdatePhase {
   ExecutorBindingUpdateNeedGet(ResolvedBindingReference)
   ExecutorBindingUpdateAwaitGet(
     ResolvedBindingReference,
-    ExecutorBindingReferenceGetOperation
+    ExecutorBindingReferenceGetOperation,
   )
   ExecutorBindingUpdateHaveCurrent(ResolvedBindingReference, Value)
   ExecutorBindingUpdateAwaitToPrimitive(
     ResolvedBindingReference,
     Value,
-    ExecutorToPrimitiveOperation
+    ExecutorToPrimitiveOperation,
   )
   ExecutorBindingUpdateAwaitPut(ExecutorBindingReferencePutOperation, Value)
   ExecutorBindingUpdateComplete(Value)

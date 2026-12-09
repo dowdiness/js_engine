@@ -546,7 +546,7 @@ test "source metadata verifier diagnoses mismatched observation barriers" {
     fail("expected typed barrier defect")
   } catch {
     BytecodeVerifierDefect(
-      { function_path, instruction_index, invariant, expected, actual, }
+      { function_path, instruction_index, invariant, expected, actual, },
     ) => {
       assert_eq(function_path, [])
       assert_eq(instruction_index, Some(index))

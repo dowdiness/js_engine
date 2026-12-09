@@ -33,7 +33,7 @@ priv enum ExecutionControlConfigurationParameter {
 priv suberror ExecutionControlConfigurationError {
   InvalidExecutionControlConfiguration(
     ExecutionControlConfigurationParameter,
-    Int64
+    Int64,
   )
 }
 
