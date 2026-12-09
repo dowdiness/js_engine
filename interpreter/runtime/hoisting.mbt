@@ -664,6 +664,8 @@ pub fn validate_compiled_script_early_errors(
           | WebCompatCallAssign(_, _, _)
           | PrivateIdent(_, _)
           | PrivateMember(_, _, _)
+          | OptionalPrivateMember(_, _, _)
+          | ChainPrivateMember(_, _, _)
           | PrivateMemberAssign(_, _, _, _) => ()
         }
       Stmt(stmt, strict) =>

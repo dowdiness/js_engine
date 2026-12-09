@@ -26,6 +26,7 @@ fn ensure_strict_body(body : Array[@ast.Stmt]) -> Array[@ast.Stmt] {
 ///|
 priv enum OrderedStaticElement {
   StaticField(ClassFieldInit)
+  StaticPrivateField(ClassFieldInit)
   StaticBlock(Array[@ast.Stmt])
 }
 
@@ -141,10 +142,11 @@ fn Interpreter::create_class(
   let static_elements : Array[OrderedStaticElement] = []
   // Collect private instance field initializers (evaluated during construction)
   let private_instance_fields : Array[ClassFieldInit] = []
-  // Collect private static field initializers (evaluated after class object is created)
-  let private_static_fields : Array[ClassFieldInit] = []
-  // Collect private methods for this class (shared across all instances)
-  let private_methods : Map[String, Value] = Map([])
+  // Lexical PrivateEnvironment (ECMA-262 §9.3) for this class, chained to
+  // the enclosing PrivateEnvironment. Attached to class_env before creating
+  // method environments so all methods, fields, and nested classes inherit it.
+  let priv_env = PrivateEnvironment::new(outer=env.private_env)
+  class_env.private_env = Some(priv_env)
   // Create shared method environments before their [[HomeObject]] values exist.
   // The snapshot bindings remain as legacy/direct-eval markers and as fallbacks
   // for constructor-call environments; normal class methods use [[HomeObject]].
@@ -172,10 +174,15 @@ fn Interpreter::create_class(
   } else {
     Value::Symbol(self.realm_state.symbols.new_symbol(Some("[anonymous]")))
   }
-  // Bind private brand in method environments so PrivateMember/PrivateIdent
-  // can resolve it at eval time via the environment chain.
-  instance_method_env.def_builtin("[[PrivateBrand]]", private_brand)
-  static_method_env.def_builtin("[[PrivateBrand]]", private_brand)
+  // Generate separate static private brand symbol so static private fields on
+  // the class constructor stay isolated from instance private fields/methods.
+  let static_private_brand : Value = if name != "" {
+    Value::Symbol(self.realm_state.symbols.new_symbol(Some("[\{name}:static]")))
+  } else {
+    Value::Symbol(
+      self.realm_state.symbols.new_symbol(Some("[anonymous:static]")),
+    )
+  }
   // Process all members (methods and fields)
   // Class bodies are always strict — computed property keys and method keys
   // must be evaluated as strict code per ES2022 §15.7.
@@ -204,8 +211,18 @@ fn Interpreter::create_class(
           materializer: self.capture_deferred_function_materializer(),
         }
         if f.is_private {
+          let priv_name : String = match f.key {
+            PrivateIdent(n, _) => n
+            _ => self.to_js_string(key_val)
+          }
+          let brand = if f.is_static {
+            static_private_brand
+          } else {
+            private_brand
+          }
+          priv_env.names[priv_name] = PrivateField(brand)
           if f.is_static {
-            private_static_fields.push(field_init)
+            static_elements.push(StaticPrivateField(field_init))
           } else {
             private_instance_fields.push(field_init)
           }
@@ -485,13 +502,13 @@ fn Interpreter::create_class(
           Set => set_function_name(method_val, "set " + method_key_str)
           _ => set_function_name(method_val, method_key_str)
         }
-        // Private methods: skip public installation, store in private_methods map
+        // Private methods: skip public installation, record in PrivateEnvironment
         if m.is_private {
           let priv_name : String = match m.key {
             PrivateIdent(n, _) => n
             _ => method_key_str
           }
-          private_methods[priv_name] = method_val
+          priv_env.names[priv_name] = PrivateMethod(private_brand, method_val)
           continue
         }
         match m.kind {
@@ -619,24 +636,7 @@ fn Interpreter::create_class(
       } // end Method arm
     } // end match member
   } // end for member in members
-  // Bind private methods in method environments for PrivateMember eval
-  let private_methods_obj : Value = Object({
-    bag: {
-      properties: private_methods,
-      symbol_properties: Map([]),
-      descriptors: Map([]),
-      symbol_descriptors: Map([]),
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    },
-    prototype: Null,
-    callable: None,
-    class_name: "Object",
-    extensible: true,
-    arraybuffer_state: None,
-  })
-  instance_method_env.def_builtin("[[PrivateMethods]]", private_methods_obj)
-  static_method_env.def_builtin("[[PrivateMethods]]", private_methods_obj)
+
   // Create prototype object
   let proto = Object({
     bag: {
@@ -691,7 +691,6 @@ fn Interpreter::create_class(
           materializer: ctor_materializer,
           source_text,
           private_brand,
-          private_methods,
         }),
       ),
       class_name: "Function",
@@ -829,6 +828,8 @@ fn Interpreter::create_class(
           _ => ()
         }
       }
+      StaticPrivateField(sf) =>
+        self.install_single_private_field(class_obj, sf, static_private_brand)
       StaticBlock(stmts) => {
         let block_env = Environment::new(parent=Some(static_method_env))
         block_env.def_builtin("this", class_obj)

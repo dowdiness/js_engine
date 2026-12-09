@@ -245,6 +245,8 @@ pub(all) enum Expr {
   // Private name reference
   PrivateIdent(String, @token.Loc) // #name as expression (e.g. `#x in obj`)
   PrivateMember(Expr, String, @token.Loc) // obj.#name
+  OptionalPrivateMember(Expr, String, @token.Loc) // obj?.#name
+  ChainPrivateMember(Expr, String, @token.Loc) // obj?.a.#name
 }
 
 ///|

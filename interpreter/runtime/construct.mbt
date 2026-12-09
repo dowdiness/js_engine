@@ -264,29 +264,18 @@ fn Interpreter::install_instance_fields(
 }
 
 ///|
-/// Initialize private instance fields during construction.
-/// Each private field is stored in the instance's PrivateBrandStore internal slot:
-///   obj.internal_slots[PrivateBrandStore]
-///     → Object { bag.properties: { "brandId": Object { bag.properties: { "fieldName": value } } } }
-/// The brand symbol's integer id is used as the key for the per-brand sub-storage.
-fn Interpreter::install_private_fields(
-  self : Interpreter,
-  this_arg : Value,
-  fields : Array[ClassFieldInit],
-  brand : Value,
-) -> Unit raise Error {
-  // Always install the brand on the instance so that private method
-  // brand checks work even without private fields.
-  let data : ObjectData = match this_arg {
+/// Ensure the per-brand private storage object exists on `target`.
+/// Returns `None` for non-Object values (exotic types that cannot carry private slots).
+fn ensure_brand_storage(target : Value, brand : Value) -> ObjectData? {
+  let data : ObjectData = match target {
     Object(d) => d
-    _ => return // non-Object exotic types can't have private names
+    _ => return None
   }
   let sym_id : Int32 = match brand {
     Symbol(s) => s.id
     _ => abort("brand must be a Symbol")
   }
   let brand_key : String = sym_id.to_string()
-  // Ensure PrivateBrandStore slot exists
   let brand_store : Value = match
     data.bag.internal_slots.get(PrivateBrandStore) {
     Some(store) => store
@@ -303,7 +292,6 @@ fn Interpreter::install_private_fields(
       store
     }
   }
-  // Ensure per-brand sub-storage exists
   let brand_storage : ObjectData = match brand_store {
     Object(store_data) =>
       match store_data.bag.properties.get(brand_key) {
@@ -326,6 +314,26 @@ fn Interpreter::install_private_fields(
       }
     _ => abort("PrivateBrandStore must be an Object")
   }
+  Some(brand_storage)
+}
+
+///|
+/// Initialize private instance fields during construction.
+/// Each private field is stored in the instance's PrivateBrandStore internal slot:
+///   obj.internal_slots[PrivateBrandStore]
+///     → Object { bag.properties: { "brandId": Object { bag.properties: { "fieldName": value } } } }
+/// The brand symbol's integer id is used as the key for the per-brand sub-storage.
+fn Interpreter::install_private_fields(
+  self : Interpreter,
+  this_arg : Value,
+  fields : Array[ClassFieldInit],
+  brand : Value,
+) -> Unit raise Error {
+  // Always install the brand on the instance so that private method
+  // brand checks work even without private fields.
+  guard ensure_brand_storage(this_arg, brand) is Some(brand_storage) else {
+    return
+  }
   // Evaluate and install each private field
   for field in fields {
     let field_value = self.eval_class_field_initializer(this_arg, field)
@@ -336,6 +344,32 @@ fn Interpreter::install_private_fields(
     }
     brand_storage.bag.properties[field_name] = field_value
   }
+}
+
+///|
+/// Evaluate and install a single private field (DefineField + PrivateFieldAdd).
+/// Evaluates the initializer BEFORE adding the field to `target` so self-referential
+/// reads or `#x in this` during initialization observe the field as not yet present.
+fn Interpreter::install_single_private_field(
+  self : Interpreter,
+  target : Value,
+  field : ClassFieldInit,
+  brand : Value,
+) -> Unit raise Error {
+  let field_value = self.eval_class_field_initializer(target, field)
+  guard ensure_brand_storage(target, brand) is Some(brand_storage) else {
+    return
+  }
+  let field_name : String = match field.key {
+    String_(s) => s
+    _ => self.to_js_string(field.key)
+  }
+  if brand_storage.bag.properties.contains(field_name) {
+    raise @errors.TypeError(
+      message="Cannot initialize #\{field_name} twice on the same object",
+    )
+  }
+  brand_storage.bag.properties[field_name] = field_value
 }
 
 ///|
@@ -441,6 +475,33 @@ pub fn has_brand(obj : Value, brand : Value) -> Bool {
       match data.bag.internal_slots.get(PrivateBrandStore) {
         Some(Object(store_data)) =>
           store_data.bag.properties.contains(brand_key)
+        _ => false
+      }
+    None => false
+  }
+}
+
+///|
+/// Check if an object has a specific private field under the given brand.
+/// Returns false for non-object values (no TypeError).
+fn has_private_field(obj : Value, brand : Value, name : String) -> Bool {
+  let data : ObjectData? = match obj {
+    Object(d) => Some(d)
+    _ => None
+  }
+  let sym_id : Int32 = match brand {
+    Symbol(s) => s.id
+    _ => abort("brand must be a Symbol")
+  }
+  let brand_key : String = sym_id.to_string()
+  match data {
+    Some(data) =>
+      match data.bag.internal_slots.get(PrivateBrandStore) {
+        Some(Object(store_data)) =>
+          match store_data.bag.properties.get(brand_key) {
+            Some(Object(inner)) => inner.bag.properties.contains(name)
+            _ => false
+          }
         _ => false
       }
     None => false

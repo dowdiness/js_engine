@@ -101,6 +101,47 @@ pub fn EnvironmentSlot::assign(
 }
 
 ///|
+
+///|
+/// ECMA-262 §9.3 PrivateName binding kind within a PrivateEnvironment.
+pub(all) enum PrivateNameEntry {
+  PrivateField(Value) // brand symbol (instance or static)
+  PrivateMethod(Value, Value) // (brand symbol, method function value)
+}
+
+///|
+/// ECMA-262 §9.3 PrivateEnvironment Record.
+/// Represents the lexical private name scope introduced by a class declaration
+/// or expression, mapping each declared `#name` to its brand symbol and
+/// optional shared private method value.
+pub(all) struct PrivateEnvironment {
+  outer : PrivateEnvironment?
+  names : Map[String, PrivateNameEntry]
+}
+
+///|
+pub fn PrivateEnvironment::new(
+  outer~ : PrivateEnvironment? = None,
+) -> PrivateEnvironment {
+  { outer, names: Map([]), }
+}
+
+///|
+pub fn PrivateEnvironment::resolve(
+  self : PrivateEnvironment,
+  name : String,
+) -> PrivateNameEntry? {
+  let mut cur : PrivateEnvironment? = Some(self)
+  while cur is Some(pe) {
+    match pe.names.get(name) {
+      Some(entry) => return Some(entry)
+      None => cur = pe.outer
+    }
+  }
+  None
+}
+
+///|
 pub(all) struct Environment {
   bindings : Map[String, Binding]
   parent : Environment?
@@ -108,6 +149,7 @@ pub(all) struct Environment {
   mut with_object : Value? // For 'with' statement: the live object to proxy lookups through
   mut realm_state : RealmState? // Realm that owns host-installed builtin functions.
   mut interpreter_context : Interpreter? // Interpreter explicitly threaded through this scope chain.
+  mut private_env : PrivateEnvironment? // Lexical PrivateEnvironment (ECMA-262 §9.3).
   /// Registry of class_names that carry [[ErrorData]] semantics.
   /// Populated by register_error_ctor / register_aggregate_error_ctor at
   /// stdlib init time; consumed by Error.isError.  Stored per-Environment so
@@ -135,9 +177,10 @@ const THIS_INITIALIZED_BY_SUPER_MARKER = "[[ThisInitializedBySuper]]"
 
 ///|
 pub fn Environment::new(parent~ : Environment? = None) -> Environment {
-  let (realm_state, interpreter_context) = match parent {
-    Some(parent) => (parent.realm_state, parent.interpreter_context)
-    None => (None, None)
+  let (realm_state, interpreter_context, private_env) = match parent {
+    Some(parent) =>
+      (parent.realm_state, parent.interpreter_context, parent.private_env)
+    None => (None, None, None)
   }
   {
     bindings: Map([]),
@@ -146,6 +189,7 @@ pub fn Environment::new(parent~ : Environment? = None) -> Environment {
     with_object: None,
     realm_state,
     interpreter_context,
+    private_env,
     error_class_names: Map([]),
     markers: Map([]),
   }

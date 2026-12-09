@@ -191,6 +191,8 @@ pub(all) enum Expr {
   WebCompatCallAssign(Expr, Expr, @token.Loc)
   PrivateIdent(String, @token.Loc)
   PrivateMember(Expr, String, @token.Loc)
+  OptionalPrivateMember(Expr, String, @token.Loc)
+  ChainPrivateMember(Expr, String, @token.Loc)
 }
 pub fn Expr::equal(Self, Self) -> Bool
 pub fn Expr::not_equal(Self, Self) -> Bool

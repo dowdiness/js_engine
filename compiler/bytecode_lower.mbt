@@ -260,7 +260,9 @@ fn bytecode_expr_loc(expr : @ast.Expr) -> @token.Loc {
     | AwaitExpr(_, loc)
     | WebCompatCallAssign(_, _, loc)
     | PrivateIdent(_, loc)
-    | PrivateMember(_, _, loc) => loc
+    | PrivateMember(_, _, loc)
+    | OptionalPrivateMember(_, _, loc)
+    | ChainPrivateMember(_, _, loc) => loc
     FuncExpr(_, _, _, loc, _)
     | FuncExprExt(_, _, _, _, loc, _)
     | ArrowFunc(_, _, loc, _)
@@ -5423,6 +5425,8 @@ fn BytecodeBuilder::compile_expr_body(
     ClassExpr(_, _, _, loc, _) => bytecode_reject(ClassExpression, loc)
     PrivateIdent(_, loc)
     | PrivateMember(_, _, loc)
+    | OptionalPrivateMember(_, _, loc)
+    | ChainPrivateMember(_, _, loc)
     | PrivateMemberAssign(_, _, _, loc) =>
       bytecode_reject(PrivateClassElement, loc)
   }

@@ -925,6 +925,13 @@ fn Interpreter::eval_chain_expr(
         _ => (self.get_property(obj, prop, loc), false)
       }
     }
+    OptionalPrivateMember(obj_expr, name, _) => {
+      let obj = self.eval_expr(ctx, obj_expr, env)
+      match obj {
+        Null | Undefined => (Undefined, true)
+        _ => (get_private_member(obj, name, env), false)
+      }
+    }
     OptionalComputedMember(obj_expr, key_expr, loc) => {
       let obj = self.eval_expr(ctx, obj_expr, env)
       match obj {
@@ -941,6 +948,14 @@ fn Interpreter::eval_chain_expr(
         (Undefined, true)
       } else {
         (self.get_property(obj, prop, loc), false)
+      }
+    }
+    ChainPrivateMember(obj_expr, name, _) => {
+      let (obj, short_circuited) = self.eval_chain_expr(ctx, obj_expr, env)
+      if short_circuited {
+        (Undefined, true)
+      } else {
+        (get_private_member(obj, name, env), false)
       }
     }
     ChainComputedMember(obj_expr, key_expr, loc) => {
@@ -1015,6 +1030,29 @@ fn Interpreter::eval_chain_expr(
           let key = self.eval_expr(ctx, key_expr, env)
           let func_val = self.get_computed_property(obj, key, mloc)
           self.eval_optional_call_tail(ctx, func_val, obj, arg_exprs, env, loc)
+        }
+        OptionalPrivateMember(obj_expr, name, _) => {
+          let obj = self.eval_expr(ctx, obj_expr, env)
+          match obj {
+            Null | Undefined => (Undefined, true)
+            _ => {
+              let func_val = get_private_member(obj, name, env)
+              self.eval_optional_call_tail(
+                ctx, func_val, obj, arg_exprs, env, loc,
+              )
+            }
+          }
+        }
+        ChainPrivateMember(obj_expr, name, _) => {
+          let (obj, short_circuited) = self.eval_chain_expr(ctx, obj_expr, env)
+          if short_circuited {
+            (Undefined, true)
+          } else {
+            let func_val = get_private_member(obj, name, env)
+            self.eval_optional_call_tail(
+              ctx, func_val, obj, arg_exprs, env, loc,
+            )
+          }
         }
         PrivateMember(obj_expr, name, _) => {
           let obj = self.eval_expr(ctx, obj_expr, env)
@@ -1094,6 +1132,27 @@ fn Interpreter::eval_chain_expr(
         (self.call_value(func_val, obj, args, loc), false)
       }
     }
+    Call(OptionalPrivateMember(obj_expr, name, _), arg_exprs, loc) => {
+      let obj = self.eval_expr(ctx, obj_expr, env)
+      match obj {
+        Null | Undefined => (Undefined, true)
+        _ => {
+          let func_val = get_private_member(obj, name, env)
+          let args = self.eval_args_with_spread(ctx, arg_exprs, env)
+          (self.call_value(func_val, obj, args, loc), false)
+        }
+      }
+    }
+    Call(ChainPrivateMember(obj_expr, name, _), arg_exprs, loc) => {
+      let (obj, short_circuited) = self.eval_chain_expr(ctx, obj_expr, env)
+      if short_circuited {
+        (Undefined, true)
+      } else {
+        let func_val = get_private_member(obj, name, env)
+        let args = self.eval_args_with_spread(ctx, arg_exprs, env)
+        (self.call_value(func_val, obj, args, loc), false)
+      }
+    }
     Call(OptionalComputedMember(obj_expr, key_expr, mloc), arg_exprs, loc) => {
       let obj = self.eval_expr(ctx, obj_expr, env)
       match obj {
@@ -1124,11 +1183,21 @@ fn Interpreter::eval_chain_expr(
 ///|
 
 ///|
-/// Resolve the [[PrivateBrand]] from an environment.
-/// Raises ReferenceError if the brand is not found (expression outside a class context).
-fn resolve_private_brand(env : Environment, name : String) -> Value raise Error {
-  env.get("[[PrivateBrand]]") catch {
-    _ =>
+fn resolve_private_name(env : Environment, name : String) -> PrivateNameEntry? {
+  match env.private_env {
+    Some(pe) => pe.resolve(name)
+    None => None
+  }
+}
+
+///|
+fn require_private_name(
+  env : Environment,
+  name : String,
+) -> PrivateNameEntry raise Error {
+  match resolve_private_name(env, name) {
+    Some(entry) => entry
+    None =>
       raise @errors.ReferenceError(
         message="Private field '#\{name}' must be declared in an enclosing class",
       )
@@ -1141,26 +1210,33 @@ fn get_private_member(
   name : String,
   env : Environment,
 ) -> Value raise Error {
-  let brand = resolve_private_brand(env, name)
-  // Check private methods first (shared per-class, not instance-specific)
-  let methods_obj = env.get("[[PrivateMethods]]") catch { _ => Undefined }
-  match methods_obj {
-    Object(mobj_data) =>
-      match mobj_data.bag.properties.get(name) {
-        Some(method_val) => {
-          if !has_brand(obj, brand) {
-            raise @errors.TypeError(
-              message="Cannot read private member #\{name} from object of different class",
-            )
-          }
-          return method_val
-        }
-        None => ()
+  match require_private_name(env, name) {
+    PrivateMethod(brand, method_val) => {
+      if !has_brand(obj, brand) {
+        raise @errors.TypeError(
+          message="Cannot read private member #\{name} from object of different class",
+        )
       }
-    _ => ()
+      method_val
+    }
+    PrivateField(brand) => get_private_field(obj, brand, name)
   }
-  // Fall back to private field lookup
-  get_private_field(obj, brand, name)
+}
+
+///|
+fn set_private_member(
+  obj : Value,
+  name : String,
+  value : Value,
+  env : Environment,
+) -> Unit raise Error {
+  match require_private_name(env, name) {
+    PrivateMethod(_, _) =>
+      raise @errors.TypeError(
+        message="Private method '#\{name}' is not writable",
+      )
+    PrivateField(brand) => set_private_field(obj, brand, name, value)
+  }
 }
 
 ///|
@@ -1649,8 +1725,7 @@ fn Interpreter::eval_expr(
     PrivateMemberAssign(obj_expr, name, value_expr, _) => {
       let obj = self.eval_expr(ctx, obj_expr, env)
       let value = self.eval_expr(ctx, value_expr, env)
-      let brand = resolve_private_brand(env, name)
-      let _ = set_private_field(obj, brand, name, value)
+      set_private_member(obj, name, value, env)
       value
     }
     ComputedAssign(obj_expr, key_expr, value_expr, loc) => {
@@ -1851,6 +1926,13 @@ fn Interpreter::eval_expr(
         _ => self.get_property(obj, prop, loc)
       }
     }
+    OptionalPrivateMember(obj_expr, name, _) => {
+      let obj = self.eval_expr(ctx, obj_expr, env)
+      match obj {
+        Null | Undefined => Undefined
+        _ => get_private_member(obj, name, env)
+      }
+    }
     OptionalComputedMember(obj_expr, key_expr, loc) => {
       // obj?.[key] - return undefined if obj is null/undefined
       let obj = self.eval_expr(ctx, obj_expr, env)
@@ -1862,7 +1944,9 @@ fn Interpreter::eval_expr(
         }
       }
     }
-    ChainMember(_, _, _) | ChainComputedMember(_, _, _) => {
+    ChainMember(_, _, _)
+    | ChainComputedMember(_, _, _)
+    | ChainPrivateMember(_, _, _) => {
       let (value, _) = self.eval_chain_expr(ctx, expr, env)
       value
     }
@@ -1958,6 +2042,37 @@ fn Interpreter::eval_expr(
             _ => {
               let args = self.eval_args_with_spread(ctx, arg_exprs, env)
               self.call_value(func_val, obj, args, loc)
+            }
+          }
+        }
+        OptionalPrivateMember(obj_expr, name, _) => {
+          let obj = self.eval_expr(ctx, obj_expr, env)
+          match obj {
+            Null | Undefined => Undefined
+            _ => {
+              let func_val = get_private_member(obj, name, env)
+              match func_val {
+                Null | Undefined => Undefined
+                _ => {
+                  let args = self.eval_args_with_spread(ctx, arg_exprs, env)
+                  self.call_value(func_val, obj, args, loc)
+                }
+              }
+            }
+          }
+        }
+        ChainPrivateMember(obj_expr, name, _) => {
+          let (obj, short_circuited) = self.eval_chain_expr(ctx, obj_expr, env)
+          if short_circuited {
+            Undefined
+          } else {
+            let func_val = get_private_member(obj, name, env)
+            match func_val {
+              Null | Undefined => Undefined
+              _ => {
+                let args = self.eval_args_with_spread(ctx, arg_exprs, env)
+                self.call_value(func_val, obj, args, loc)
+              }
             }
           }
         }
@@ -2321,17 +2436,19 @@ fn Interpreter::eval_binary(
     In =>
       // Handle #x in obj — check private brand rather than property lookup
       match left_expr {
-        PrivateIdent(_, _) => {
+        PrivateIdent(name, _) => {
           let right = self.eval_expr(ctx, right_expr, env)
           if !is_object_value(right) {
             raise @errors.TypeError(
               message="Cannot use 'in' operator to search for '\{right.to_string()}' in \{type_of(right)}",
             )
           }
-          let brand = env.get("[[PrivateBrand]]") catch {
-            _ => return Bool(false)
+          match resolve_private_name(env, name) {
+            Some(PrivateMethod(brand, _)) => Bool(has_brand(right, brand))
+            Some(PrivateField(brand)) =>
+              Bool(has_private_field(right, brand, name))
+            None => Bool(false)
           }
-          Bool(has_brand(right, brand))
         }
         _ => {
           let left = self.eval_expr(ctx, left_expr, env)
