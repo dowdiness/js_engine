@@ -500,3 +500,43 @@ test "issue 423 with-statement proxy traps and strict function edge cases" {
     #|})();
   let _ = engine.eval(source)
 }
+
+///|
+test "issue 423: array rest destructuring skips IteratorClose when iterator throws" {
+  let engine = @js_engine.Engine()
+  let source =
+    #|function makeThrowingIter(throwOnValue) {
+    #|  var closed = false;
+    #|  var iter = {
+    #|    [Symbol.iterator]() { return this; },
+    #|    next() {
+    #|      if (!throwOnValue) throw new RangeError('next boom');
+    #|      return {
+    #|        done: false,
+    #|        get value() { throw new RangeError('value boom'); }
+    #|      };
+    #|    },
+    #|    return() { closed = true; return { done: true }; }
+    #|  };
+    #|  return { iter, wasClosed: () => closed };
+    #|}
+    #|
+    #|for (const throwOnValue of [false, true]) {
+    #|  const a = makeThrowingIter(throwOnValue);
+    #|  let x;
+    #|  let caught = false;
+    #|  try { [...x] = a.iter; } catch (e) { caught = e instanceof RangeError; }
+    #|  if (!caught || a.wasClosed()) {
+    #|    throw new Error('ident rest should skip IteratorClose on throw');
+    #|  }
+    #|
+    #|  const b = makeThrowingIter(throwOnValue);
+    #|  const obj = {};
+    #|  caught = false;
+    #|  try { [...obj.x] = b.iter; } catch (e) { caught = e instanceof RangeError; }
+    #|  if (!caught || b.wasClosed()) {
+    #|    throw new Error('member rest should skip IteratorClose on throw');
+    #|  }
+    #|}
+  let _ = engine.eval(source)
+}

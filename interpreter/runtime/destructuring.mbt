@@ -570,14 +570,8 @@ fn Interpreter::assign_pattern(
           let rest_elements : Array[Value] = []
           if !iter_done_a {
             while true {
-              let step = with_destructuring_iterator_error_cleanup(
-                fn() raise {
-                  self.iterator_step_value(iterator_a, next_method_a, loc_dstr)
-                },
-                fn() { self.iterator_close_throw(iterator_a, loc_dstr) },
-                fn() { self.iterator_close_throw(iterator_a, loc_dstr) },
-              )
-              match step {
+              match
+                self.iterator_step_value(iterator_a, next_method_a, loc_dstr) {
                 None => {
                   iter_done_a = true
                   break
