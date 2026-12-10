@@ -1002,7 +1002,7 @@ fn map_observation_control_run(
 ///|
 test "array map execution-control budget charges each observation once" {
   let (normal, remaining, cleanup, states, envs) = map_observation_control_run(
-    5643L,
+    5899L,
   )
   match normal {
     DispatchNormal(Number(value)) => inspect(value, content="256")
@@ -1013,7 +1013,7 @@ test "array map execution-control budget charges each observation once" {
   inspect(states, content="0")
   inspect(envs, content="0")
   let (short, remaining, cleanup, states, envs) = map_observation_control_run(
-    5642L,
+    5898L,
   )
   match short {
     DispatchRuntimeAbrupt(ExecutionControlError(ExecutionLimit)) => ()
@@ -1030,7 +1030,7 @@ test "array map execution-control budget charges each observation once" {
 test "array map direct execution-control budget charges each observation once" {
   let (normal, remaining, cleanup, states, envs) = map_observation_control_run_for_source(
     MAP_DIRECT_OBSERVATION_SOURCE,
-    4363L,
+    4619L,
   )
   match normal {
     DispatchNormal(Number(value)) => inspect(value, content="256")
@@ -1042,7 +1042,7 @@ test "array map direct execution-control budget charges each observation once" {
   inspect(envs, content="0")
   let (short, remaining, cleanup, states, envs) = map_observation_control_run_for_source(
     MAP_DIRECT_OBSERVATION_SOURCE,
-    4362L,
+    4618L,
   )
   match short {
     DispatchRuntimeAbrupt(ExecutionControlError(ExecutionLimit)) => ()
@@ -1059,7 +1059,7 @@ test "array map direct execution-control budget charges each observation once" {
 test "array map forwarding execution-control budget charges each observation once" {
   let (normal, remaining, cleanup, states, envs) = map_observation_control_run_for_source(
     MAP_FORWARDING_OBSERVATION_SOURCE,
-    10242L,
+    10498L,
   )
   match normal {
     DispatchNormal(Number(value)) => inspect(value, content="256")
@@ -1071,7 +1071,7 @@ test "array map forwarding execution-control budget charges each observation onc
   inspect(envs, content="0")
   let (short, remaining, cleanup, states, envs) = map_observation_control_run_for_source(
     MAP_FORWARDING_OBSERVATION_SOURCE,
-    10241L,
+    10497L,
   )
   match short {
     DispatchRuntimeAbrupt(ExecutionControlError(ExecutionLimit)) => ()

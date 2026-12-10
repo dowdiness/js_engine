@@ -4,7 +4,11 @@ fn last_index_of_observation_probe(observations : Ref[Int32]) -> Value {
     Map([]),
     Null,
     Some(
-      NonConstructableCallable("issue-950-last-index-of-observer", fn(_args) {
+      NonConstructableCallable("issue-950-last-index-of-observer", fn(args) {
+        match args {
+          [String_("activation")] | [String_("release")] => return Undefined
+          _ => ()
+        }
         observations.val += 1
         Undefined
       }),

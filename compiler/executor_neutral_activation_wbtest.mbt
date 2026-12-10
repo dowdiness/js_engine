@@ -2262,7 +2262,7 @@ test "bounded spread throw releases before a later spread leaf" {
     "function probe() { return leaf(...[]); }",
   )
   let policy = match
-    @runtime.ExecutionPolicy::new(100000L, 1L, @runtime.InterruptionHandle()) {
+    @runtime.ExecutionPolicy::new(100000L, 2L, @runtime.InterruptionHandle()) {
     Ok(policy) => policy
     Err(_) => fail("expected a valid bounded policy")
   }
@@ -2290,7 +2290,7 @@ test "bounded spread rejection happens before child body" {
     "function outer() { return caller(...[]); }",
   )
   let policy = match
-    @runtime.ExecutionPolicy::new(100000L, 1L, @runtime.InterruptionHandle()) {
+    @runtime.ExecutionPolicy::new(100000L, 2L, @runtime.InterruptionHandle()) {
     Ok(policy) => policy
     Err(_) => fail("expected a valid bounded policy")
   }
@@ -2566,7 +2566,7 @@ test "spread receiver logical depth rejection happens before child body" {
     "function outer() { return caller(...[]); }",
   )
   let policy = match
-    @runtime.ExecutionPolicy::new(100000L, 1L, @runtime.InterruptionHandle()) {
+    @runtime.ExecutionPolicy::new(100000L, 2L, @runtime.InterruptionHandle()) {
     Ok(policy) => policy
     Err(_) => fail("expected a valid bounded policy")
   }
@@ -2902,7 +2902,7 @@ test "nested receiver bytecode calls release before a later bounded leaf" {
     "function probe() { return leaf(); }",
   )
   let policy = match
-    @runtime.ExecutionPolicy::new(100000L, 1L, @runtime.InterruptionHandle()) {
+    @runtime.ExecutionPolicy::new(100000L, 2L, @runtime.InterruptionHandle()) {
     Ok(policy) => policy
     Err(_) => fail("expected a valid bounded policy")
   }
@@ -3334,7 +3334,7 @@ test "bytecode constructor depth rejection releases before a later leaf" {
     "function laterLeaf() { return new Leaf().value; }",
   )
   let policy = match
-    @runtime.ExecutionPolicy::new(100000L, 1L, @runtime.InterruptionHandle()) {
+    @runtime.ExecutionPolicy::new(100000L, 2L, @runtime.InterruptionHandle()) {
     Ok(policy) => policy
     Err(_) => fail("expected a valid bounded policy")
   }

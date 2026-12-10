@@ -4,7 +4,11 @@ fn ends_with_observation_probe(observations : Ref[Int32]) -> Value {
     Map([]),
     Null,
     Some(
-      NonConstructableCallable("issue-957-ends-with-observer", fn(_args) {
+      NonConstructableCallable("issue-957-ends-with-observer", fn(args) {
+        match args {
+          [String_("activation")] | [String_("release")] => return Undefined
+          _ => ()
+        }
         observations.val += 1
         Undefined
       }),

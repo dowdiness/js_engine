@@ -478,6 +478,23 @@ fn Interpreter::release_execution_activation(self : Interpreter) -> Unit {
 }
 
 ///|
+fn[T] Interpreter::with_observed_activation(
+  self : Interpreter,
+  thunk : () -> T raise Error,
+) -> T raise Error {
+  let observe = self.global.bindings.get(EXECUTION_CONTROL_BINDING) is Some(_)
+  if observe {
+    self.observe_execution_activation()
+  }
+  errdefer (if observe { self.release_execution_activation() })
+  let result = thunk()
+  if observe {
+    self.release_execution_activation()
+  }
+  result
+}
+
+///|
 #warnings("-unused_value")
 // Saving and restoring a previous carrier guarantees scoped cleanup only. It
 // does not authorize or define same-Engine re-entry through public operations.

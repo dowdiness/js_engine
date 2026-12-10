@@ -118,13 +118,16 @@ pub fn Interpreter::call_direct_eval_or_shadowed(
   caller_strict~ : Bool,
 ) -> Value raise Error {
   if is_eval_function(callee) {
-    if args.length() == 0 {
-      return Undefined
-    }
-    match args[0] {
-      String_(code) => self.perform_eval(code, env, true, caller_strict~)
-      other => other
-    }
+    self.with_observed_activation(fn() raise {
+      if args.length() == 0 {
+        Undefined
+      } else {
+        match args[0] {
+          String_(code) => self.perform_eval(code, env, true, caller_strict~)
+          other => other
+        }
+      }
+    })
   } else {
     self.call_value(callee, Undefined, args, loc)
   }
@@ -654,14 +657,17 @@ fn Interpreter::eval_call(
       if is_eval_function(callee) {
         // Direct eval: parse and execute in caller's environment
         let args = self.eval_args_with_spread(ctx, arg_exprs, env)
-        if args.length() == 0 {
-          return Undefined
-        }
-        match args[0] {
-          String_(code) =>
-            return self.perform_eval(code, env, true, caller_strict=ctx.strict)
-          other => return other // non-string argument returns as-is
-        }
+        return self.with_observed_activation(fn() raise {
+          if args.length() == 0 {
+            Undefined
+          } else {
+            match args[0] {
+              String_(code) =>
+                self.perform_eval(code, env, true, caller_strict=ctx.strict)
+              other => other // non-string argument returns as-is
+            }
+          }
+        })
       }
       // eval has been shadowed by a non-eval binding — call normally
       let args = self.eval_args_with_spread(ctx, arg_exprs, env)
@@ -1499,168 +1505,179 @@ fn Interpreter::call_value_impl(
     Object(obj_data) =>
       match obj_data.callable {
         Some(UserFunc(data)) =>
-          self.run_materialized_function(data.materializer, fn() raise {
-            // §19.2.1.3 gate reset (#A.6): any function call entry clears
-            // the signal so a nested invocation (e.g. an IIFE in an outer
-            // function's param default) does not inherit the outer state.
-            let gate_scope = self.begin_simple_user_func_parameter_gate()
-            let result : Value = {
-              errdefer self.finish_simple_user_func_parameter_gate(gate_scope)
-              let prepared = self.prepare_user_func_activation(
-                callee, this_val, args, data,
-              )
-              let exec_result = self.exec_stmts(
-                prepared.ctx,
-                data.body,
-                prepared.env,
-              )
-              raise_if_break_continue(exec_result)
-              match exec_result {
-                Normal(_) => Undefined
-                ReturnSignal(v) => v
-                _ => Undefined
+          self.with_observed_activation(fn() raise {
+            self.run_materialized_function(data.materializer, fn() raise {
+              // §19.2.1.3 gate reset (#A.6): any function call entry clears
+              // the signal so a nested invocation (e.g. an IIFE in an outer
+              // function's param default) does not inherit the outer state.
+              let gate_scope = self.begin_simple_user_func_parameter_gate()
+              let result : Value = {
+                errdefer self.finish_simple_user_func_parameter_gate(gate_scope)
+                let prepared = self.prepare_user_func_activation(
+                  callee, this_val, args, data,
+                )
+                let exec_result = self.exec_stmts(
+                  prepared.ctx,
+                  data.body,
+                  prepared.env,
+                )
+                raise_if_break_continue(exec_result)
+                match exec_result {
+                  Normal(_) => Undefined
+                  ReturnSignal(v) => v
+                  _ => Undefined
+                }
               }
-            }
-            self.finish_simple_user_func_parameter_gate(gate_scope)
-            result
+              self.finish_simple_user_func_parameter_gate(gate_scope)
+              result
+            })
           })
         Some(ArrowFunc(data)) =>
-          self.run_materialized_function(data.materializer, fn() raise {
-            // §19.2.1.3 gate reset (#A.6), same rationale as UserFunc above.
-            let saved_in_default = self.in_nonarrow_param_default_eval
-            let saved_param_default_conflicts = self.param_default_eval_var_conflicts
-            self.in_nonarrow_param_default_eval = false
-            self.param_default_eval_var_conflicts = None
-            let result : Value = {
-              errdefer {
-                self.in_nonarrow_param_default_eval = saved_in_default
-                self.param_default_eval_var_conflicts = saved_param_default_conflicts
+          self.with_observed_activation(fn() raise {
+            self.run_materialized_function(data.materializer, fn() raise {
+              // §19.2.1.3 gate reset (#A.6), same rationale as UserFunc above.
+              let saved_in_default = self.in_nonarrow_param_default_eval
+              let saved_param_default_conflicts = self.param_default_eval_var_conflicts
+              self.in_nonarrow_param_default_eval = false
+              self.param_default_eval_var_conflicts = None
+              let result : Value = {
+                errdefer {
+                  self.in_nonarrow_param_default_eval = saved_in_default
+                  self.param_default_eval_var_conflicts = saved_param_default_conflicts
+                }
+                let func_env = Environment::new(parent=Some(data.closure))
+                func_env.is_var_scope = true
+                let func_ctx : ExecContext = {
+                  strict: data.strict,
+                  current_generator: None,
+                }
+                // Arrow functions do NOT rebind this — use closure's this
+                for i, param in data.params {
+                  let val : Value = if i < args.length() {
+                    args[i]
+                  } else {
+                    Undefined
+                  }
+                  func_env.def_parameter(param, val)
+                }
+                self.hoist_declarations(data.body, func_env, strict=data.strict)
+                hoist_block_tdz(data.body, func_env)
+                let exec_result = self.exec_stmts(func_ctx, data.body, func_env)
+                raise_if_break_continue(exec_result)
+                match exec_result {
+                  Normal(_) => Undefined
+                  ReturnSignal(v) => v
+                  _ => Undefined
+                }
               }
-              let func_env = Environment::new(parent=Some(data.closure))
-              func_env.is_var_scope = true
+              self.in_nonarrow_param_default_eval = saved_in_default
+              self.param_default_eval_var_conflicts = saved_param_default_conflicts
+              result
+            })
+          })
+        Some(UserFuncExt(data)) =>
+          self.with_observed_activation(fn() raise {
+            self.run_materialized_function(data.materializer, fn() raise {
+              // §15.2.5: for named function expressions, install the self-name
+              // on a dedicated func_env sitting between data.closure and
+              // param_env, so default expressions that close over param_env
+              // can still resolve the name (e.g.
+              // `var g = function f(a = () => f) { return a(); }`).
+              // Gated on has_name_binding so methods / class methods /
+              // function declarations (which also carry a `name`) do NOT get
+              // the self-binding — per spec those names live in enclosing
+              // envs, not on a per-call funcEnv.
+              let self_name_env : Environment = if data.has_name_binding {
+                match data.name {
+                  Some(name) => {
+                    let ne = Environment::new(parent=Some(data.closure))
+                    ne.def(name, callee, FunctionNameBinding)
+                    ne
+                  }
+                  None => data.closure
+                }
+              } else {
+                data.closure
+              }
+              let param_env = Environment::new(parent=Some(self_name_env))
+              param_env.is_var_scope = true
+              param_env.def_builtin(
+                "[[EvalMethodContext]]",
+                Bool(data.is_method),
+              )
+              let func_strict = data.strict
+              let func_ctx : ExecContext = {
+                strict: func_strict,
+                current_generator: None,
+              }
+              if func_strict {
+                // Strict mode: check for duplicate parameters and reserved names
+                check_duplicate_params_ext(data.params, data.rest_param)
+                validate_strict_param_binding_names_ext(
+                  data.params,
+                  data.rest_param,
+                )
+              }
+              let effective_this = if func_strict {
+                this_val
+              } else {
+                self.normalize_sloppy_this(this_val)
+              }
+              param_env.def("this", effective_this, LetBinding)
+              param_env.def("<new.target>", Undefined, LetBinding)
+              if !ext_params_include_arguments(data.params, data.rest_param) {
+                // Create arguments object before binding params so defaults can reference it,
+                // unless a formal parameter is named `arguments`.
+                let tte_val2 : Value? = if param_env.has("[[ThrowTypeError]]") {
+                  Some(param_env.get("[[ThrowTypeError]]"))
+                } else {
+                  None
+                }
+                param_env.def(
+                  "arguments",
+                  make_arguments_object(
+                    self.realm_state,
+                    self.realm_state.well_known_symbols,
+                    args,
+                    callee,
+                    func_strict,
+                    throw_type_error=tte_val2,
+                  ),
+                  VarBinding,
+                )
+              }
+              // Self-name lives on self_name_env; body-local `var/let/const`
+              // of the same name naturally shadows via lexical lookup, and a
+              // param of the same name sits on param_env which shadows too.
+              self.bind_ext_params_and_exec_body(
+                data,
+                args,
+                param_env,
+                func_ctx,
+                is_arrow=false,
+              )
+            })
+          })
+        Some(ArrowFuncExt(data)) =>
+          self.with_observed_activation(fn() raise {
+            self.run_materialized_function(data.materializer, fn() raise {
+              // Arrows skip `arguments`/this/<new.target> install
+              // (ThisMode=lexical per §10.2.11 step 18) and have no self-name
+              // wrapper — param_env's parent is just `data.closure`.
+              let param_env = Environment::new(parent=Some(data.closure))
+              param_env.is_var_scope = true
               let func_ctx : ExecContext = {
                 strict: data.strict,
                 current_generator: None,
               }
-              // Arrow functions do NOT rebind this — use closure's this
-              for i, param in data.params {
-                let val : Value = if i < args.length() {
-                  args[i]
-                } else {
-                  Undefined
-                }
-                func_env.def_parameter(param, val)
-              }
-              self.hoist_declarations(data.body, func_env, strict=data.strict)
-              hoist_block_tdz(data.body, func_env)
-              let exec_result = self.exec_stmts(func_ctx, data.body, func_env)
-              raise_if_break_continue(exec_result)
-              match exec_result {
-                Normal(_) => Undefined
-                ReturnSignal(v) => v
-                _ => Undefined
-              }
-            }
-            self.in_nonarrow_param_default_eval = saved_in_default
-            self.param_default_eval_var_conflicts = saved_param_default_conflicts
-            result
-          })
-        Some(UserFuncExt(data)) =>
-          self.run_materialized_function(data.materializer, fn() raise {
-            // §15.2.5: for named function expressions, install the self-name
-            // on a dedicated func_env sitting between data.closure and
-            // param_env, so default expressions that close over param_env
-            // can still resolve the name (e.g.
-            // `var g = function f(a = () => f) { return a(); }`).
-            // Gated on has_name_binding so methods / class methods /
-            // function declarations (which also carry a `name`) do NOT get
-            // the self-binding — per spec those names live in enclosing
-            // envs, not on a per-call funcEnv.
-            let self_name_env : Environment = if data.has_name_binding {
-              match data.name {
-                Some(name) => {
-                  let ne = Environment::new(parent=Some(data.closure))
-                  ne.def(name, callee, FunctionNameBinding)
-                  ne
-                }
-                None => data.closure
-              }
-            } else {
-              data.closure
-            }
-            let param_env = Environment::new(parent=Some(self_name_env))
-            param_env.is_var_scope = true
-            param_env.def_builtin("[[EvalMethodContext]]", Bool(data.is_method))
-            let func_strict = data.strict
-            let func_ctx : ExecContext = {
-              strict: func_strict,
-              current_generator: None,
-            }
-            if func_strict {
-              // Strict mode: check for duplicate parameters and reserved names
-              check_duplicate_params_ext(data.params, data.rest_param)
-              validate_strict_param_binding_names_ext(
-                data.params,
-                data.rest_param,
+              self.bind_ext_params_and_exec_body(
+                data,
+                args,
+                param_env,
+                func_ctx,
+                is_arrow=true,
               )
-            }
-            let effective_this = if func_strict {
-              this_val
-            } else {
-              self.normalize_sloppy_this(this_val)
-            }
-            param_env.def("this", effective_this, LetBinding)
-            param_env.def("<new.target>", Undefined, LetBinding)
-            if !ext_params_include_arguments(data.params, data.rest_param) {
-              // Create arguments object before binding params so defaults can reference it,
-              // unless a formal parameter is named `arguments`.
-              let tte_val2 : Value? = if param_env.has("[[ThrowTypeError]]") {
-                Some(param_env.get("[[ThrowTypeError]]"))
-              } else {
-                None
-              }
-              param_env.def(
-                "arguments",
-                make_arguments_object(
-                  self.realm_state,
-                  self.realm_state.well_known_symbols,
-                  args,
-                  callee,
-                  func_strict,
-                  throw_type_error=tte_val2,
-                ),
-                VarBinding,
-              )
-            }
-            // Self-name lives on self_name_env; body-local `var/let/const`
-            // of the same name naturally shadows via lexical lookup, and a
-            // param of the same name sits on param_env which shadows too.
-            self.bind_ext_params_and_exec_body(
-              data,
-              args,
-              param_env,
-              func_ctx,
-              is_arrow=false,
-            )
-          })
-        Some(ArrowFuncExt(data)) =>
-          self.run_materialized_function(data.materializer, fn() raise {
-            // Arrows skip `arguments`/this/<new.target> install
-            // (ThisMode=lexical per §10.2.11 step 18) and have no self-name
-            // wrapper — param_env's parent is just `data.closure`.
-            let param_env = Environment::new(parent=Some(data.closure))
-            param_env.is_var_scope = true
-            let func_ctx : ExecContext = {
-              strict: data.strict,
-              current_generator: None,
-            }
-            self.bind_ext_params_and_exec_body(
-              data,
-              args,
-              param_env,
-              func_ctx,
-              is_arrow=true,
-            )
+            })
           })
         Some(BoundFunc(target, bound_this, bound_args)) => {
           let all_args : Array[Value] = []
@@ -1694,29 +1711,40 @@ fn Interpreter::call_value_impl(
           }
           self.call_value(effective_target, call_this, call_args, loc)
         }
-        Some(MethodCallable(_, func)) => func(this_val, args)
-        Some(NativeCallable(_, func)) => func(args)
-        Some(NativeCallableWithContext(_, func)) => func(Call, args)
+        Some(MethodCallable(_, func)) =>
+          self.with_observed_activation(fn() raise { func(this_val, args) })
+        Some(NativeCallable(_, func)) =>
+          self.with_observed_activation(fn() raise { func(args) })
+        Some(NativeCallableWithContext(_, func)) =>
+          self.with_observed_activation(fn() raise { func(Call, args) })
         Some(NonConstructableCallable(name, func)) =>
-          if name == "eval" {
-            // Indirect eval: route through perform_eval for interpreter access
-            if args.length() == 0 {
-              Undefined
-            } else {
-              match args[0] {
-                String_(code) => self.perform_eval(code, self.global, false)
-                other => other
+          self.with_observed_activation(fn() raise {
+            if name == "eval" {
+              // Indirect eval: route through perform_eval for interpreter access
+              if args.length() == 0 {
+                Undefined
+              } else {
+                match args[0] {
+                  String_(code) => self.perform_eval(code, self.global, false)
+                  other => other
+                }
               }
+            } else {
+              func(args)
             }
-          } else {
-            func(args)
-          }
-        Some(InterpreterCallable(_, func)) => func(self, this_val, args)
+          })
+        Some(InterpreterCallable(_, func)) =>
+          self.with_observed_activation(fn() raise {
+            func(self, this_val, args)
+          })
         Some(InterpreterCallableWithContext(_, func)) =>
-          func(self, Call, this_val, args)
+          self.with_observed_activation(fn() raise {
+            func(self, Call, this_val, args)
+          })
         Some(ExecutorCallable(executable)) =>
           self.run_executor_function(executable, callee, Call, this_val, args)
-        Some(NonConstructableInterpreterCallable(_, func)) => func(self, args)
+        Some(NonConstructableInterpreterCallable(_, func)) =>
+          self.with_observed_activation(fn() raise { func(self, args) })
         Some(ConstructorOnlyCallable(name, _)) =>
           raise @errors.TypeError(
             message=name + " constructor cannot be invoked without 'new'",

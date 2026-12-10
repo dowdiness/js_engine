@@ -10,6 +10,10 @@ fn array_includes_observation_probe(
       NonConstructableCallable("issue-959-array-includes-observer", fn(
         _args,
       ) raise {
+        match _args {
+          [String_("activation")] | [String_("release")] => return Undefined
+          _ => ()
+        }
         trace.val.push("observe")
         if raises {
           raise @errors.TypeError(message="issue-959 observer interrupted")
@@ -78,7 +82,11 @@ test "Array.includes observes before indexed getter work" {
     Map([]),
     Null,
     Some(
-      NonConstructableCallable("issue-959-array-includes-getter", fn(_args) {
+      NonConstructableCallable("issue-959-array-includes-getter", fn(args) {
+        match args {
+          [String_("activation")] | [String_("release")] => return Undefined
+          _ => ()
+        }
         trace.val.push("get")
         Number(1.0)
       }),

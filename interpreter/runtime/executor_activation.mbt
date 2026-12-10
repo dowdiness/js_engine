@@ -3986,56 +3986,50 @@ fn Interpreter::run_executor_function(
 ) -> Value raise Error {
   // Direct calls from the legacy evaluator or Host do not pass through
   // start_executor_activation, unlike coordinator-owned child calls.
-  let observe_hosted = self.hosted_execution_control is Some(_)
-  if observe_hosted {
-    self.observe_execution_activation()
-  }
-  errdefer (if observe_hosted { self.release_execution_activation() })
-  let saved_in_default = self.in_nonarrow_param_default_eval
-  self.in_nonarrow_param_default_eval = false
-  let result : Value = {
-    errdefer {
-      self.in_nonarrow_param_default_eval = saved_in_default
+  self.with_observed_activation(fn() raise {
+    let saved_in_default = self.in_nonarrow_param_default_eval
+    self.in_nonarrow_param_default_eval = false
+    let result : Value = {
+      errdefer {
+        self.in_nonarrow_param_default_eval = saved_in_default
+      }
+      if context.is_constructing() {
+        let new_target = context.new_target().unwrap_or(callee)
+        let proto = self.get_prototype_from_constructor(
+          new_target,
+          @token.Loc::default(),
+        )
+        let instance = make_constructor_instance(proto, "Object")
+        let prepared = self.prepare_executor_activation(
+          callee,
+          instance,
+          args,
+          executable.params,
+          executable.rest_param,
+          executable.closure,
+          executable.strict,
+          Some(new_target),
+          !executable.constructable,
+          executable.self_name,
+          executable.define_arguments_object,
+        )
+        executor_construct_completion(
+          self.drive_executor_activation(executable.code, prepared),
+          instance,
+        )
+      } else {
+        let prepared = self.prepare_executor_callable_call(
+          executable, callee, this_value, args,
+        )
+        executor_call_completion(
+          executable.kind,
+          self.drive_executor_activation(executable.code, prepared),
+        )
+      }
     }
-    if context.is_constructing() {
-      let new_target = context.new_target().unwrap_or(callee)
-      let proto = self.get_prototype_from_constructor(
-        new_target,
-        @token.Loc::default(),
-      )
-      let instance = make_constructor_instance(proto, "Object")
-      let prepared = self.prepare_executor_activation(
-        callee,
-        instance,
-        args,
-        executable.params,
-        executable.rest_param,
-        executable.closure,
-        executable.strict,
-        Some(new_target),
-        !executable.constructable,
-        executable.self_name,
-        executable.define_arguments_object,
-      )
-      executor_construct_completion(
-        self.drive_executor_activation(executable.code, prepared),
-        instance,
-      )
-    } else {
-      let prepared = self.prepare_executor_callable_call(
-        executable, callee, this_value, args,
-      )
-      executor_call_completion(
-        executable.kind,
-        self.drive_executor_activation(executable.code, prepared),
-      )
-    }
-  }
-  self.in_nonarrow_param_default_eval = saved_in_default
-  if observe_hosted {
-    self.release_execution_activation()
-  }
-  result
+    self.in_nonarrow_param_default_eval = saved_in_default
+    result
+  })
 }
 
 ///|
