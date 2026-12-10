@@ -896,19 +896,18 @@ fn Interpreter::dense_array_apply_shape(
   self : Interpreter,
   data : ArrayData,
 ) -> Array[ApplyArgument]? raise Error {
+  // O(1) seal check: with no holes, no custom descriptors, and no length
+  // override, every index 0..len-1 is guaranteed Present in data.elements,
+  // so this loop can never partially charge and fall back.
+  guard data.holes.is_empty() && data.bag.descriptors.is_empty() else {
+    return None
+  }
   let len = array_logical_length(data)
-  // A sealed dense list has no length override and therefore cannot expose
-  // sparse slots or an arbitrarily large logical length through this path.
   guard len == data.elements.length().to_int64() else { return None }
   let result : Array[ApplyArgument] = []
-  let mut i = 0L
-  while i < len {
+  for value in data.elements {
     self.observe_execution_step()
-    match array_index_lookup_result64(data, i) {
-      Present(value) => result.push(Direct(value))
-      _ => return None
-    }
-    i += 1L
+    result.push(Direct(value))
   }
   Some(result)
 }
@@ -1685,31 +1684,13 @@ fn Interpreter::call_value_impl(
             raise @errors.TypeError(message="is not a function")
           }
           let call_this = if args.length() > 0 { args[0] } else { Undefined }
-          let call_args : Array[Value] = []
-          if args.length() > 1 {
-            let arg_array = args[1]
-            match arg_array {
-              Undefined | Null => ()
-              _ => {
-                // Unsupported shapes retain full CreateListFromArrayLike
-                // semantics: reject primitives, then observe length/index
-                // through the interpreter so Proxy, accessors, and inherited
-                // properties stay visible.
-                guard is_object_value(arg_array) else {
-                  raise @errors.TypeError(
-                    message="CreateListFromArrayLike called on non-object",
-                  )
-                }
-                let arg_len = to_array_like_length_interp(arg_array, self)
-                for i = 0L; i < arg_len; i = i + 1L {
-                  self.observe_execution_step()
-                  let element = get_array_like_element_interp(
-                    self, arg_array, i,
-                  )
-                  call_args.push(element)
-                }
-              }
+          let call_args : Array[Value] = if args.length() > 1 {
+            match args[1] {
+              Undefined | Null => []
+              arg_array => self.create_list_from_array_like(arg_array)
             }
+          } else {
+            []
           }
           self.call_value(effective_target, call_this, call_args, loc)
         }
