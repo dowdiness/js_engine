@@ -592,7 +592,9 @@ fn begin_executor_binding_reference_get(
 ) -> ExecutorBindingReferenceGetStart raise Error {
   match reference.kind {
     ResolvedBindingLexical(slot) =>
-      ExecutorBindingReferenceGetCompleted(slot.read())
+      ExecutorBindingReferenceGetCompleted(
+        resolve_module_export_value(slot.read()),
+      )
     ResolvedBindingWithObject(obj, _) =>
       ExecutorBindingReferenceGetSuspended(
         ExecutorBindingReferenceGetOperation(reference, obj, true),
@@ -983,4 +985,75 @@ fn executor_activation_binding_reference_request(
   request : ExecutorBindingReferenceRequest,
 ) -> ExecutorActivationStep {
   ExecutorActivationBindingReference(request)
+}
+
+///|
+fn Interpreter::run_binding_reference_resolution(
+  self : Interpreter,
+  ctx : ExecContext,
+  env : Environment,
+  name : String,
+  loc : @token.Loc,
+) -> ResolvedBindingReference raise Error {
+  match begin_executor_binding_reference(self, ctx, env, name, loc) {
+    ExecutorBindingReferenceCompleted(reference) => reference
+    ExecutorBindingReferenceSuspended(request) => {
+      let frame = ExecutorBindingReferenceFrame(request)
+      match
+        self.run_executor_activation_coordinator(
+          frame as &ExecutorActivationFrame,
+        ) {
+        ExecutorActivationReference(reference) => reference
+        _ =>
+          raise @errors.InternalError(
+            message="binding reference resolution coordinator returned an unexpected step",
+          )
+      }
+    }
+  }
+}
+
+///|
+fn Interpreter::run_binding_reference_get(
+  self : Interpreter,
+  reference : ResolvedBindingReference,
+) -> Value raise Error {
+  match begin_executor_binding_reference_get(self, reference) {
+    ExecutorBindingReferenceGetCompleted(value) => value
+    ExecutorBindingReferenceGetSuspended(operation) =>
+      match
+        self.run_executor_activation_coordinator(
+          operation as &ExecutorActivationFrame,
+        ) {
+        ExecutorActivationNormal(value) | ExecutorActivationReturn(value) =>
+          value
+        _ =>
+          raise @errors.InternalError(
+            message="binding reference GetValue coordinator returned an unexpected step",
+          )
+      }
+  }
+}
+
+///|
+fn Interpreter::run_binding_reference_put(
+  self : Interpreter,
+  reference : ResolvedBindingReference,
+  value : Value,
+) -> Value raise Error {
+  match begin_executor_binding_reference_put(self, reference, value) {
+    ExecutorBindingReferencePutCompleted(result) => result
+    ExecutorBindingReferencePutSuspended(operation) =>
+      match
+        self.run_executor_activation_coordinator(
+          operation as &ExecutorActivationFrame,
+        ) {
+        ExecutorActivationNormal(result) | ExecutorActivationReturn(result) =>
+          result
+        _ =>
+          raise @errors.InternalError(
+            message="binding reference PutValue coordinator returned an unexpected step",
+          )
+      }
+  }
 }

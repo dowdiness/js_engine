@@ -227,21 +227,15 @@ fn Interpreter::eval_compound_assign(
       )
   }
   match target {
-    Ident(name, _) => {
-      let current = self.eval_identifier_reference(ctx, name, env)
+    Ident(name, ident_loc) => {
+      @static_semantics.validate_strict_assignment_target_name(ctx.strict, name)
+      let reference = self.run_binding_reference_resolution(
+        ctx, env, name, ident_loc,
+      )
+      let current = self.run_binding_reference_get(reference)
       let rhs = self.eval_expr(ctx, value_expr, env)
       let result = eval_binary_op(bin_op, current, rhs, loc, interp=Some(self))
-      // Check if the target is a non-writable property on the global object
-      if self.is_immutable_global(name) {
-        if ctx.strict {
-          raise @errors.TypeError(
-            message="Cannot assign to read only property '\{name}' of object '[object global]'",
-          )
-        }
-        return result
-      }
-      ignore(self.assign_compiled_name(ctx, env, name, result))
-      result
+      self.run_binding_reference_put(reference, result)
     }
     Member(obj_expr, prop, mloc) => {
       let obj = self.eval_expr(ctx, obj_expr, env)
@@ -371,20 +365,15 @@ fn Interpreter::eval_logical_assign(
   should_assign : (Value) -> Bool,
 ) -> Value raise Error {
   match target {
-    Ident(name, _) => {
-      let current = self.eval_identifier_reference(ctx, name, env)
+    Ident(name, ident_loc) => {
+      @static_semantics.validate_strict_assignment_target_name(ctx.strict, name)
+      let reference = self.run_binding_reference_resolution(
+        ctx, env, name, ident_loc,
+      )
+      let current = self.run_binding_reference_get(reference)
       if should_assign(current) {
         let rhs = self.eval_named_expr(ctx, value_expr, env, name)
-        if self.is_immutable_global(name) {
-          if ctx.strict {
-            raise @errors.TypeError(
-              message="Cannot assign to read only property '\{name}' of object '[object global]'",
-            )
-          }
-          return rhs
-        }
-        ignore(self.assign_compiled_name(ctx, env, name, rhs))
-        rhs
+        self.run_binding_reference_put(reference, rhs)
       } else {
         current
       }
