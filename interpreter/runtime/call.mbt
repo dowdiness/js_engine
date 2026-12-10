@@ -892,21 +892,18 @@ priv enum ApplyArgument {
 }
 
 ///|
-fn dense_array_apply_shape(data : ArrayData) -> Array[ApplyArgument]? {
+fn Interpreter::dense_array_apply_shape(
+  self : Interpreter,
+  data : ArrayData,
+) -> Array[ApplyArgument]? raise Error {
   let len = array_logical_length(data)
   // A sealed dense list has no length override and therefore cannot expose
   // sparse slots or an arbitrarily large logical length through this path.
   guard len == data.elements.length().to_int64() else { return None }
+  let result : Array[ApplyArgument] = []
   let mut i = 0L
   while i < len {
-    guard array_index_lookup_result64(data, i) is Present(_) else {
-      return None
-    }
-    i += 1L
-  }
-  let result : Array[ApplyArgument] = []
-  i = 0L
-  while i < len {
+    self.observe_execution_step()
     match array_index_lookup_result64(data, i) {
       Present(value) => result.push(Direct(value))
       _ => return None
@@ -945,7 +942,10 @@ fn mapped_arguments_value(desc : PropDescriptor) -> Value raise Error {
 }
 
 ///|
-fn exact_arguments_apply_shape(data : ObjectData) -> Array[ApplyArgument]? {
+fn Interpreter::exact_arguments_apply_shape(
+  self : Interpreter,
+  data : ObjectData,
+) -> Array[ApplyArgument]? raise Error {
   // A host slot is the non-forgeable provenance marker installed only by
   // make_arguments_object. The class name is retained as a defensive shape
   // check, but is never used as provenance on its own.
@@ -971,19 +971,10 @@ fn exact_arguments_apply_shape(data : ObjectData) -> Array[ApplyArgument]? {
   }
   let length = n.to_int64()
   guard length <= data.bag.properties.length().to_int64() else { return None }
+  let result : Array[ApplyArgument] = []
   let mut i = 0L
   while i < length {
-    let key = i.to_string()
-    match (data.bag.descriptors.get(key), data.bag.properties.get(key)) {
-      (Some(desc), Some(_)) if !desc.is_accessor => ()
-      (Some(desc), Some(_)) if mapped_arguments_accessor(desc) => ()
-      _ => return None
-    }
-    i += 1L
-  }
-  let result : Array[ApplyArgument] = []
-  i = 0L
-  while i < length {
+    self.observe_execution_step()
     let key = i.to_string()
     match (data.bag.descriptors.get(key), data.bag.properties.get(key)) {
       (Some(desc), Some(value)) if !desc.is_accessor =>
@@ -1014,7 +1005,8 @@ fn Interpreter::materialize_apply_shape(
 }
 
 ///|
-fn prepare_apply_shape(
+fn Interpreter::prepare_apply_shape(
+  self : Interpreter,
   target : Value,
   arg_array : Value,
 ) -> Array[ApplyArgument]? raise Error {
@@ -1025,8 +1017,8 @@ fn prepare_apply_shape(
   }
   match arg_array {
     Undefined | Null => Some([])
-    Array(data) => dense_array_apply_shape(data)
-    Object(data) => exact_arguments_apply_shape(data)
+    Array(data) => self.dense_array_apply_shape(data)
+    Object(data) => self.exact_arguments_apply_shape(data)
     _ => None
   }
 }
@@ -1050,7 +1042,7 @@ fn Interpreter::resolve_call_forwarding(
         current_args = next_args
       }
       PrepareApply(target, call_this, arg_array) =>
-        match prepare_apply_shape(target, arg_array) {
+        match self.prepare_apply_shape(target, arg_array) {
           Some(shape) => {
             let next_args = self.materialize_apply_shape(shape)
             current_callee = target
@@ -1710,6 +1702,7 @@ fn Interpreter::call_value_impl(
                 }
                 let arg_len = to_array_like_length_interp(arg_array, self)
                 for i = 0L; i < arg_len; i = i + 1L {
+                  self.observe_execution_step()
                   let element = get_array_like_element_interp(
                     self, arg_array, i,
                   )
