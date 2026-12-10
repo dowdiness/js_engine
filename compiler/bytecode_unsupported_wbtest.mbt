@@ -12,7 +12,7 @@ fn assert_bytecode_unsupported(
   expected_reason : BytecodeUnsupportedReason,
   expected_offset~ : Int32 = -1,
 ) -> Unit raise Error {
-  let prog = @parser.parse(src)
+  let prog = @parser.parse(src, goal=@token.Script)
   match lower_script_to_bytecode(prog.stmts) {
     Ok(_) =>
       fail(
@@ -44,7 +44,7 @@ fn assert_bytecode_lowering_syntax_error(
   src : String,
   expected_message : String,
 ) -> Unit raise Error {
-  let prog = @parser.parse(src)
+  let prog = @parser.parse(src, goal=@token.Script)
   try {
     let _ = lower_script_to_bytecode(prog.stmts)
     fail("expected bytecode lowering SyntaxError")
@@ -344,7 +344,7 @@ test "bytecode admits try catch and finally in the ordinary compiler" {
     ] {
     let actual = run_bytecode_script(
       @interpreter.new_interpreter(),
-      @parser.parse(source).stmts,
+      @parser.parse(source, goal=@token.Script).stmts,
     )
     assert_eq(actual.to_string(), expected)
   }

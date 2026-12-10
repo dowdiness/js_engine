@@ -83,7 +83,7 @@ fn keep_run_result(b : @bench.T, src : String) -> Unit {
 
 ///|
 fn parse_single_expr(src : String) -> @ast.Expr raise Error {
-  let prog = @parser.parse(src)
+  let prog = @parser.parse(src, goal=@token.Script)
   match prog.stmts {
     [ExprStmt(expr, _)] => expr
     _ => abort("expected a single expression statement")
@@ -126,7 +126,7 @@ fn run_compiled_counter_factory() -> Value raise Error {
 
 ///|
 fn compile_bytecode_closure_factory() -> @compiler.BytecodeProgram raise Error {
-  let prog = @parser.parse(CLOSURE_FACTORY_SRC)
+  let prog = @parser.parse(CLOSURE_FACTORY_SRC, goal=@token.Script)
   @compiler.compile_script_to_bytecode(prog.stmts)
 }
 
@@ -207,7 +207,7 @@ test "baseline/closure_legacy/compiled_counter_factory" (b : @bench.T) {
 /// primary closure_factory target, excluding frontend parse/compile cost.
 /// What it excludes: lexer/parser cost and closure-conversion compilation cost.
 test "baseline/closure_legacy/closure_factory" (b : @bench.T) {
-  let prog = @parser.parse(CLOSURE_FACTORY_SRC) catch {
+  let prog = @parser.parse(CLOSURE_FACTORY_SRC, goal=@token.Script) catch {
     _ => abort("parse raised")
   }
   let compiled = @compiler.compile_script_to_closure(prog.stmts)
@@ -289,10 +289,13 @@ test "baseline/exec/arithmetic_loop" (b : @bench.T) {
 /// gap here points at avoidable block Environment allocation in the compiled
 /// statement path rather than JavaScript work performed by the loop body.
 test "isolate/closure_legacy/block_body_env" (b : @bench.T) {
-  let block_prog = @parser.parse(COMPILED_BLOCK_BODY_LOOP_SRC) catch {
+  let block_prog = @parser.parse(
+    COMPILED_BLOCK_BODY_LOOP_SRC,
+    goal=@token.Script,
+  ) catch {
     _ => abort("block-body loop parse raised")
   }
-  let bare_prog = @parser.parse(COMPILED_BARE_BODY_LOOP_SRC) catch {
+  let bare_prog = @parser.parse(COMPILED_BARE_BODY_LOOP_SRC, goal=@token.Script) catch {
     _ => abort("bare-body loop parse raised")
   }
   let block_compiled = @compiler.compile_script_to_closure(block_prog.stmts)

@@ -8,7 +8,7 @@ fn mutual_receiver_activation_test_fixture_for(
 ) raise {
   let interp = Interpreter::new()
   interp.realm_state.active_source_identity.val = Some("mutual.js")
-  let stmts = @parser.parse(source).stmts
+  let stmts = @parser.parse(source, goal=@token.Script).stmts
   let preflight = match
     interp.preflight_dispatchable_mutual_receiver_recursion_program(stmts) {
     Some(found) => found
@@ -163,7 +163,10 @@ test "mutual receiver body observes five expression steps before cross-call" {
 ///|
 test "mutual receiver root observes setup steps before first call" {
   let interp = Interpreter::new()
-  let stmts = @parser.parse(MUTUAL_RECEIVER_RECURSION_SOURCE).stmts
+  let stmts = @parser.parse(
+      MUTUAL_RECEIVER_RECURSION_SOURCE,
+      goal=@token.Script,
+    ).stmts
   let preflight = match
     interp.preflight_dispatchable_mutual_receiver_recursion_program(stmts) {
     Some(found) => found
@@ -190,7 +193,7 @@ test "mutual receiver root observes setup steps before first call" {
     DispatchRuntimeAbrupt(ExecutionControlError(ExecutionLimit)) => ()
     _ => fail("expected setup observation to reject before the first call")
   }
-  let leaf = @parser.parse("7;").stmts
+  let leaf = @parser.parse("7;", goal=@token.Script).stmts
   match PrimitiveProgramDispatchShell(interp).drive_root_program(leaf, ctx) {
     DispatchNormal(Number(value)) => inspect(value, content="7")
     _ => fail("expected a later leaf after mutual setup rejection")
@@ -202,7 +205,7 @@ fn mutual_receiver_probe_run(
   source : String,
 ) -> (Value, Array[String]) raise Error {
   let interp = Interpreter::new()
-  let stmts = @parser.parse(source).stmts
+  let stmts = @parser.parse(source, goal=@token.Script).stmts
   let preflight = match
     interp.preflight_dispatchable_mutual_receiver_recursion_program(stmts) {
     Some(found) => found

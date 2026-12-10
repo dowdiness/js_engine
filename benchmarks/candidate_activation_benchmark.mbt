@@ -57,7 +57,7 @@ const COMPUTED_READ_EXPECTED_RESULT : String = "122880"
 test "update-local activation benchmark route matrix" {
   json_inspect(
     @compiler.profile_candidate_route_plan_json(
-      @parser.parse(UPDATE_LOCAL_SOURCE).stmts,
+      @parser.parse(UPDATE_LOCAL_SOURCE, goal=@token.Script).stmts,
     ),
     content={
       "schema_version": 1,
@@ -88,7 +88,7 @@ test "update-local activation benchmark route matrix" {
   )
   json_inspect(
     @compiler.profile_candidate_route_plan_json(
-      @parser.parse(UPDATE_LOCAL_BYTECODE_CONTROL_SOURCE).stmts,
+      @parser.parse(UPDATE_LOCAL_BYTECODE_CONTROL_SOURCE, goal=@token.Script).stmts,
     ),
     content={
       "schema_version": 1,
@@ -122,13 +122,13 @@ test "update-local activation benchmark route matrix" {
 ///|
 test "isolate/activation/update_local_numeric_loop" (b : @bench.T) {
   let update_definition = @compiler.compile_script_to_bytecode(
-    @parser.parse(UPDATE_LOCAL_SOURCE).stmts,
+    @parser.parse(UPDATE_LOCAL_SOURCE, goal=@token.Script).stmts,
   )
   let bytecode_definition = @compiler.compile_script_to_bytecode(
-    @parser.parse(UPDATE_LOCAL_BYTECODE_CONTROL_SOURCE).stmts,
+    @parser.parse(UPDATE_LOCAL_BYTECODE_CONTROL_SOURCE, goal=@token.Script).stmts,
   )
   let call_program = @compiler.compile_script_to_bytecode(
-    @parser.parse(UPDATE_LOCAL_CALL_SOURCE).stmts,
+    @parser.parse(UPDATE_LOCAL_CALL_SOURCE, goal=@token.Script).stmts,
   )
   let update_interp = @interpreter.new_interpreter()
   let bytecode_interp = @interpreter.new_interpreter()
@@ -158,7 +158,7 @@ test "isolate/activation/update_local_numeric_loop" (b : @bench.T) {
 test "conditional-computed-property benchmark route" {
   json_inspect(
     @compiler.profile_candidate_route_plan_json(
-      @parser.parse(COMPUTED_READ_DEFINITION_SOURCE).stmts,
+      @parser.parse(COMPUTED_READ_DEFINITION_SOURCE, goal=@token.Script).stmts,
     ),
     content={
       "schema_version": 1,
@@ -194,10 +194,10 @@ test "isolate/activation/conditional_computed_property_numeric_array" (
   b : @bench.T,
 ) {
   let definition = @compiler.compile_script_to_bytecode(
-    @parser.parse(COMPUTED_READ_DEFINITION_SOURCE).stmts,
+    @parser.parse(COMPUTED_READ_DEFINITION_SOURCE, goal=@token.Script).stmts,
   )
   let call_program = @compiler.compile_script_to_bytecode(
-    @parser.parse(COMPUTED_READ_CALL_SOURCE).stmts,
+    @parser.parse(COMPUTED_READ_CALL_SOURCE, goal=@token.Script).stmts,
   )
   let interp = @interpreter.new_interpreter()
   let _ = definition.run(interp)
@@ -241,10 +241,10 @@ const NAVIER_LIN_SOLVE_CALL_SOURCE : String =
 ///|
 test "isolate/activation/navier_lin_solve_route" (b : @bench.T) {
   let definition = @compiler.compile_script_to_bytecode(
-    @parser.parse(NAVIER_LIN_SOLVE_DEFINITION_SOURCE).stmts,
+    @parser.parse(NAVIER_LIN_SOLVE_DEFINITION_SOURCE, goal=@token.Script).stmts,
   )
   let call_program = @compiler.compile_script_to_bytecode(
-    @parser.parse(NAVIER_LIN_SOLVE_CALL_SOURCE).stmts,
+    @parser.parse(NAVIER_LIN_SOLVE_CALL_SOURCE, goal=@token.Script).stmts,
   )
   let interp = @interpreter.new_interpreter()
   let _ = definition.run(interp)

@@ -16,7 +16,7 @@ fn program_args(args : Array[String]) -> ArrayView[String] {
 
 ///|
 fn route_probe_report(source : String) -> Json raise {
-  let program = @parser.parse(source)
+  let program = @parser.parse(source, goal=@token.Script)
   @compiler.profile_candidate_route_plan_json(program.stmts)
 }
 

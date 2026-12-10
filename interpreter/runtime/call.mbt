@@ -447,7 +447,7 @@ fn Interpreter::perform_eval_unscoped(
   caller_strict~ : Bool = false,
 ) -> Value raise Error {
   // Parse the code — syntax errors propagate as SyntaxError
-  let prog = @parser.parse(code)
+  let prog = @parser.parse(code, goal=@token.Script)
   let stmts = prog.stmts
   if stmts.length() == 0 {
     return Undefined

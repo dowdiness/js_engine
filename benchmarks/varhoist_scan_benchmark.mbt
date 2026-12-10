@@ -12,7 +12,7 @@
 /// Parse a body-shaped source into a statement list. Aborts (always fatal) on
 /// parse failure so a broken workload cannot be timed.
 fn parse_body_or_abort(src : String) -> Array[@ast.Stmt] {
-  @parser.parse(src).stmts catch {
+  @parser.parse(src, goal=@token.Script).stmts catch {
     _ => abort("var_hoist_scan: parse failed for body workload")
   }
 }

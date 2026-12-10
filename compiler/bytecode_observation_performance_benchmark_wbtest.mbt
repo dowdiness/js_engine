@@ -21,7 +21,7 @@ fn issue_896_flat_source(statement_count : Int32) -> String {
 
 ///|
 fn issue_896_parse_flat_source(statement_count : Int32) -> Array[@ast.Stmt] {
-  @parser.parse(issue_896_flat_source(statement_count)).stmts catch {
+  @parser.parse(issue_896_flat_source(statement_count), goal=@token.Script).stmts catch {
     _ => abort("issue-896 benchmark: flat source failed to parse")
   }
 }

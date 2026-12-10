@@ -2,7 +2,7 @@
 fn numeric_recursion_trust_test_plan(
   source : String,
 ) -> (Array[@ast.Stmt], NumericRecursionPlan) raise {
-  let stmts = @parser.parse(source).stmts
+  let stmts = @parser.parse(source, goal=@token.Script).stmts
   match classify_numeric_recursion_program(stmts) {
     Some(plan) => (stmts, plan)
     None => fail("expected an exact numeric-recursion plan")
@@ -115,14 +115,17 @@ test "numeric recursion runtime preflight admits sealed protected roots" {
   let interp = Interpreter::new()
   let direct = @parser.parse(
       "function f(n){if(n===0)return 0;return 1+f(n-1);}f(256);",
+      goal=@token.Script,
     ).stmts
   let protected_stmts = @parser.parse(
       "function f(n){if(n===0)return 0;return 1+f(n-1);}" +
       "try{f(256);}finally{0;}",
+      goal=@token.Script,
     ).stmts
   let protected_function_stmts = @parser.parse(
       "function f(n){if(n===0)return 0;" +
       "try{return 1+f(n-1);}finally{0;}}f(256);",
+      goal=@token.Script,
     ).stmts
 
   inspect(
@@ -528,7 +531,7 @@ test "numeric recursion trust rejects post-seal FuncData array mutation" {
   data.params[0] = original_parameter
 
   let original_base_case = data.body[0]
-  data.body[0] = @parser.parse("0;").stmts[0]
+  data.body[0] = @parser.parse("0;", goal=@token.Script).stmts[0]
   let body_result = try {
     let _ = registry.require_callee(interp, callee)
     "accepted"
@@ -623,7 +626,10 @@ test "numeric recursion trust revalidates protected function body shape" {
     fail("protected trusted lookup must return a UserFunc capability")
   }
   let direct_body = match
-    @parser.parse("function f(n){if(n===0)return 0;return 1+f(n-1);}").stmts[0] {
+    @parser.parse(
+      "function f(n){if(n===0)return 0;return 1+f(n-1);}",
+      goal=@token.Script,
+    ).stmts[0] {
     @ast.FuncDecl(_, _, body, _, _) => body
     _ => fail("expected the direct function fixture")
   }
@@ -789,6 +795,7 @@ test "numeric recursion trust rejects seal against a different program" {
   )
   let mismatched_stmts = @parser.parse(
       "function g(m){if(m===0)return 0;return 1+g(m-1);}g(256);",
+      goal=@token.Script,
     ).stmts
   let preflight = match
     interp.preflight_numeric_recursion_program(admitted_plan) {

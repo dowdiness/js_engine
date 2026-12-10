@@ -6,7 +6,7 @@ import {
 }
 
 // Values
-pub fn tokenize(String) -> Array[@token.Token] raise
+pub fn tokenize(String, goal~ : @token.ParseGoal) -> Array[@token.Token] raise
 
 // Errors
 

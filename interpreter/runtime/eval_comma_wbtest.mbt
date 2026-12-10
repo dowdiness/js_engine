@@ -147,7 +147,7 @@ fn comma_test_throwing_recorder(
 fn comma_test_resuming_generator(
   interp : Interpreter,
 ) -> GeneratorObject raise Error {
-  let program = @parser.parse("function* g() {}").stmts
+  let program = @parser.parse("function* g() {}", goal=@token.Script).stmts
   ignore(interp.run(program))
   let generator = interp.call_value(
     interp.global.get("g"),
@@ -247,6 +247,7 @@ test "direct comma performs discarded-left getter and preserves abrupt identity"
       "try{(target.value,later=true);}" +
       "catch(error){caught=error;}" +
       "caught===sentinel && getter===true && later===false;",
+      goal=@token.Script,
     ).stmts,
   )
   match result {
@@ -267,6 +268,7 @@ test "direct comma generator resume does not replay or omit effects" {
       "let count=0;" +
       "let value=(count=count+1,yield 7,count=count+1,count);" +
       "yield value;}",
+      goal=@token.Script,
     ).stmts
   ignore(interp.run(program))
   let generator = interp.call_value(

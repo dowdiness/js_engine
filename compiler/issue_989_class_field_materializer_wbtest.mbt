@@ -3,20 +3,25 @@ test "issue 989 retained class field uses its defining candidate plan" {
   let interp = @interpreter.new_interpreter()
   let (_, defining_evidence) = run_candidate_program_with_summary(
     interp,
-    @parser.parse("globalThis.Holder = class _Holder { field = () => 42; };").stmts,
+    @parser.parse(
+      "globalThis.Holder = class _Holder { field = () => 42; };",
+      goal=@token.Script,
+    ).stmts,
   )
   let caller_source =
     #|const { Holder } = globalThis;
     #|const holder = new Holder();
     #|holder.field();
-  let program = prepare_candidate_program(@parser.parse(caller_source).stmts)
+  let program = prepare_candidate_program(
+    @parser.parse(caller_source, goal=@token.Script).stmts,
+  )
   match program.root.selection {
     UseTreeWalker(_) => ()
     UseBytecode(_) => fail("unsupported destructuring root selected Bytecode")
   }
   let (value, evidence) = run_candidate_program_with_summary(
     interp,
-    @parser.parse(caller_source).stmts,
+    @parser.parse(caller_source, goal=@token.Script).stmts,
   )
   assert_eq(value.to_string(), "42")
   assert_eq(evidence.val.summary.bytecode_starts, 0)
@@ -42,6 +47,7 @@ test "issue 989 private field initializer retains its defining candidate plan" {
         #|  read() { return this.#field(); }
         #|};
       ),
+      goal=@token.Script,
     ).stmts,
   )
   let caller_source =
@@ -50,7 +56,7 @@ test "issue 989 private field initializer retains its defining candidate plan" {
     #|holder.read();
   let (value, caller_evidence) = run_candidate_program_with_summary(
     interp,
-    @parser.parse(caller_source).stmts,
+    @parser.parse(caller_source, goal=@token.Script).stmts,
   )
   assert_eq(value.to_string(), "43")
   assert_true(defining_evidence.val.summary.bytecode_starts > 0)
@@ -74,7 +80,7 @@ test "issue 989 retained class constructor uses its own child plan" {
     #|  }
     #|};
   let defining_program = prepare_candidate_program(
-    @parser.parse(defining_source).stmts,
+    @parser.parse(defining_source, goal=@token.Script).stmts,
   )
   match defining_program.root.children[0].selection {
     UseTreeWalker(
@@ -85,7 +91,7 @@ test "issue 989 retained class constructor uses its own child plan" {
   }
   let (_, defining_evidence) = run_candidate_program_with_summary(
     interp,
-    @parser.parse(defining_source).stmts,
+    @parser.parse(defining_source, goal=@token.Script).stmts,
   )
   let caller_source =
     #|const { ConstructorHolder } = globalThis;
@@ -93,7 +99,7 @@ test "issue 989 retained class constructor uses its own child plan" {
     #|holder.value;
   let (value, caller_evidence) = run_candidate_program_with_summary(
     interp,
-    @parser.parse(caller_source).stmts,
+    @parser.parse(caller_source, goal=@token.Script).stmts,
   )
   assert_eq(value.to_string(), "44")
   assert_true(defining_evidence.val.summary.tree_starts > 1)

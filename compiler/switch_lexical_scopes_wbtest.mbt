@@ -17,7 +17,9 @@ test "candidate admits switch lexical scope and restores outer binding" {
     #|  return result + ":" + outer;
     #|}
     #|read(1);
-  let program = prepare_candidate_program(@parser.parse(source).stmts)
+  let program = prepare_candidate_program(
+    @parser.parse(source, goal=@token.Script).stmts,
+  )
   guard program.root.children.length() == 1 else {
     fail("switch fixture did not retain its function candidate")
   }
@@ -50,7 +52,11 @@ test "nonlexical switches do not reserve a private local" {
 ///|
 fn switch_js_error_for_wb(source : String) -> (String, String) raise Error {
   let tree_error : String = try {
-    ignore(@interpreter.new_interpreter().run(@parser.parse(source).stmts))
+    ignore(
+      @interpreter.new_interpreter().run(
+        @parser.parse(source, goal=@token.Script).stmts,
+      ),
+    )
     fail("tree execution unexpectedly completed")
   } catch {
     @runtime.JsException(value) => value.to_string()
@@ -60,7 +66,7 @@ fn switch_js_error_for_wb(source : String) -> (String, String) raise Error {
     ignore(
       run_candidate_program(
         @interpreter.new_interpreter(),
-        @parser.parse(source).stmts,
+        @parser.parse(source, goal=@token.Script).stmts,
       ),
     )
     fail("candidate execution unexpectedly completed")
@@ -78,7 +84,7 @@ fn assert_switch_early_error_preserves_effect_for_wb(
   let tree = @interpreter.new_interpreter()
   tree.global.def("effect", @runtime.Number(0.0), @runtime.VarBinding)
   try {
-    ignore(tree.run(@parser.parse(source).stmts))
+    ignore(tree.run(@parser.parse(source, goal=@token.Script).stmts))
     fail("tree execution unexpectedly completed")
   } catch {
     @runtime.JsException(value) =>
@@ -90,7 +96,12 @@ fn assert_switch_early_error_preserves_effect_for_wb(
   let candidate = @interpreter.new_interpreter()
   candidate.global.def("effect", @runtime.Number(0.0), @runtime.VarBinding)
   try {
-    ignore(run_candidate_program(candidate, @parser.parse(source).stmts))
+    ignore(
+      run_candidate_program(
+        candidate,
+        @parser.parse(source, goal=@token.Script).stmts,
+      ),
+    )
     fail("candidate execution unexpectedly completed")
   } catch {
     @runtime.JsException(value) =>
@@ -119,7 +130,9 @@ test "switch lexical declarations cover comma declarations and fallthrough" {
     #|  return result;
     #|}
     #|probe(1) + ":" + probe(2) + ":" + probe(0);
-  let program = prepare_candidate_program(@parser.parse(source).stmts)
+  let program = prepare_candidate_program(
+    @parser.parse(source, goal=@token.Script).stmts,
+  )
   guard program.root.children.length() == 1 else {
     fail("comma declaration fixture did not retain its function candidate")
   }
@@ -137,7 +150,7 @@ test "switch lexical declarations cover comma declarations and fallthrough" {
       )
   }
   let tree_value = @interpreter.new_interpreter().run(
-    @parser.parse(source).stmts,
+    @parser.parse(source, goal=@token.Script).stmts,
   )
   assert_eq(tree_value.to_string(), "10:7:9")
   let (candidate_value, evidence) = candidate_run_with_evidence_for_wb(source)
@@ -150,7 +163,7 @@ test "switch lexical declarations cover comma declarations and fallthrough" {
 test "switch declarations leave expression completion intact" {
   let source = "switch (1) { case 1: let value = 7; 'expression'; }"
   let tree_value = @interpreter.new_interpreter().run(
-    @parser.parse(source).stmts,
+    @parser.parse(source, goal=@token.Script).stmts,
   )
   assert_eq(tree_value.to_string(), "expression")
   let (candidate_value, _) = candidate_run_with_evidence_for_wb(source)
@@ -166,7 +179,7 @@ test "switch statement-list declaration forms keep prior completion" {
   ]
   for (source, expected) in cases {
     let tree_value = @interpreter.new_interpreter().run(
-      @parser.parse(source).stmts,
+      @parser.parse(source, goal=@token.Script).stmts,
     )
     assert_eq(tree_value.to_string(), expected)
     let (candidate_value, _) = candidate_run_with_evidence_for_wb(source)
@@ -189,7 +202,7 @@ test "switch discriminants use the outer environment before entering scope" {
     #|}
     #|probe();
   let tree_value = @interpreter.new_interpreter().run(
-    @parser.parse(source).stmts,
+    @parser.parse(source, goal=@token.Script).stmts,
   )
   assert_eq(tree_value.to_string(), "2")
   let (candidate_value, evidence) = candidate_run_with_evidence_for_wb(source)
@@ -241,7 +254,7 @@ test "switch default placement and no-match exits restore scope" {
     #|}
     #|probe(0) + ":" + probe(2) + ":" + noMatch(0);
   let tree_value = @interpreter.new_interpreter().run(
-    @parser.parse(source).stmts,
+    @parser.parse(source, goal=@token.Script).stmts,
   )
   assert_eq(tree_value.to_string(), "defaulttwo:unsettwo:none")
   let (candidate_value, evidence) = candidate_run_with_evidence_for_wb(source)
@@ -331,7 +344,7 @@ test "switch lexical closures and nested abrupt exits restore scope" {
     #|}
     #|closure(1) + ":" + closure(1) + ":" + closure(0) + ":" + nested(1) + ":" + nested(0);
   let tree_value = @interpreter.new_interpreter().run(
-    @parser.parse(source).stmts,
+    @parser.parse(source, goal=@token.Script).stmts,
   )
   assert_eq(
     tree_value.to_string(),
@@ -415,7 +428,7 @@ test "switch lexical scopes unwind return throw labels and finally" {
     #|try { throwing(); } catch (error) { thrown = error; }
     #|returned + ":" + thrown + ":" + labeledBreak() + ":" + labeledContinue() + ":" + replaced() + ":" + events;
   let tree_value = @interpreter.new_interpreter().run(
-    @parser.parse(source).stmts,
+    @parser.parse(source, goal=@token.Script).stmts,
   )
   assert_eq(tree_value.to_string(), "return:throw:B:CDX:finally:RT")
   let (candidate_value, evidence) = candidate_run_with_evidence_for_wb(source)

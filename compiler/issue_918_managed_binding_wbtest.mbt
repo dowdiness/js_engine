@@ -6,7 +6,7 @@
 ///|
 fn issue918_default_run_for_wb(source : String) -> @runtime.Value raise Error {
   let interp = @interpreter.new_interpreter()
-  interp.run(@parser.parse(source).stmts)
+  interp.run(@parser.parse(source, goal=@token.Script).stmts)
 }
 
 ///|
@@ -14,7 +14,10 @@ fn issue918_candidate_run_on_interpreter_for_wb(
   interp : @interpreter.Interpreter,
   source : String,
 ) -> (@runtime.Value, Ref[CandidateRouteEvidence]) raise Error {
-  run_candidate_program_with_evidence(interp, @parser.parse(source).stmts) catch {
+  run_candidate_program_with_evidence(
+    interp,
+    @parser.parse(source, goal=@token.Script).stmts,
+  ) catch {
     @runtime.JsException(value) =>
       fail("candidate execution threw: " + value.to_string())
     error => fail("candidate execution failed: " + error.to_string())

@@ -23,7 +23,7 @@ test "RED: bounded String.lastIndexOf search must reach execution limit" {
       ignore(
         run_candidate_program_with_recorder(
           interp,
-          @parser.parse("lastIndexOfMissing();").stmts,
+          @parser.parse("lastIndexOfMissing();", goal=@token.Script).stmts,
           evidence,
         ),
       )
@@ -64,7 +64,11 @@ test "default bounded String.lastIndexOf search reaches execution limit" {
   }
   let caught : Error? = interp.with_execution_policy(policy, () => {
     try {
-      ignore(interp.run(@parser.parse("lastIndexOfMissing();").stmts))
+      ignore(
+        interp.run(
+          @parser.parse("lastIndexOfMissing();", goal=@token.Script).stmts,
+        ),
+      )
       None
     } catch {
       error => Some(error)
@@ -85,7 +89,9 @@ test "candidate String.lastIndexOf keeps the search function on Bytecode" {
   let source = "var large = \"x\".repeat(100000); " +
     "function lastIndexOfMissing() { return large.lastIndexOf(\"z\"); } " +
     "lastIndexOfMissing();"
-  let program = prepare_candidate_program(@parser.parse(source).stmts)
+  let program = prepare_candidate_program(
+    @parser.parse(source, goal=@token.Script).stmts,
+  )
   guard program.root.children.length() == 1 else {
     fail("lastIndexOf fixture must contain one function candidate")
   }

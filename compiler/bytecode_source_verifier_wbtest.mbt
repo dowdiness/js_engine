@@ -2,7 +2,7 @@
 fn unverified_source_program_for_wb(
   src : String,
 ) -> BytecodeUnverifiedProgram raise Error {
-  let parsed = @parser.parse(src)
+  let parsed = @parser.parse(src, goal=@token.Script)
   build_script_bytecode(parsed.stmts)
 }
 

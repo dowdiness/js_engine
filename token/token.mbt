@@ -78,6 +78,31 @@ pub impl Show for LexForm with fn output(self, logger) {
 pub extend LexForm with Show::{output, to_string}
 
 ///|
+/// ECMAScript parse goal symbol controlling goal-sensitive lexical and
+/// syntactic rules (hashbang comments, Annex B HTML-like comments, etc.).
+#derive(Eq, Debug)
+pub(all) enum ParseGoal {
+  Script
+  Module
+  FunctionBody
+  FormalParameters
+}
+
+///|
+pub extend ParseGoal with Eq::{equal, not_equal}
+
+///|
+pub extend ParseGoal with @debug.Debug::{to_repr}
+
+///|
+pub impl Show for ParseGoal with fn output(self, logger) {
+  logger.write(Debug::to_repr(self))
+}
+
+///|
+pub extend ParseGoal with Show::{output, to_string}
+
+///|
 #derive(Eq, Debug)
 pub(all) enum TokenKind {
   // Literals

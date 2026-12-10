@@ -164,7 +164,16 @@ fn resolve_keyword(s : String) -> @token.TokenKind {
 }
 
 ///|
-pub fn tokenize(source : String) -> Array[@token.Token] raise Error {
+/// Tokenize ECMAScript source text under an explicit `ParseGoal`.
+///
+/// - Hashbang comments (`#!...`, ES262 §12.5) are accepted strictly at index 0
+///   for `Script` and `Module` goals, and rejected for `FunctionBody`.
+/// - Annex B §B.1.1 HTML-like comments (`<!--` and line-start `-->`) are
+///   accepted for `Script` and `FunctionBody` goals and disallowed for `Module`.
+pub fn tokenize(
+  source : String,
+  goal~ : @token.ParseGoal,
+) -> Array[@token.Token] raise Error {
   let tokens : Array[@token.Token] = []
   let mut line = 1
   let mut col = 1
@@ -529,6 +538,36 @@ pub fn tokenize(source : String) -> Array[@token.Token] raise Error {
     )
   }
 
+  // Hashbang comment (ES262 §12.5): only valid at code point index 0
+  // (before any whitespace, BOM, or line terminator), in Script and Module
+  // goals (disallowed in FunctionBody).
+  let allow_hashbang = match goal {
+    Script | Module => true
+    FunctionBody | FormalParameters => false
+  }
+  let allow_html_comments = match goal {
+    Script | FunctionBody | FormalParameters => true
+    Module => false
+  }
+  if allow_hashbang && len >= 2 && char_at(0) == '#' && char_at(1) == '!' {
+    offset = 2
+    col = 3
+    while offset < len {
+      let ch = char_at(offset)
+      if is_line_terminator(ch) {
+        break
+      }
+      advance_char(ch)
+      col += 1
+    }
+  }
+  // True before the first token and after any LineTerminator (including one
+  // inside a MultiLineComment), preserved across whitespace and single-line
+  // delimited comments (/* ... */). Governs Annex B `-->` HTML close comments.
+  let mut at_line_start = match goal {
+    FormalParameters => false
+    Script | Module | FunctionBody => true
+  }
   while offset < len {
     let c = char_at(offset)
     // Skip whitespace
@@ -546,9 +585,10 @@ pub fn tokenize(source : String) -> Array[@token.Token] raise Error {
       }
       line += 1
       col = 1
+      at_line_start = true
       continue
     }
-    // Comments and regex literals
+    // Standard single-line and multi-line comments
     if c == '/' && offset + 1 < len {
       let next = char_at(offset + 1)
       if next == '/' {
@@ -583,6 +623,7 @@ pub fn tokenize(source : String) -> Array[@token.Token] raise Error {
             }
             line += 1
             col = 1
+            at_line_start = true
           } else {
             col += 1
           }
@@ -590,7 +631,51 @@ pub fn tokenize(source : String) -> Array[@token.Token] raise Error {
         }
         continue
       }
-      // Check if / is a regex literal (context-dependent)
+    }
+    // Annex B §B.1.1 HTML-like comments (Script / FunctionBody only, disallowed in Module)
+    if allow_html_comments {
+      // SingleLineHTMLOpenComment: <!-- ...
+      if c == '<' &&
+        offset + 3 < len &&
+        char_at(offset + 1) == '!' &&
+        char_at(offset + 2) == '-' &&
+        char_at(offset + 3) == '-' {
+        offset += 4
+        col += 4
+        while offset < len {
+          let ch = char_at(offset)
+          if is_line_terminator(ch) {
+            break
+          }
+          advance_char(ch)
+          col += 1
+        }
+        continue
+      }
+      // SingleLineHTMLCloseComment / MultiLineComment HTMLCloseComment: --> ...
+      if at_line_start &&
+        c == '-' &&
+        offset + 2 < len &&
+        char_at(offset + 1) == '-' &&
+        char_at(offset + 2) == '>' {
+        offset += 3
+        col += 3
+        while offset < len {
+          let ch = char_at(offset)
+          if is_line_terminator(ch) {
+            break
+          }
+          advance_char(ch)
+          col += 1
+        }
+        continue
+      }
+    }
+    // Any path below emits a token (or raises), so we are no longer at line start.
+    at_line_start = false
+    // Regex literals (context-dependent)
+    if c == '/' && offset + 1 < len {
+      let next = char_at(offset + 1)
       if next != '=' {
         // Determine if this is a regex based on the last token
         let is_regex = match tokens {

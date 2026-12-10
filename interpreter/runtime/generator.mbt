@@ -407,56 +407,51 @@ pub fn setup_generator_function_constructor(
         }
       }
       let params_str = param_parts.join(",")
-      let source = "function* anonymous(" +
-        params_str +
-        "\n) {\n" +
-        body_str +
-        "\n}"
-      let prog = @parser.parse(source)
-      if prog.stmts.length() > 0 {
-        match prog.stmts[0] {
-          GeneratorDecl(_, params, body, _, source_text) => {
-            let body_strict = @static_semantics.has_use_strict(body)
-            validate_function_constructor_params(true, params, None, body)
-            interp.validate_block_early_errors(body, body_strict)
-            return interp.make_generator_function(
-              Some("anonymous"),
-              params,
-              None,
-              body,
-              body_strict,
-              interp.global,
-              source_text~,
+      let parsed = @parser.parse_dynamic_function(
+        params_str,
+        body_str,
+        is_generator=true,
+      )
+      let body = parsed.body
+      let source_text = Some(
+        "function* anonymous(" + params_str + "\n) {\n" + body_str + "\n}",
+      )
+      match parsed.params {
+        Simple(params) => {
+          let body_strict = @static_semantics.has_use_strict(body)
+          validate_function_constructor_params(true, params, None, body)
+          interp.validate_block_early_errors(body, body_strict)
+          interp.make_generator_function(
+            Some("anonymous"),
+            params,
+            None,
+            body,
+            body_strict,
+            interp.global,
+            source_text~,
+          )
+        }
+        Extended(params, rest_param) => {
+          // §20.2.1.1.1 step 17a: YieldExpression in generator params → SyntaxError.
+          if params_contain_yield(params) {
+            raise @errors.SyntaxError(
+              message="Generator function parameters may not contain yield expressions",
             )
           }
-          GeneratorDeclExt(_, params, rest_param, body, _, source_text) => {
-            // §20.2.1.1.1 step 17a: YieldExpression in generator params → SyntaxError.
-            // The parser now enters generator context for params, so `yield` in
-            // default values is parsed as YieldExpr and caught here via AST walk.
-            if params_contain_yield(params) {
-              raise @errors.SyntaxError(
-                message="Generator function parameters may not contain yield expressions",
-              )
-            }
-            let body_strict = @static_semantics.has_use_strict(body)
-            validate_function_constructor_params_ext(params, rest_param, body)
-            interp.validate_block_early_errors(body, body_strict)
-            return interp.make_generator_function_ext(
-              Some("anonymous"),
-              params,
-              rest_param,
-              body,
-              body_strict,
-              interp.global,
-              source_text~,
-            )
-          }
-          _ => ()
+          let body_strict = @static_semantics.has_use_strict(body)
+          validate_function_constructor_params_ext(params, rest_param, body)
+          interp.validate_block_early_errors(body, body_strict)
+          interp.make_generator_function_ext(
+            Some("anonymous"),
+            params,
+            rest_param,
+            body,
+            body_strict,
+            interp.global,
+            source_text~,
+          )
         }
       }
-      raise @errors.SyntaxError(
-        message="Invalid GeneratorFunction constructor source",
-      )
     },
   )
   // §27.3.3: gen_func_proto string keys: constructor (§27.3.3.1) then prototype (§27.3.3.2).

@@ -1,6 +1,8 @@
 ///|
 fn computed_set_root_executor(source : String) -> String raise Error {
-  let report = profile_candidate_route_plan_json(@parser.parse(source).stmts)
+  let report = profile_candidate_route_plan_json(
+    @parser.parse(source, goal=@token.Script).stmts,
+  )
   match report {
     Json::Object(fields) =>
       match fields.get("functions") {
@@ -20,7 +22,10 @@ fn computed_set_candidate_run(
   source : String,
 ) -> (@runtime.Value, Ref[CandidateRouteEvidence]) raise Error {
   let interp = @interpreter.new_interpreter()
-  run_candidate_program_with_evidence(interp, @parser.parse(source).stmts)
+  run_candidate_program_with_evidence(
+    interp,
+    @parser.parse(source, goal=@token.Script).stmts,
+  )
 }
 
 ///|

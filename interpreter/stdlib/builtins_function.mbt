@@ -435,194 +435,145 @@ fn setup_function_builtins(
             _ => interp.to_js_string(args[args.length() - 1])
           }
         }
-        let source = "function anonymous(" +
-          params_str +
-          "\n) {\n" +
-          body_str +
-          "\n}"
-        let prog = @parser.parse(source)
-        // The first statement should be a function declaration — extract its parts
-        if prog.stmts.length() > 0 {
-          match prog.stmts[0] {
-            FuncDecl(_, params, body, _, _) => {
-              let proto = make_function_prototype(realm_state)
-              let fn_props : Map[String, Value] = Map([])
-              fn_props["length"] = Value::Number(params.length().to_double())
-              fn_props["name"] = Value::String_("anonymous")
-              fn_props["prototype"] = proto
-              // Validate static early errors against the function's strict context.
-              let body_strict = @static_semantics.has_use_strict(body)
-              @runtime.validate_function_constructor_params(
-                true,
-                params,
-                None,
-                body,
-              )
-              interp.validate_block_early_errors(body, body_strict)
-              let instance_proto = builtin_constructor_prototype(
-                interp,
-                context,
-                func_proto,
-                @token.Loc::default(),
-                intrinsic_name="Function",
-              )
-              let result = @runtime.stamp_function_realm(
-                Value::Object({
-                  bag: {
-                    properties: fn_props,
-                    symbol_properties: Map([]),
-                    descriptors: {
-                      "length": nf_desc,
-                      "name": nf_desc,
-                      "prototype": {
-                        writable: true,
-                        enumerable: false,
-                        configurable: false,
-                        getter: None,
-                        setter: None,
-                        is_accessor: false,
-                      },
+        let parsed = @parser.parse_dynamic_function(params_str, body_str)
+        let body = parsed.body
+        let source_text = Some(
+          "function anonymous(" + params_str + "\n) {\n" + body_str + "\n}",
+        )
+        match parsed.params {
+          Simple(params) => {
+            let proto = make_function_prototype(realm_state)
+            let fn_props : Map[String, Value] = Map([])
+            fn_props["length"] = Value::Number(params.length().to_double())
+            fn_props["name"] = Value::String_("anonymous")
+            fn_props["prototype"] = proto
+            // Validate static early errors against the function's strict context.
+            let body_strict = @static_semantics.has_use_strict(body)
+            @runtime.validate_function_constructor_params(
+              true,
+              params,
+              None,
+              body,
+            )
+            interp.validate_block_early_errors(body, body_strict)
+            let instance_proto = builtin_constructor_prototype(
+              interp,
+              context,
+              func_proto,
+              @token.Loc::default(),
+              intrinsic_name="Function",
+            )
+            let result = @runtime.stamp_function_realm(
+              Value::Object({
+                bag: {
+                  properties: fn_props,
+                  symbol_properties: Map([]),
+                  descriptors: {
+                    "length": nf_desc,
+                    "name": nf_desc,
+                    "prototype": {
+                      writable: true,
+                      enumerable: false,
+                      configurable: false,
+                      getter: None,
+                      setter: None,
+                      is_accessor: false,
                     },
-                    symbol_descriptors: Map([]),
-                    internal_slots: Map([]),
-                    host_slots: Map([]),
                   },
-                  prototype: instance_proto,
-                  callable: Some(
-                    UserFunc({
-                      name: Some("anonymous"),
-                      params,
-                      body,
-                      closure: env,
-                      strict: body_strict,
-                      // `new Function(...)` result has no self-name binding.
-                      has_name_binding: false,
-                      is_method: false,
-                      source_text: Some(source),
-                      materializer: None,
-                    }),
-                  ),
-                  class_name: "Function",
-                  extensible: true,
-                  arraybuffer_state: None,
-                }),
-                realm_state=Some(realm_state),
-              )
-              wire_constructor_to_prototype(proto, result)
-              return result
-            }
-            FuncDeclExt(_, params, rest_param, body, _, _) => {
-              let proto = make_function_prototype(realm_state)
-              let fn_props : Map[String, Value] = Map([])
-              let fn_length = expected_argument_count_ext(params)
-              fn_props["length"] = Value::Number(fn_length.to_double())
-              fn_props["name"] = Value::String_("anonymous")
-              fn_props["prototype"] = proto
-              // Validate static early errors against the function's strict context.
-              let body_strict = @static_semantics.has_use_strict(body)
-              @runtime.validate_function_constructor_params_ext(
-                params, rest_param, body,
-              )
-              interp.validate_block_early_errors(body, body_strict)
-              let instance_proto = builtin_constructor_prototype(
-                interp,
-                context,
-                func_proto,
-                @token.Loc::default(),
-                intrinsic_name="Function",
-              )
-              let result = @runtime.stamp_function_realm(
-                Value::Object({
-                  bag: {
-                    properties: fn_props,
-                    symbol_properties: Map([]),
-                    descriptors: {
-                      "length": nf_desc,
-                      "name": nf_desc,
-                      "prototype": {
-                        writable: true,
-                        enumerable: false,
-                        configurable: false,
-                        getter: None,
-                        setter: None,
-                        is_accessor: false,
-                      },
+                  symbol_descriptors: Map([]),
+                  internal_slots: Map([]),
+                  host_slots: Map([]),
+                },
+                prototype: instance_proto,
+                callable: Some(
+                  UserFunc({
+                    name: Some("anonymous"),
+                    params,
+                    body,
+                    closure: env,
+                    strict: body_strict,
+                    // `new Function(...)` result has no self-name binding.
+                    has_name_binding: false,
+                    is_method: false,
+                    source_text,
+                    materializer: None,
+                  }),
+                ),
+                class_name: "Function",
+                extensible: true,
+                arraybuffer_state: None,
+              }),
+              realm_state=Some(realm_state),
+            )
+            wire_constructor_to_prototype(proto, result)
+            result
+          }
+          Extended(params, rest_param) => {
+            let proto = make_function_prototype(realm_state)
+            let fn_props : Map[String, Value] = Map([])
+            let fn_length = expected_argument_count_ext(params)
+            fn_props["length"] = Value::Number(fn_length.to_double())
+            fn_props["name"] = Value::String_("anonymous")
+            fn_props["prototype"] = proto
+            // Validate static early errors against the function's strict context.
+            let body_strict = @static_semantics.has_use_strict(body)
+            @runtime.validate_function_constructor_params_ext(
+              params, rest_param, body,
+            )
+            interp.validate_block_early_errors(body, body_strict)
+            let instance_proto = builtin_constructor_prototype(
+              interp,
+              context,
+              func_proto,
+              @token.Loc::default(),
+              intrinsic_name="Function",
+            )
+            let result = @runtime.stamp_function_realm(
+              Value::Object({
+                bag: {
+                  properties: fn_props,
+                  symbol_properties: Map([]),
+                  descriptors: {
+                    "length": nf_desc,
+                    "name": nf_desc,
+                    "prototype": {
+                      writable: true,
+                      enumerable: false,
+                      configurable: false,
+                      getter: None,
+                      setter: None,
+                      is_accessor: false,
                     },
-                    symbol_descriptors: Map([]),
-                    internal_slots: Map([]),
-                    host_slots: Map([]),
                   },
-                  prototype: instance_proto,
-                  callable: Some(
-                    UserFuncExt({
-                      name: Some("anonymous"),
-                      params,
-                      rest_param,
-                      body,
-                      closure: env,
-                      strict: body_strict,
-                      has_name_binding: false,
-                      is_method: false,
-                      source_text: Some(source),
-                      materializer: None,
-                    }),
-                  ),
-                  class_name: "Function",
-                  extensible: true,
-                  arraybuffer_state: None,
-                }),
-                realm_state=Some(realm_state),
-              )
-              wire_constructor_to_prototype(proto, result)
-              return result
-            }
-            _ => ()
+                  symbol_descriptors: Map([]),
+                  internal_slots: Map([]),
+                  host_slots: Map([]),
+                },
+                prototype: instance_proto,
+                callable: Some(
+                  UserFuncExt({
+                    name: Some("anonymous"),
+                    params,
+                    rest_param,
+                    body,
+                    closure: env,
+                    strict: body_strict,
+                    has_name_binding: false,
+                    is_method: false,
+                    source_text,
+                    materializer: None,
+                  }),
+                ),
+                class_name: "Function",
+                extensible: true,
+                arraybuffer_state: None,
+              }),
+              realm_state=Some(realm_state),
+            )
+            wire_constructor_to_prototype(proto, result)
+            result
           }
         }
-        // Fallback: empty function (defensive — synthesized source always parses)
-        let fb_proto = make_function_prototype(realm_state)
-        let instance_proto = builtin_constructor_prototype(
-          interp,
-          context,
-          func_proto,
-          @token.Loc::default(),
-          intrinsic_name="Function",
-        )
-        let fb_result = @runtime.stamp_function_realm(
-          Value::Object({
-            bag: {
-              properties: {
-                "length": Value::Number(0.0),
-                "name": Value::String_("anonymous"),
-                "prototype": fb_proto,
-              },
-              symbol_properties: Map([]),
-              descriptors: {
-                "length": nf_desc,
-                "name": nf_desc,
-                "prototype": {
-                  writable: true,
-                  enumerable: false,
-                  configurable: false,
-                  getter: None,
-                  setter: None,
-                  is_accessor: false,
-                },
-              },
-              symbol_descriptors: Map([]),
-              internal_slots: Map([]),
-              host_slots: Map([]),
-            },
-            prototype: instance_proto,
-            callable: Some(NativeCallable("anonymous", fn(_) { Undefined })),
-            class_name: "Function",
-            extensible: true,
-            arraybuffer_state: None,
-          }),
-          realm_state=Some(realm_state),
-        )
-        wire_constructor_to_prototype(fb_proto, fb_result)
-        fb_result
       }),
     ),
     class_name: "Function",

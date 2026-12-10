@@ -22,7 +22,7 @@ fn runtime_observation_fixture() -> (
   Array[SourcePointId],
   @runtime.Interpreter,
 ) {
-  let stmts = @parser.parse(runtime_observation_source()).stmts catch {
+  let stmts = @parser.parse(runtime_observation_source(), goal=@token.Script).stmts catch {
       _ => abort("runtime observation benchmark: source failed to parse")
     }
   let program = compile_script_to_bytecode(stmts) catch {

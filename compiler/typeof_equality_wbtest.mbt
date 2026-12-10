@@ -14,7 +14,7 @@ test "typeof string equality executes in bytecode in either operand order" {
     ] {
     let (expression, expected) = pair
     let source = expression + ";"
-    let stmts = @parser.parse(source).stmts
+    let stmts = @parser.parse(source, goal=@token.Script).stmts
     let root = prepare_candidate_program(stmts).root
     guard root.selection is UseBytecode(_) else {
       fail("comparison selected tree: " + expression)
@@ -46,7 +46,7 @@ test "typeof comparison evaluates computed getter once and preserves thrown valu
     #|log.push('end');
     #|log.join(',');
   let expected = "function,key,get,true,key,throw,true,end"
-  let stmts = @parser.parse(source).stmts
+  let stmts = @parser.parse(source, goal=@token.Script).stmts
   assert_eq(@interpreter.new_interpreter().run(stmts).to_string(), expected)
   let (actual, evidence) = candidate_run_with_evidence_for_wb(source)
   assert_eq(actual.to_string(), expected)
@@ -68,7 +68,7 @@ test "typeof comparison preserves lexical TDZ in bytecode" {
     #|var result;
     #|try { compare(); } catch (error) { result = error.name; }
     #|result;
-  let stmts = @parser.parse(source).stmts
+  let stmts = @parser.parse(source, goal=@token.Script).stmts
   assert_eq(
     @interpreter.new_interpreter().run(stmts).to_string(),
     "ReferenceError",
@@ -96,7 +96,7 @@ test "other loose comparisons retain typed fallback and coercion" {
     let (expression, expected) = pair
     let source = expression + ";"
     match
-      prepare_candidate_program(@parser.parse(source).stmts).root.selection {
+      prepare_candidate_program(@parser.parse(source, goal=@token.Script).stmts).root.selection {
       UseTreeWalker(
         CandidateActivationUnsupported({ reason: BinaryOperation, .. }),
       ) => ()
@@ -109,7 +109,7 @@ test "other loose comparisons retain typed fallback and coercion" {
 
 ///|
 test "typeof equality retains original operator source ownership" {
-  let stmts = @parser.parse("\n  'number' == typeof 1;").stmts
+  let stmts = @parser.parse("\n  'number' == typeof 1;", goal=@token.Script).stmts
   guard stmts is [@ast.ExprStmt(@ast.Binary(_, _, _, expected_loc), _)] else {
     fail("expected comparison fixture")
   }

@@ -1,7 +1,7 @@
 ///|
 fn issue891_default_run_for_wb(source : String) -> @runtime.Value raise Error {
   let interp = @interpreter.new_interpreter()
-  interp.run(@parser.parse(source).stmts)
+  interp.run(@parser.parse(source, goal=@token.Script).stmts)
 }
 
 ///|
@@ -251,7 +251,7 @@ test "issue 891 candidate forEach callback queueMicrotask drains exactly once" {
   let interp = @interpreter.new_interpreter()
   let (value, evidence) = run_candidate_program_with_evidence(
     interp,
-    @parser.parse(source).stmts,
+    @parser.parse(source, goal=@token.Script).stmts,
   )
   assert_eq(value.to_string(), "0")
   assert_eq(interp.host.microtask_queue.length(), 1)
@@ -387,7 +387,7 @@ test "issue 891 sparse loop budget rejects before any callback" {
     try {
       let _ = run_candidate_program_with_evidence(
         interp,
-        @parser.parse(source).stmts,
+        @parser.parse(source, goal=@token.Script).stmts,
       )
       None
     } catch {

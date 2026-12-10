@@ -228,6 +228,12 @@
       "reason": "static semantics tests parse source fixtures to construct AST inputs"
     },
     {
+      "from": "static_semantics",
+      "to": "token",
+      "scope": "test",
+      "reason": "static semantics tests pass explicit ParseGoal values when parsing source fixtures"
+    },
+    {
       "from": "interpreter/runtime",
       "to": "static_semantics",
       "scope": "prod",

@@ -2,7 +2,7 @@
 fn constructor_recursion_test_program(
   source : String,
 ) -> Array[@ast.Stmt] raise {
-  @parser.parse(source).stmts
+  @parser.parse(source, goal=@token.Script).stmts
 }
 
 ///|

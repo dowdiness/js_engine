@@ -3,7 +3,9 @@ test "candidate String.includes keeps the search function on Bytecode" {
   let source = "var large = \"x\".repeat(100000); " +
     "function includesMissing() { return large.includes(\"z\"); } " +
     "includesMissing();"
-  let program = prepare_candidate_program(@parser.parse(source).stmts)
+  let program = prepare_candidate_program(
+    @parser.parse(source, goal=@token.Script).stmts,
+  )
   guard program.root.children.length() == 1 else {
     fail("includes fixture must contain one function candidate")
   }

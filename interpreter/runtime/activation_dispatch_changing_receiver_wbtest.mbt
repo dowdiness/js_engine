@@ -19,7 +19,7 @@ fn changing_receiver_fixture(
     "=target;" +
     "var leaf=new Link(null);" +
     "var root=new Link(new Link(leaf));"
-  ignore(interp.run(@parser.parse(source).stmts))
+  ignore(interp.run(@parser.parse(source, goal=@token.Script).stmts))
   (interp, interp.global.get("target"), interp.global.get("root"))
 }
 
@@ -56,6 +56,7 @@ test "changing-receiver admission rejects unsupported expression semantics" {
         "function Link(next){this.next=next;}" +
         "Link.prototype.walk=target;" +
         "var root=new Link(new Link(null));",
+        goal=@token.Script,
       ).stmts,
     ),
   )
@@ -82,6 +83,7 @@ test "changing-receiver admission rejects observable receiver shapes" {
         "return 1+this.next.walk(depth-1);}" +
         "var leaf={};" +
         "var root={get next(){return leaf;}};",
+        goal=@token.Script,
       ).stmts,
     ),
   )
@@ -97,7 +99,7 @@ test "changing-receiver admission rejects observable receiver shapes" {
   for mutation in cases {
     let (interp, callee, receiver) = changing_receiver_fixture("next", "walk")
     let mutation_result : Result[Value, Error] = Ok(
-      interp.run(@parser.parse(mutation).stmts),
+      interp.run(@parser.parse(mutation, goal=@token.Script).stmts),
     ) catch {
       error => Err(error)
     }

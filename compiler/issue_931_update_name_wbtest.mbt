@@ -60,7 +60,7 @@ test "issue 931 default and candidate agree on name update results" {
     #|var prefix = ++value;
     #|[postfix, prefix, value].join(",");
   let default_value = @interpreter.new_interpreter().run(
-    @parser.parse(source).stmts,
+    @parser.parse(source, goal=@token.Script).stmts,
   )
   let (candidate_value, evidence) = candidate_run_with_evidence_for_wb(source)
   assert_eq(default_value.to_string(), "1,3,3")
@@ -120,7 +120,10 @@ test "issue 931 candidate propagates Symbol conversion TypeError" {
   let source = "var value = Symbol('value'); value++;"
   let result : String = try {
     ignore(
-      run_candidate_program_with_evidence(interp, @parser.parse(source).stmts),
+      run_candidate_program_with_evidence(
+        interp,
+        @parser.parse(source, goal=@token.Script).stmts,
+      ),
     )
     "no error"
   } catch {
@@ -178,11 +181,13 @@ test "issue 931 default and candidate retain the conversion-selected reference" 
     #|var old = update();
     #|old + ":" + target.value + ":" + outer.value + ":" + events.join(",");
   let default_interp = @interpreter.new_interpreter()
-  let default_value = default_interp.run(@parser.parse(source).stmts)
+  let default_value = default_interp.run(
+    @parser.parse(source, goal=@token.Script).stmts,
+  )
   let candidate_interp = @interpreter.new_interpreter()
   let (candidate_value, evidence) = run_candidate_program_with_evidence(
     candidate_interp,
-    @parser.parse(source).stmts,
+    @parser.parse(source, goal=@token.Script).stmts,
   )
   assert_eq(
     default_value.to_string(),
@@ -210,11 +215,13 @@ test "issue 931 default and candidate preserve abrupt PutValue parity" {
     #|try { update(); } catch (error) { events.push(error); }
     #|events.join(",") + ":" + (typeof target.value);
   let default_interp = @interpreter.new_interpreter()
-  let default_value = default_interp.run(@parser.parse(source).stmts)
+  let default_value = default_interp.run(
+    @parser.parse(source, goal=@token.Script).stmts,
+  )
   let candidate_interp = @interpreter.new_interpreter()
   let (candidate_value, evidence) = run_candidate_program_with_evidence(
     candidate_interp,
-    @parser.parse(source).stmts,
+    @parser.parse(source, goal=@token.Script).stmts,
   )
   assert_eq(default_value.to_string(), "convert,set:4,write failed:object")
   assert_eq(candidate_value.to_string(), default_value.to_string())
@@ -250,7 +257,7 @@ test "issue 931 strict name updates reject a disappeared with binding" {
       #|count + ":" + outcome + ":" + ("x" in scope);
     let source = prefix + form + suffix
     let default_value = @interpreter.new_interpreter().run(
-      @parser.parse(source).stmts,
+      @parser.parse(source, goal=@token.Script).stmts,
     )
     let (candidate_value, evidence) = candidate_run_with_evidence_for_wb(source)
     assert_eq(default_value.to_string(), "1:ReferenceError:false")
@@ -286,7 +293,9 @@ test "issue 931 candidate preserves TDZ const unresolved and immutable rules" {
 ///|
 test "issue 931 admits managed UpdateLocal" {
   let source = "for (var unused of [0]) {}; function local() { var value = 1; return value++; } local();"
-  let prepared = prepare_candidate_program(@parser.parse(source).stmts)
+  let prepared = prepare_candidate_program(
+    @parser.parse(source, goal=@token.Script).stmts,
+  )
   guard prepared.root.children[0].selection is UseBytecode(_) else {
     fail("managed local update did not select bytecode")
   }
@@ -301,7 +310,9 @@ test "issue 931 leaves excluded UpdateEnvSlot typed" {
   let source =
     #|function outer() { var value = 1; function read() { return value; } value++; return value; }
     #|outer();
-  let root = prepare_candidate_program(@parser.parse(source).stmts).root
+  let root = prepare_candidate_program(
+      @parser.parse(source, goal=@token.Script).stmts,
+    ).root
   let outer = root.children[0]
   let (value, evidence) = candidate_run_with_evidence_for_wb(source)
   assert_eq(value.to_string(), "2")

@@ -1063,18 +1063,21 @@ pub fn setup_async_function_constructor(
           }
       }
       let params_str = param_parts.join(",")
-      let source = "async function anonymous(" +
-        params_str +
-        "\n) {\n" +
-        body_str +
-        "\n}"
-      let prog = @parser.parse(source)
-      match prog.stmts {
-        [AsyncFuncDecl(_, params, body, _, source_text), ..] => {
+      let parsed = @parser.parse_dynamic_function(
+        params_str,
+        body_str,
+        is_async=true,
+      )
+      let body = parsed.body
+      let source_text = Some(
+        "async function anonymous(" + params_str + "\n) {\n" + body_str + "\n}",
+      )
+      match parsed.params {
+        Simple(params) => {
           let body_strict = @static_semantics.has_use_strict(body)
           validate_function_constructor_params(true, params, None, body)
           interp.validate_block_early_errors(body, body_strict)
-          return interp.make_async_function(
+          interp.make_async_function(
             Some("anonymous"),
             params,
             None,
@@ -1084,11 +1087,11 @@ pub fn setup_async_function_constructor(
             source_text~,
           )
         }
-        [AsyncFuncDeclExt(_, params, rest_param, body, _, source_text), ..] => {
+        Extended(params, rest_param) => {
           let body_strict = @static_semantics.has_use_strict(body)
           validate_function_constructor_params_ext(params, rest_param, body)
           interp.validate_block_early_errors(body, body_strict)
-          return interp.make_async_function_ext(
+          interp.make_async_function_ext(
             Some("anonymous"),
             params,
             rest_param,
@@ -1098,11 +1101,7 @@ pub fn setup_async_function_constructor(
             source_text~,
           )
         }
-        _ => ()
       }
-      raise @errors.SyntaxError(
-        message="Invalid AsyncFunction constructor source",
-      )
     },
   )
   // AsyncFunction.prototype.constructor = AsyncFunction
@@ -1343,18 +1342,22 @@ pub fn setup_async_generator_function_constructor(
           }
       }
       let params_str = param_parts.join(",")
-      let source = "async function* anonymous(" +
-        params_str +
-        "\n) {\n" +
-        body_str +
-        "\n}"
-      let prog = @parser.parse(source)
-      match prog.stmts {
-        [AsyncGeneratorDecl(_, params, body, _, source_text), ..] => {
+      let parsed = @parser.parse_dynamic_function(
+        params_str,
+        body_str,
+        is_async=true,
+        is_generator=true,
+      )
+      let body = parsed.body
+      let source_text = Some(
+        "async function* anonymous(" + params_str + "\n) {\n" + body_str + "\n}",
+      )
+      match parsed.params {
+        Simple(params) => {
           let body_strict = @static_semantics.has_use_strict(body)
           validate_function_constructor_params(true, params, None, body)
           interp.validate_block_early_errors(body, body_strict)
-          return interp.make_async_generator_function(
+          interp.make_async_generator_function(
             Some("anonymous"),
             params,
             None,
@@ -1364,11 +1367,11 @@ pub fn setup_async_generator_function_constructor(
             source_text~,
           )
         }
-        [AsyncGeneratorDeclExt(_, params, rest_param, body, _, source_text), ..] => {
+        Extended(params, rest_param) => {
           let body_strict = @static_semantics.has_use_strict(body)
           validate_function_constructor_params_ext(params, rest_param, body)
           interp.validate_block_early_errors(body, body_strict)
-          return interp.make_async_generator_function_ext(
+          interp.make_async_generator_function_ext(
             Some("anonymous"),
             params,
             rest_param,
@@ -1378,11 +1381,7 @@ pub fn setup_async_generator_function_constructor(
             source_text~,
           )
         }
-        _ => ()
       }
-      raise @errors.SyntaxError(
-        message="Invalid AsyncGeneratorFunction constructor source",
-      )
     },
   )
 

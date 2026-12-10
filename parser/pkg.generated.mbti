@@ -7,15 +7,27 @@ import {
 }
 
 // Values
-pub fn parse(String) -> @ast.Program raise
+pub fn parse(String, goal~ : @token.ParseGoal) -> @ast.Program raise
 
-pub fn parse_diagnostic(String) -> Result[@ast.Program, ParseFailure]
+pub fn parse_diagnostic(String, goal~ : @token.ParseGoal) -> Result[@ast.Program, ParseFailure]
+
+pub fn parse_dynamic_function(String, String, is_async? : Bool, is_generator? : Bool) -> DynamicFunctionAst raise
 
 pub fn parse_tokens(Array[@token.Token], source? : String) -> @ast.Program raise
 
 // Errors
 
 // Types and methods
+pub(all) struct DynamicFunctionAst {
+  params : DynamicFunctionParams
+  body : Array[@ast.Stmt]
+}
+
+pub(all) enum DynamicFunctionParams {
+  Simple(Array[String])
+  Extended(Array[@ast.Param], String?)
+}
+
 pub struct ParseFailure {
   cause_ : Error
   span_ : @token.SourceSpan?

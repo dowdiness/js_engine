@@ -22,7 +22,7 @@ test "candidate String.localeCompare guard stays on Bytecode" {
       ignore(
         run_candidate_program_with_recorder(
           interp,
-          @parser.parse("compareLocaleLarge();").stmts,
+          @parser.parse("compareLocaleLarge();", goal=@token.Script).stmts,
           evidence,
         ),
       )
@@ -52,7 +52,9 @@ test "candidate String.localeCompare function remains bytecode eligible" {
     "var localeRight = 'a'.repeat(2000) + 'c'; " +
     "function compareLocaleLarge() { return localeLeft.localeCompare(localeRight); } " +
     "compareLocaleLarge();"
-  let program = prepare_candidate_program(@parser.parse(source).stmts)
+  let program = prepare_candidate_program(
+    @parser.parse(source, goal=@token.Script).stmts,
+  )
   guard program.root.children.length() == 1 else {
     fail("localeCompare fixture must contain one function candidate")
   }

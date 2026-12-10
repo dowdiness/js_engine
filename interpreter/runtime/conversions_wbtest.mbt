@@ -363,7 +363,10 @@ test "to_number - symbol raises TypeError" {
 test "subtraction observes an Array own valueOf hook" {
   let interp = Interpreter::new()
   let result = interp.run(
-    @parser.parse("let array=[1];array.valueOf=()=>2;array-1;").stmts,
+    @parser.parse(
+      "let array=[1];array.valueOf=()=>2;array-1;",
+      goal=@token.Script,
+    ).stmts,
   )
   match result {
     Number(value) => inspect(value, content="1")
@@ -377,6 +380,7 @@ test "subtraction uses Number coercion for primitive operands" {
   let result = interp.run(
     @parser.parse(
       "5-2===3&&'7'-'2'===5&&true-null===1&&" + "(undefined-1)!==(undefined-1);",
+      goal=@token.Script,
     ).stmts,
   )
   inspect(result, content="true")
@@ -419,6 +423,7 @@ test "subtraction falls back from Array valueOf to its toString hook" {
     @parser.parse(
       "let array=[1];array.valueOf=()=>({});array.toString=()=>\"3\";" +
       "array-1===2;",
+      goal=@token.Script,
     ).stmts,
   )
   inspect(result, content="true")

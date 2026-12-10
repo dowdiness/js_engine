@@ -3,7 +3,10 @@ fn computed_get_candidate_run(
   source : String,
 ) -> (@runtime.Value, Ref[CandidateRouteEvidence]) raise Error {
   let interp = @interpreter.new_interpreter()
-  run_candidate_program_with_evidence(interp, @parser.parse(source).stmts)
+  run_candidate_program_with_evidence(
+    interp,
+    @parser.parse(source, goal=@token.Script).stmts,
+  )
 }
 
 ///|

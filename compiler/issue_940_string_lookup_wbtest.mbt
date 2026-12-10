@@ -6,7 +6,7 @@ test "issue 940 primitive String prototype override reaches default and candidat
     #|String.prototype.toUpperCase = function() { return "override"; };
     #|"hello".toUpperCase();
   let default_value = @interpreter.new_interpreter().run(
-    @parser.parse(source).stmts,
+    @parser.parse(source, goal=@token.Script).stmts,
   )
   let (candidate_value, evidence) = candidate_run_with_evidence_for_wb(source)
   assert_eq(default_value.to_string(), "override")
@@ -24,7 +24,7 @@ test "issue 940 computed String lookup observes prototype override" {
     #|var key = "toUpperCase";
     #|"hello"[key]();
   let default_value = @interpreter.new_interpreter().run(
-    @parser.parse(source).stmts,
+    @parser.parse(source, goal=@token.Script).stmts,
   )
   let (candidate_value, evidence) = candidate_run_with_evidence_for_wb(source)
   assert_eq(default_value.to_string(), "computed override")
@@ -41,7 +41,7 @@ test "issue 940 preserves callable Proxy String prototype overrides" {
     #|String.prototype.toUpperCase = new Proxy(target, {});
     #|"hello".toUpperCase();
   let default_value = @interpreter.new_interpreter().run(
-    @parser.parse(source).stmts,
+    @parser.parse(source, goal=@token.Script).stmts,
   )
   let (candidate_value, evidence) = candidate_run_with_evidence_for_wb(source)
   assert_eq(default_value.to_string(), "string:hello")
@@ -59,7 +59,7 @@ test "issue 940 propagates revoked Proxy String prototype overrides" {
     #|record.revoke();
     #|try { "hello".toUpperCase(); } catch (error) { error.name; }
   let default_value = @interpreter.new_interpreter().run(
-    @parser.parse(source).stmts,
+    @parser.parse(source, goal=@token.Script).stmts,
   )
   let (candidate_value, evidence) = candidate_run_with_evidence_for_wb(source)
   assert_eq(default_value.to_string(), "TypeError")
@@ -75,7 +75,7 @@ test "issue 940 explicit undefined shadows lazy String builtin" {
     #|String.prototype.toUpperCase = undefined;
     #|try { "hello".toUpperCase(); } catch (error) { error.name; }
   let default_value = @interpreter.new_interpreter().run(
-    @parser.parse(source).stmts,
+    @parser.parse(source, goal=@token.Script).stmts,
   )
   let (candidate_value, evidence) = candidate_run_with_evidence_for_wb(source)
   assert_eq(default_value.to_string(), "TypeError")
@@ -95,7 +95,7 @@ test "issue 940 String accessor observes primitive receiver once" {
     #|} });
     #|"hello".toUpperCase() + ":" + calls;
   let default_value = @interpreter.new_interpreter().run(
-    @parser.parse(source).stmts,
+    @parser.parse(source, goal=@token.Script).stmts,
   )
   let (candidate_value, evidence) = candidate_run_with_evidence_for_wb(source)
   assert_eq(default_value.to_string(), "string:hello:1")
@@ -116,7 +116,7 @@ test "issue 940 String accessors shadow lazy builtin when getter is absent" {
     #|try { "hello".toUpperCase(); } catch (error) { errors.push(error.name); }
     #|errors.join(":");
   let default_value = @interpreter.new_interpreter().run(
-    @parser.parse(source).stmts,
+    @parser.parse(source, goal=@token.Script).stmts,
   )
   let (candidate_value, evidence) = candidate_run_with_evidence_for_wb(source)
   assert_eq(default_value.to_string(), "TypeError:TypeError")
@@ -131,7 +131,7 @@ test "issue 940 preserves String indexed properties and length" {
   let source =
     #|"abc"[0] + ":" + "abc".length;
   let default_value = @interpreter.new_interpreter().run(
-    @parser.parse(source).stmts,
+    @parser.parse(source, goal=@token.Script).stmts,
   )
   let (candidate_value, evidence) = candidate_run_with_evidence_for_wb(source)
   assert_eq(default_value.to_string(), "a:3")
@@ -151,7 +151,7 @@ test "issue 940 observes String prototype chain properties" {
     #|Object.setPrototypeOf(String.prototype, upper);
     #|"hello".upperStringMethod();
   let default_value = @interpreter.new_interpreter().run(
-    @parser.parse(source).stmts,
+    @parser.parse(source, goal=@token.Script).stmts,
   )
   let (candidate_value, evidence) = candidate_run_with_evidence_for_wb(source)
   assert_eq(default_value.to_string(), "string:hello")
@@ -179,7 +179,7 @@ test "issue 940 observes String prototype-chain Proxy exactly once" {
     #|try { "hello".toUpperCase(); } catch (error) { errorName = error.name; }
     #|errorName + ":" + gets + ":" + receiverKind + ":" + receiverText;
   let default_value = @interpreter.new_interpreter().run(
-    @parser.parse(source).stmts,
+    @parser.parse(source, goal=@token.Script).stmts,
   )
   let (candidate_value, evidence) = candidate_run_with_evidence_for_wb(source)
   assert_eq(default_value.to_string(), "TypeError:1:string:hello")
@@ -197,7 +197,7 @@ test "issue 940 propagates String prototype getter errors without fallback" {
     #|}, configurable: true });
     #|try { "hello".toUpperCase(); } catch (error) { error; }
   let default_value = @interpreter.new_interpreter().run(
-    @parser.parse(source).stmts,
+    @parser.parse(source, goal=@token.Script).stmts,
   )
   let (candidate_value, evidence) = candidate_run_with_evidence_for_wb(source)
   assert_eq(default_value.to_string(), "string getter")
@@ -220,7 +220,7 @@ test "issue 940 replaceAll checks search protocol before receiver coercion" {
     #|try { "".replaceAll.call(receiver, search, receiver); }
     #|catch (error) { events + ":" + error; }
   let default_value = @interpreter.new_interpreter().run(
-    @parser.parse(source).stmts,
+    @parser.parse(source, goal=@token.Script).stmts,
   )
   let (candidate_value, evidence) = candidate_run_with_evidence_for_wb(source)
   assert_eq(default_value.to_string(), "M:match")
@@ -241,7 +241,7 @@ test "issue 940 replaceAll rejects flags before receiver coercion" {
     #|try { "".replaceAll.call(receiver, search, receiver); }
     #|catch (error) { error.name + ":" + events + ":" + poisoned; }
   let default_value = @interpreter.new_interpreter().run(
-    @parser.parse(source).stmts,
+    @parser.parse(source, goal=@token.Script).stmts,
   )
   let (candidate_value, evidence) = candidate_run_with_evidence_for_wb(source)
   assert_eq(default_value.to_string(), "TypeError:F:0")
@@ -262,7 +262,7 @@ test "issue 940 replaceAll passes original receiver to symbol replacer" {
     #|};
     #|"".replaceAll.call(receiver, search, "replacement");
   let default_value = @interpreter.new_interpreter().run(
-    @parser.parse(source).stmts,
+    @parser.parse(source, goal=@token.Script).stmts,
   )
   let (candidate_value, evidence) = candidate_run_with_evidence_for_wb(source)
   assert_eq(default_value.to_string(), "true:replacement")
@@ -275,7 +275,9 @@ test "issue 940 replaceAll passes original receiver to symbol replacer" {
 ///|
 test "issue 940 graduates the unchanged string_ops benchmark" {
   let source = @benchmark_workloads.STRING_OPS_SRC
-  let program = prepare_candidate_program(@parser.parse(source).stmts)
+  let program = prepare_candidate_program(
+    @parser.parse(source, goal=@token.Script).stmts,
+  )
   match program.root.selection {
     UseBytecode(_) => ()
     UseTreeWalker(_) => fail("string_ops root selected Tree-walker")

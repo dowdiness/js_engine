@@ -14,7 +14,9 @@ fn issue889_assert_root_bytecode_for_wb(
   source : String,
   evidence : Ref[CandidateRouteEvidence],
 ) -> Unit raise Error {
-  let root_identity = prepare_candidate_program(@parser.parse(source).stmts).root.source_identity
+  let root_identity = prepare_candidate_program(
+      @parser.parse(source, goal=@token.Script).stmts,
+    ).root.source_identity
   let mut prepared = 0
   let mut bytecode_starts = 0
   let mut tree_starts = 0
@@ -118,7 +120,9 @@ test "issue 889 object rest stays on the pre-start TreeWalker route" {
   let source =
     #|var { x, ...rest } = { x: 1, y: 2 };
     #|rest.y;
-  let root = prepare_candidate_program(@parser.parse(source).stmts).root
+  let root = prepare_candidate_program(
+      @parser.parse(source, goal=@token.Script).stmts,
+    ).root
   match root.selection {
     UseTreeWalker(CandidateActivationUnsupported(_)) => ()
     UseTreeWalker(CandidateLoweringUnsupported(_)) => ()

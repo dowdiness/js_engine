@@ -4,7 +4,7 @@ fn direct_numeric_recursion_test_callee(
   name : String,
 ) -> Value raise {
   let interp = Interpreter::new()
-  let stmts = @parser.parse(source).stmts
+  let stmts = @parser.parse(source, goal=@token.Script).stmts
   interp.prepare_root_program_execution(stmts, interp.global, false)
   interp.global.get(name)
 }

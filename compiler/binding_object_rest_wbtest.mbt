@@ -3,7 +3,7 @@
 
 ///|
 fn issue1072_object_rest_result_for_wb(source : String) -> String raise Error {
-  let stmts = @parser.parse(source).stmts
+  let stmts = @parser.parse(source, goal=@token.Script).stmts
   let tree = @interpreter.new_interpreter().run(stmts)
   let candidate = run_candidate_program(@interpreter.new_interpreter(), stmts)
   assert_eq(candidate.to_string(), tree.to_string(), msg="candidate: " + source)

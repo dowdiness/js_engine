@@ -2513,13 +2513,14 @@ test "tree executor child abrupt completion preserves identity and cleanup" {
     interp.global,
     false,
     ExecutorActivationThrowCode(error=sentinel),
-    @parser.parse("return 0;").stmts,
+    @parser.parse("return 0;", goal=@token.Script).stmts,
     constructable=false,
   )
   interp.global.def_builtin("tree_child_thrower", child)
   let _ = interp.run(
     @parser.parse(
       "function treeParent(n) { return tree_child_thrower(n - 1) + 1; }",
+      goal=@token.Script,
     ).stmts,
   )
   let tree_parent = interp.global.get("treeParent")
@@ -2583,7 +2584,7 @@ test "legacy call enters an admitted child without replaying abrupt effects" {
     interp.global,
     false,
     ExecutorActivationThrowCode(error=sentinel),
-    @parser.parse("return n;").stmts,
+    @parser.parse("return n;", goal=@token.Script).stmts,
     constructable=false,
   )
   interp.global.def_builtin("bridgeThrow", child)
@@ -2595,6 +2596,7 @@ test "legacy call enters an admitted child without replaying abrupt effects" {
       "before = before + 1; bridgeTree(n); " +
       "after = after + 1; return n; } " +
       "function bridgeReuse(n) { return n + 1; }",
+      goal=@token.Script,
     ).stmts,
   )
   let caught : Error? = try {
@@ -2641,6 +2643,7 @@ test "legacy call releases one admitted leaf activation on normal completion" {
       "function bridgeLeaf(n) { return n + 1; } " +
       "function legacyLeaf(n) { " +
       "entries = entries + 1; return bridgeLeaf(n); }",
+      goal=@token.Script,
     ).stmts,
   )
   let events : Array[String] = []
@@ -2672,6 +2675,7 @@ test "unsupported tree body stays legacy before observable execution" {
     @parser.parse(
       "var legacyCalls = 0; " +
       "function legacyNearMiss(n) { legacyCalls = legacyCalls + 1; return -n; }",
+      goal=@token.Script,
     ).stmts,
   )
   let legacy = interp.global.get("legacyNearMiss")
@@ -2712,6 +2716,7 @@ test "tree admission rejects unsupported earlier calls before effects" {
   let _ = interp.run(
     @parser.parse(
       "function unsafeParent(n) { sideEffect(n); return nativeLeaf(n) + 1; }",
+      goal=@token.Script,
     ).stmts,
   )
   let control = ExecutionControl(
@@ -2748,7 +2753,7 @@ fn executor_activation_deep_acyclic_tree_call_graph(
   let leaf_data : FuncData = {
     name: Some(leaf_name),
     params: [parameter],
-    body: @parser.parse("return n;").stmts,
+    body: @parser.parse("return n;", goal=@token.Script).stmts,
     closure: interp.global,
     strict: false,
     has_name_binding: false,
@@ -2763,7 +2768,10 @@ fn executor_activation_deep_acyclic_tree_call_graph(
     let data : FuncData = {
       name: Some(name),
       params: [parameter],
-      body: @parser.parse("return " + next_name + "(n) + 1;").stmts,
+      body: @parser.parse(
+        "return " + next_name + "(n) + 1;",
+        goal=@token.Script,
+      ).stmts,
       closure: interp.global,
       strict: false,
       has_name_binding: false,
@@ -2816,6 +2824,7 @@ test "iterative tree admission terminates on a mutual callable cycle" {
       "function iterativeCycleRight(n) { " +
       "if (n === 0) return 0; " +
       "return iterativeCycleLeft(n - 1) + 1; }",
+      goal=@token.Script,
     ).stmts,
   )
   let control = ExecutionControl(
@@ -2857,6 +2866,7 @@ test "generic executor code cannot gain tree admission" {
   let _ = interp.run(
     @parser.parse(
       "function missingSummaryParent(n) { return missingSummaryLeaf(n) + 1; }",
+      goal=@token.Script,
     ).stmts,
   )
   let events : Array[String] = []
@@ -2898,6 +2908,7 @@ test "tree admission rejects native target resolution without preflight effects"
     @parser.parse(
       "function nativeResolutionParent(n) { " +
       "return nativeResolutionLeaf(n) + 1; }",
+      goal=@token.Script,
     ).stmts,
   )
   let events : Array[String] = []
@@ -2930,7 +2941,10 @@ test "tree admission rejects native target resolution without preflight effects"
 test "tree admission accepts supported numeric expression statements" {
   let interp = Interpreter::new()
   let _ = interp.run(
-    @parser.parse("function numericStatement(n) { n + 1; return n + 2; }").stmts,
+    @parser.parse(
+      "function numericStatement(n) { n + 1; return n + 2; }",
+      goal=@token.Script,
+    ).stmts,
   )
   let control = ExecutionControl(
     remaining_steps=100,
@@ -2966,6 +2980,7 @@ test "tree admission accepts two direct numeric callees" {
       "function multiCallSecond(n) { return n + 2; } " +
       "function multiCallParent(n) { " +
       "return multiCallFirst(n) + multiCallSecond(n); }",
+      goal=@token.Script,
     ).stmts,
   )
   let control = ExecutionControl(
@@ -3001,6 +3016,7 @@ test "tree admission accepts a result-fed direct call" {
       "function resultFedInner(n) { return n + 1; } " +
       "function resultFedOuter(n) { return n + 2; } " +
       "function resultFedRoot(n) { return resultFedOuter(resultFedInner(n)); }",
+      goal=@token.Script,
     ).stmts,
   )
   let control = ExecutionControl(
@@ -3035,6 +3051,7 @@ test "tree admission seals the receiver of a static own-data member call" {
     @parser.parse(
       "var holder = {}; var replacementHolder = {}; " +
       "function memberParent(n) { return holder.outer(inner(n)); }",
+      goal=@token.Script,
     ).stmts,
   )
   let holder = interp.global.get("holder")
@@ -3050,7 +3067,7 @@ test "tree admission seals the receiver of a static own-data member call" {
       replacement=replacement_holder,
       value=Number(1.0),
     ),
-    @parser.parse("return n;").stmts,
+    @parser.parse("return n;", goal=@token.Script).stmts,
     constructable=false,
   )
   interp.global.def_builtin("inner", inner)
@@ -3097,6 +3114,7 @@ test "tree admission keeps a parameter-shadowed member receiver on legacy execut
       "var shadowedHolder = {}; " +
       "function shadowedParent(shadowedHolder) { " +
       "return shadowedHolder.outer(1); }",
+      goal=@token.Script,
     ).stmts,
   )
   let starts : Ref[Int32] = { val: 0, }
@@ -3106,7 +3124,7 @@ test "tree admission keeps a parameter-shadowed member receiver on legacy execut
     interp.global,
     false,
     ExecutorActivationValueCode(starts~, value=Number(9.0)),
-    @parser.parse("return n;").stmts,
+    @parser.parse("return n;", goal=@token.Script).stmts,
     constructable=false,
   )
   match interp.global.get("shadowedHolder") {
@@ -3142,6 +3160,7 @@ test "tree admission rejects a static accessor member without preflight effects"
       "function memberLeaf(n) { return n + 1; } " +
       "var accessorHolder = {}; " +
       "function accessorParent(n) { return accessorHolder.outer(n); }",
+      goal=@token.Script,
     ).stmts,
   )
   let getter_reads : Ref[Int32] = { val: 0, }
@@ -3185,6 +3204,7 @@ test "tree admission rejects dynamic member keys without preflight effects" {
       "var dynamicHolder = {}; " +
       "function dynamicMemberParent(n) { " +
       "return dynamicHolder[dynamicMemberKey()](n); }",
+      goal=@token.Script,
     ).stmts,
   )
   let key_reads : Ref[Int32] = { val: 0, }
@@ -3235,7 +3255,7 @@ test "tree execution preserves result-fed call result and order" {
       label="inner",
       increment=1.0,
     ),
-    @parser.parse("return n + 1;").stmts,
+    @parser.parse("return n + 1;", goal=@token.Script).stmts,
     constructable=false,
   )
   let outer = make_classified_executor_function(
@@ -3248,7 +3268,7 @@ test "tree execution preserves result-fed call result and order" {
       label="outer",
       increment=2.0,
     ),
-    @parser.parse("return n + 2;").stmts,
+    @parser.parse("return n + 2;", goal=@token.Script).stmts,
     constructable=false,
   )
   interp.global.def_builtin("resultFedInner", inner)
@@ -3257,6 +3277,7 @@ test "tree execution preserves result-fed call result and order" {
     @parser.parse(
       "function resultFedOrderedRoot(n) { " +
       "return resultFedOuter(resultFedInner(n)); }",
+      goal=@token.Script,
     ).stmts,
   )
   let control = ExecutionControl(
@@ -3301,7 +3322,7 @@ test "closed result-fed tree plan keeps outer target after inner mutation" {
       replacement=native_replacement,
       value=Number(4.0),
     ),
-    @parser.parse("return n;").stmts,
+    @parser.parse("return n;", goal=@token.Script).stmts,
     constructable=false,
   )
   interp.global.def_builtin("resultFedMutationInner", inner)
@@ -3310,6 +3331,7 @@ test "closed result-fed tree plan keeps outer target after inner mutation" {
       "function resultFedMutationOuter(n) { return n + 2; } " +
       "function resultFedMutationRoot(n) { " +
       "return resultFedMutationOuter(resultFedMutationInner(n)); }",
+      goal=@token.Script,
     ).stmts,
   )
   let control = ExecutionControl(
@@ -3345,7 +3367,7 @@ test "result-fed inner abrupt completion preserves identity and cleanup" {
     interp.global,
     false,
     ExecutorActivationThrowCode(error=sentinel),
-    @parser.parse("return n;").stmts,
+    @parser.parse("return n;", goal=@token.Script).stmts,
     constructable=false,
   )
   interp.global.def_builtin("resultFedInnerThrow", inner)
@@ -3354,6 +3376,7 @@ test "result-fed inner abrupt completion preserves identity and cleanup" {
       "function resultFedInnerOuter(n) { return n + 2; } " +
       "function resultFedInnerRoot(n) { " +
       "return resultFedInnerOuter(resultFedInnerThrow(n)); }",
+      goal=@token.Script,
     ).stmts,
   )
   let events : Array[String] = []
@@ -3402,7 +3425,7 @@ test "result-fed outer abrupt completion preserves identity and cleanup" {
     interp.global,
     false,
     ExecutorActivationThrowCode(error=sentinel),
-    @parser.parse("return n;").stmts,
+    @parser.parse("return n;", goal=@token.Script).stmts,
     constructable=false,
   )
   interp.global.def_builtin("resultFedOuterThrow", outer)
@@ -3411,6 +3434,7 @@ test "result-fed outer abrupt completion preserves identity and cleanup" {
       "function resultFedOuterInner(n) { return n + 1; } " +
       "function resultFedOuterRoot(n) { " +
       "return resultFedOuterThrow(resultFedOuterInner(n)); }",
+      goal=@token.Script,
     ).stmts,
   )
   let events : Array[String] = []
@@ -3467,6 +3491,7 @@ test "result-fed inner native target keeps the root legacy" {
       "function resultFedNativeInnerOuter(n) { return n + 2; } " +
       "function resultFedNativeInnerRoot(n) { " +
       "return resultFedNativeInnerOuter(resultFedNativeInner(n)); }",
+      goal=@token.Script,
     ).stmts,
   )
   let events : Array[String] = []
@@ -3512,6 +3537,7 @@ test "result-fed outer native target keeps the root legacy" {
       "function resultFedNativeOuterInner(n) { return n + 1; } " +
       "function resultFedNativeOuterRoot(n) { " +
       "return resultFedNativeOuter(resultFedNativeOuterInner(n)); }",
+      goal=@token.Script,
     ).stmts,
   )
   let events : Array[String] = []
@@ -3548,6 +3574,7 @@ test "result-fed inner unresolved target rejects the whole root before admission
       "function resultFedUnresolvedInnerOuter(n) { return n + 2; } " +
       "function resultFedUnresolvedInnerRoot(n) { " +
       "return resultFedUnresolvedInnerOuter(resultFedMissingInner(n)); }",
+      goal=@token.Script,
     ).stmts,
   )
   let events : Array[String] = []
@@ -3590,6 +3617,7 @@ test "result-fed outer unresolved target rejects the whole root before admission
       "function resultFedUnresolvedOuterInner(n) { return n + 1; } " +
       "function resultFedUnresolvedOuterRoot(n) { " +
       "return resultFedMissingOuter(resultFedUnresolvedOuterInner(n)); }",
+      goal=@token.Script,
     ).stmts,
   )
   let events : Array[String] = []
@@ -3633,6 +3661,7 @@ test "result-fed inner arity mismatch keeps the root legacy" {
       "function resultFedArityInnerOuter(n) { return n + 2; } " +
       "function resultFedArityInnerRoot(n) { " +
       "return resultFedArityInnerOuter(resultFedArityInner(n)); }",
+      goal=@token.Script,
     ).stmts,
   )
   let events : Array[String] = []
@@ -3669,6 +3698,7 @@ test "result-fed outer arity mismatch keeps the root legacy" {
       "function resultFedArityOuter(n, extra) { return n + 2; } " +
       "function resultFedArityOuterRoot(n) { " +
       "return resultFedArityOuter(resultFedArityOuterInner(n)); }",
+      goal=@token.Script,
     ).stmts,
   )
   let events : Array[String] = []
@@ -3710,7 +3740,7 @@ test "tree execution preserves two direct call result and order" {
       label="first",
       value=Number(4.0),
     ),
-    @parser.parse("return n;").stmts,
+    @parser.parse("return n;", goal=@token.Script).stmts,
     constructable=false,
   )
   let second = make_classified_executor_function(
@@ -3723,7 +3753,7 @@ test "tree execution preserves two direct call result and order" {
       label="second",
       value=Number(4.0),
     ),
-    @parser.parse("return n;").stmts,
+    @parser.parse("return n;", goal=@token.Script).stmts,
     constructable=false,
   )
   interp.global.def_builtin("orderedFirst", first)
@@ -3732,6 +3762,7 @@ test "tree execution preserves two direct call result and order" {
     @parser.parse(
       "function orderedParent(n) { " +
       "return orderedFirst(n) + orderedSecond(n); }",
+      goal=@token.Script,
     ).stmts,
   )
   let control = ExecutionControl(
@@ -3776,7 +3807,7 @@ test "closed tree plan keeps nested targets after sibling mutation" {
       replacement=native_replacement,
       value=Number(0.0),
     ),
-    @parser.parse("return n;").stmts,
+    @parser.parse("return n;", goal=@token.Script).stmts,
     constructable=false,
   )
   interp.global.def_builtin("closedMutator", mutator)
@@ -3786,6 +3817,7 @@ test "closed tree plan keeps nested targets after sibling mutation" {
       "function closedSibling(n) { return closedNested(n); } " +
       "function closedRoot(n) { " +
       "return closedMutator(n) + closedSibling(n); }",
+      goal=@token.Script,
     ).stmts,
   )
   let control = ExecutionControl(
@@ -3825,7 +3857,7 @@ test "tree execution preserves duplicate direct call sites" {
       label="duplicate",
       value=Number(5.0),
     ),
-    @parser.parse("return n;").stmts,
+    @parser.parse("return n;", goal=@token.Script).stmts,
     constructable=false,
   )
   interp.global.def_builtin("duplicateLeaf", duplicate)
@@ -3833,6 +3865,7 @@ test "tree execution preserves duplicate direct call sites" {
     @parser.parse(
       "function duplicateRoot(n) { " +
       "return duplicateLeaf(n) + duplicateLeaf(n); }",
+      goal=@token.Script,
     ).stmts,
   )
   let control = ExecutionControl(
@@ -3873,6 +3906,7 @@ test "tree admission rejects an unsupported unselected branch without preflight 
       "function branchRoot(n) { " +
       "if (n === 0) return branchSafe(n); " +
       "else return branchNative(n); }",
+      goal=@token.Script,
     ).stmts,
   )
   let probe_events : Array[String] = []
@@ -3952,7 +3986,10 @@ fn executor_activation_deep_branching_tree_source(depth : Int32) -> String {
 test "iterative tree admission handles a deep branching graph" {
   let interp = Interpreter::new()
   let _ = interp.run(
-    @parser.parse(executor_activation_deep_branching_tree_source(10)).stmts,
+    @parser.parse(
+      executor_activation_deep_branching_tree_source(10),
+      goal=@token.Script,
+    ).stmts,
   )
   let control = ExecutionControl(
     remaining_steps=5000,
@@ -3990,6 +4027,7 @@ test "tree admission rejects a supported and native callee together" {
       "function multiSupported(n) { return n + 1; } " +
       "function multiRejected(n) { " +
       "return multiSupported(n) + multiNative(n); }",
+      goal=@token.Script,
     ).stmts,
   )
   let events : Array[String] = []
@@ -4025,6 +4063,7 @@ test "tree admission rejects a direct callee with mismatched arity" {
     @parser.parse(
       "function arityLeaf(n, extra) { return n; } " +
       "function arityParent(n) { return arityLeaf(n) + 1; }",
+      goal=@token.Script,
     ).stmts,
   )
   let control = ExecutionControl(
@@ -4057,6 +4096,7 @@ test "tree admission rejects object coercion before valueOf effects" {
       "var coercions = 0; " +
       "var box = { valueOf: function() { coercions = coercions + 1; return 7; } }; " +
       "function coercionParent(x) { return x + 1; }",
+      goal=@token.Script,
     ).stmts,
   )
   let control = ExecutionControl(
@@ -4105,13 +4145,14 @@ test "tree admission rejects executor object results before parent effects" {
     interp.global,
     false,
     ExecutorActivationValueCode(starts~, value=object_result),
-    @parser.parse("return {};").stmts,
+    @parser.parse("return {};", goal=@token.Script).stmts,
     constructable=false,
   )
   interp.global.def_builtin("objectLeaf", child)
   let _ = interp.run(
     @parser.parse(
       "function objectResultParent(n) { return objectLeaf(n) + 1; }",
+      goal=@token.Script,
     ).stmts,
   )
   let control = ExecutionControl(
@@ -4155,6 +4196,7 @@ test "tree admission rejects with getter closures without preflight effects" {
       "with (withScope) { " +
       "savedWithCall = function(n) { " +
       "if (n === 0) return 0; return withPeer(n - 1) + 1; }; }",
+      goal=@token.Script,
     ).stmts,
   )
   let control = ExecutionControl(
@@ -4188,6 +4230,7 @@ test "tree admission rejects with proxy closures without preflight traps" {
       "function proxyPeer(n) { return n; } " +
       "function proxyTemplate(n) { " +
       "if (n === 0) return 0; return proxyPeer(n - 1) + 1; }",
+      goal=@token.Script,
     ).stmts,
   )
   let peer = interp.global.get("proxyPeer")

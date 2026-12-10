@@ -10,7 +10,7 @@ test "issue 892 candidate queues a typed Promise reaction executor" {
     #|Promise.resolve(1).then(function(value) { seen = value; });
   let (_, evidence) = run_candidate_program_with_evidence(
     interp,
-    @parser.parse(source).stmts,
+    @parser.parse(source, goal=@token.Script).stmts,
   )
   assert_true(evidence.val.summary.bytecode_starts > 0)
   assert_eq(interp.host.microtask_queue.length(), 1)
@@ -30,7 +30,7 @@ fn issue892_candidate_run_and_drain_for_wb(
   let interp = @interpreter.new_interpreter()
   let (_, evidence) = run_candidate_program_with_evidence(
     interp,
-    @parser.parse(source).stmts,
+    @parser.parse(source, goal=@token.Script).stmts,
   )
   interp.run_microtasks()
   (interp, evidence)
@@ -43,7 +43,7 @@ fn issue892_candidate_run_without_drain_for_wb(
   let interp = @interpreter.new_interpreter()
   let (_, evidence) = run_candidate_program_with_evidence(
     interp,
-    @parser.parse(source).stmts,
+    @parser.parse(source, goal=@token.Script).stmts,
   )
   (interp, evidence)
 }

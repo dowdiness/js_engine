@@ -1917,7 +1917,7 @@ fn make_realm_dollar262(ri : Interpreter) -> Value raise Error {
         } else {
           ""
         }
-        let prog = @parser.parse(code)
+        let prog = @parser.parse(code, goal=@token.Script)
         ri.run(prog.stmts)
       },
     )
@@ -2091,7 +2091,7 @@ pub fn setup_harness_builtins(
       } else {
         ""
       }
-      let prog = @parser.parse(code)
+      let prog = @parser.parse(code, goal=@token.Script)
       interp.run(prog.stmts)
     },
   )

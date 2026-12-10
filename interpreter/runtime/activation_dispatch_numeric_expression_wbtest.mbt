@@ -29,6 +29,7 @@ fn numeric_expression_retained_argument_source() -> String {
 test "numeric root expression observes callee before its argument" {
   let stmts = @parser.parse(
       "function f(n){if(n===0)return 0;return 1+f(n-1);}f(256);",
+      goal=@token.Script,
     ).stmts
   let plan = match classify_numeric_recursion_program(stmts) {
     Some(found) => found
@@ -138,7 +139,10 @@ test "numeric root expression observes callee before its argument" {
 
 ///|
 test "retained root call observes callee first, all 528 argument nodes, then starts" {
-  let stmts = @parser.parse(numeric_expression_retained_argument_source()).stmts
+  let stmts = @parser.parse(
+      numeric_expression_retained_argument_source(),
+      goal=@token.Script,
+    ).stmts
   let plan = match classify_numeric_recursion_program(stmts) {
     Some(found) => found
     None => fail("expected the retained numeric recursion plan")
@@ -284,7 +288,10 @@ test "retained root call observes callee first, all 528 argument nodes, then sta
 
 ///|
 test "retained argument interruption routes abrupt completion without starting a call" {
-  let stmts = @parser.parse(numeric_expression_retained_argument_source()).stmts
+  let stmts = @parser.parse(
+      numeric_expression_retained_argument_source(),
+      goal=@token.Script,
+    ).stmts
   let plan = match classify_numeric_recursion_program(stmts) {
     Some(found) => found
     None => fail("expected the retained numeric recursion plan")
@@ -341,7 +348,10 @@ test "retained argument interruption routes abrupt completion without starting a
 
 ///|
 test "numeric base condition reads its parameter only after observation" {
-  let stmts = @parser.parse(numeric_expression_multiline_self_source()).stmts
+  let stmts = @parser.parse(
+      numeric_expression_multiline_self_source(),
+      goal=@token.Script,
+    ).stmts
   let plan = match classify_numeric_recursion_program(stmts) {
     Some(found) => found
     None => fail("expected the multiline numeric recursion plan")
@@ -507,7 +517,10 @@ test "numeric base result completes return only after literal observation" {
 
 ///|
 test "retained parameter is forwarded to the base result and recursive call" {
-  let stmts = @parser.parse(numeric_expression_retained_argument_source()).stmts
+  let stmts = @parser.parse(
+      numeric_expression_retained_argument_source(),
+      goal=@token.Script,
+    ).stmts
   let plan = match classify_numeric_recursion_program(stmts) {
     Some(found) => found
     None => fail("expected the retained numeric recursion plan")
@@ -544,7 +557,10 @@ test "retained parameter is forwarded to the base result and recursive call" {
 
 ///|
 test "numeric continuation snapshot preserves the retained parameter capability" {
-  let stmts = @parser.parse(numeric_expression_retained_argument_source()).stmts
+  let stmts = @parser.parse(
+      numeric_expression_retained_argument_source(),
+      goal=@token.Script,
+    ).stmts
   let plan = match classify_numeric_recursion_program(stmts) {
     Some(found) => found
     None => fail("expected the retained numeric recursion plan")
@@ -573,7 +589,10 @@ test "numeric continuation snapshot preserves the retained parameter capability"
 
 ///|
 test "numeric recursive result preserves source order across child activation" {
-  let stmts = @parser.parse(numeric_expression_multiline_self_source()).stmts
+  let stmts = @parser.parse(
+      numeric_expression_multiline_self_source(),
+      goal=@token.Script,
+    ).stmts
   let plan = match classify_numeric_recursion_program(stmts) {
     Some(found) => found
     None => fail("expected the multiline numeric recursion plan")
@@ -1135,6 +1154,7 @@ test "mutual recursion expression retains only the selected peer recipe and toke
       "  return 1 + f(m - 1);\n" +
       "}\n" +
       "f(256);",
+      goal=@token.Script,
     ).stmts
   let plan = match classify_numeric_recursion_program(stmts) {
     Some(found) => found

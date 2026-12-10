@@ -49,7 +49,9 @@ test "bytecode block scopes preserve bindings across completion changes" {
       "} JSON.stringify([probe(),log]);"
     let (actual, evidence) = candidate_run_with_evidence_for_wb(source)
     assert_eq(actual.to_string(), expected, msg=source)
-    let function = prepare_candidate_program(@parser.parse(source).stmts).root.children[0]
+    let function = prepare_candidate_program(
+        @parser.parse(source, goal=@token.Script).stmts,
+      ).root.children[0]
     assert_true(function.bytecode is Some(_), msg=source)
     assert_candidate_function_started_for_wb(
       evidence,
@@ -65,7 +67,10 @@ test "bytecode block scopes preserve bindings across completion changes" {
 test "explicit bytecode eval resolves the active block environment" {
   let value = run_bytecode_script(
     @interpreter.new_interpreter(),
-    @parser.parse("let x=1; { let x=2; eval('x=3'); if(x!==3) throw x; } x;").stmts,
+    @parser.parse(
+      "let x=1; { let x=2; eval('x=3'); if(x!==3) throw x; } x;",
+      goal=@token.Script,
+    ).stmts,
   )
   assert_eq(value.to_string(), "1")
 }
@@ -76,6 +81,7 @@ test "explicit bytecode enumeration retains scope when finally replaces break" {
     @interpreter.new_interpreter(),
     @parser.parse(
       "var log=[],x=1,k; outer: for(k in {a:1,b:2}) { let x=k; try { break outer; } finally { log.push(x); continue outer; } } JSON.stringify([x,log]);",
+      goal=@token.Script,
     ).stmts,
   )
   assert_eq(value.to_string(), "[1,[\"a\",\"b\"]]")
@@ -95,7 +101,10 @@ test "block declaration conflicts fail before body effects" {
 ///|
 test "block verifier rejects bypassed entry and sibling scope transfers" {
   let function = prepare_candidate_program(
-      @parser.parse("function probe(){ { let x=1; x; } { let x=2; x; } }").stmts,
+      @parser.parse(
+        "function probe(){ { let x=1; x; } { let x=2; x; } }",
+        goal=@token.Script,
+      ).stmts,
     ).root.children[0].bytecode.unwrap().function
   let scopes : Array[Int32] = []
   for index, instruction in function.code {

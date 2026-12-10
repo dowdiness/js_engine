@@ -22,7 +22,7 @@ test "RED: candidate TypedArray.includes must charge each logical element" {
       Ok(
         run_candidate_program_with_recorder(
           interp,
-          @parser.parse("missing();").stmts,
+          @parser.parse("missing();", goal=@token.Script).stmts,
           evidence,
         ),
       ) catch {
@@ -64,7 +64,7 @@ fn issue970_assert_execution_limit(
       Ok(
         run_candidate_program_with_recorder(
           interp,
-          @parser.parse(call_source).stmts,
+          @parser.parse(call_source, goal=@token.Script).stmts,
           evidence,
         ),
       ) catch {
@@ -108,7 +108,7 @@ fn issue970_assert_precondition_error(
       Ok(
         run_candidate_program_with_recorder(
           interp,
-          @parser.parse(call_source).stmts,
+          @parser.parse(call_source, goal=@token.Script).stmts,
           evidence,
         ),
       ) catch {
@@ -270,7 +270,7 @@ test "candidate TypedArray native callbacks stop at the execution boundary" {
       Ok(
         run_candidate_program_with_recorder(
           interp,
-          @parser.parse("callbackRun();").stmts,
+          @parser.parse("callbackRun();", goal=@token.Script).stmts,
           evidence,
         ),
       ) catch {
@@ -357,7 +357,7 @@ test "candidate TypedArray arraylike reads stop before the sentinel" {
       Ok(
         run_candidate_program_with_recorder(
           interp,
-          @parser.parse("readArrayLike();").stmts,
+          @parser.parse("readArrayLike();", goal=@token.Script).stmts,
           evidence,
         ),
       ) catch {

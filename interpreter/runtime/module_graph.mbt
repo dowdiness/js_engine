@@ -1210,7 +1210,7 @@ pub fn Interpreter::run_modules(
   let registrations : Array[(String, Map[String, Value])] = []
   for pair in modules {
     let (specifier, source) = pair
-    let prog = @parser.parse(source)
+    let prog = @parser.parse(source, goal=@token.Module)
     let exports : Map[String, Value] = Map([])
     let record = {
       specifier,

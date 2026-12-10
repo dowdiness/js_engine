@@ -4,7 +4,7 @@ using @runtime {type Value}
 ///|
 fn run_js(source : String) -> (Array[String], Value) raise Error {
   let interp = @interpreter.new_interpreter()
-  let prog = @parser.parse(source)
+  let prog = @parser.parse(source, goal=@token.Script)
   let result = interp.run(prog.stmts)
   (interp.host.output, result)
 }
@@ -46,7 +46,7 @@ fn run_throws(source : String) -> String {
 ///|
 fn run_output_annex_b(source : String) -> Array[String] raise Error {
   let interp = @interpreter.new_interpreter(annex_b=true)
-  let prog = @parser.parse(source)
+  let prog = @parser.parse(source, goal=@token.Script)
   let _ = interp.run(prog.stmts)
   interp.host.output
 }
@@ -57,7 +57,7 @@ fn run_output_annex_b(source : String) -> Array[String] raise Error {
 /// test inspects `output`.
 fn run_output_async(source : String) -> Array[String] raise Error {
   let interp = @interpreter.new_interpreter()
-  let prog = @parser.parse(source)
+  let prog = @parser.parse(source, goal=@token.Script)
   let _ = interp.run(prog.stmts)
   interp.run_microtasks()
   interp.host.output
@@ -66,7 +66,7 @@ fn run_output_async(source : String) -> Array[String] raise Error {
 ///|
 fn run_output_timers(source : String) -> Array[String] raise Error {
   let interp = @interpreter.new_interpreter()
-  let prog = @parser.parse(source)
+  let prog = @parser.parse(source, goal=@token.Script)
   let _ = interp.run(prog.stmts)
   interp.run_timers()
   interp.host.output
@@ -13144,7 +13144,10 @@ test "borrowed Object.getOwnPropertyDescriptor allocates descriptor in callee re
 ///|
 test "direct call_value keeps active realm for returned function prototypes" {
   let interp = @interpreter.new_interpreter()
-  let prog = @parser.parse("function outer() { return function inner() {}; }")
+  let prog = @parser.parse(
+    "function outer() { return function inner() {}; }",
+    goal=@token.Script,
+  )
   let _ = interp.run(prog.stmts)
   let outer = interp.global.get("outer")
   let result = interp.call_value(
@@ -13175,7 +13178,10 @@ test "direct call_value keeps active realm for returned function prototypes" {
 ///|
 test "direct construct_value keeps active realm for constructor-created functions" {
   let interp = @interpreter.new_interpreter()
-  let prog = @parser.parse("function C() { this.f = function made() {}; }")
+  let prog = @parser.parse(
+    "function C() { this.f = function made() {}; }",
+    goal=@token.Script,
+  )
   let _ = interp.run(prog.stmts)
   let ctor = interp.global.get("C")
   let instance = interp.construct_value(ctor, [], @token.Loc::default())
@@ -13213,7 +13219,7 @@ test "host factory helpers bind to target environment realm after setup" {
   expect_function_object_prototype(
     "first host factory function [[Prototype]]", installed_first_host, first_function_proto,
   )
-  let prog = @parser.parse("var r = $262.createRealm();")
+  let prog = @parser.parse("var r = $262.createRealm();", goal=@token.Script)
   let _ = first.run(prog.stmts)
   let after_create_realm = @runtime.make_native_func(name="afterCreateRealm", fn(
     _args,
@@ -15407,6 +15413,7 @@ test "ArrayBuffer backing store is isolated across interpreters" {
       #|$262.detachArrayBuffer(view.buffer);
       #|console.log(view[0]);
     ),
+    goal=@token.Script,
   )
   let _ = interp_a.run(prog_a.stmts)
   let prog_b = @parser.parse(
@@ -15415,6 +15422,7 @@ test "ArrayBuffer backing store is isolated across interpreters" {
       #|console.log(view[0]);
       #|console.log(view.buffer.byteLength);
     ),
+    goal=@token.Script,
   )
   let _ = interp_b.run(prog_b.stmts)
 
@@ -22052,7 +22060,7 @@ test "new Function with strict directive and legacy octal" {
   let src =
     #|new Function('"use strict"; "\\1"');
   expect_throw(
-    src, "SyntaxError: Octal escape sequences are not allowed in strict mode at line 3, col 15",
+    src, "SyntaxError: Octal escape sequences are not allowed in strict mode at line 1, col 15",
   )
 }
 
@@ -22062,7 +22070,7 @@ test "new GeneratorFunction with strict directive and legacy octal" {
     #|let GF = (function*(){}).constructor;
     #|new GF('"use strict"; "\\1"');
   expect_throw(
-    src, "SyntaxError: Octal escape sequences are not allowed in strict mode at line 3, col 15",
+    src, "SyntaxError: Octal escape sequences are not allowed in strict mode at line 1, col 15",
   )
 }
 
@@ -22072,7 +22080,7 @@ test "new AsyncFunction with strict directive and legacy octal" {
     #|let AF = (async function(){}).constructor;
     #|new AF('"use strict"; "\\1"');
   expect_throw(
-    src, "SyntaxError: Octal escape sequences are not allowed in strict mode at line 3, col 15",
+    src, "SyntaxError: Octal escape sequences are not allowed in strict mode at line 1, col 15",
   )
 }
 
@@ -23876,7 +23884,7 @@ test "RegExp u-mode invalid literal is an early SyntaxError (#576)" {
           #|  console.log('caught');
           #|}
         )
-      let prog = @parser.parse(source)
+      let prog = @parser.parse(source, goal=@token.Script)
       let _ = interp.run(prog.stmts)
       "no error"
     } catch {
@@ -24599,6 +24607,7 @@ test "host slot is invisible to Object.keys for-in and JSON.stringify" {
     (
       #|var o = { visible: 1, __crater_nid: 7 };
     ),
+    goal=@token.Script,
   )
   let _ = interp.run(prog.stmts)
   let o = interp.global.get("o")
@@ -24623,6 +24632,7 @@ test "host slot is invisible to Object.keys for-in and JSON.stringify" {
       #|console.log(json);
       #|console.log(String(nid));
     ),
+    goal=@token.Script,
   )
   let _ = interp.run(check.stmts)
   json_inspect(interp.host.output, content=[

@@ -328,8 +328,16 @@ fn Parser::parse_async_generator_decl(self : Parser) -> @ast.Stmt raise Error {
 ///|
 fn Parser::parse_params(self : Parser) -> Array[String] raise Error {
   let _ = self.expect(LParen)
+  self.parse_params_until(RParen)
+}
+
+///|
+fn Parser::parse_params_until(
+  self : Parser,
+  terminator : @token.TokenKind,
+) -> Array[String] raise Error {
   let params : Array[String] = []
-  if !self.at(RParen) {
+  if !self.at(terminator) {
     // Skip rest param in simple parse
     if self.at(DotDotDot) {
       // Let extended parse handle it
@@ -345,7 +353,7 @@ fn Parser::parse_params(self : Parser) -> Array[String] raise Error {
       raise Failure::Failure("DEFAULT_PARAM_FOUND")
     }
     while self.eat(Comma) {
-      if self.at(RParen) {
+      if self.at(terminator) {
         break
       } // trailing comma (ES2017)
       if self.at(DotDotDot) {
@@ -360,7 +368,7 @@ fn Parser::parse_params(self : Parser) -> Array[String] raise Error {
       }
     }
   }
-  let _ = self.expect(RParen)
+  let _ = self.expect(terminator)
   params
 }
 
@@ -369,10 +377,18 @@ fn Parser::parse_params_ext(
   self : Parser,
 ) -> (Array[@ast.Param], String?) raise Error {
   let _ = self.expect(LParen)
+  self.parse_params_ext_until(RParen)
+}
+
+///|
+fn Parser::parse_params_ext_until(
+  self : Parser,
+  terminator : @token.TokenKind,
+) -> (Array[@ast.Param], String?) raise Error {
   let params : Array[@ast.Param] = []
   let mut rest_param : String? = None
   let mut synth_idx = 0
-  if !self.at(RParen) {
+  if !self.at(terminator) {
     // Check for rest param
     if self.eat(DotDotDot) {
       if self.at(LBrace) || self.at(LBracket) {
@@ -420,7 +436,7 @@ fn Parser::parse_params_ext(
           message="Rest parameter must be last at line \{t.loc.line}, col \{t.loc.col}",
         )
       }
-      if self.at(RParen) {
+      if self.at(terminator) {
         break
       } // trailing comma
       if self.eat(DotDotDot) {
@@ -468,7 +484,7 @@ fn Parser::parse_params_ext(
       }
     }
   }
-  let _ = self.expect(RParen)
+  let _ = self.expect(terminator)
   (params, rest_param)
 }
 

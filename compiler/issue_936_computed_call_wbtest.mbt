@@ -79,18 +79,18 @@ test "issue 936 keeps an old counter closure callable after later eval" {
     #|var oldCounter = makeCounter(2);
   let (_, initial_evidence) = run_candidate_program_with_evidence(
     interp,
-    @parser.parse(initial_source).stmts,
+    @parser.parse(initial_source, goal=@token.Script).stmts,
   )
   let initial_start_count = candidate_started_executors_for_wb(initial_evidence).length()
   ignore(
     run_candidate_program_with_evidence(
       interp,
-      @parser.parse("var later = 7;").stmts,
+      @parser.parse("var later = 7;", goal=@token.Script).stmts,
     ),
   )
   let (value, call_evidence) = run_candidate_program_with_evidence(
     interp,
-    @parser.parse("oldCounter();").stmts,
+    @parser.parse("oldCounter();", goal=@token.Script).stmts,
   )
   assert_eq(value.to_string(), "3")
   assert_eq(call_evidence.val.summary.tree_starts, 0)
@@ -142,7 +142,7 @@ test "issue 936 preserves key getter argument call ordering" {
     #|function argument() { log = log + "a"; return 7; }
     #|receiver[key()](argument()) + ":" + log;
   let default_value = @interpreter.new_interpreter().run(
-    @parser.parse(source).stmts,
+    @parser.parse(source, goal=@token.Script).stmts,
   )
   let (value, evidence) = candidate_run_with_evidence_for_wb(source)
   assert_eq(default_value.to_string(), "true:kgac7")
@@ -221,7 +221,7 @@ test "issue 936 converts object Symbol and numeric computed keys once" {
     #|var functions = [function() { return this === functions; }];
     #|receiver[key]() + ":" + receiver[symbol]() + ":" + functions[0]() + ":" + events;
   let default_value = @interpreter.new_interpreter().run(
-    @parser.parse(source).stmts,
+    @parser.parse(source, goal=@token.Script).stmts,
   )
   let (value, evidence) = candidate_run_with_evidence_for_wb(source)
   assert_eq(default_value.to_string(), "true:true:true:string")
@@ -418,6 +418,7 @@ test "issue 936 admits computed reads without admitting computed updates" {
   let read = prepare_candidate_program(
     @parser.parse(
       "var receiver = { method: 1 }; var key = 'method'; receiver[key];",
+      goal=@token.Script,
     ).stmts,
   )
   guard read.root.selection is UseBytecode(_) else {
@@ -426,6 +427,7 @@ test "issue 936 admits computed reads without admitting computed updates" {
   let update = prepare_candidate_program(
     @parser.parse(
       "var receiver = { method: 1 }; var key = 'method'; receiver[key]++;",
+      goal=@token.Script,
     ).stmts,
   )
   guard update.root.selection is UseTreeWalker(_) else {

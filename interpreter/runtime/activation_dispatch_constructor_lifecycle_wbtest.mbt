@@ -11,7 +11,7 @@ fn constructor_activation_test_fixture(
   let interp = Interpreter::new()
   let source = "function Node(n){this.value=n;if(n>0){this.child=new Node(n-1);}}" +
     "new Node(4).value;"
-  let stmts = @parser.parse(source).stmts
+  let stmts = @parser.parse(source, goal=@token.Script).stmts
   let plan = match classify_constructor_recursion_program(stmts) {
     Some(found) => found
     None => fail("expected the exact constructor-recursion plan")
@@ -66,6 +66,7 @@ fn constructor_root_test_result(
   let stmts = @parser.parse(
       "function Node(n){this.value=n;if(n>0){this.child=new Node(n-1);}}" +
       "new Node(4).value;",
+      goal=@token.Script,
     ).stmts
   let plan = match classify_constructor_recursion_program(stmts) {
     Some(found) => found
@@ -232,6 +233,7 @@ test "constructor changed body stays legacy before managed effect" {
   let changed = @parser.parse(
       "function Node(n){this.value=n;if(n>0){this.child=new Node(n-2);}}" +
       "new Node(4).value;",
+      goal=@token.Script,
     ).stmts
   let changed_statement = match changed[0] {
     @ast.FuncDecl(_, _, body, _, _) => body[1]
@@ -276,6 +278,7 @@ test "constructor guest and runtime abrupt exits preserve identity and cleanup" 
       @parser.parse(
         "function Safe(n){this.value=n;if(n>0){this.child=new Safe(n-1);}}" +
         "new Safe(0).value;",
+        goal=@token.Script,
       ).stmts,
     ) {
     Number(value) => inspect(value, content="0")
@@ -308,6 +311,7 @@ test "constructor guest and runtime abrupt exits preserve identity and cleanup" 
       @parser.parse(
         "function Safe(n){this.value=n;if(n>0){this.child=new Safe(n-1);}}" +
         "new Safe(0).value;",
+        goal=@token.Script,
       ).stmts,
     ) {
     Number(value) => inspect(value, content="0")

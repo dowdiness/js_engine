@@ -39,6 +39,20 @@ pub fn Loc::to_string(Self) -> String
 pub impl Show for Loc
 
 #derive(Eq, @debug.Debug)
+pub(all) enum ParseGoal {
+  Script
+  Module
+  FunctionBody
+  FormalParameters
+}
+pub fn ParseGoal::equal(Self, Self) -> Bool
+pub fn ParseGoal::not_equal(Self, Self) -> Bool
+pub fn ParseGoal::output(Self, &Logger) -> Unit
+pub fn ParseGoal::to_repr(Self) -> @debug.Repr
+pub fn ParseGoal::to_string(Self) -> String
+pub impl Show for ParseGoal
+
+#derive(Eq, @debug.Debug)
 pub struct SourceSpan {
   start_ : Loc
   end_ : Loc

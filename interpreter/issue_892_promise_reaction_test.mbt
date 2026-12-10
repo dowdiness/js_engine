@@ -7,7 +7,7 @@ test "issue 892 stable reaction queue uses a managed callable" {
   let source =
     #|var seen = "";
     #|Promise.resolve(1).then(function(value) { seen = String(value); });
-  let _ = interp.run(@parser.parse(source).stmts)
+  let _ = interp.run(@parser.parse(source, goal=@token.Script).stmts)
   assert_eq(interp.host.microtask_queue.length(), 1)
   let task = interp.host.microtask_queue[0]
   match task.callback {
@@ -31,7 +31,7 @@ test "issue 892 stable thenable job waits behind the current script" {
     #|var thenable = { then: function(resolve) { log = log + "t"; resolve(); } };
     #|Promise.resolve(thenable);
     #|log = log + "s";
-  let _ = interp.run(@parser.parse(source).stmts)
+  let _ = interp.run(@parser.parse(source, goal=@token.Script).stmts)
   match interp.global.get("log") {
     @runtime.String_(value) => assert_eq(value, "s")
     value => fail("expected pre-checkpoint log, got " + value.to_string())
@@ -52,7 +52,7 @@ test "issue 892 stable thenable job preserves sibling FIFO" {
     #|var thenable = { then: function(resolve) { log = log + "t"; resolve(); } };
     #|Promise.resolve(thenable).then(function() { log = log + "r"; });
     #|Promise.resolve().then(function() { log = log + "s"; });
-  let _ = interp.run(@parser.parse(source).stmts)
+  let _ = interp.run(@parser.parse(source, goal=@token.Script).stmts)
   assert_eq(interp.host.microtask_queue.length(), 2)
   interp.run_microtasks()
   match interp.global.get("log") {
@@ -73,7 +73,7 @@ test "issue 892 stable thenable job creates resolving functions in the then real
     #|Promise.resolve(thenable).then(function(value) { settled = "fulfilled:" + value; }, function(reason) { settled = "rejected:" + reason; });
     #|var snapshot = "";
     #|queueMicrotask(function() { queueMicrotask(function() { snapshot = thenable.calls + ":" + (Object.getPrototypeOf(thenable.resolve) === foreignFunctionProto) + ":" + (Object.getPrototypeOf(thenable.resolve) === localFunctionProto) + ":" + (Object.getPrototypeOf(thenable.reject) === foreignFunctionProto) + ":" + (Object.getPrototypeOf(thenable.reject) === localFunctionProto) + ":" + settled; }); });
-  let _ = interp.run(@parser.parse(source).stmts)
+  let _ = interp.run(@parser.parse(source, goal=@token.Script).stmts)
   interp.run_microtasks()
   match interp.global.get("snapshot") {
     @runtime.String_(value) =>
@@ -100,7 +100,7 @@ test "issue 892 stable thenable job follows proxy and revoked realm rules" {
     #|Promise.resolve(revokedThenable).catch(function(error) { revoked = error instanceof TypeError ? "type-error" : "wrong"; });
     #|var snapshot = "";
     #|queueMicrotask(function() { queueMicrotask(function() { snapshot = proxied + ":" + revoked; }); });
-  let _ = interp.run(@parser.parse(source).stmts)
+  let _ = interp.run(@parser.parse(source, goal=@token.Script).stmts)
   interp.run_microtasks()
   match interp.global.get("snapshot") {
     @runtime.String_(value) => assert_eq(value, "true:false:proxy:type-error")

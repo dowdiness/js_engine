@@ -527,13 +527,17 @@ test "coercing multiplicative routes Proxy conversion through get" {
 test "default multiplicative Array coercion matches the managed owner" {
   let interp = Interpreter::new()
   let result = interp.run(
-    @parser.parse("let array=[1];array.valueOf=()=>2;array*2===4;").stmts,
+    @parser.parse(
+      "let array=[1];array.valueOf=()=>2;array*2===4;",
+      goal=@token.Script,
+    ).stmts,
   )
   inspect(result, content="true")
   let fallback_result = interp.run(
     @parser.parse(
       "let array=[1];array.valueOf=()=>({});array.toString=()=>\"3\";" +
       "array*2===6;",
+      goal=@token.Script,
     ).stmts,
   )
   inspect(fallback_result, content="true")

@@ -293,7 +293,7 @@ fn bytecode_function_contains_update_computed_for_wb(
 fn assert_grouped_optional_member_source_for_wb(
   source : String,
 ) -> Unit raise Error {
-  let program = @parser.parse(source)
+  let program = @parser.parse(source, goal=@token.Script)
   guard program.stmts.length() == 1 else {
     fail("grouped optional member fixture must contain one statement")
   }
@@ -2144,7 +2144,10 @@ test "spread bytecode calls own arguments before guest mutation" {
 test "spread bytecode final invocation keeps tree and native fallbacks" {
   let interp = @interpreter.new_interpreter()
   let _ = interp.run(
-    @parser.parse("function treeAdd(value) { return value + 1; }").stmts,
+    @parser.parse(
+      "function treeAdd(value) { return value + 1; }",
+      goal=@token.Script,
+    ).stmts,
   )
   interp.global.def_builtin(
     "nativeAdd",
@@ -2220,6 +2223,7 @@ test "spread evaluation abrupt completion does not invoke or replay" {
       "var same = false;\n" +
       "try { attempt(); } catch (error) { same = error === marker; }\n" +
       "same && attempts === 1 && invoked === 0;",
+      goal=@token.Script,
     ).stmts,
   )
   inspect(result.to_string(), content="true")
@@ -2240,6 +2244,7 @@ test "spread bytecode normal and guest throw results clean up once" {
       "var caught = false;\n" +
       "try { invoke(1); } catch (error) { caught = error === marker; }\n" +
       "caught && invoke(2) === 7 && calls === 2;",
+      goal=@token.Script,
     ).stmts,
   )
   inspect(result.to_string(), content="true")
@@ -2266,6 +2271,7 @@ test "bounded spread throw releases before a later spread leaf" {
       "var caught = false;\n" +
       "try { caller(); } catch (error) { caught = error === marker; }\n" +
       "caught && entered === 1 ? probe() : -1;",
+      goal=@token.Script,
     ).stmts,
     policy,
   )
@@ -2289,7 +2295,10 @@ test "bounded spread rejection happens before child body" {
     Err(_) => fail("expected a valid bounded policy")
   }
   let caught : Error? = try {
-    let _ = interp.run_bounded(@parser.parse("outer();").stmts, policy)
+    let _ = interp.run_bounded(
+      @parser.parse("outer();", goal=@token.Script).stmts,
+      policy,
+    )
     None
   } catch {
     error => Some(error)
@@ -2305,7 +2314,10 @@ test "bounded spread rejection happens before child body" {
     None => fail("bounded spread child must be rejected before entry")
   }
   let result = interp.run(
-    @parser.parse("caller_entered === 1 && child_entered === 0;").stmts,
+    @parser.parse(
+      "caller_entered === 1 && child_entered === 0;",
+      goal=@token.Script,
+    ).stmts,
   )
   inspect(result.to_string(), content="true")
 }
@@ -2460,6 +2472,7 @@ test "receiver spread iterator throw preserves identity without invocation or re
       "try { attempt(); } catch (error) { same = error === marker; }\n" +
       "same && iterator_gets === 1 && next_calls === 2 && " +
       "return_calls === 0 && invoked === 0 && leaf() === 42;",
+      goal=@token.Script,
     ).stmts,
   )
   inspect(result.to_string(), content="true")
@@ -2511,6 +2524,7 @@ test "spread receiver abrupt argument evaluation preserves the thrown value" {
       "var same = false;\n" +
       "try { attempt(); } catch (error) { same = error === marker; }\n" +
       "same && attempts === 1 && invoked === 0;",
+      goal=@token.Script,
     ).stmts,
   )
   inspect(result.to_string(), content="true")
@@ -2533,6 +2547,7 @@ test "spread receiver calls clean up after guest throw and resume later leaf" {
       "var caught = false;\n" +
       "try { invoke(1); } catch (error) { caught = error === marker; }\n" +
       "caught && invoke(2) === 8 && leaf() === 42 && calls === 2;",
+      goal=@token.Script,
     ).stmts,
   )
   inspect(result.to_string(), content="true")
@@ -2556,7 +2571,10 @@ test "spread receiver logical depth rejection happens before child body" {
     Err(_) => fail("expected a valid bounded policy")
   }
   let caught : Error? = try {
-    let _ = interp.run_bounded(@parser.parse("outer();").stmts, policy)
+    let _ = interp.run_bounded(
+      @parser.parse("outer();", goal=@token.Script).stmts,
+      policy,
+    )
     None
   } catch {
     error => Some(error)
@@ -2572,7 +2590,10 @@ test "spread receiver logical depth rejection happens before child body" {
     None => fail("bounded receiver spread child must be rejected before entry")
   }
   let result = interp.run(
-    @parser.parse("caller_entered === 1 && child_entered === 0;").stmts,
+    @parser.parse(
+      "caller_entered === 1 && child_entered === 0;",
+      goal=@token.Script,
+    ).stmts,
   )
   inspect(result.to_string(), content="true")
 }
@@ -2591,6 +2612,7 @@ test "spread receiver runtime abrupt fallback releases before a later leaf" {
       "var caught = false;\n" +
       "try { attempt(); } catch (error) { caught = true; }\n" +
       "caught && leaf() === 42;",
+      goal=@token.Script,
     ).stmts,
   )
   inspect(result.to_string(), content="true")
@@ -2600,7 +2622,10 @@ test "spread receiver runtime abrupt fallback releases before a later leaf" {
 test "spread receiver final invocation preserves tree and native fallbacks" {
   let interp = @interpreter.new_interpreter()
   let _ = interp.run(
-    @parser.parse("function treeAdd(value) { return this.base + value; }").stmts,
+    @parser.parse(
+      "function treeAdd(value) { return this.base + value; }",
+      goal=@token.Script,
+    ).stmts,
   )
   interp.global.def_builtin(
     "nativeAdd",
@@ -2670,7 +2695,9 @@ test "tree adapter trampolines nested ordinary bytecode calls" {
   let _ = run_executor_neutral_bytecode(
     interp, "function count(n) { if (n === 0) return 0; return count(n - 1) + 1; }",
   )
-  let result = interp.run(@parser.parse("count(2000);").stmts)
+  let result = interp.run(
+    @parser.parse("count(2000);", goal=@token.Script).stmts,
+  )
   inspect(result.to_string(), content="2000")
 }
 
@@ -2686,7 +2713,10 @@ test "bounded compiled ordinary calls preserve the engine depth marker" {
     Err(_) => fail("expected a valid bounded policy")
   }
   let caught : Error? = try {
-    let _ = interp.run_bounded(@parser.parse("count(2);").stmts, policy)
+    let _ = interp.run_bounded(
+      @parser.parse("count(2);", goal=@token.Script).stmts,
+      policy,
+    )
     None
   } catch {
     error => Some(error)
@@ -2852,7 +2882,10 @@ test "nested ordinary bytecode calls preserve guest throw identity" {
     "function caller() { child(); }"
   let _ = run_executor_neutral_bytecode(interp, source)
   let result = interp.run(
-    @parser.parse("try { caller(); } catch (error) { error === marker; }").stmts,
+    @parser.parse(
+      "try { caller(); } catch (error) { error === marker; }",
+      goal=@token.Script,
+    ).stmts,
   )
   inspect(result.to_string(), content="true")
 }
@@ -2878,6 +2911,7 @@ test "nested receiver bytecode calls release before a later bounded leaf" {
       "var caught = false;\n" +
       "try { caller(); } catch (error) { caught = error === marker; }\n" +
       "caught ? probe() : -1;",
+      goal=@token.Script,
     ).stmts,
     policy,
   )
@@ -3090,6 +3124,7 @@ test "bytecode construct spread iterator abrupt preserves identity" {
       "same = error === marker; }\n" +
       "same && iterator_gets === 1 && next_calls === 1 && " +
       "iterator_return_calls === 0 && entered === 0;",
+      goal=@token.Script,
     ).stmts,
   )
   inspect(result.to_string(), content="true")
@@ -3112,6 +3147,7 @@ test "bytecode construct spread throw releases before a later leaf" {
       "var caught = false; " +
       "try { invokeThrow(); } catch (error) { caught = error === marker; } " +
       "caught ? laterLeaf() : -1;",
+      goal=@token.Script,
     ).stmts,
   )
   inspect(result.to_string(), content="42")
@@ -3135,7 +3171,10 @@ test "bytecode construct spread depth rejection releases before a later leaf" {
     Err(_) => fail("expected a valid bounded policy")
   }
   let caught : Error? = try {
-    let _ = interp.run_bounded(@parser.parse("invokeDepth();").stmts, policy)
+    let _ = interp.run_bounded(
+      @parser.parse("invokeDepth();", goal=@token.Script).stmts,
+      policy,
+    )
     None
   } catch {
     error => Some(error)
@@ -3151,7 +3190,7 @@ test "bytecode construct spread depth rejection releases before a later leaf" {
     None => fail("bounded spread constructor must be rejected before entry")
   }
   let result = interp.run(
-    @parser.parse("innerEntered === 0 ? laterLeaf() : -1;").stmts,
+    @parser.parse("innerEntered === 0 ? laterLeaf() : -1;", goal=@token.Script).stmts,
   )
   inspect(result.to_string(), content="42")
 }
@@ -3179,6 +3218,7 @@ test "bytecode construct spread preserves bound proxy native and arrow fallbacks
       "nonConstructableError = error instanceof TypeError; } " +
       "boundValue.x + proxyValue.x + proxyCalls + Number(nativeValue) + " +
       "(nonConstructableError ? 1 : 0);",
+      goal=@token.Script,
     ).stmts,
   )
   inspect(result.to_string(), content="19")
@@ -3252,6 +3292,7 @@ test "bytecode construct abrupt argument prevents suspended body entry" {
       "var caught = false; " +
       "try { invoke(); } catch (error) { caught = error === marker; } " +
       "caught && entered === 0;",
+      goal=@token.Script,
     ).stmts,
   )
   inspect(result.to_string(), content="true")
@@ -3274,6 +3315,7 @@ test "bytecode nested constructor throw releases before a later leaf" {
       "var caught = false; " +
       "try { invokeThrow(); } catch (error) { caught = error === marker; } " +
       "caught ? laterLeaf() : -1;",
+      goal=@token.Script,
     ).stmts,
   )
   inspect(result.to_string(), content="42")
@@ -3301,6 +3343,7 @@ test "bytecode constructor depth rejection releases before a later leaf" {
       "var caught = false; " +
       "try { invokeDepth(); } catch (error) { caught = true; } " +
       "caught && innerEntered === 0 ? laterLeaf() : -1;",
+      goal=@token.Script,
     ).stmts,
     policy,
   )
@@ -3332,7 +3375,10 @@ test "executor-neutral bytecode activation preserves construct and new.target" {
     interp, "function C(x) { this.x = x; this.same = new.target === C; }",
   )
   let result = interp.run(
-    @parser.parse("var value = new C(7); value.x + (value.same ? 1 : 0);").stmts,
+    @parser.parse(
+      "var value = new C(7); value.x + (value.same ? 1 : 0);",
+      goal=@token.Script,
+    ).stmts,
   )
   inspect(result.to_string(), content="8")
 }
@@ -3343,7 +3389,7 @@ test "executor-neutral bytecode activation preserves arguments aliasing" {
   let _ = run_executor_neutral_bytecode(
     interp, "function f(a) { arguments[0] = 7; return a + arguments.length; }",
   )
-  let result = interp.run(@parser.parse("f(1, 2);").stmts)
+  let result = interp.run(@parser.parse("f(1, 2);", goal=@token.Script).stmts)
   inspect(result.to_string(), content="9")
 }
 
@@ -3358,7 +3404,9 @@ test "executor-neutral bytecode activation preserves strict and sloppy this" {
     "function sloppy() { return this === globalThis; }\n" +
     "function strict() { 'use strict'; return this === undefined; }",
   )
-  let result = interp.run(@parser.parse("sloppy() && strict();").stmts)
+  let result = interp.run(
+    @parser.parse("sloppy() && strict();", goal=@token.Script).stmts,
+  )
   inspect(result.to_string(), content="true")
 }
 
@@ -3400,7 +3448,10 @@ test "executor-neutral mixed tree to bytecode call preserves receiver" {
   let _ = run_executor_neutral_bytecode(
     interp, "function bytecodeAdd(x) { return this.base + x; }",
   )
-  let tree = @parser.parse("bytecodeAdd.call({ base: 4 }, 3);")
+  let tree = @parser.parse(
+    "bytecodeAdd.call({ base: 4 }, 3);",
+    goal=@token.Script,
+  )
   let result = interp.run(tree.stmts)
   inspect(result.to_string(), content="7")
 }
@@ -3408,7 +3459,10 @@ test "executor-neutral mixed tree to bytecode call preserves receiver" {
 ///|
 test "executor-neutral mixed bytecode to tree call preserves return" {
   let interp = @interpreter.new_interpreter()
-  let tree = @parser.parse("function treeAdd(x) { return this.base + x; }")
+  let tree = @parser.parse(
+    "function treeAdd(x) { return this.base + x; }",
+    goal=@token.Script,
+  )
   let _ = interp.run(tree.stmts)
   let result = run_executor_neutral_bytecode(
     interp, "treeAdd.call({ base: 5 }, 3);",
@@ -3422,6 +3476,7 @@ test "mixed bytecode and tree calls complete at deep finite depth" {
   let tree = @parser.parse(
     "function treeStep(n) { " +
     "if (n === 0) return 0; return bytecodeStep(n - 1) + 1; }",
+    goal=@token.Script,
   )
   let _ = interp.run(tree.stmts)
   let result = run_executor_neutral_bytecode(
@@ -3442,6 +3497,7 @@ test "mixed tree activation is structural and independent of call depth" {
       "  if ((value === 0)) { return 0; }\n" +
       "  return renamedBytecode((value - 1)) + 1;\n" +
       "}",
+      goal=@token.Script,
     )
     let _ = interp.run(tree.stmts)
     let result = run_executor_neutral_bytecode(
@@ -3460,6 +3516,7 @@ test "mixed tree activation admits one child and consumes its completion exactly
   let interp = @interpreter.new_interpreter()
   let tree = @parser.parse(
     "function treeSingle(n) { return bytecodeLeaf(n) + 1; }",
+    goal=@token.Script,
   )
   let _ = interp.run(tree.stmts)
   let _ = run_executor_neutral_bytecode(
@@ -3500,6 +3557,7 @@ test "mixed tree activation admits a static own-data member call" {
     "function outer(n) { return n + 1; } " +
     "var holder = { outer: outer }; " +
     "function treeMember(n) { return holder.outer(inner(n)); }",
+    goal=@token.Script,
   )
   let _ = interp.run(tree.stmts)
   let policy = match
@@ -3538,6 +3596,7 @@ test "mixed tree activation admits an exact literal-computed own-data member cal
     "var holder = { outer: outer }; " +
     "function treeComputedMember(n) { " +
     "return holder[\"outer\"](inner(n)); }",
+    goal=@token.Script,
   )
   let _ = interp.run(tree.stmts)
   let policy = match
@@ -3574,7 +3633,10 @@ test "mixed tree activation admits an exact literal-computed own-data member cal
 test "mixed tree activation propagates child depth rejection and permits reuse" {
   let interp = @interpreter.new_interpreter()
   let _ = interp.run(
-    @parser.parse("function treeCaller(n) { return bytecodeLeaf(n - 1) + 1; }").stmts,
+    @parser.parse(
+      "function treeCaller(n) { return bytecodeLeaf(n - 1) + 1; }",
+      goal=@token.Script,
+    ).stmts,
   )
   let _ = run_executor_neutral_bytecode(
     interp, "function bytecodeLeaf(n) { return n; }",
@@ -3658,7 +3720,9 @@ test "executor-neutral foreign constructor keeps callee realm prototype" {
     callee_interp, "function C() {} C.prototype = 1; C;",
   )
   caller_interp.global.def_builtin("ForeignCtor", ctor_value)
-  let instance = caller_interp.run(@parser.parse("new ForeignCtor();").stmts)
+  let instance = caller_interp.run(
+    @parser.parse("new ForeignCtor();", goal=@token.Script).stmts,
+  )
   guard instance is Object(instance_data) else {
     fail("expected executor-neutral constructor to return an object")
   }
@@ -3680,6 +3744,7 @@ test "executor-neutral bytecode throw is caught by tree caller" {
   )
   let tree = @parser.parse(
     "try { bytecodeThrow(); } catch (error) { error + 1; }",
+    goal=@token.Script,
   )
   let result = interp.run(tree.stmts)
   inspect(result.to_string(), content="10")

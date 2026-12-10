@@ -3,7 +3,7 @@ fn constructor_recursion_trust_test_registry(
   interp : Interpreter,
   source : String,
 ) -> TrustedConstructorRecursionRegistry raise {
-  let stmts = @parser.parse(source).stmts
+  let stmts = @parser.parse(source, goal=@token.Script).stmts
   let plan = match classify_constructor_recursion_program(stmts) {
     Some(found) => found
     None => fail("expected an exact constructor-recursion plan")

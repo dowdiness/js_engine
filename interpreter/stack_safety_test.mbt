@@ -406,8 +406,12 @@ test "execution stack safety: five left-associated numeric and map calls compose
 ///|
 test "numeric and map composition cleanup permits a second run" {
   let interp = @interpreter.new_interpreter()
-  let first = interp.run(@parser.parse(NUMERIC_MAP_COMPOSITION_SOURCE).stmts)
-  let second = interp.run(@parser.parse(NUMERIC_MAP_COMPOSITION_SOURCE).stmts)
+  let first = interp.run(
+    @parser.parse(NUMERIC_MAP_COMPOSITION_SOURCE, goal=@token.Script).stmts,
+  )
+  let second = interp.run(
+    @parser.parse(NUMERIC_MAP_COMPOSITION_SOURCE, goal=@token.Script).stmts,
+  )
   match (first, second) {
     (Value::Number(512.0), Value::Number(512.0)) => ()
     (first, second) =>
@@ -423,9 +427,11 @@ test "numeric and map composition cleanup permits a second run" {
 ///|
 test "array map cleanup permits a second run on the same Interpreter" {
   let interp = @interpreter.new_interpreter()
-  let first = interp.run(@parser.parse(ARRAY_MAP_MEMBER_RECURSION_SOURCE).stmts)
+  let first = interp.run(
+    @parser.parse(ARRAY_MAP_MEMBER_RECURSION_SOURCE, goal=@token.Script).stmts,
+  )
   let second = interp.run(
-    @parser.parse(ARRAY_MAP_MEMBER_RECURSION_SOURCE).stmts,
+    @parser.parse(ARRAY_MAP_MEMBER_RECURSION_SOURCE, goal=@token.Script).stmts,
   )
   match (first, second) {
     (Value::Number(256.0), Value::Number(256.0)) => ()
@@ -442,9 +448,11 @@ test "array map cleanup permits a second run on the same Interpreter" {
 ///|
 test "array map direct cleanup permits a second run on the same Interpreter" {
   let interp = @interpreter.new_interpreter()
-  let first = interp.run(@parser.parse(ARRAY_MAP_DIRECT_RECURSION_SOURCE).stmts)
+  let first = interp.run(
+    @parser.parse(ARRAY_MAP_DIRECT_RECURSION_SOURCE, goal=@token.Script).stmts,
+  )
   let second = interp.run(
-    @parser.parse(ARRAY_MAP_DIRECT_RECURSION_SOURCE).stmts,
+    @parser.parse(ARRAY_MAP_DIRECT_RECURSION_SOURCE, goal=@token.Script).stmts,
   )
   match (first, second) {
     (Value::Number(256.0), Value::Number(256.0)) => ()
@@ -462,10 +470,10 @@ test "array map direct cleanup permits a second run on the same Interpreter" {
 test "array map forwarding cleanup permits a second run on the same Interpreter" {
   let interp = @interpreter.new_interpreter()
   let first = interp.run(
-    @parser.parse(ARRAY_MAP_FORWARDING_RECURSION_SOURCE).stmts,
+    @parser.parse(ARRAY_MAP_FORWARDING_RECURSION_SOURCE, goal=@token.Script).stmts,
   )
   let second = interp.run(
-    @parser.parse(ARRAY_MAP_FORWARDING_RECURSION_SOURCE).stmts,
+    @parser.parse(ARRAY_MAP_FORWARDING_RECURSION_SOURCE, goal=@token.Script).stmts,
   )
   match (first, second) {
     (Value::Number(256.0), Value::Number(256.0)) => ()
@@ -484,9 +492,13 @@ test "array map replacement stays legacy across same Interpreter runs" {
   let interp = @interpreter.new_interpreter()
   let replacement = @parser.parse(
       "Array.prototype.map=function(){return [7];};",
+      goal=@token.Script,
     ).stmts
   ignore(interp.run(replacement))
-  let exact = @parser.parse(ARRAY_MAP_MEMBER_RECURSION_SOURCE).stmts
+  let exact = @parser.parse(
+      ARRAY_MAP_MEMBER_RECURSION_SOURCE,
+      goal=@token.Script,
+    ).stmts
   match interp.run(exact) {
     Value::Number(8.0) => ()
     other =>
@@ -883,7 +895,7 @@ test "ordinary constructor throw releases activation state" {
     "throw n;}new Boom(2).value;"
   // The recursive base activation throws its own exact parameter value.
   let thrown : Error? = try {
-    let _ = interp.run(@parser.parse(source).stmts)
+    let _ = interp.run(@parser.parse(source, goal=@token.Script).stmts)
     None
   } catch {
     error => Some(error)
@@ -899,6 +911,7 @@ test "ordinary constructor throw releases activation state" {
       @parser.parse(
         "function Safe(n){this.value=n;if(n>0){this.child=new Safe(n-1);}}" +
         "new Safe(0).value;",
+        goal=@token.Script,
       ).stmts,
     ) {
     Value::Number(0.0) => ()
@@ -1134,6 +1147,7 @@ test "execution stack safety: public call_value self recursion at depth 256" {
   let interp = @interpreter.new_interpreter()
   let program = @parser.parse(
     "function f(n){if(n===0)return 0;return 1+f(n-1);}",
+    goal=@token.Script,
   )
   let _ = interp.run(program.stmts)
   let result = interp.call_value(
@@ -1153,6 +1167,7 @@ test "execution stack safety: public call_value preserves stamped source provena
   let interp = @interpreter.new_interpreter()
   let program = @parser.parse(
     "function f(n){if(n===0)return 0;return 1+f(n-1);}",
+    goal=@token.Script,
   )
   @runtime.with_source_identity(interp.realm_state, Some("direct.js"), () => {
     ignore(interp.run(program.stmts))
@@ -1175,6 +1190,7 @@ test "execution stack safety: public call_value mutual recursion at depth 256" {
   let program = @parser.parse(
     "function f(n){if(n===0)return 0;return 1+g(n-1);}" +
     "function g(n){if(n===0)return 0;return 1+f(n-1);}",
+    goal=@token.Script,
   )
   let _ = interp.run(program.stmts)
   let result = interp.call_value(
@@ -1192,11 +1208,17 @@ test "execution stack safety: public call_value mutual recursion at depth 256" {
 ///|
 test "execution stack safety: public call_value preserves mutual source provenance" {
   let interp = @interpreter.new_interpreter()
-  let entry = @parser.parse("function f(n){if(n===0)return 0;return 1+g(n-1);}")
+  let entry = @parser.parse(
+    "function f(n){if(n===0)return 0;return 1+g(n-1);}",
+    goal=@token.Script,
+  )
   @runtime.with_source_identity(interp.realm_state, Some("entry.js"), () => {
     ignore(interp.run(entry.stmts))
   })
-  let peer = @parser.parse("function g(n){if(n===0)return 0;return 1+f(n-1);}")
+  let peer = @parser.parse(
+    "function g(n){if(n===0)return 0;return 1+f(n-1);}",
+    goal=@token.Script,
+  )
   @runtime.with_source_identity(interp.realm_state, Some("peer.js"), () => {
     ignore(interp.run(peer.stmts))
   })

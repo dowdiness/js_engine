@@ -16,7 +16,7 @@ fn assert_candidate_json_boundary_976(
       ignore(
         run_candidate_program_with_recorder(
           interp,
-          @parser.parse(call_source).stmts,
+          @parser.parse(call_source, goal=@token.Script).stmts,
           evidence,
         ),
       )
@@ -74,7 +74,9 @@ test "candidate JSON parse function remains bytecode eligible" {
   let source = "var issue976ParseText = '\"' + 'a'.repeat(100000) + '\"'; " +
     "function parseLarge() { return JSON.parse(issue976ParseText); } " +
     "parseLarge();"
-  let program = prepare_candidate_program(@parser.parse(source).stmts)
+  let program = prepare_candidate_program(
+    @parser.parse(source, goal=@token.Script).stmts,
+  )
   guard program.root.children.length() == 1 else {
     fail("JSON.parse fixture must contain one function candidate")
   }

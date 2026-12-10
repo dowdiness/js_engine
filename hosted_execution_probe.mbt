@@ -921,7 +921,7 @@ pub fn HostedSession::evaluate(
   source : String,
 ) -> HostedValue raise HostedError {
   self.require_available()
-  let program = match @parser.parse_diagnostic(source) {
+  let program = match @parser.parse_diagnostic(source, goal=@token.Script) {
     Ok(program) => program
     Err(failure) =>
       raise HostedParse(

@@ -1,6 +1,6 @@
 ///|
 fn hoisting_test_seed() -> (@token.Loc, @ast.Expr?) raise Error {
-  match @parser.parse("var seed;").stmts[0] {
+  match @parser.parse("var seed;", goal=@token.Script).stmts[0] {
     @ast.Stmt::VarDecl(_, _, init, loc) => (loc, init)
     _ => abort("expected variable declaration")
   }
@@ -33,7 +33,7 @@ test "Task 4C: eval names have exact static-semantics parity" {
     #|export var exported;
     #|function boundary() { var hidden_function; }
     #|class Boundary { method() { var hidden_class; } }
-  let parsed = @parser.parse(source)
+  let parsed = @parser.parse(source, goal=@token.Script)
   assert_eq(
     collect_eval_var_names(parsed.stmts),
     @static_semantics.collect_var_declared_names(parsed.stmts),
@@ -90,14 +90,16 @@ test "switch declaration completion classifier handles deep synthetic lists" {
 ///|
 test "ordinary Tree blocks preserve completion before comma declarations" {
   for source in ["{ 'before'; var a = 1; }", "{ 'before'; var a = 1, b = 2; }"] {
-    let result = Interpreter::new().run(@parser.parse(source).stmts)
+    let result = Interpreter::new().run(
+      @parser.parse(source, goal=@token.Script).stmts,
+    )
     assert_eq(result.to_string(), "before")
   }
 }
 
 ///|
 test "Task 4C: var preflight preserves shallow order and first error" {
-  let parsed = @parser.parse("var first; var second;")
+  let parsed = @parser.parse("var first; var second;", goal=@token.Script)
   let names : Array[String] = []
   for stmt in parsed.stmts {
     walk_var_scoped_names(stmt, name => names.push(name))
@@ -216,7 +218,7 @@ fn annex_b_tagged_names(
   names : Array[String],
   excluded~ : @set.Set[String] = Default::default(),
 ) -> Array[String] raise Error {
-  let parsed = @parser.parse(source)
+  let parsed = @parser.parse(source, goal=@token.Script)
   let interp = Interpreter::new()
   let env = Environment::new()
   hoist_eval_annex_b_candidates(
@@ -246,7 +248,7 @@ test "Task 4D: Annex B candidate effects follow source traversal order" {
     #|try { function try_first() {} }
     #|catch (e) { function catch_second() {} }
     #|finally { function finally_third() {} }
-  let parsed = @parser.parse(source)
+  let parsed = @parser.parse(source, goal=@token.Script)
   let interp = Interpreter::new()
   let env = Environment::new()
   hoist_eval_annex_b_candidates(interp, parsed.stmts, env, Default::default())
@@ -260,6 +262,7 @@ test "Task 4D: Annex B candidate effects follow source traversal order" {
 test "Task 4D: StmtList and export preserve incoming block context" {
   let parsed = @parser.parse(
     "function plain() {} label: function labeled() {} export function exported() {}",
+    goal=@token.Script,
   )
   guard parsed.stmts[2]
     is @ast.Stmt::ExportNamedDecl(Some(exported), _, _, _, _) else {
@@ -394,7 +397,10 @@ test "Task 4D: Annex B shallow frame and boundary behavior" {
 
 ///|
 test "post-parse stack safety: deep Annex B candidates behind false control flow" {
-  let parsed = @parser.parse("if (false) function deep_candidate() {}")
+  let parsed = @parser.parse(
+    "if (false) function deep_candidate() {}",
+    goal=@token.Script,
+  )
   guard parsed.stmts[0] is @ast.Stmt::IfStmt(test_expr, candidate, None, loc) else {
     abort("expected if statement")
   }

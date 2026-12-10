@@ -60,7 +60,7 @@ fn issue968_assert_candidate_limit(
       ignore(
         run_candidate_program_with_recorder(
           interp,
-          @parser.parse(call_source).stmts,
+          @parser.parse(call_source, goal=@token.Script).stmts,
           evidence,
         ),
       )
@@ -205,6 +205,7 @@ test "reverse observes upper index before its native getter" {
         "var observed = Array(2);" +
         "Object.defineProperty(observed, '0', { configurable: true, get: issue968ReverseLowerGetter, set: issue968ReverseLowerSetter });" +
         "Object.defineProperty(observed, '1', { configurable: true, get: issue968ReverseUpperGetter, set: issue968ReverseUpperSetter });",
+        goal=@token.Script,
       ).stmts,
     ),
   )
@@ -305,7 +306,7 @@ test "candidate Array mutators stop before the full destination state" {
     )
     issue968_assert_candidate_limit(interp, call_source)
     let actual_state = interp
-      .run(@parser.parse("mutatorState();").stmts)
+      .run(@parser.parse("mutatorState();", goal=@token.Script).stmts)
       .to_string()
     if actual_state != expected_state {
       fail(call_source + ": " + actual_state + " != " + expected_state)
@@ -333,6 +334,7 @@ test "Tree Array order observes before indexed getter work" {
       @parser.parse(
         "var observed = Array(1); Object.defineProperty(observed, '0', {" +
         "get: function() { issue968Log(); return 1; }});",
+        goal=@token.Script,
       ).stmts,
     ),
   )
@@ -345,7 +347,9 @@ test "Tree Array order observes before indexed getter work" {
     }),
   )
   assert_eq(
-    interp.run(@parser.parse("observed.join();").stmts).to_string(),
+    interp
+    .run(@parser.parse("observed.join();", goal=@token.Script).stmts)
+    .to_string(),
     "1",
   )
   let mut getter_index = -1
@@ -373,7 +377,9 @@ test "Array holes and early errors keep method-specific semantics" {
     }),
     VarBinding,
   )
-  let result = interp.run(@parser.parse("var sparse = Array(3);").stmts)
+  let result = interp.run(
+    @parser.parse("var sparse = Array(3);", goal=@token.Script).stmts,
+  )
   ignore(result)
   trace.val = []
   let sparse = interp.global.get("sparse")

@@ -21,7 +21,7 @@ test "candidate Array.includes interruption starts Bytecode only" {
       ignore(
         run_candidate_program_with_recorder(
           interp,
-          @parser.parse("missing();").stmts,
+          @parser.parse("missing();", goal=@token.Script).stmts,
           evidence,
         ),
       )
@@ -50,7 +50,9 @@ test "candidate Array.includes function remains bytecode-eligible" {
   let source = "var sparse = Array(100000); " +
     "function missing() { return sparse.includes(1); } " +
     "missing();"
-  let program = prepare_candidate_program(@parser.parse(source).stmts)
+  let program = prepare_candidate_program(
+    @parser.parse(source, goal=@token.Script).stmts,
+  )
   guard program.root.children.length() == 1 else {
     fail("Array.includes fixture must contain one function candidate")
   }
@@ -69,7 +71,9 @@ test "candidate generic Array.includes caller remains bytecode-eligible" {
     #|  return Array.prototype.includes.call(later, 1);
     #|}
     #|mutation();
-  let program = prepare_candidate_program(@parser.parse(source).stmts)
+  let program = prepare_candidate_program(
+    @parser.parse(source, goal=@token.Script).stmts,
+  )
   let mut found = false
   for child in program.root.children {
     match child.name {

@@ -47,7 +47,9 @@ test "issue 942 canonical microtask source keeps its accepted hash" {
 ///|
 test "issue 942 graduates canonical microtask_drain_200 and reuses Engine" {
   let source = @benchmark_workloads.MICROTASK_DRAIN_200_SRC
-  let program = prepare_candidate_program(@parser.parse(source).stmts)
+  let program = prepare_candidate_program(
+    @parser.parse(source, goal=@token.Script).stmts,
+  )
   assert_true(program.root.selection is UseBytecode(ManagedSuspension))
   assert_eq(program.root.children.length(), 2)
   for child in program.root.children {
@@ -57,7 +59,7 @@ test "issue 942 graduates canonical microtask_drain_200 and reuses Engine" {
   let interp = @interpreter.new_interpreter()
   let (_, evidence) = run_candidate_program_with_summary(
     interp,
-    @parser.parse(source).stmts,
+    @parser.parse(source, goal=@token.Script).stmts,
   )
   assert_eq(evidence.val.events.length(), 0)
   assert_eq(evidence.val.summary.bytecode_starts, 1)
@@ -85,7 +87,7 @@ test "issue 942 graduates canonical microtask_drain_200 and reuses Engine" {
     #|Promise.resolve().then(function() { counter = counter + 1; });
   let (_, reuse_evidence) = run_candidate_program_with_summary(
     interp,
-    @parser.parse(reuse_source).stmts,
+    @parser.parse(reuse_source, goal=@token.Script).stmts,
   )
   assert_eq(reuse_evidence.val.summary.bytecode_starts, 1)
   assert_eq(reuse_evidence.val.summary.normal_completions, 1)
@@ -115,7 +117,7 @@ test "issue 942 preserves mixed microtask FIFO before timer checkpoint" {
   let interp = @interpreter.new_interpreter()
   let (_, evidence) = run_candidate_program_with_evidence(
     interp,
-    @parser.parse(source).stmts,
+    @parser.parse(source, goal=@token.Script).stmts,
   )
   assert_eq(interp.host.microtask_queue.length(), 3)
   assert_eq(interp.host.timer_queue.length(), 1)
@@ -148,7 +150,7 @@ test "issue 942 drains a finite 1000 stage Promise reaction chain" {
   let interp = @interpreter.new_interpreter()
   let (_, evidence) = run_candidate_program_with_summary(
     interp,
-    @parser.parse(source).stmts,
+    @parser.parse(source, goal=@token.Script).stmts,
   )
   assert_eq(evidence.val.events.length(), 0)
   assert_eq(evidence.val.summary.bytecode_starts, 1)

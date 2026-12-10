@@ -113,7 +113,7 @@ fn assert_tree_keyed_collection_limit_972(
   let policy = keyed_collection_policy_972(1000L)
   let caught : Error? = interp.with_execution_policy(policy, () => {
     try {
-      ignore(interp.run(@parser.parse(call_source).stmts))
+      ignore(interp.run(@parser.parse(call_source, goal=@token.Script).stmts))
       None
     } catch {
       error => Some(error)
@@ -144,7 +144,7 @@ fn assert_candidate_keyed_collection_limit_972(
       ignore(
         run_candidate_program_with_recorder(
           interp,
-          @parser.parse(call_source).stmts,
+          @parser.parse(call_source, goal=@token.Script).stmts,
           evidence,
         ),
       )
@@ -174,7 +174,11 @@ fn assert_candidate_keyed_collection_limit_972(
 ///|
 test "direct Map and Set entry scans observe progress on Tree" {
   let interp = @interpreter.new_interpreter()
-  ignore(interp.run(@parser.parse(keyed_collection_setup_source_972()).stmts))
+  ignore(
+    interp.run(
+      @parser.parse(keyed_collection_setup_source_972(), goal=@token.Script).stmts,
+    ),
+  )
   for
     call_source in [
       "mapGetMissing();", "mapSetMissing();", "mapHasMissing();", "mapDeleteMissing();",
@@ -182,7 +186,11 @@ test "direct Map and Set entry scans observe progress on Tree" {
       "mapForEachLarge();", "setAddMissing();", "setHasMissing();", "setDeleteMissing();",
       "setClearLarge();", "setForEachLarge();",
     ] {
-    ignore(interp.run(@parser.parse(keyed_collection_setup_source_972()).stmts))
+    ignore(
+      interp.run(
+        @parser.parse(keyed_collection_setup_source_972(), goal=@token.Script).stmts,
+      ),
+    )
     assert_tree_keyed_collection_limit_972(interp, call_source)
   }
 }
@@ -213,11 +221,15 @@ test "Map and Set forEach callbacks preserve a bounded monotonic prefix" {
   assert_tree_keyed_collection_limit_972(interp, "mapForEachWithCallback();")
   assert_tree_keyed_collection_limit_972(interp, "setForEachWithCallback();")
   assert_eq(
-    interp.run(@parser.parse("mapCallbackPrefixIsValid();").stmts).to_string(),
+    interp
+    .run(@parser.parse("mapCallbackPrefixIsValid();", goal=@token.Script).stmts)
+    .to_string(),
     "true",
   )
   assert_eq(
-    interp.run(@parser.parse("setCallbackPrefixIsValid();").stmts).to_string(),
+    interp
+    .run(@parser.parse("setCallbackPrefixIsValid();", goal=@token.Script).stmts)
+    .to_string(),
     "true",
   )
 }
@@ -253,7 +265,7 @@ test "candidate Map and Set forEach charge native callback traversal" {
         Ok(
           run_candidate_program_with_recorder(
             interp,
-            @parser.parse(call_source).stmts,
+            @parser.parse(call_source, goal=@token.Script).stmts,
             evidence,
           ),
         ) catch {
@@ -287,7 +299,11 @@ test "candidate Map and Set forEach charge native callback traversal" {
 ///|
 test "interrupted Map and Set mutators preserve pre-probe state" {
   let interp = @interpreter.new_interpreter()
-  ignore(interp.run(@parser.parse(keyed_collection_setup_source_972()).stmts))
+  ignore(
+    interp.run(
+      @parser.parse(keyed_collection_setup_source_972(), goal=@token.Script).stmts,
+    ),
+  )
   for
     (call_source, state_source) in [
       ("mapSetStopped();", "mapMutatorState();"),
@@ -298,10 +314,16 @@ test "interrupted Map and Set mutators preserve pre-probe state" {
       ("setDeleteStopped();", "setMutatorState();"),
       ("setClearStopped();", "setMutatorState();"),
     ] {
-    ignore(interp.run(@parser.parse("resetMutatorState();").stmts))
+    ignore(
+      interp.run(
+        @parser.parse("resetMutatorState();", goal=@token.Script).stmts,
+      ),
+    )
     assert_tree_keyed_collection_limit_972(interp, call_source)
     assert_eq(
-      interp.run(@parser.parse(state_source).stmts).to_string(),
+      interp
+      .run(@parser.parse(state_source, goal=@token.Script).stmts)
+      .to_string(),
       "2001:false:0",
     )
   }
@@ -321,7 +343,7 @@ test "empty Set forEach validates callback before bounded iteration" {
     #|invalidEmptySetCallback();
   let interp = @interpreter.new_interpreter()
   let actual = interp.with_execution_policy(keyed_collection_policy_972(100L), () => {
-    interp.run(@parser.parse(source).stmts).to_string()
+    interp.run(@parser.parse(source, goal=@token.Script).stmts).to_string()
   }) catch {
     error =>
       fail(
@@ -334,11 +356,19 @@ test "empty Set forEach validates callback before bounded iteration" {
 ///|
 test "Set iterator tombstone probes stop before cursor advance" {
   let interp = @interpreter.new_interpreter()
-  ignore(interp.run(@parser.parse(keyed_collection_setup_source_972()).stmts))
+  ignore(
+    interp.run(
+      @parser.parse(keyed_collection_setup_source_972(), goal=@token.Script).stmts,
+    ),
+  )
   let policy = keyed_collection_policy_972(1000L)
   let caught : Error? = interp.with_execution_policy(policy, () => {
     try {
-      ignore(interp.run(@parser.parse("nextAfterTombstones();").stmts))
+      ignore(
+        interp.run(
+          @parser.parse("nextAfterTombstones();", goal=@token.Script).stmts,
+        ),
+      )
       None
     } catch {
       error => Some(error)
@@ -354,7 +384,9 @@ test "Set iterator tombstone probes stop before cursor advance" {
       fail("Set iterator tombstone scan completed without observing progress")
   }
   assert_eq(
-    interp.run(@parser.parse("nextAfterTombstones();").stmts).to_string(),
+    interp
+    .run(@parser.parse("nextAfterTombstones();", goal=@token.Script).stmts)
+    .to_string(),
     "2000",
   )
 }
@@ -375,7 +407,7 @@ test "candidate Set iterator rejection preserves the first live value" {
         ignore(
           run_candidate_program_with_recorder(
             interp,
-            @parser.parse("nextAfterTombstones();").stmts,
+            @parser.parse("nextAfterTombstones();", goal=@token.Script).stmts,
             evidence,
           ),
         )
@@ -399,7 +431,9 @@ test "candidate Set iterator rejection preserves the first live value" {
   assert_eq(evidence.val.summary.replay_violations, 0)
   assert_eq(evidence.val.summary.active_activations, 0)
   assert_eq(
-    interp.run(@parser.parse("nextAfterTombstones();").stmts).to_string(),
+    interp
+    .run(@parser.parse("nextAfterTombstones();", goal=@token.Script).stmts)
+    .to_string(),
     "2000",
   )
 }
@@ -473,7 +507,9 @@ test "direct Map and Set methods preserve live and canonical semantics" {
   let expected = "1,3|c|false|c|computed|1|computed|1,3|true|2|1,11,12,2|1,11,12,2|2|1|2|2|true|true|0|0"
   let source = keyed_collection_semantics_source_972()
   let unbounded = @interpreter.new_interpreter()
-  let unbounded_actual = unbounded.run(@parser.parse(source).stmts).to_string() catch {
+  let unbounded_actual = unbounded
+    .run(@parser.parse(source, goal=@token.Script).stmts)
+    .to_string() catch {
       error => fail("unbounded semantics run failed: " + error.to_string())
     }
   assert_eq(unbounded_actual, expected)
@@ -495,10 +531,14 @@ test "direct Map and Set methods preserve live and canonical semantics" {
     #|    boundedMap.size + "|" + setSeen.join(",") + "|" + boundedSet.has(3);
     #|}
   let bounded = @interpreter.new_interpreter()
-  ignore(bounded.run(@parser.parse(bounded_setup).stmts))
+  ignore(bounded.run(@parser.parse(bounded_setup, goal=@token.Script).stmts))
   let actual = bounded.with_execution_policy(
     keyed_collection_policy_972(100000L),
-    () => bounded.run(@parser.parse("boundedSnapshot();").stmts).to_string(),
+    () => {
+      bounded
+      .run(@parser.parse("boundedSnapshot();", goal=@token.Script).stmts)
+      .to_string()
+    },
   ) catch {
     error => {
       let code = match @runtime.execution_control_failure_code(error) {
@@ -532,7 +572,7 @@ test "Map and Set forEach preserve branding and callback precedence" {
     #|snapshot();
   let interp = @interpreter.new_interpreter()
   assert_eq(
-    interp.run(@parser.parse(source).stmts).to_string(),
+    interp.run(@parser.parse(source, goal=@token.Script).stmts).to_string(),
     "Method Map.prototype.forEach called on incompatible receiver|Method Set.prototype.forEach called on incompatible receiver|callbackfn is not callable|callbackfn is not callable",
   )
 }

@@ -225,7 +225,7 @@ fn Parser::expect_ident(self : Parser) -> String raise Error {
       // Per spec: escaped reserved words (e.g. \u0076\u0061\u0072 = "var")
       // are valid as IdentifierName (property keys) but NOT as Identifier (bindings).
       // Since the lexer now emits them as Ident tokens, reject them here.
-      if is_reserved_word(name) {
+      if is_reserved_word(name) || (self.in_async() && name == "await") {
         let tok = self.peek()
         located_syntax_error(
           tok,
@@ -423,8 +423,11 @@ pub fn parse_tokens(
 }
 
 ///|
-pub fn parse_diagnostic(source : String) -> Result[@ast.Program, ParseFailure] {
-  let tokens = @lexer.tokenize(source) catch {
+pub fn parse_diagnostic(
+  source : String,
+  goal~ : @token.ParseGoal,
+) -> Result[@ast.Program, ParseFailure] {
+  let tokens = @lexer.tokenize(source, goal~) catch {
     error => return Err(ParseFailure(error, None))
   }
   Ok(parse_tokens_located(tokens, source~)) catch {
@@ -437,7 +440,112 @@ pub fn parse_diagnostic(source : String) -> Result[@ast.Program, ParseFailure] {
 }
 
 ///|
-pub fn parse(source : String) -> @ast.Program raise Error {
-  let tokens = @lexer.tokenize(source)
+pub fn parse(
+  source : String,
+  goal~ : @token.ParseGoal,
+) -> @ast.Program raise Error {
+  let tokens = @lexer.tokenize(source, goal~)
   parse_tokens(tokens, source~)
+}
+
+///|
+pub(all) enum DynamicFunctionParams {
+  Simple(Array[String])
+  Extended(Array[@ast.Param], String?)
+}
+
+///|
+pub(all) struct DynamicFunctionAst {
+  params : DynamicFunctionParams
+  body : Array[@ast.Stmt]
+}
+
+///|
+fn parse_dynamic_function_params_located(
+  tokens : Array[@token.Token],
+  source : String,
+  is_async~ : Bool,
+  is_generator~ : Bool,
+) -> DynamicFunctionParams raise Error {
+  let parser = Parser::new(tokens, source)
+  parser.allow_import_export = false
+  parser.push_generator_context(is_generator)
+  parser.push_async_context(is_async)
+  let saved_pos = parser.pos
+  let simple_params = parser.parse_params_until(EOF) catch {
+    Failure::Failure(msg) =>
+      if msg == "REST_PARAM_FOUND" ||
+        msg == "DEFAULT_PARAM_FOUND" ||
+        msg == "DESTRUCTURE_PARAM_FOUND" {
+        parser.pos = saved_pos
+        let (ext_params, rest_param) = parser.parse_params_ext_until(EOF)
+        if is_async && params_contain_await(ext_params) {
+          raise @errors.SyntaxError(
+            message="Async formal parameters may not contain await expressions",
+          )
+        }
+        if is_generator && params_contain_yield(ext_params) {
+          raise @errors.SyntaxError(
+            message="Generator formal parameters may not contain yield expressions",
+          )
+        }
+        return Extended(ext_params, rest_param)
+      } else {
+        raise @errors.SyntaxError(message=msg)
+      }
+    error => raise error
+  }
+  Simple(simple_params)
+}
+
+///|
+fn parse_dynamic_function_body_located(
+  tokens : Array[@token.Token],
+  source : String,
+  is_async~ : Bool,
+  is_generator~ : Bool,
+) -> Array[@ast.Stmt] raise Error {
+  let parser = Parser::new(tokens, source)
+  parser.allow_import_export = false
+  parser.push_generator_context(is_generator)
+  parser.push_async_context(is_async)
+  let stmts : Array[@ast.Stmt] = []
+  while !parser.at(EOF) {
+    stmts.push(parser.parse_stmt())
+  }
+  stmts
+}
+
+///|
+/// Parse dynamic function parameters and body separately per ES262 §20.2.1.1.1
+/// (`CreateDynamicFunction`), tokenizing both strings directly with the
+/// `FunctionBody` lexical goal so hashbangs are rejected structurally and
+/// stray delimiters cannot break out of a synthesized wrapper.
+pub fn parse_dynamic_function(
+  params_src : String,
+  body_src : String,
+  is_async~ : Bool = false,
+  is_generator~ : Bool = false,
+) -> DynamicFunctionAst raise Error {
+  let param_tokens = @lexer.tokenize(params_src, goal=@token.FormalParameters)
+  let params = parse_dynamic_function_params_located(
+    param_tokens,
+    params_src,
+    is_async~,
+    is_generator~,
+  ) catch {
+    LocatedSyntaxError(message~, token=_) => raise @errors.SyntaxError(message~)
+    error => raise error
+  }
+  let body_tokens = @lexer.tokenize(body_src, goal=@token.FunctionBody)
+  let body = parse_dynamic_function_body_located(
+    body_tokens,
+    body_src,
+    is_async~,
+    is_generator~,
+  ) catch {
+    LocatedSyntaxError(message~, token=_) => raise @errors.SyntaxError(message~)
+    error => raise error
+  }
+  { params, body, }
 }

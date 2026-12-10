@@ -40,7 +40,10 @@ fn proxy_get_recursion_trust_test_plan() -> (
   Array[@ast.Stmt],
   ProxyGetRecursionPlan,
 ) raise {
-  let stmts = @parser.parse(proxy_get_recursion_exact_source()).stmts
+  let stmts = @parser.parse(
+      proxy_get_recursion_exact_source(),
+      goal=@token.Script,
+    ).stmts
   match classify_proxy_get_recursion_program(stmts) {
     Some(plan) => (stmts, plan)
     None => fail("expected an exact Proxy get recursion plan")

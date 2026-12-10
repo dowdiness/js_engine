@@ -4,7 +4,9 @@ test "candidate route plan diagnostic separates selected executors and reasons" 
     #|function compiled(value) { return value + 1; }
     #|var count = 0;
     #|count += 1;
-  let report = profile_candidate_route_plan_json(@parser.parse(source).stmts)
+  let report = profile_candidate_route_plan_json(
+    @parser.parse(source, goal=@token.Script).stmts,
+  )
   json_inspect(report, content={
     "schema_version": 1,
     "summary": {
@@ -36,7 +38,7 @@ test "candidate route plan diagnostic separates selected executors and reasons" 
 ///|
 test "candidate route profile reports lowering fallback separately" {
   let report = profile_candidate_route_plan_json(
-    @parser.parse("class Value {}").stmts,
+    @parser.parse("class Value {}", goal=@token.Script).stmts,
   )
   json_inspect(report, content={
     "schema_version": 1,

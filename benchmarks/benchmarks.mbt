@@ -92,7 +92,7 @@ test "startup/tiny_program" (b : @bench.T) {
 /// only repeated execution of the already-prepared instruction path.
 test "issue924/bytecode_primitive_subtraction" (b : @bench.T) {
   let source = "5 - 2;"
-  let program = @parser.parse(source)
+  let program = @parser.parse(source, goal=@token.Script)
   let bytecode = @compiler.compile_script_to_bytecode(program.stmts)
   let interp = @interpreter.new_interpreter()
   let result = bytecode.run(interp)
@@ -113,7 +113,7 @@ test "issue924/bytecode_primitive_subtraction" (b : @bench.T) {
 /// shows the cost of the comparison without runtime dispatch.
 test "issue925/bytecode_primitive_relational_comparison" (b : @bench.T) {
   let source = "1 <= 2;"
-  let program = @parser.parse(source)
+  let program = @parser.parse(source, goal=@token.Script)
   let bytecode = @compiler.compile_script_to_bytecode(program.stmts)
   let interp = @interpreter.new_interpreter()
   let result = bytecode.run(interp) catch {
@@ -140,14 +140,14 @@ test "issue925/bytecode_primitive_relational_comparison" (b : @bench.T) {
 ///|
 /// Lexer throughput on a small (~130-token) realistic JS snippet.
 ///
-/// What it measures: @lexer.tokenize() per-call cost on a short source.
+/// What it measures: @lexer.tokenize(, goal=@token.Script) per-call cost on a short source.
 /// What it answers:  Is the lexer regressing for typical short scripts?
 /// What it excludes: parsing, interpretation, error handling.
 ///
 /// The framework auto-detects batch size so each outer run is well-resolved.
 test "lexer/small" (b : @bench.T) {
   try {
-    let n = @lexer.tokenize(LEXER_SMALL_SRC).length()
+    let n = @lexer.tokenize(LEXER_SMALL_SRC, goal=@token.Script).length()
     if n != LEXER_SMALL_TOKEN_COUNT {
       abort(
         "[lexer/small] token count mismatch\n  expected: \{LEXER_SMALL_TOKEN_COUNT}\n  got:      \{n}",
@@ -157,7 +157,7 @@ test "lexer/small" (b : @bench.T) {
     e => abort("[lexer/small] pre-check raised: \{e}")
   }
   b.bench(fn() {
-    b.keep(@lexer.tokenize(LEXER_SMALL_SRC)) catch {
+    b.keep(@lexer.tokenize(LEXER_SMALL_SRC, goal=@token.Script)) catch {
       _ => abort("tokenize raised")
     }
   })
@@ -166,14 +166,14 @@ test "lexer/small" (b : @bench.T) {
 ///|
 /// Lexer throughput on a large (~1 100-token) realistic JS source.
 ///
-/// What it measures: @lexer.tokenize() per-call cost on a realistic-size source.
+/// What it measures: @lexer.tokenize(, goal=@token.Script) per-call cost on a realistic-size source.
 /// What it answers:  Does lexer cost scale linearly with source size?
 ///                   Compare mean with lexer/small after normalising by token
 ///                   count to detect super-linear (O(n²)) regressions.
 /// What it excludes: parsing, interpretation.
 test "lexer/large" (b : @bench.T) {
   try {
-    let n = @lexer.tokenize(LEXER_LARGE_SRC).length()
+    let n = @lexer.tokenize(LEXER_LARGE_SRC, goal=@token.Script).length()
     if n != LEXER_LARGE_TOKEN_COUNT {
       abort(
         "[lexer/large] token count mismatch\n  expected: \{LEXER_LARGE_TOKEN_COUNT}\n  got:      \{n}",
@@ -183,7 +183,7 @@ test "lexer/large" (b : @bench.T) {
     e => abort("[lexer/large] pre-check raised: \{e}")
   }
   b.bench(fn() {
-    b.keep(@lexer.tokenize(LEXER_LARGE_SRC)) catch {
+    b.keep(@lexer.tokenize(LEXER_LARGE_SRC, goal=@token.Script)) catch {
       _ => abort("tokenize raised")
     }
   })
@@ -196,8 +196,8 @@ test "lexer/large" (b : @bench.T) {
 /// normalising manually. Use this when investigating lexer scaling.
 test "lexer: size scaling" (b : @bench.T) {
   try {
-    let ns = @lexer.tokenize(LEXER_SMALL_SRC).length()
-    let nl = @lexer.tokenize(LEXER_LARGE_SRC).length()
+    let ns = @lexer.tokenize(LEXER_SMALL_SRC, goal=@token.Script).length()
+    let nl = @lexer.tokenize(LEXER_LARGE_SRC, goal=@token.Script).length()
     if ns != LEXER_SMALL_TOKEN_COUNT || nl != LEXER_LARGE_TOKEN_COUNT {
       abort(
         "[lexer: size scaling] token count mismatch\n  small expected: \{LEXER_SMALL_TOKEN_COUNT} got: \{ns}\n  large expected: \{LEXER_LARGE_TOKEN_COUNT} got: \{nl}",
@@ -207,12 +207,12 @@ test "lexer: size scaling" (b : @bench.T) {
     e => abort("[lexer: size scaling] pre-check raised: \{e}")
   }
   b.bench(name="small (~130 tok)", fn() {
-    b.keep(@lexer.tokenize(LEXER_SMALL_SRC)) catch {
+    b.keep(@lexer.tokenize(LEXER_SMALL_SRC, goal=@token.Script)) catch {
       _ => abort("tokenize raised")
     }
   })
   b.bench(name="large (~1100 tok)", fn() {
-    b.keep(@lexer.tokenize(LEXER_LARGE_SRC)) catch {
+    b.keep(@lexer.tokenize(LEXER_LARGE_SRC, goal=@token.Script)) catch {
       _ => abort("tokenize raised")
     }
   })
@@ -417,19 +417,19 @@ test "exec: component comparison" (b : @bench.T) {
 ///|
 /// Pipeline stage: lexing for an executable closure-heavy source.
 ///
-/// What it measures: @lexer.tokenize() only.
+/// What it measures: @lexer.tokenize(, goal=@token.Script) only.
 /// What it answers:  How much of full source execution is frontend lexing?
 /// What it excludes: parsing, AST validation, interpreter setup, evaluation.
 test "pipeline/exec/lex" (b : @bench.T) {
   expect("pipeline/exec/lex", PIPELINE_EXEC_SRC, PIPELINE_EXEC_EXPECTED)
-  let tokens = @lexer.tokenize(PIPELINE_EXEC_SRC) catch {
+  let tokens = @lexer.tokenize(PIPELINE_EXEC_SRC, goal=@token.Script) catch {
     _ => abort("pipeline/exec/lex: pre-check raised")
   }
   if tokens.length() <= 1 {
     abort("pipeline/exec/lex: token stream was empty")
   }
   b.bench(fn() {
-    b.keep(@lexer.tokenize(PIPELINE_EXEC_SRC)) catch {
+    b.keep(@lexer.tokenize(PIPELINE_EXEC_SRC, goal=@token.Script)) catch {
       _ => abort("tokenize raised")
     }
   })
@@ -443,7 +443,7 @@ test "pipeline/exec/lex" (b : @bench.T) {
 /// What it excludes: lexing, interpreter setup, evaluation.
 test "pipeline/exec/parse" (b : @bench.T) {
   expect("pipeline/exec/parse", PIPELINE_EXEC_SRC, PIPELINE_EXEC_EXPECTED)
-  let tokens = @lexer.tokenize(PIPELINE_EXEC_SRC) catch {
+  let tokens = @lexer.tokenize(PIPELINE_EXEC_SRC, goal=@token.Script) catch {
     _ => abort("pipeline/exec/parse: tokenize pre-check raised")
   }
   b.keep(@parser.parse_tokens(tokens)) catch {
@@ -467,7 +467,7 @@ test "pipeline/exec/parse" (b : @bench.T) {
 /// What it excludes: lexing, parsing, and interpreter construction.
 test "pipeline/exec/evaluate" (b : @bench.T) {
   expect("pipeline/exec/evaluate", PIPELINE_EXEC_SRC, PIPELINE_EXEC_EXPECTED)
-  let prog = @parser.parse(PIPELINE_EXEC_SRC) catch {
+  let prog = @parser.parse(PIPELINE_EXEC_SRC, goal=@token.Script) catch {
     _ => abort("pipeline/exec/evaluate: parse pre-check raised")
   }
   try {
@@ -495,7 +495,7 @@ test "pipeline/exec/evaluate" (b : @bench.T) {
 ///|
 /// Lexer + parser combined throughput on a complex expression-heavy source.
 ///
-/// What it measures: @parser.parse() (which includes @lexer.tokenize())
+/// What it measures: @parser.parse(, goal=@token.Script) (which includes @lexer.tokenize(, goal=@token.Script))
 ///                   on a source heavy with binary chains, ternary, and
 ///                   function declarations.
 /// What it answers:  How fast is the combined lexer + parser pipeline on
@@ -506,11 +506,11 @@ test "pipeline/exec/evaluate" (b : @bench.T) {
 /// but matters for REPL-style use and hot-module-reload scenarios.
 test "pipeline/parse_heavy" (b : @bench.T) {
   // Pre-check: verify parse succeeds on this workload before timing begins.
-  b.keep(@parser.parse(PARSER_HEAVY_SRC)) catch {
+  b.keep(@parser.parse(PARSER_HEAVY_SRC, goal=@token.Script)) catch {
     _ => abort("pipeline/parse_heavy: pre-check raised")
   }
   b.bench(fn() {
-    b.keep(@parser.parse(PARSER_HEAVY_SRC)) catch {
+    b.keep(@parser.parse(PARSER_HEAVY_SRC, goal=@token.Script)) catch {
       _ => abort("parse raised")
     }
   })
