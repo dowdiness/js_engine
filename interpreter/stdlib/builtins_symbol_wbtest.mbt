@@ -43,9 +43,13 @@ test "standalone setup_builtins_with_realm_state activates provided realm" {
       }
     _ => fail("expected Object constructor object")
   }
-  let result = @runtime.call_callable_direct(from_entries, Undefined, [
-    @runtime.make_array([]),
-  ]) catch {
+  let interp = @runtime.Interpreter::new()
+  let result = interp.call_value(
+    from_entries,
+    Undefined,
+    [@runtime.make_array([])],
+    @token.Loc::default(),
+  ) catch {
     err => fail("Object.fromEntries call failed: " + err.to_string())
   }
   match result {

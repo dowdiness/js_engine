@@ -21,6 +21,7 @@ fn Interpreter::iterator_next_result(
   next_method : Value,
   loc : @token.Loc,
 ) -> Value raise Error {
+  self.observe_execution_step()
   let result = self.call_value(next_method, iterator, [], loc)
   if !is_object_value(result) {
     raise @errors.TypeError(message="Iterator result is not an object")

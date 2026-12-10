@@ -722,3 +722,25 @@ pub fn to_array_like_elements(val : Value) -> Array[Value] raise {
   }
   result
 }
+
+///|
+/// CreateListFromArrayLike (§7.3.18). Throws TypeError for non-object values,
+/// then reads `length` and successive integer-indexed properties via Get,
+/// observing one execution step before each logical element.
+pub fn Interpreter::create_list_from_array_like(
+  self : Interpreter,
+  val : Value,
+) -> Array[Value] raise Error {
+  if !is_object_value(val) {
+    raise @errors.TypeError(
+      message="CreateListFromArrayLike called on non-object",
+    )
+  }
+  let len = to_array_like_length_interp(val, self)
+  let result : Array[Value] = []
+  for i = 0L; i < len; i = i + 1L {
+    self.observe_execution_step()
+    result.push(get_array_like_element_interp(self, val, i))
+  }
+  result
+}

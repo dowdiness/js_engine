@@ -214,6 +214,7 @@ fn ExecutorIterableSpreadFrame::step_frame(
       executor_activation_managed_property_get(iterator, "next", loc)
     }
     ExecutorIterableSpreadHaveNextMethod(iterator, next_method) => {
+      interp.observe_execution_step()
       self.phase = ExecutorIterableSpreadAwaitNextCall(iterator, next_method)
       ExecutorActivationCall(
         ExecutorCallRequest(

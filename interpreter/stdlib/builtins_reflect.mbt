@@ -8,17 +8,7 @@ pub fn create_list_from_array_like(
   interp : @runtime.Interpreter,
   val : Value,
 ) -> Array[Value] raise Error {
-  if !@runtime.is_object_value(val) {
-    raise @errors.TypeError(
-      message="CreateListFromArrayLike called on non-object",
-    )
-  }
-  let len = @runtime.to_array_like_length_interp(val, interp)
-  let result : Array[Value] = []
-  for i = 0L; i < len; i = i + 1L {
-    result.push(@runtime.get_array_like_element_interp(interp, val, i))
-  }
-  result
+  interp.create_list_from_array_like(val)
 }
 
 ///|
