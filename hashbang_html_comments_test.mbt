@@ -130,3 +130,79 @@ test "issue 235: Function params reject leading --> without preceding LineTermin
     ),
   )
 }
+
+///|
+test "dynamic Function constructors: reject hashbang and wrapper breakout, allow HTML comments" {
+  let engine = @js_engine.Engine()
+  let _ = engine.eval(
+    (
+      #|function expectSyntaxError(fn) {
+      #|  try {
+      #|    fn();
+      #|    return "no-error";
+      #|  } catch (e) {
+      #|    return e instanceof SyntaxError ? "SyntaxError" : e.name;
+      #|  }
+      #|}
+      #|const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+      #|const GeneratorFunction = Object.getPrototypeOf(function* () {}).constructor;
+      #|const AsyncGeneratorFunction = Object.getPrototypeOf(
+      #|  async function* () {},
+      #|).constructor;
+      #|const log = [];
+      #|
+      #|// Function
+      #|log.push(expectSyntaxError(() => Function("#!foo\nreturn 1")));
+      #|log.push(expectSyntaxError(() => Function("#!foo\na", "return 1")));
+      #|log.push(expectSyntaxError(() => Function("a) { return 1; } //", "")));
+      #|log.push(expectSyntaxError(() => Function("", "return 1; } function evil() {")));
+      #|const f = Function("<!-- c\na", "<!-- c\nreturn a + 1");
+      #|log.push(String(f(41)));
+      #|log.push(f.toString());
+      #|
+      #|// AsyncFunction
+      #|log.push(expectSyntaxError(() => AsyncFunction("#!foo\nreturn 1")));
+      #|log.push(expectSyntaxError(() => AsyncFunction("a) { return 1; } //", "")));
+      #|log.push(expectSyntaxError(() => AsyncFunction("", "return 1; } function evil() {")));
+      #|log.push(expectSyntaxError(() => AsyncFunction("a = await 1", "return a")));
+      #|log.push(expectSyntaxError(() => AsyncFunction("await", "return 1")));
+      #|const af = AsyncFunction("x", "return await Promise.resolve(x + 1);");
+      #|log.push(af.toString());
+      #|af(41).then((v) => log.push("async:" + v));
+      #|
+      #|// GeneratorFunction
+      #|log.push(expectSyntaxError(() => GeneratorFunction("#!foo\nyield 1")));
+      #|log.push(expectSyntaxError(() => GeneratorFunction("a) { yield 1; } //", "")));
+      #|log.push(expectSyntaxError(() => GeneratorFunction("", "yield 1; } function evil() {")));
+      #|log.push(expectSyntaxError(() => GeneratorFunction("a = yield 1", "yield a")));
+      #|log.push(expectSyntaxError(() => GeneratorFunction("yield", "yield 1")));
+      #|const gf = GeneratorFunction("x", "yield x; yield x + 1;");
+      #|log.push(gf.toString());
+      #|const g = gf(10);
+      #|log.push("gen:" + g.next().value + "," + g.next().value);
+      #|
+      #|// AsyncGeneratorFunction
+      #|log.push(expectSyntaxError(() => AsyncGeneratorFunction("#!foo\nyield 1")));
+      #|log.push(expectSyntaxError(() => AsyncGeneratorFunction("a) { yield 1; } //", "")));
+      #|log.push(expectSyntaxError(() => AsyncGeneratorFunction("", "yield 1; } function evil() {")));
+      #|log.push(expectSyntaxError(() => AsyncGeneratorFunction("a = await 1", "yield a")));
+      #|log.push(expectSyntaxError(() => AsyncGeneratorFunction("a = yield 1", "yield a")));
+      #|const agf = AsyncGeneratorFunction("x", "yield await Promise.resolve(x * 2);");
+      #|log.push(agf.toString());
+      #|agf(21).next().then((r) => log.push("asyncgen:" + r.value));
+      #|globalThis.__dynfn_log = log;
+      #|function __get_dynfn_log() {
+      #|  return globalThis.__dynfn_log;
+      #|}
+    ),
+  )
+  let _ = engine.run_microtask_checkpoint()
+  json_inspect(engine.call_json("__get_dynfn_log", []), content=[
+    "SyntaxError", "SyntaxError", "SyntaxError", "SyntaxError", "42", "function anonymous(<!-- c\na\n) {\n<!-- c\nreturn a + 1\n}",
+    "SyntaxError", "SyntaxError", "SyntaxError", "SyntaxError", "SyntaxError", "async function anonymous(x\n) {\nreturn await Promise.resolve(x + 1);\n}",
+    "SyntaxError", "SyntaxError", "SyntaxError", "SyntaxError", "SyntaxError", "function* anonymous(x\n) {\nyield x; yield x + 1;\n}",
+    "gen:10,11", "SyntaxError", "SyntaxError", "SyntaxError", "SyntaxError", "SyntaxError",
+    "async function* anonymous(x\n) {\nyield await Promise.resolve(x * 2);\n}", "async:42",
+    "asyncgen:42",
+  ])
+}
