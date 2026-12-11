@@ -369,6 +369,24 @@
       "reason": "interpreter tests inspect token-classified behavior"
     },
     {
+      "from": "interpreter",
+      "to": "errors",
+      "scope": "wbtest",
+      "reason": "interpreter white-box tests inspect shared error values"
+    },
+    {
+      "from": "interpreter",
+      "to": "parser",
+      "scope": "wbtest",
+      "reason": "interpreter white-box tests parse fixture source"
+    },
+    {
+      "from": "interpreter",
+      "to": "token",
+      "scope": "wbtest",
+      "reason": "interpreter white-box tests inspect token-classified behavior"
+    },
+    {
       "from": "compiler",
       "to": "ast",
       "scope": "prod",
