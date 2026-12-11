@@ -1,4 +1,7 @@
 ///|
+using @js_engine {type HostedSession, type HostedError, type CallbackContext}
+
+///|
 fn hosted_policy(
   step_budget : Int64,
   stack_depth_limit : Int64,

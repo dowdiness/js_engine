@@ -1,13 +1,81 @@
 ///|
-using @js_engine {
-  type HostedSession,
-  type CallbackContext,
-  type HostedError,
-  type HostedValue,
-  number_fn,
-  number_fn2,
-  as_number_fn,
+fn research_number_argument(
+  call : CallbackContext,
+  argument : HostedValue?,
+) -> Double raise {
+  let owner = call.frame.owner
+  owner.begin_nested(call.frame)
+  let value = match argument {
+    Some(value) => value
+    None => HostedValue::HostedValue(owner, @runtime.Undefined)
+  }
+  owner.require_owner(value)
+  value.as_number() catch {
+    ExpectedNumber => {
+      // Authority/control were checked before allocating the mapped JS error.
+      let thrown = @runtime.js_error_to_value_with_env(
+        @errors.TypeError(message="Expected a numeric argument"),
+        Some(owner.session.engine.interp.global),
+      )
+      // Engine-private registry, not mutable guest TypeError/prototype lookup.
+      let prototype = match
+        owner.session.engine.interp.realm_state.constructor_prototype_registry {
+        @runtime.Object(registry) =>
+          match registry.bag.properties.get("TypeError") {
+            Some(@runtime.Object(_) as prototype) => prototype
+            _ => fail("missing intrinsic TypeError prototype")
+          }
+        _ => fail("missing intrinsic constructor prototype registry")
+      }
+      match thrown {
+        @runtime.Object(error) => error.prototype = prototype
+        _ => fail("TypeError allocation did not produce an object")
+      }
+      raise call.guest_failure(HostedValue::HostedValue(owner, thrown))
+    }
+    error => raise error
+  }
 }
+
+///|
+/// Experimental unary Host adapter. Only strict Double conversion is supported.
+/// Missing/non-number arguments throw JS TypeError; user errors are not mapped.
+fn number_fn(
+  f : (Double) -> Double raise,
+) -> (CallbackContext, Array[HostedValue]) -> HostedValue raise {
+  (call, args) => {
+    let value = research_number_argument(call, args.get(0))
+    let result = f(value)
+    call.frame.owner.begin_nested(call.frame)
+    HostedValue::HostedValue(call.frame.owner, @runtime.Number(result))
+  }
+}
+
+///|
+/// Experimental binary Host adapter. Both strict arguments precede user code.
+fn number_fn2(
+  f : (Double, Double) -> Double raise,
+) -> (CallbackContext, Array[HostedValue]) -> HostedValue raise {
+  (call, args) => {
+    let a = research_number_argument(call, args.get(0))
+    let b = research_number_argument(call, args.get(1))
+    let result = f(a, b)
+    call.frame.owner.begin_nested(call.frame)
+    HostedValue::HostedValue(call.frame.owner, @runtime.Number(result))
+  }
+}
+
+///|
+/// Retain a unary JS function with strict Double input/output. Calls are public
+/// Hosted turns, not callback-context reentry: Running rejects Busy before argument creation.
+fn as_number_fn(function : HostedValue) -> (Double) -> Double raise HostedError {
+  arg => {
+    let value = function.owner.number(arg)
+    function.call([value]).as_number()
+  }
+}
+
+///|
 
 ///|
 fn research_hosted_probe() -> HostedSession raise {
@@ -51,7 +119,7 @@ test "R4 numeric Host adapters reject before user code with catchable TypeError 
   assert_eq(probe.global("valid").get("2").as_number(), 42.0)
   assert_eq(probe.global("caught").as_number(), 9.0)
   assert_eq(probe.global("coercions").as_number(), 0.0)
-  assert_eq(probe.state(), @js_engine.SessionState::Available)
+  assert_eq(probe.state(), SessionState::Available)
 }
 
 ///|
@@ -80,7 +148,7 @@ test "R4 uncaught typed mismatch retains a real TypeError and leaves Available" 
   let is_type_error = probe.eval("(e) => e instanceof TypeError")
   assert_true(is_type_error.call([value]).as_bool())
   assert_eq(entered.val, 0)
-  assert_eq(probe.state(), @js_engine.SessionState::Available)
+  assert_eq(probe.state(), SessionState::Available)
 }
 
 ///|
@@ -119,7 +187,7 @@ test "R4 user function errors remain original noncatchable Host Failures" {
   }
   assert_true(faulted)
   assert_eq(guest_cleanup.val, 0)
-  assert_eq(probe.state(), @js_engine.SessionState::Faulted)
+  assert_eq(probe.state(), SessionState::Faulted)
 }
 
 ///|
@@ -149,7 +217,7 @@ test "R4 retained numeric closure preserves identity and rejects implicit Runnin
     args[0]
   })
   assert_eq(probe.eval("busySaved(7)").as_number(), 7.0)
-  assert_eq(probe.state(), @js_engine.SessionState::Available)
+  assert_eq(probe.state(), SessionState::Available)
   assert_eq(saved(40), 41.0)
   assert_eq(entered.val, 2)
 }
@@ -173,7 +241,7 @@ test "R4 retained numeric result mismatch does not coerce or fault" {
   }
   assert_true(rejected)
   assert_eq(probe.global("coercions").as_number(), 0.0)
-  assert_eq(probe.state(), @js_engine.SessionState::Available)
+  assert_eq(probe.state(), SessionState::Available)
 }
 
 ///|
@@ -212,7 +280,7 @@ test "R4 exposed Host adapter validates owner and live authority before user cod
   }
   assert_true(expired)
   assert_eq(entered.val, 0)
-  assert_eq(probe.state(), @js_engine.SessionState::Available)
+  assert_eq(probe.state(), SessionState::Available)
 }
 
 ///|
@@ -234,5 +302,5 @@ test "R4 mapped TypeError keeps intrinsic identity after guest constructor rebin
     #|intrinsic;
   assert_true(probe.eval(source).as_bool())
   assert_eq(entered.val, 0)
-  assert_eq(probe.state(), @js_engine.SessionState::Available)
+  assert_eq(probe.state(), SessionState::Available)
 }

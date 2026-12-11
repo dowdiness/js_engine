@@ -117,11 +117,10 @@ or experimental execution paths and are not used by this guide.
 | Classification | Root entry points |
 |---|---|
 | **Stable embedding** | `run`; `EngineError(Diagnostic)`; `Engine`, `Engine::Engine`, `Engine::eval`, `Engine::call`, `Engine::call_json`, `Engine::define_global`, `Engine::define_global_json`, `Engine::take_output`, `Engine::has_pending_microtasks`, `Engine::has_pending_timers`, `Engine::drain_microtasks`, `Engine::run_timers`; `Host`, `ConsoleMode`, `Host::open_session`, `Host::with_session`, `Session`, `SessionError`; `ConsoleOutputKind`, `ConsoleOutput`, `ScriptRequest`, `ScriptSource`, `ScheduledTimer`, `TimerTask` |
-| **Stable shell** | `LoadedScript`; `Shell`, `Shell::Shell`, `Shell::eval`, `Shell::run_file`, `Shell::run_modules`, `Shell::set_arguments`, `Shell::take_output`, `Shell::drain_jobs` |
+| **Stable shell** | `Shell`, `Shell::Shell`, `Shell::eval`, `Shell::run_file`, `Shell::run_modules`, `Shell::set_arguments`, `Shell::take_output`, `Shell::drain_jobs` |
 | **Stable diagnostics** | `Diagnostic` (readonly fields); `FailureKind`, `Operation`, `Phase`, `SessionState`, `EngineIntegrity`, `RetainedEffects`, `PendingJobs`; `SourceLocation`, `SourcePosition` |
 | **Staged Stage 4 availability** | optional `policy?` parameter on `Engine::eval`, `Engine::call`, `Engine::call_json`, `Engine::drain_microtasks`, `Engine::run_timers`; `ExecutionPolicy`, `ExecutionPolicyError`, `InterruptionHandle` |
 | **Compatibility** | `run_module`, `run_modules` |
-| **Advanced/internal** | `run_compiled`, `run_with_event_loop`, `has_pending_microtasks`, `has_pending_timers`, `drain_microtasks`, `run_timers` |
 
 `run_module` and `run_modules` are compatibility APIs because their export maps
 contain raw runtime `Value`s. The module-level event-loop helpers are

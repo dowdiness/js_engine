@@ -3,7 +3,7 @@ test "Shell keeps host capabilities outside the JavaScript core" {
   let load_script = fn(request, referrer) raise {
     match (request, referrer) {
       ("entry.js", None) =>
-        @js_engine.LoadedScript(
+        @js_engine.ScriptSource(
           name="/fixtures/entry.js",
           source=(
             #|load("nested.js");
@@ -15,7 +15,7 @@ test "Shell keeps host capabilities outside the JavaScript core" {
           ),
         )
       ("nested.js", Some("/fixtures/entry.js")) =>
-        @js_engine.LoadedScript(
+        @js_engine.ScriptSource(
           name="/fixtures/nested.js",
           source="console.log(40 + 2);",
         )
@@ -86,7 +86,7 @@ test "runString reads child resources into the child Realm" {
   let load_script = fn(request, referrer) raise {
     match (request, referrer) {
       ("entry.js", None) =>
-        @js_engine.LoadedScript(
+        @js_engine.ScriptSource(
           name="/fixtures/entry.js",
           source=(
             #|let child = runString('load("child.js")');
@@ -94,7 +94,7 @@ test "runString reads child resources into the child Realm" {
           ),
         )
       ("child.js", Some("/fixtures/entry.js")) =>
-        @js_engine.LoadedScript(
+        @js_engine.ScriptSource(
           name="/fixtures/sub/child.js",
           source=(
             #|globalThis.binaryIsLocal =

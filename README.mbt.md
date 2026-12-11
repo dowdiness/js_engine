@@ -107,8 +107,6 @@ classified in the stable guide:
   `ExecutionPolicy`, `ExecutionPolicyError`, and `InterruptionHandle`.
 - **Compatibility:** `run_module` / `run_modules`; their export maps expose
   raw runtime values.
-- **Advanced/internal:** `run_compiled` and the module-level event-loop APIs
-  that expose or accept a raw interpreter.
 
 ### Embedding (custom host objects)
 

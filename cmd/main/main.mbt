@@ -91,10 +91,10 @@ fn resolve_shell_identity(request : String, referrer : String?) -> String {
 fn resolve_shell_script(
   request : String,
   referrer : String?,
-) -> @lib.LoadedScript raise {
+) -> @lib.ScriptSource raise {
   let identity = resolve_shell_identity(request, referrer)
   let source = @fs.read_file_to_string(identity)
-  @lib.LoadedScript(name=identity, source~)
+  @lib.ScriptSource(name=identity, source~)
 }
 
 ///|

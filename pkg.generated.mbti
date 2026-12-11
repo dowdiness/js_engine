@@ -8,12 +8,6 @@ import {
 }
 
 // Values
-pub fn as_number_fn(HostedValue) -> (Double) -> Double raise HostedError
-
-pub fn number_fn((Double) -> Double raise) -> (CallbackContext, Array[HostedValue]) -> HostedValue raise
-
-pub fn number_fn2((Double, Double) -> Double raise) -> (CallbackContext, Array[HostedValue]) -> HostedValue raise
-
 pub fn run(String, source_name? : String, annex_b? : Bool) -> (Array[String], String) raise EngineError
 
 pub fn run_module(String, annex_b? : Bool) -> (Array[String], Map[String, @runtime.Value]) raise
@@ -103,7 +97,7 @@ pub fn Diagnostic::to_string(Self) -> String
 pub impl Show for Diagnostic
 
 pub struct Engine {
-  interp : @runtime.Interpreter
+  // private fields
 }
 pub fn Engine::Engine(annex_b? : Bool) -> Self
 pub fn[R : @json.FromJson] Engine::call(Self, String, Array[&@json.ToJson], policy? : @runtime.ExecutionPolicy) -> R raise EngineError
@@ -185,12 +179,6 @@ pub fn HostedValue::call(Self, Array[Self]) -> Self raise HostedError
 pub fn HostedValue::call_method(Self, String, Array[Self]) -> Self raise HostedError
 #alias("_[_]")
 pub fn HostedValue::get(Self, String) -> Self raise HostedError
-
-pub struct LoadedScript {
-  name : String
-  source : String
-}
-pub fn LoadedScript::LoadedScript(name~ : String, source~ : String) -> Self
 
 #derive(Eq, @debug.Debug)
 pub(all) enum Operation {
@@ -315,7 +303,7 @@ pub impl Show for SessionState
 pub struct Shell {
   // private fields
 }
-pub fn Shell::Shell(load_script~ : (String, String?) -> LoadedScript raise, read_bytes? : ((String, String?) -> Bytes raise)?, now_ms? : (() -> Double)?, annex_b? : Bool) -> Self
+pub fn Shell::Shell(load_script~ : (String, String?) -> ScriptSource raise, read_bytes? : ((String, String?) -> Bytes raise)?, now_ms? : (() -> Double)?, annex_b? : Bool) -> Self
 pub fn Shell::drain_jobs(Self) -> Unit raise EngineError
 pub fn Shell::eval(Self, String) -> Unit raise EngineError
 pub fn Shell::run_file(Self, String) -> Unit raise EngineError

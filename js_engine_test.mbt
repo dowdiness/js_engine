@@ -49,17 +49,6 @@ fn run_outcome(src : String) -> String {
 }
 
 ///|
-fn run_compiled_outcome(src : String) -> String {
-  try {
-    let (_, result) = @js_engine.run_compiled(src)
-    "value:" + result
-  } catch {
-    @runtime.JsException(value) => "throw:" + value.to_string()
-    err => "error:" + err.to_string()
-  }
-}
-
-///|
 fn expect_run_case(
   label : String,
   source : String,
@@ -319,31 +308,6 @@ test "Engine default retains earlier functions across later evals" {
 }
 
 ///|
-test "run_compiled facade closure factory" {
-  let src =
-    #|function makeCounter(start) {
-    #|  var count = start;
-    #|  return function() {
-    #|    count = count + 1;
-    #|    return count;
-    #|  };
-    #|}
-    #|var counters = [];
-    #|for (var i = 0; i < 5; i++) {
-    #|  counters.push(makeCounter(i));
-    #|}
-    #|var total = 0;
-    #|for (var i = 0; i < 5; i++) {
-    #|  total = total + counters[i]();
-    #|}
-    #|console.log(total);
-    #|total;
-  let (output, result) = @js_engine.run_compiled(src)
-  json_inspect(output, content=["15"])
-  expect_string(result, "15", "compiled result")
-}
-
-///|
 test "computed constructor syntax preserves its reference and suffixes" {
   expect_run_case(
     "arguments and constructor identity",
@@ -402,70 +366,6 @@ test "declaration-list destructuring preserves binding order and scope" {
   expect_run_case(
     "mixed patterns remain visible after the declaration", "const {a} = {a: 1}, [b] = [2]; a + b",
     "3",
-  )
-}
-
-///|
-test "run_compiled facade constructor calls" {
-  let src =
-    #|function C(x) { this.x = x; }
-    #|var o = new C(41);
-    #|console.log(o.x + 1);
-    #|o.x + 1;
-  let (output, result) = @js_engine.run_compiled(src)
-  json_inspect(output, content=["42"])
-  expect_string(result, "42", "compiled result")
-}
-
-///|
-test "run_compiled facade loop control" {
-  let src =
-    #|var i = 0;
-    #|var total = 0;
-    #|while (i < 10) {
-    #|  i++;
-    #|  if (i % 2 === 0) { continue; }
-    #|  if (i > 7) { break; }
-    #|  total += i;
-    #|}
-    #|var once = 0;
-    #|do { once = once + 1; } while (false);
-    #|console.log(total + once);
-    #|total + once;
-  let (output, result) = @js_engine.run_compiled(src)
-  json_inspect(output, content=["17"])
-  expect_string(result, "17", "compiled result")
-}
-
-///|
-test "run_compiled facade thrown values match interpreter" {
-  let src = "function fail() { throw \"boom\"; } fail();"
-  as_bool(
-    run_compiled_outcome(src) == run_outcome(src),
-    true,
-    "compiled thrown outcome should match interpreter",
-  )
-}
-
-///|
-test "run_compiled facade reports unsupported syntax clearly" {
-  as_bool(
-    run_compiled_outcome("var o = { ...{ x: 1 } }; o.x;").contains(
-      "closure conversion prototype does not support object literal spread property",
-    ),
-    true,
-    "unsupported syntax diagnostic",
-  )
-}
-
-///|
-test "run_compiled no-substitution template literal compiles correctly" {
-  let src =
-    #|`hello`;
-  expect_string(
-    run_compiled_outcome(src),
-    "value:hello",
-    "no-sub template in compiled path",
   )
 }
 
@@ -998,44 +898,38 @@ test "setTimeout with Promise inside" {
 
 ///|
 test "stage0: event-loop queues are interpreter-owned" {
-  let (interp_a, _) = @js_engine.run_with_event_loop(
+  let engine_a = @js_engine.Engine()
+  engine_a.eval(
     (
       #|queueMicrotask(function() { console.log("a microtask"); });
       #|setTimeout(function() { console.log("a timer"); }, 0);
       #|console.log("a sync");
     ),
   )
-  let (interp_b, _) = @js_engine.run_with_event_loop(
+  let engine_b = @js_engine.Engine()
+  engine_b.eval(
     (
       #|console.log("b sync");
     ),
   )
   as_bool(
-    @js_engine.has_pending_microtasks(interp_a),
+    engine_a.has_pending_microtasks(),
     true,
-    "interpreter A microtasks pending",
+    "engine A microtasks pending",
   )
+  as_bool(engine_a.has_pending_timers(), true, "engine A timers pending")
   as_bool(
-    @js_engine.has_pending_timers(interp_a),
-    true,
-    "interpreter A timers pending",
-  )
-  as_bool(
-    @js_engine.has_pending_microtasks(interp_b),
+    engine_b.has_pending_microtasks(),
     false,
-    "interpreter B microtasks pending",
+    "engine B microtasks pending",
   )
-  as_bool(
-    @js_engine.has_pending_timers(interp_b),
-    false,
-    "interpreter B timers pending",
-  )
-  let _ = @js_engine.drain_microtasks(interp_a)
-  @js_engine.run_timers(interp_a)
-  json_inspect(interp_a.host.output, content=[
+  as_bool(engine_b.has_pending_timers(), false, "engine B timers pending")
+  let _ = engine_a.drain_microtasks()
+  engine_a.run_timers()
+  json_inspect(engine_a.take_output(), content=[
     "a sync", "a microtask", "a timer",
   ])
-  json_inspect(interp_b.host.output, content=["b sync"])
+  json_inspect(engine_b.take_output(), content=["b sync"])
 }
 
 ///|

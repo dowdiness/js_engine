@@ -8,74 +8,9 @@ pub using @runtime {
 }
 
 ///|
-/// Run JavaScript source through the opt-in closure-conversion prototype.
-///
-/// The normal `run` facade remains the default interpreter path. This entry
-/// point parses once, compiles the supported script subset to executable
-/// closures, then runs it with the same event-loop drain behavior as `run`.
-#doc(hidden)
-pub fn run_compiled(
-  source : String,
-  annex_b~ : Bool = false,
-) -> (Array[String], String) raise Error {
-  let interp = @interpreter.new_interpreter(annex_b~)
-  let prog = @parser.parse(source, goal=@token.Script)
-  let compiled = @compiler.compile_script_to_closure(prog.stmts)
-  let result = compiled(interp)
-  interp.run_microtasks()
-  interp.run_timers()
-  (interp.host.output, result.to_string())
-}
-
-///|
-/// Run JavaScript source with event loop support
-/// This version allows the host to control microtask and timer execution timing
-#doc(hidden)
-pub fn run_with_event_loop(
-  source : String,
-  annex_b~ : Bool = false,
-) -> (@interpreter.Interpreter, @interpreter.Value) raise Error {
-  let interp = @interpreter.new_interpreter(annex_b~)
-  let prog = @parser.parse(source, goal=@token.Script)
-  let result = interp.run(prog.stmts)
-  // Return interpreter to allow host to manage event loop
-  (interp, result)
-}
-
-///|
-/// Check if there are pending microtasks in the queue
-#doc(hidden)
-pub fn has_pending_microtasks(interp : @interpreter.Interpreter) -> Bool {
-  interp.host.microtask_queue.length() > 0
-}
-
-///|
-/// Check if there are pending timers in the queue
-#doc(hidden)
-pub fn has_pending_timers(interp : @interpreter.Interpreter) -> Bool {
-  interp.host.timer_queue.length() > 0
-}
-
-///|
-/// Run a single microtask checkpoint
-/// Returns true if there are more microtasks to process
-#doc(hidden)
-pub fn drain_microtasks(interp : @interpreter.Interpreter) -> Bool raise Error {
-  interp.run_microtasks()
-  interp.host.microtask_queue.length() > 0
-}
-
-///|
-/// Run all pending timers with microtask draining between each
-#doc(hidden)
-pub fn run_timers(interp : @interpreter.Interpreter) -> Unit raise Error {
-  interp.run_timers()
-}
-
-///|
 /// A persistent JavaScript realm for repeated evaluation and JSON calls.
 pub struct Engine {
-  interp : @interpreter.Interpreter
+  priv interp : @interpreter.Interpreter
 }
 
 ///|
@@ -169,22 +104,6 @@ pub fn Engine::has_pending_timers(self : Engine) -> Bool {
 }
 
 ///|
-/// Source returned by a shell host after resolving a requested script name.
-/// `identity` is used as the referrer for nested `load()` calls.
-pub struct LoadedScript {
-  name : String
-  source : String
-}
-
-///|
-pub fn LoadedScript::LoadedScript(
-  name~ : String,
-  source~ : String,
-) -> LoadedScript {
-  { name, source, }
-}
-
-///|
 fn Engine::install_shell_global(
   self : Engine,
   name : String,
@@ -221,7 +140,7 @@ fn Engine::copy_bytes_into_arraybuffer(
 ///|
 fn Engine::make_shell_reader(
   self : Engine,
-  load_script : (String, String?) -> LoadedScript raise,
+  load_script : (String, String?) -> ScriptSource raise,
   read_bytes : ((String, String?) -> Bytes raise)?,
   current_referrer : () -> String?,
 ) -> @runtime.Value {
@@ -267,7 +186,7 @@ fn Engine::make_shell_reader(
 /// the load stack, and JavaScript-visible host functions.
 pub struct Shell {
   priv engine : Engine
-  priv load_script : (String, String?) -> LoadedScript raise
+  priv load_script : (String, String?) -> ScriptSource raise
   priv read_bytes : ((String, String?) -> Bytes raise)?
   priv load_stack : Array[String]
 }
@@ -412,7 +331,7 @@ fn Shell::install_performance_object(
 
 ///|
 pub fn Shell::Shell(
-  load_script~ : (String, String?) -> LoadedScript raise,
+  load_script~ : (String, String?) -> ScriptSource raise,
   read_bytes~ : ((String, String?) -> Bytes raise)? = None,
   now_ms~ : (() -> Double)? = None,
   annex_b~ : Bool = false,

@@ -144,7 +144,6 @@ test "R5 every public admission rejects Running without guest effects" {
   )
   let function = probe.eval("(function(n) { mark(3); return n; })")
   let number = probe.number(42)
-  let typed = @js_engine.as_number_fn(function)
   let denied = Ref(0)
   probe.define_function("check", (_call, args) => {
     let actions : Array[() -> Unit raise Error] = [
@@ -159,7 +158,6 @@ test "R5 every public admission rejects Running without guest effects" {
       () => ignore(probe.bool(true)),
       () => ignore(probe.string("x")),
       () => probe.close(),
-      () => ignore(typed(1)),
     ]
     for action in actions {
       let busy = try {
@@ -178,7 +176,7 @@ test "R5 every public admission rejects Running without guest effects" {
     args[0]
   })
   assert_eq(probe.eval("check(40) + 2").as_number(), 42.0)
-  assert_eq(denied.val, 12)
+  assert_eq(denied.val, 11)
   assert_eq(entered.val, 0)
   assert_eq(probe.state(), @js_engine.SessionState::Available)
   assert_eq(function.call([number]).as_number(), 42.0)
