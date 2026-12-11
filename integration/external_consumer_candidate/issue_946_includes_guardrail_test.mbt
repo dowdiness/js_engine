@@ -15,7 +15,7 @@ fn includes_guardrail_policy(
 
 ///|
 fn expect_includes_result(
-  result : Result[Json, @js_engine.EngineDiagnostic],
+  result : Result[Json, @js_engine.Diagnostic],
   expected : Bool,
 ) -> Unit raise Error {
   match result {
@@ -37,16 +37,16 @@ test "candidate String.includes observes the bounded execution budget" {
     "function includesMissing() { return large.includes(\"z\"); }",
   )
   match
-    engine.call_json_bounded(
+    engine.try_call_json(
       "includesMissing",
       [],
-      includes_guardrail_policy(1000L),
+      policy=includes_guardrail_policy(1000L),
     ) {
     Ok(_) => fail("expected String.includes to exhaust the execution budget")
     Err(diagnostic) => {
-      inspect(diagnostic.failure_kind_code(), content="execution-limit")
-      inspect(diagnostic.operation_code(), content="call-json")
-      inspect(diagnostic.phase_code(), content="execute")
+      inspect(diagnostic.kind(), content="execution-limit")
+      inspect(diagnostic.operation(), content="call-json")
+      inspect(diagnostic.phase(), content="execute")
       assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
     }
   }
@@ -81,10 +81,10 @@ test "candidate String.includes preserves coercion and error precedence" {
     ),
   )
   expect_includes_result(
-    engine.call_json_bounded(
+    engine.try_call_json(
       "includesWithCoercion",
       [],
-      includes_guardrail_policy(1000L),
+      policy=includes_guardrail_policy(1000L),
     ),
     true,
   )
@@ -108,31 +108,43 @@ test "candidate String.includes preserves normal search boundaries" {
     "function longNeedle() { return \"abc\".includes(\"abcd\"); }",
   )
   expect_includes_result(
-    engine.call_json_bounded("firstHit", [], includes_guardrail_policy(1000L)),
-    true,
-  )
-  expect_includes_result(
-    engine.call_json_bounded("nearEndHit", [], includes_guardrail_policy(1000L)),
-    true,
-  )
-  expect_includes_result(
-    engine.call_json_bounded(
-      "emptySearch",
+    engine.try_call_json(
+      "firstHit",
       [],
-      includes_guardrail_policy(1000L),
+      policy=includes_guardrail_policy(1000L),
     ),
     true,
   )
   expect_includes_result(
-    engine.call_json_bounded(
+    engine.try_call_json(
+      "nearEndHit",
+      [],
+      policy=includes_guardrail_policy(1000L),
+    ),
+    true,
+  )
+  expect_includes_result(
+    engine.try_call_json(
+      "emptySearch",
+      [],
+      policy=includes_guardrail_policy(1000L),
+    ),
+    true,
+  )
+  expect_includes_result(
+    engine.try_call_json(
       "clampedPosition",
       [],
-      includes_guardrail_policy(1000L),
+      policy=includes_guardrail_policy(1000L),
     ),
     false,
   )
   expect_includes_result(
-    engine.call_json_bounded("longNeedle", [], includes_guardrail_policy(1000L)),
+    engine.try_call_json(
+      "longNeedle",
+      [],
+      policy=includes_guardrail_policy(1000L),
+    ),
     false,
   )
 }
@@ -146,14 +158,14 @@ test "candidate String.includes observes a late long-needle mismatch" {
     "function lateMismatch() { return haystack.includes(needle); }",
   )
   match
-    engine.call_json_bounded(
+    engine.try_call_json(
       "lateMismatch",
       [],
-      includes_guardrail_policy(1000L),
+      policy=includes_guardrail_policy(1000L),
     ) {
     Ok(_) => fail("late long-needle mismatch unexpectedly completed")
     Err(diagnostic) => {
-      inspect(diagnostic.failure_kind_code(), content="execution-limit")
+      inspect(diagnostic.kind(), content="execution-limit")
       assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
     }
   }
@@ -168,14 +180,14 @@ test "candidate String.includes remains reusable after exhaustion" {
     "function smallIncludes() { return \"abc\".includes(\"bc\"); }",
   )
   match
-    engine.call_json_bounded(
+    engine.try_call_json(
       "includesMissing",
       [],
-      includes_guardrail_policy(1000L),
+      policy=includes_guardrail_policy(1000L),
     ) {
     Ok(_) => fail("large String.includes unexpectedly completed")
     Err(diagnostic) => {
-      inspect(diagnostic.failure_kind_code(), content="execution-limit")
+      inspect(diagnostic.kind(), content="execution-limit")
       assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
     }
   }

@@ -1,6 +1,6 @@
 ///|
 fn research_number_argument(
-  call : HostCallbackContext,
+  call : CallbackContext,
   argument : HostedValue?,
 ) -> Double raise {
   let owner = call.frame.owner
@@ -10,8 +10,8 @@ fn research_number_argument(
     None => HostedValue::HostedValue(owner, @runtime.Undefined)
   }
   owner.require_owner(value)
-  value.expect_number() catch {
-    HostedExpectedNumber => {
+  value.as_number() catch {
+    ExpectedNumber => {
       // Authority/control were checked before allocating the mapped JS error.
       let thrown = @runtime.js_error_to_value_with_env(
         @errors.TypeError(message="Expected a numeric argument"),
@@ -40,9 +40,9 @@ fn research_number_argument(
 ///|
 /// Experimental unary Host adapter. Only strict Double conversion is supported.
 /// Missing/non-number arguments throw JS TypeError; user errors are not mapped.
-pub fn host_number_unary(
+pub fn number_fn(
   f : (Double) -> Double raise,
-) -> (HostCallbackContext, Array[HostedValue]) -> HostedValue raise {
+) -> (CallbackContext, Array[HostedValue]) -> HostedValue raise {
   (call, args) => {
     let value = research_number_argument(call, args.get(0))
     let result = f(value)
@@ -53,9 +53,9 @@ pub fn host_number_unary(
 
 ///|
 /// Experimental binary Host adapter. Both strict arguments precede user code.
-pub fn host_number_binary(
+pub fn number_fn2(
   f : (Double, Double) -> Double raise,
-) -> (HostCallbackContext, Array[HostedValue]) -> HostedValue raise {
+) -> (CallbackContext, Array[HostedValue]) -> HostedValue raise {
   (call, args) => {
     let a = research_number_argument(call, args.get(0))
     let b = research_number_argument(call, args.get(1))
@@ -68,11 +68,11 @@ pub fn host_number_binary(
 ///|
 /// Retain a unary JS function with strict Double input/output. Calls are public
 /// Hosted turns, not callback-context reentry: Running rejects Busy before argument creation.
-pub fn js_number_unary(
+pub fn as_number_fn(
   function : HostedValue,
 ) -> (Double) -> Double raise HostedError {
   arg => {
     let value = function.owner.number(arg)
-    function.call([value]).expect_number()
+    function.call([value]).as_number()
   }
 }

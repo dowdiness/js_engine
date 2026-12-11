@@ -15,15 +15,15 @@ fn default_issue_968_policy(
 
 ///|
 fn assert_default_issue_968_limit(
-  result : Result[Json, @js_engine.EngineDiagnostic],
+  result : Result[Json, @js_engine.Diagnostic],
   label : String,
 ) -> Unit raise Error {
   match result {
     Ok(_) => fail("expected " + label + " to exhaust the execution budget")
     Err(diagnostic) => {
-      inspect(diagnostic.failure_kind_code(), content="execution-limit")
-      inspect(diagnostic.operation_code(), content="call-json")
-      inspect(diagnostic.phase_code(), content="execute")
+      inspect(diagnostic.kind(), content="execution-limit")
+      inspect(diagnostic.operation(), content="call-json")
+      inspect(diagnostic.phase(), content="execute")
       assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
     }
   }
@@ -50,30 +50,30 @@ test "default residual Array methods observe logical index budget" {
   )
   let budget = default_issue_968_policy(1000L)
   assert_default_issue_968_limit(
-    engine.call_json_bounded("runJoin", [], budget),
+    engine.try_call_json("runJoin", [], policy=budget),
     "Array.prototype.join",
   )
   assert_default_issue_968_limit(
-    engine.call_json_bounded("runSlice", [], budget),
+    engine.try_call_json("runSlice", [], policy=budget),
     "Array.prototype.slice",
   )
   assert_default_issue_968_limit(
-    engine.call_json_bounded("runFill", [], budget),
+    engine.try_call_json("runFill", [], policy=budget),
     "Array.prototype.fill",
   )
   assert_default_issue_968_limit(
-    engine.call_json_bounded("runReverse", [], budget),
+    engine.try_call_json("runReverse", [], policy=budget),
     "Array.prototype.reverse",
   )
   assert_default_issue_968_limit(
-    engine.call_json_bounded("runMapNative", [], budget),
+    engine.try_call_json("runMapNative", [], policy=budget),
     "Array.prototype.map",
   )
   assert_default_issue_968_limit(
-    engine.call_json_bounded("runFromArrayLike", [], budget),
+    engine.try_call_json("runFromArrayLike", [], policy=budget),
     "Array.from array-like",
   )
-  match engine.call_json_bounded("runSmall", [], budget) {
+  match engine.try_call_json("runSmall", [], policy=budget) {
     Ok(value) => json_inspect(value, content=["3,2,1", "1,9,3", "1,2,3"])
     Err(diagnostic) => fail(diagnostic.message())
   }

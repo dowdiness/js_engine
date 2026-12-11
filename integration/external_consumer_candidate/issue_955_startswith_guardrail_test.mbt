@@ -15,7 +15,7 @@ fn candidate_starts_with_guardrail_policy(
 
 ///|
 fn expect_candidate_starts_with_result(
-  result : Result[Json, @js_engine.EngineDiagnostic],
+  result : Result[Json, @js_engine.Diagnostic],
   expected : Bool,
 ) -> Unit raise Error {
   match result {
@@ -38,16 +38,16 @@ test "candidate String.startsWith observes the bounded execution budget" {
     "function startsWithLateMismatch() { return large.startsWith(needle); }",
   )
   match
-    engine.call_json_bounded(
+    engine.try_call_json(
       "startsWithLateMismatch",
       [],
-      candidate_starts_with_guardrail_policy(1000L),
+      policy=candidate_starts_with_guardrail_policy(1000L),
     ) {
     Ok(_) => fail("expected candidate String.startsWith to exhaust the budget")
     Err(diagnostic) => {
-      inspect(diagnostic.failure_kind_code(), content="execution-limit")
-      inspect(diagnostic.operation_code(), content="call-json")
-      inspect(diagnostic.phase_code(), content="execute")
+      inspect(diagnostic.kind(), content="execution-limit")
+      inspect(diagnostic.operation(), content="call-json")
+      inspect(diagnostic.phase(), content="execute")
       assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
     }
   }
@@ -67,66 +67,66 @@ test "candidate String.startsWith preserves comparison boundaries and position c
     "function impossible() { return \"abc\".startsWith(\"abcd\"); }",
   )
   expect_candidate_starts_with_result(
-    engine.call_json_bounded(
+    engine.try_call_json(
       "firstHit",
       [],
-      candidate_starts_with_guardrail_policy(1000L),
+      policy=candidate_starts_with_guardrail_policy(1000L),
     ),
     true,
   )
   expect_candidate_starts_with_result(
-    engine.call_json_bounded(
+    engine.try_call_json(
       "fullMatch",
       [],
-      candidate_starts_with_guardrail_policy(1000L),
+      policy=candidate_starts_with_guardrail_policy(1000L),
     ),
     true,
   )
   expect_candidate_starts_with_result(
-    engine.call_json_bounded(
+    engine.try_call_json(
       "firstMismatch",
       [],
-      candidate_starts_with_guardrail_policy(1000L),
+      policy=candidate_starts_with_guardrail_policy(1000L),
     ),
     false,
   )
   expect_candidate_starts_with_result(
-    engine.call_json_bounded(
+    engine.try_call_json(
       "offsetMatch",
       [],
-      candidate_starts_with_guardrail_policy(1000L),
+      policy=candidate_starts_with_guardrail_policy(1000L),
     ),
     true,
   )
   expect_candidate_starts_with_result(
-    engine.call_json_bounded(
+    engine.try_call_json(
       "emptySearch",
       [],
-      candidate_starts_with_guardrail_policy(1000L),
+      policy=candidate_starts_with_guardrail_policy(1000L),
     ),
     true,
   )
   expect_candidate_starts_with_result(
-    engine.call_json_bounded(
+    engine.try_call_json(
       "negativePosition",
       [],
-      candidate_starts_with_guardrail_policy(1000L),
+      policy=candidate_starts_with_guardrail_policy(1000L),
     ),
     true,
   )
   expect_candidate_starts_with_result(
-    engine.call_json_bounded(
+    engine.try_call_json(
       "positiveClamp",
       [],
-      candidate_starts_with_guardrail_policy(1000L),
+      policy=candidate_starts_with_guardrail_policy(1000L),
     ),
     false,
   )
   expect_candidate_starts_with_result(
-    engine.call_json_bounded(
+    engine.try_call_json(
       "impossible",
       [],
-      candidate_starts_with_guardrail_policy(1000L),
+      policy=candidate_starts_with_guardrail_policy(1000L),
     ),
     false,
   )
@@ -161,10 +161,10 @@ test "candidate String.startsWith preserves coercion and error precedence" {
     ),
   )
   expect_candidate_starts_with_result(
-    engine.call_json_bounded(
+    engine.try_call_json(
       "startsWithWithCoercion",
       [],
-      candidate_starts_with_guardrail_policy(1000L),
+      policy=candidate_starts_with_guardrail_policy(1000L),
     ),
     true,
   )
@@ -186,10 +186,10 @@ test "candidate String.startsWith completes with sufficient budget" {
     "function startsWithLateMismatch() { return large.startsWith(needle); }",
   )
   expect_candidate_starts_with_result(
-    engine.call_json_bounded(
+    engine.try_call_json(
       "startsWithLateMismatch",
       [],
-      candidate_starts_with_guardrail_policy(200000L),
+      policy=candidate_starts_with_guardrail_policy(200000L),
     ),
     false,
   )
@@ -205,14 +205,14 @@ test "candidate String.startsWith remains reusable after exhaustion" {
     "function smallStartsWith() { return \"abc\".startsWith(\"bc\", 1); }",
   )
   match
-    engine.call_json_bounded(
+    engine.try_call_json(
       "startsWithLateMismatch",
       [],
-      candidate_starts_with_guardrail_policy(1000L),
+      policy=candidate_starts_with_guardrail_policy(1000L),
     ) {
     Ok(_) => fail("large candidate String.startsWith unexpectedly completed")
     Err(diagnostic) => {
-      inspect(diagnostic.failure_kind_code(), content="execution-limit")
+      inspect(diagnostic.kind(), content="execution-limit")
       assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
     }
   }

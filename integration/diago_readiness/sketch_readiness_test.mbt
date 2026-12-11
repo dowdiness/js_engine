@@ -37,8 +37,8 @@ test "diago readiness: Rough.js rectangle produces multiple paths" {
     Json::number(60.0),
     Json::number(2.0),
   ])
-  ignore(engine.run_microtask_checkpoint())
-  engine.run_timer_checkpoint()
+  ignore(engine.drain_microtasks())
+  engine.run_timers()
   json_inspect(result, content={
     "multiple_paths": true,
     "all_paths_nonempty": true,

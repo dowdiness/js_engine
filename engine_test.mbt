@@ -1,7 +1,7 @@
 ///|
 fn[T] expect_engine_diagnostic(
-  result : Result[T, @js_engine.EngineDiagnostic],
-) -> @js_engine.EngineDiagnostic raise {
+  result : Result[T, @js_engine.Diagnostic],
+) -> @js_engine.Diagnostic raise {
   match result {
     Ok(_) => fail("expected an Engine diagnostic")
     Err(diagnostic) => diagnostic
@@ -38,7 +38,7 @@ fn pending_jobs_code(value : @js_engine.PendingJobs) -> String {
 
 ///|
 fn assert_engine_diagnostic(
-  diagnostic : @js_engine.EngineDiagnostic,
+  diagnostic : @js_engine.Diagnostic,
   kind : String,
   operation : String,
   phase : String,
@@ -48,15 +48,12 @@ fn assert_engine_diagnostic(
   jobs : String,
   has_location~ : Bool = false,
 ) -> Unit raise {
-  inspect(diagnostic.failure_kind_code(), content=kind)
-  inspect(diagnostic.operation_code(), content=operation)
-  inspect(diagnostic.phase_code(), content=phase)
-  assert_true(diagnostic.source_identity() == source_identity)
-  assert_true((diagnostic.source_location() is Some(_)) == has_location)
-  inspect(
-    engine_integrity_code(diagnostic.engine_integrity()),
-    content=integrity,
-  )
+  inspect(diagnostic.kind(), content=kind)
+  inspect(diagnostic.operation(), content=operation)
+  inspect(diagnostic.phase(), content=phase)
+  assert_true(diagnostic.source_name() == source_identity)
+  assert_true((diagnostic.location() is Some(_)) == has_location)
+  inspect(engine_integrity_code(diagnostic.integrity()), content=integrity)
   inspect(retained_effects_code(diagnostic.retained_effects()), content=effects)
   inspect(pending_jobs_code(diagnostic.pending_jobs()), content=jobs)
   assert_true(diagnostic.message().length() > 0)
@@ -64,7 +61,7 @@ fn assert_engine_diagnostic(
 
 ///|
 fn assert_source_range(
-  diagnostic : @js_engine.EngineDiagnostic,
+  diagnostic : @js_engine.Diagnostic,
   start_line : Int32,
   start_column : Int32,
   start_offset : Int32,
@@ -72,7 +69,7 @@ fn assert_source_range(
   end_column : Int32,
   end_offset : Int32,
 ) -> Unit raise {
-  guard diagnostic.source_location() is Some(location) else {
+  guard diagnostic.location() is Some(location) else {
     fail("expected parser source location")
   }
   let start = location.start()
@@ -105,18 +102,18 @@ test "Engine preserves state and isolates realms" {
 }
 
 ///|
-test "HostEnvironment creates isolated Execution Sessions" {
-  let environment = @js_engine.HostEnvironment(console=true)
-  let first = environment.create_session()
-  let second = environment.create_session()
+test "Host creates isolated Execution Sessions" {
+  let environment = @js_engine.Host(console=true)
+  let first = environment.open_session()
+  let second = environment.open_session()
   let first_source =
     #|let count = 0;
     #|function next(delta) { count += delta; return count; }
   let second_source =
     #|let count = 100;
     #|function next(delta) { count += delta; return count; }
-  first.evaluate(first_source)
-  second.evaluate(second_source)
+  first.eval(first_source)
+  second.eval(second_source)
   json_inspect(first.call_json("next", [Json::number(2.0)]), content=2)
   json_inspect(first.call_json("next", [Json::number(3.0)]), content=5)
   json_inspect(second.call_json("next", [Json::number(1.0)]), content=101)
@@ -126,10 +123,10 @@ test "HostEnvironment creates isolated Execution Sessions" {
 test "Execution Sessions bind distinct Console Output Sinks" {
   let first_output : Array[String] = []
   let second_output : Array[String] = []
-  let environment = @js_engine.HostEnvironment(console=true)
-  let first = environment.create_session(
-    bindings=@js_engine.SessionBindings(
-      console_output_sink=Some(fn(output) {
+  let environment = @js_engine.Host(console=true)
+  let first = environment.open_session(
+    handlers=@js_engine.HostHandlers(
+      on_console=Some(fn(output) {
         let kind = match output.kind() {
           @js_engine.ConsoleOutputKind::Log => "log"
           _ => "other"
@@ -138,9 +135,9 @@ test "Execution Sessions bind distinct Console Output Sinks" {
       }),
     ),
   )
-  let second = environment.create_session(
-    bindings=@js_engine.SessionBindings(
-      console_output_sink=Some(fn(output) {
+  let second = environment.open_session(
+    handlers=@js_engine.HostHandlers(
+      on_console=Some(fn(output) {
         let kind = match output.kind() {
           @js_engine.ConsoleOutputKind::Log => "log"
           _ => "other"
@@ -149,8 +146,8 @@ test "Execution Sessions bind distinct Console Output Sinks" {
       }),
     ),
   )
-  first.evaluate("console.log('first')")
-  second.evaluate("console.log('second')")
+  first.eval("console.log('first')")
+  second.eval("console.log('second')")
   json_inspect(first_output, content=["log:first"])
   json_inspect(second_output, content=["log:second"])
 }
@@ -158,9 +155,9 @@ test "Execution Sessions bind distinct Console Output Sinks" {
 ///|
 test "Console logging methods preserve output kind and assert reports output" {
   let observed : Array[String] = []
-  let session = @js_engine.HostEnvironment(console=true).create_session(
-    bindings=@js_engine.SessionBindings(
-      console_output_sink=Some(output => {
+  let session = @js_engine.Host(console=true).open_session(
+    handlers=@js_engine.HostHandlers(
+      on_console=Some(output => {
         let kind = match output.kind() {
           @js_engine.ConsoleOutputKind::Log => "log"
           @js_engine.ConsoleOutputKind::Debug => "debug"
@@ -172,7 +169,7 @@ test "Console logging methods preserve output kind and assert reports output" {
       }),
     ),
   )
-  session.evaluate(
+  session.eval(
     (
       #|console.log("log");
       #|console.debug("debug");
@@ -191,74 +188,72 @@ test "Console logging methods preserve output kind and assert reports output" {
 ///|
 test "Execution Sessions may explicitly share one Console Output Sink" {
   let observed : Array[String] = []
-  let bindings = @js_engine.SessionBindings(
-    console_output_sink=Some(fn(output) { observed.push(output.text()) }),
+  let bindings = @js_engine.HostHandlers(
+    on_console=Some(fn(output) { observed.push(output.text()) }),
   )
-  let environment = @js_engine.HostEnvironment(console=true)
-  let first = environment.create_session(bindings~)
-  let second = environment.create_session(bindings~)
-  first.evaluate("console.log('first')")
-  second.evaluate("console.log('second')")
+  let environment = @js_engine.Host(console=true)
+  let first = environment.open_session(handlers=bindings)
+  let second = environment.open_session(handlers=bindings)
+  first.eval("console.log('first')")
+  second.eval("console.log('second')")
   json_inspect(observed, content=["first", "second"])
 }
 
 ///|
 test "Execution Session rejects re-entry while a Hosted Turn is running" {
-  let session_ref : Ref[@js_engine.ExecutionSession?] = { val: None, }
+  let session_ref : Ref[@js_engine.Session?] = { val: None, }
   let observed : Array[String] = []
-  let bindings = @js_engine.SessionBindings(
-    console_output_sink=Some(fn(output) raise {
+  let bindings = @js_engine.HostHandlers(
+    on_console=Some(fn(output) raise {
       observed.push(output.text())
       guard session_ref.val is Some(session) else {
         fail("Execution Session was not bound before Console output")
       }
-      let failure : @js_engine.ExecutionSessionError? = try {
-        session.evaluate("1 + 1")
+      let failure : @js_engine.SessionError? = try {
+        session.eval("1 + 1")
         None
       } catch {
         error => Some(error)
       }
       match failure {
-        Some(@js_engine.SessionBusy) => observed.push("busy")
+        Some(@js_engine.SessionError::Busy) => observed.push("busy")
         Some(error) => fail("expected SessionBusy, got " + error.to_string())
         None => fail("busy Execution Session accepted a nested Hosted Turn")
       }
     }),
   )
-  let session = @js_engine.HostEnvironment(console=true).create_session(
-    bindings~,
-  )
+  let session = @js_engine.Host(console=true).open_session(handlers=bindings)
   session_ref.val = Some(session)
-  session.evaluate("console.log('outer')")
-  session.evaluate("function answer() { return 42; }")
+  session.eval("console.log('outer')")
+  session.eval("function answer() { return 42; }")
   json_inspect(observed, content=["outer", "busy"])
   json_inspect(session.call_json("answer", []), content=42)
 }
 
 ///|
 test "closed Execution Session rejects later Hosted Turns" {
-  let session = @js_engine.HostEnvironment().create_session()
-  session.evaluate("function answer() { return 42; }")
+  let session = @js_engine.Host().open_session()
+  session.eval("function answer() { return 42; }")
   session.close()
-  let evaluate_failure : @js_engine.ExecutionSessionError? = try {
-    session.evaluate("1 + 1")
+  let evaluate_failure : @js_engine.SessionError? = try {
+    session.eval("1 + 1")
     None
   } catch {
     error => Some(error)
   }
   match evaluate_failure {
-    Some(@js_engine.SessionClosed) => ()
+    Some(@js_engine.SessionError::Closed) => ()
     Some(error) => fail("expected SessionClosed, got " + error.to_string())
     None => fail("closed Execution Session accepted evaluate")
   }
-  let call_failure : @js_engine.ExecutionSessionError? = try {
+  let call_failure : @js_engine.SessionError? = try {
     let _ = session.call_json("answer", [])
     None
   } catch {
     error => Some(error)
   }
   match call_failure {
-    Some(@js_engine.SessionClosed) => ()
+    Some(@js_engine.SessionError::Closed) => ()
     Some(error) => fail("expected SessionClosed, got " + error.to_string())
     None => fail("closed Execution Session accepted call_json")
   }
@@ -266,32 +261,30 @@ test "closed Execution Session rejects later Hosted Turns" {
 
 ///|
 test "closing a busy Execution Session does not interrupt its Hosted Turn" {
-  let session_ref : Ref[@js_engine.ExecutionSession?] = { val: None, }
+  let session_ref : Ref[@js_engine.Session?] = { val: None, }
   let observed : Array[String] = []
-  let bindings = @js_engine.SessionBindings(
-    console_output_sink=Some(fn(_output) raise {
+  let bindings = @js_engine.HostHandlers(
+    on_console=Some(fn(_output) raise {
       guard session_ref.val is Some(session) else {
         fail("Execution Session was not bound before Console output")
       }
-      let failure : @js_engine.ExecutionSessionError? = try {
+      let failure : @js_engine.SessionError? = try {
         session.close()
         None
       } catch {
         error => Some(error)
       }
       match failure {
-        Some(@js_engine.SessionBusy) => observed.push("busy")
+        Some(@js_engine.SessionError::Busy) => observed.push("busy")
         Some(error) => fail("expected SessionBusy, got " + error.to_string())
         None => fail("busy Execution Session was closed")
       }
     }),
   )
-  let session = @js_engine.HostEnvironment(console=true).create_session(
-    bindings~,
-  )
+  let session = @js_engine.Host(console=true).open_session(handlers=bindings)
   session_ref.val = Some(session)
-  session.evaluate("console.log('outer')")
-  session.evaluate("function answer() { return 42; }")
+  session.eval("console.log('outer')")
+  session.eval("function answer() { return 42; }")
   json_inspect(session.call_json("answer", []), content=42)
   json_inspect(observed, content=["busy"])
   session.close()
@@ -299,28 +292,28 @@ test "closing a busy Execution Session does not interrupt its Hosted Turn" {
 
 ///|
 test "general Execution Session does not install shell print" {
-  let session = @js_engine.HostEnvironment().create_session()
-  session.evaluate("function printType() { return typeof print; }")
+  let session = @js_engine.Host().open_session()
+  session.eval("function printType() { return typeof print; }")
   json_inspect(session.call_json("printType", []), content="undefined")
 }
 
 ///|
-test "HostEnvironment fixes whether Sessions install Console" {
-  let without_console = @js_engine.HostEnvironment().create_session()
-  without_console.evaluate("function consoleType() { return typeof console; }")
+test "Host fixes whether Sessions install Console" {
+  let without_console = @js_engine.Host().open_session()
+  without_console.eval("function consoleType() { return typeof console; }")
   json_inspect(
     without_console.call_json("consoleType", []),
     content="undefined",
   )
-  let absent_failure : @js_engine.ExecutionSessionError? = try {
-    without_console.evaluate("console.log('not installed')")
+  let absent_failure : @js_engine.SessionError? = try {
+    without_console.eval("console.log('not installed')")
     None
   } catch {
     error => Some(error)
   }
   match absent_failure {
-    Some(@js_engine.ExecutionFailure(diagnostic)) =>
-      inspect(diagnostic.failure_kind_code(), content="javascript-exception")
+    Some(@js_engine.ExecutionFailed(diagnostic)) =>
+      inspect(diagnostic.kind(), content="javascript-exception")
     Some(error) =>
       fail(
         "expected JavaScriptException for absent Console, got " +
@@ -328,8 +321,8 @@ test "HostEnvironment fixes whether Sessions install Console" {
       )
     None => fail("absent Console remained callable")
   }
-  let with_console = @js_engine.HostEnvironment(console=true).create_session()
-  with_console.evaluate(
+  let with_console = @js_engine.Host(console=true).open_session()
+  with_console.eval(
     "function consoleShape() { " +
     "return [typeof console, globalThis.console === console]; }",
   )
@@ -340,8 +333,8 @@ test "HostEnvironment fixes whether Sessions install Console" {
 
 ///|
 test "Console uses ordinary lexical shadowing and member-call semantics" {
-  let session = @js_engine.HostEnvironment(console=true).create_session()
-  session.evaluate(
+  let session = @js_engine.Host(console=true).open_session()
+  session.eval(
     (
       #|function shadowedConsole() {
       #|  let console = {
@@ -377,8 +370,8 @@ test "bytecode-default Engine gives Console ordinary member semantics" {
 
 ///|
 test "Console global can be replaced like an ordinary global property" {
-  let session = @js_engine.HostEnvironment(console=true).create_session()
-  session.evaluate(
+  let session = @js_engine.Host(console=true).open_session()
+  session.eval(
     (
       #|globalThis.console = {
       #|  marker: "replacement",
@@ -395,20 +388,17 @@ test "Console global can be replaced like an ordinary global property" {
 
 ///|
 test "Session creation rejects Console binding for absent capability" {
-  let bindings = @js_engine.SessionBindings(
-    console_output_sink=Some(fn(_output) { () }),
-  )
-  let failure : @js_engine.SessionCreationError? = try {
-    let _ = @js_engine.HostEnvironment().create_session(bindings~)
+  let bindings = @js_engine.HostHandlers(on_console=Some(fn(_output) { () }))
+  let failure : @js_engine.SessionConfigError? = try {
+    let _ = @js_engine.Host().open_session(handlers=bindings)
     None
   } catch {
     error => Some(error)
   }
   match failure {
-    Some(@js_engine.BindingForAbsentCapability(capability)) =>
+    Some(@js_engine.UnexpectedHandler(capability)) =>
       inspect(capability, content="Console")
-    Some(error) =>
-      fail("expected BindingForAbsentCapability, got " + error.to_string())
+    Some(error) => fail("expected UnexpectedHandler, got " + error.to_string())
     None => fail("absent Console capability accepted a Console binding")
   }
 }
@@ -416,23 +406,23 @@ test "Session creation rejects Console binding for absent capability" {
 ///|
 test "Script Resource Capability forwards requests and opaque referrers" {
   let observed : Array[String] = []
-  let bindings = @js_engine.SessionBindings(
-    script_resource_resolver=Some(request => {
+  let bindings = @js_engine.HostHandlers(
+    load_script=Some(request => {
       observed.push(
-        request.request() + "<-" + request.referrer().unwrap_or("none"),
+        request.specifier() + "<-" + request.referrer().unwrap_or("none"),
       )
-      match request.request() {
+      match request.specifier() {
         "entry" =>
           Some(
-            @js_engine.ScriptResource(
-              identity="virtual:entry",
+            @js_engine.ScriptSource(
+              name="virtual:entry",
               source="load('dependency'); var entryValue = dependencyValue + 1;",
             ),
           )
         "dependency" =>
           Some(
-            @js_engine.ScriptResource(
-              identity="virtual:dependency",
+            @js_engine.ScriptSource(
+              name="virtual:dependency",
               source="var dependencyValue = 41;",
             ),
           )
@@ -440,10 +430,8 @@ test "Script Resource Capability forwards requests and opaque referrers" {
       }
     }),
   )
-  let session = @js_engine.HostEnvironment(script_resources=true).create_session(
-    bindings~,
-  )
-  session.evaluate(
+  let session = @js_engine.Host(scripts=true).open_session(handlers=bindings)
+  session.eval(
     "load('entry'); function resourceAnswer() { return entryValue; }",
   )
   json_inspect(observed, content=["entry<-none", "dependency<-virtual:entry"])
@@ -452,32 +440,30 @@ test "Script Resource Capability forwards requests and opaque referrers" {
 
 ///|
 test "Script Resource Capability is fixed and requires its Session binding" {
-  let absent = @js_engine.HostEnvironment().create_session()
-  absent.evaluate("function loadType() { return typeof load; }")
+  let absent = @js_engine.Host().open_session()
+  absent.eval("function loadType() { return typeof load; }")
   json_inspect(absent.call_json("loadType", []), content="undefined")
-  let missing : @js_engine.SessionCreationError? = try {
-    let _ = @js_engine.HostEnvironment(script_resources=true).create_session()
+  let missing : @js_engine.SessionConfigError? = try {
+    let _ = @js_engine.Host(scripts=true).open_session()
     None
   } catch {
     error => Some(error)
   }
   match missing {
-    Some(@js_engine.MissingBindingForCapability(capability)) =>
+    Some(@js_engine.MissingHandler(capability)) =>
       inspect(capability, content="Script Resources")
     Some(error) => fail("expected missing binding, got " + error.to_string())
     None => fail("Script Resources capability accepted no resolver")
   }
-  let unexpected = @js_engine.SessionBindings(
-    script_resource_resolver=Some(_request => None),
-  )
-  let extra : @js_engine.SessionCreationError? = try {
-    let _ = @js_engine.HostEnvironment().create_session(bindings=unexpected)
+  let unexpected = @js_engine.HostHandlers(load_script=Some(_request => None))
+  let extra : @js_engine.SessionConfigError? = try {
+    let _ = @js_engine.Host().open_session(handlers=unexpected)
     None
   } catch {
     error => Some(error)
   }
   match extra {
-    Some(@js_engine.BindingForAbsentCapability(capability)) =>
+    Some(@js_engine.UnexpectedHandler(capability)) =>
       inspect(capability, content="Script Resources")
     Some(error) => fail("expected absent capability, got " + error.to_string())
     None => fail("absent Script Resources capability accepted a resolver")
@@ -486,12 +472,10 @@ test "Script Resource Capability is fixed and requires its Session binding" {
 
 ///|
 test "unavailable Script Resource is catchable and keeps the Session reusable" {
-  let session = @js_engine.HostEnvironment(script_resources=true).create_session(
-    bindings=@js_engine.SessionBindings(
-      script_resource_resolver=Some(_request => None),
-    ),
+  let session = @js_engine.Host(scripts=true).open_session(
+    handlers=@js_engine.HostHandlers(load_script=Some(_request => None)),
   )
-  session.evaluate(
+  session.eval(
     (
       #|let unavailable;
       #|try {
@@ -511,62 +495,60 @@ test "unavailable Script Resource is catchable and keeps the Session reusable" {
 
 ///|
 test "Script Resource Resolver failure faults only its Execution Session" {
-  let failing = @js_engine.SessionBindings(
-    script_resource_resolver=Some(fn(_request) raise {
+  let failing = @js_engine.HostHandlers(
+    load_script=Some(fn(_request) raise {
       fail("requested Script Resource Resolver failure")
     }),
   )
-  let environment = @js_engine.HostEnvironment(script_resources=true)
-  let first = environment.create_session(bindings=failing)
-  let second = environment.create_session(
-    bindings=@js_engine.SessionBindings(
-      script_resource_resolver=Some(_request => None),
-    ),
+  let environment = @js_engine.Host(scripts=true)
+  let first = environment.open_session(handlers=failing)
+  let second = environment.open_session(
+    handlers=@js_engine.HostHandlers(load_script=Some(_request => None)),
   )
-  let turn_failure : @js_engine.ExecutionSessionError? = try {
-    first.evaluate("load('resource')")
+  let turn_failure : @js_engine.SessionError? = try {
+    first.eval("load('resource')")
     None
   } catch {
     error => Some(error)
   }
   match turn_failure {
-    Some(@js_engine.HostFailure(capability~, detail~)) => {
+    Some(@js_engine.SessionError::HostError(capability~, detail~)) => {
       inspect(capability, content="Script Resource Resolver")
       assert_true(detail.contains("requested Script Resource Resolver failure"))
     }
-    Some(error) => fail("expected HostFailure, got " + error.to_string())
+    Some(error) => fail("expected HostFailed, got " + error.to_string())
     None => fail("expected Script Resource Resolver failure")
   }
-  let rejected : @js_engine.ExecutionSessionError? = try {
-    first.evaluate("1 + 1")
+  let rejected : @js_engine.SessionError? = try {
+    first.eval("1 + 1")
     None
   } catch {
     error => Some(error)
   }
   match rejected {
-    Some(@js_engine.SessionFaulted) => ()
+    Some(@js_engine.SessionError::Faulted) => ()
     Some(error) => fail("expected SessionFaulted, got " + error.to_string())
     None => fail("faulted Execution Session accepted another Hosted Turn")
   }
-  second.evaluate("function answer() { return 42; }")
+  second.eval("function answer() { return 42; }")
   json_inspect(second.call_json("answer", []), content=42)
 }
 
 ///|
 test "loaded Script Resource errors remain JavaScript-catchable" {
-  let session = @js_engine.HostEnvironment(script_resources=true).create_session(
-    bindings=@js_engine.SessionBindings(
-      script_resource_resolver=Some(_request => {
+  let session = @js_engine.Host(scripts=true).open_session(
+    handlers=@js_engine.HostHandlers(
+      load_script=Some(_request => {
         Some(
-          @js_engine.ScriptResource(
-            identity="virtual:throwing",
+          @js_engine.ScriptSource(
+            name="virtual:throwing",
             source="throw new Error('loaded failure');",
           ),
         )
       }),
     ),
   )
-  session.evaluate(
+  session.eval(
     (
       #|let message;
       #|try { load("throwing"); } catch (error) { message = error.message; }
@@ -581,17 +563,17 @@ test "loaded Script Resource errors remain JavaScript-catchable" {
 
 ///|
 test "application resumes an opaque Scheduled Turn exactly once" {
-  let scheduled : Ref[@js_engine.ScheduledTurn?] = { val: None, }
+  let scheduled : Ref[@js_engine.TimerTask?] = { val: None, }
   let delays : Array[Int32] = []
-  let session = @js_engine.HostEnvironment(timers=true).create_session(
-    bindings=@js_engine.SessionBindings(
-      timer_scheduler=Some(schedule => {
-        delays.push(schedule.delay_milliseconds())
-        scheduled.val = Some(schedule.turn())
+  let session = @js_engine.Host(timers=true).open_session(
+    handlers=@js_engine.HostHandlers(
+      on_timer=Some(schedule => {
+        delays.push(schedule.delay_ms())
+        scheduled.val = Some(schedule.task())
       }),
     ),
   )
-  session.evaluate(
+  session.eval(
     (
       #|let events = [];
       #|setTimeout((value) => {
@@ -604,37 +586,36 @@ test "application resumes an opaque Scheduled Turn exactly once" {
   json_inspect(session.call_json("timerEvents", []), content=[])
   json_inspect(delays, content=[25])
   guard scheduled.val is Some(turn) else { fail("expected a Scheduled Turn") }
-  session.resume_scheduled_turn(turn)
+  session.run_timer(turn)
   json_inspect(session.call_json("timerEvents", []), content=[
     "timer", "promise",
   ])
-  let repeated : @js_engine.ExecutionSessionError? = try {
-    session.resume_scheduled_turn(turn)
+  let repeated : @js_engine.SessionError? = try {
+    session.run_timer(turn)
     None
   } catch {
     error => Some(error)
   }
   match repeated {
-    Some(@js_engine.ScheduledTurnUnavailable) => ()
-    Some(error) =>
-      fail("expected ScheduledTurnUnavailable, got " + error.to_string())
+    Some(@js_engine.TimerUnavailable) => ()
+    Some(error) => fail("expected TimerUnavailable, got " + error.to_string())
     None => fail("Scheduled Turn was resumed twice")
   }
 }
 
 ///|
 test "Timers Capability is absent unless selected and requires a scheduler" {
-  let absent = @js_engine.HostEnvironment().create_session()
-  absent.evaluate("function timerType() { return typeof setTimeout; }")
+  let absent = @js_engine.Host().open_session()
+  absent.eval("function timerType() { return typeof setTimeout; }")
   json_inspect(absent.call_json("timerType", []), content="undefined")
-  let missing : @js_engine.SessionCreationError? = try {
-    let _ = @js_engine.HostEnvironment(timers=true).create_session()
+  let missing : @js_engine.SessionConfigError? = try {
+    let _ = @js_engine.Host(timers=true).open_session()
     None
   } catch {
     error => Some(error)
   }
   match missing {
-    Some(@js_engine.MissingBindingForCapability(capability)) =>
+    Some(@js_engine.MissingHandler(capability)) =>
       inspect(capability, content="Timers")
     Some(error) => fail("expected missing binding, got " + error.to_string())
     None => fail("Timers capability accepted no scheduler")
@@ -643,78 +624,78 @@ test "Timers Capability is absent unless selected and requires a scheduler" {
 
 ///|
 test "clearTimeout and Session ownership invalidate Scheduled Turns" {
-  let turns : Array[@js_engine.ScheduledTurn] = []
-  let environment = @js_engine.HostEnvironment(timers=true)
-  let first = environment.create_session(
-    bindings=@js_engine.SessionBindings(
-      timer_scheduler=Some(schedule => turns.push(schedule.turn())),
+  let turns : Array[@js_engine.TimerTask] = []
+  let environment = @js_engine.Host(timers=true)
+  let first = environment.open_session(
+    handlers=@js_engine.HostHandlers(
+      on_timer=Some(schedule => turns.push(schedule.task())),
     ),
   )
-  let second = environment.create_session(
-    bindings=@js_engine.SessionBindings(timer_scheduler=Some(_schedule => ())),
+  let second = environment.open_session(
+    handlers=@js_engine.HostHandlers(on_timer=Some(_schedule => ())),
   )
-  first.evaluate(
+  first.eval(
     "let id = setTimeout(() => {}, 0); clearTimeout(id); " +
     "setTimeout(() => {}, 0);",
   )
   guard turns.length() == 2 else { fail("expected two timer schedules") }
-  let cancelled : @js_engine.ExecutionSessionError? = try {
-    first.resume_scheduled_turn(turns[0])
+  let cancelled : @js_engine.SessionError? = try {
+    first.run_timer(turns[0])
     None
   } catch {
     error => Some(error)
   }
   match cancelled {
-    Some(@js_engine.ScheduledTurnUnavailable) => ()
+    Some(@js_engine.TimerUnavailable) => ()
     Some(error) => fail("expected cancelled turn, got " + error.to_string())
     None => fail("clearTimeout did not invalidate its Scheduled Turn")
   }
-  let foreign : @js_engine.ExecutionSessionError? = try {
-    second.resume_scheduled_turn(turns[1])
+  let foreign : @js_engine.SessionError? = try {
+    second.run_timer(turns[1])
     None
   } catch {
     error => Some(error)
   }
   match foreign {
-    Some(@js_engine.ScheduledTurnUnavailable) => ()
+    Some(@js_engine.TimerUnavailable) => ()
     Some(error) =>
       fail("expected foreign turn rejection, got " + error.to_string())
     None => fail("another Execution Session resumed a foreign Scheduled Turn")
   }
-  first.resume_scheduled_turn(turns[1])
+  first.run_timer(turns[1])
 }
 
 ///|
 test "Timer Scheduler failure faults the Execution Session" {
-  let session = @js_engine.HostEnvironment(timers=true).create_session(
-    bindings=@js_engine.SessionBindings(
-      timer_scheduler=Some(fn(_schedule) raise {
+  let session = @js_engine.Host(timers=true).open_session(
+    handlers=@js_engine.HostHandlers(
+      on_timer=Some(fn(_schedule) raise {
         fail("requested Timer Scheduler failure")
       }),
     ),
   )
-  let failure : @js_engine.ExecutionSessionError? = try {
-    session.evaluate("setTimeout(() => {}, 0)")
+  let failure : @js_engine.SessionError? = try {
+    session.eval("setTimeout(() => {}, 0)")
     None
   } catch {
     error => Some(error)
   }
   match failure {
-    Some(@js_engine.HostFailure(capability~, detail~)) => {
+    Some(@js_engine.SessionError::HostError(capability~, detail~)) => {
       inspect(capability, content="Timer Scheduler")
       assert_true(detail.contains("requested Timer Scheduler failure"))
     }
-    Some(error) => fail("expected HostFailure, got " + error.to_string())
+    Some(error) => fail("expected HostFailed, got " + error.to_string())
     None => fail("expected Timer Scheduler failure")
   }
-  let rejected : @js_engine.ExecutionSessionError? = try {
-    session.evaluate("1 + 1")
+  let rejected : @js_engine.SessionError? = try {
+    session.eval("1 + 1")
     None
   } catch {
     error => Some(error)
   }
   match rejected {
-    Some(@js_engine.SessionFaulted) => ()
+    Some(@js_engine.SessionError::Faulted) => ()
     Some(error) => fail("expected SessionFaulted, got " + error.to_string())
     None => fail("faulted Execution Session accepted another Hosted Turn")
   }
@@ -722,23 +703,23 @@ test "Timer Scheduler failure faults the Execution Session" {
 
 ///|
 test "closing a Session rejects its retained Scheduled Turns" {
-  let scheduled : Ref[@js_engine.ScheduledTurn?] = { val: None, }
-  let session = @js_engine.HostEnvironment(timers=true).create_session(
-    bindings=@js_engine.SessionBindings(
-      timer_scheduler=Some(schedule => scheduled.val = Some(schedule.turn())),
+  let scheduled : Ref[@js_engine.TimerTask?] = { val: None, }
+  let session = @js_engine.Host(timers=true).open_session(
+    handlers=@js_engine.HostHandlers(
+      on_timer=Some(schedule => scheduled.val = Some(schedule.task())),
     ),
   )
-  session.evaluate("setTimeout(() => {}, 0)")
+  session.eval("setTimeout(() => {}, 0)")
   guard scheduled.val is Some(turn) else { fail("expected a Scheduled Turn") }
   session.close()
-  let rejected : @js_engine.ExecutionSessionError? = try {
-    session.resume_scheduled_turn(turn)
+  let rejected : @js_engine.SessionError? = try {
+    session.run_timer(turn)
     None
   } catch {
     error => Some(error)
   }
   match rejected {
-    Some(@js_engine.SessionClosed) => ()
+    Some(@js_engine.SessionError::Closed) => ()
     Some(error) => fail("expected SessionClosed, got " + error.to_string())
     None => fail("closed Execution Session resumed a Scheduled Turn")
   }
@@ -746,93 +727,93 @@ test "closing a Session rejects its retained Scheduled Turns" {
 
 ///|
 test "Console Output Sink failure faults only its Execution Session" {
-  let failing = @js_engine.SessionBindings(
-    console_output_sink=Some(fn(_output) raise {
+  let failing = @js_engine.HostHandlers(
+    on_console=Some(fn(_output) raise {
       fail("requested Console Output Sink failure")
     }),
   )
-  let environment = @js_engine.HostEnvironment(console=true)
-  let first = environment.create_session(bindings=failing)
-  let second = environment.create_session()
-  let turn_failure : @js_engine.ExecutionSessionError? = try {
-    first.evaluate("console.log('first')")
+  let environment = @js_engine.Host(console=true)
+  let first = environment.open_session(handlers=failing)
+  let second = environment.open_session()
+  let turn_failure : @js_engine.SessionError? = try {
+    first.eval("console.log('first')")
     None
   } catch {
     error => Some(error)
   }
   match turn_failure {
-    Some(@js_engine.HostFailure(capability~, detail~)) => {
+    Some(@js_engine.SessionError::HostError(capability~, detail~)) => {
       inspect(capability, content="Console Output Sink")
       assert_true(detail.contains("requested Console Output Sink failure"))
     }
-    Some(error) => fail("expected HostFailure, got " + error.to_string())
+    Some(error) => fail("expected HostFailed, got " + error.to_string())
     None => fail("expected Console Output Sink failure")
   }
-  let rejected : @js_engine.ExecutionSessionError? = try {
-    first.evaluate("1 + 1")
+  let rejected : @js_engine.SessionError? = try {
+    first.eval("1 + 1")
     None
   } catch {
     error => Some(error)
   }
   match rejected {
-    Some(@js_engine.SessionFaulted) => ()
+    Some(@js_engine.SessionError::Faulted) => ()
     Some(error) => fail("expected SessionFaulted, got " + error.to_string())
     None => fail("faulted Execution Session accepted another turn")
   }
-  second.evaluate("function answer() { return 42; }")
+  second.eval("function answer() { return 42; }")
   json_inspect(second.call_json("answer", []), content=42)
 }
 
 ///|
 test "uncaught JavaScript error does not fault its Execution Session" {
-  let session = @js_engine.HostEnvironment().create_session()
-  let failure : @js_engine.ExecutionSessionError? = try {
-    session.evaluate("throw new Error('expected')")
+  let session = @js_engine.Host().open_session()
+  let failure : @js_engine.SessionError? = try {
+    session.eval("throw new Error('expected')")
     None
   } catch {
     error => Some(error)
   }
   match failure {
-    Some(@js_engine.ExecutionFailure(diagnostic)) =>
-      inspect(diagnostic.failure_kind_code(), content="javascript-exception")
+    Some(@js_engine.ExecutionFailed(diagnostic)) =>
+      inspect(diagnostic.kind(), content="javascript-exception")
     Some(error) =>
       fail("expected JavaScriptException, got " + error.to_string())
     None => fail("expected uncaught JavaScript error")
   }
-  session.evaluate("function answer() { return 42; }")
+  session.eval("function answer() { return 42; }")
   json_inspect(session.call_json("answer", []), content=42)
 }
 
 ///|
 test "Execution Session preserves reusable Engine diagnostics" {
-  let session = @js_engine.HostEnvironment().create_session()
-  let failure : @js_engine.ExecutionSessionError? = try {
-    session.evaluate("let =")
+  let session = @js_engine.Host().open_session()
+  let failure : @js_engine.SessionError? = try {
+    session.eval("let =")
     None
   } catch {
     error => Some(error)
   }
   match failure {
-    Some(@js_engine.ExecutionFailure(diagnostic)) => {
-      inspect(diagnostic.failure_kind_code(), content="parse-error")
-      inspect(diagnostic.operation_code(), content="eval")
-      inspect(diagnostic.phase_code(), content="parse")
+    Some(@js_engine.ExecutionFailed(diagnostic)) => {
+      inspect(diagnostic.kind(), content="parse-error")
+      inspect(diagnostic.operation(), content="eval")
+      inspect(diagnostic.phase(), content="parse")
       assert_true(
-        diagnostic.engine_integrity() is @js_engine.EngineIntegrity::Reusable,
+        diagnostic.integrity() is @js_engine.EngineIntegrity::Reusable,
       )
-      assert_true(diagnostic.source_location() is Some(_))
+      assert_true(diagnostic.location() is Some(_))
     }
-    Some(error) => fail("expected ExecutionFailure, got " + error.to_string())
+    Some(error) => fail("expected ExecutionFailed, got " + error.to_string())
     None => fail("expected parser diagnostic")
   }
-  session.evaluate("function answer() { return 42; }")
+  session.eval("function answer() { return 42; }")
   json_inspect(session.call_json("answer", []), content=42)
 }
 
 ///|
 test "Execution Session drains Promise jobs at the end of a Hosted Turn" {
-  let session = @js_engine.HostEnvironment().create_session()
-  session.evaluate(
+  let session = @js_engine.Host().open_session()
+  session.eval(
     (
       #|let events = [];
       #|Promise.resolve().then(() => {
@@ -850,13 +831,13 @@ test "Execution Session drains Promise jobs at the end of a Hosted Turn" {
 
 ///|
 test "Execution Session Promise checkpoint does not run timer tasks" {
-  let scheduled : Array[@js_engine.ScheduledTurn] = []
-  let session = @js_engine.HostEnvironment(timers=true).create_session(
-    bindings=@js_engine.SessionBindings(
-      timer_scheduler=Some(schedule => scheduled.push(schedule.turn())),
+  let scheduled : Array[@js_engine.TimerTask] = []
+  let session = @js_engine.Host(timers=true).open_session(
+    handlers=@js_engine.HostHandlers(
+      on_timer=Some(schedule => scheduled.push(schedule.task())),
     ),
   )
-  session.evaluate(
+  session.eval(
     (
       #|let events = [];
       #|setTimeout(() => events.push("timer"), 0);
@@ -871,13 +852,13 @@ test "Execution Session Promise checkpoint does not run timer tasks" {
 ///|
 test "Execution Session checkpoints Promise jobs after a reusable script failure" {
   let observed : Array[String] = []
-  let session = @js_engine.HostEnvironment(console=true).create_session(
-    bindings=@js_engine.SessionBindings(
-      console_output_sink=Some(output => observed.push(output.text())),
+  let session = @js_engine.Host(console=true).open_session(
+    handlers=@js_engine.HostHandlers(
+      on_console=Some(output => observed.push(output.text())),
     ),
   )
-  let failure : @js_engine.ExecutionSessionError? = try {
-    session.evaluate(
+  let failure : @js_engine.SessionError? = try {
+    session.eval(
       "queueMicrotask(() => console.log('microtask')); " +
       "throw new Error('synchronous');",
     )
@@ -886,11 +867,11 @@ test "Execution Session checkpoints Promise jobs after a reusable script failure
     error => Some(error)
   }
   match failure {
-    Some(@js_engine.ExecutionFailure(diagnostic)) => {
-      inspect(diagnostic.failure_kind_code(), content="javascript-exception")
-      inspect(diagnostic.operation_code(), content="eval")
+    Some(@js_engine.ExecutionFailed(diagnostic)) => {
+      inspect(diagnostic.kind(), content="javascript-exception")
+      inspect(diagnostic.operation(), content="eval")
     }
-    Some(error) => fail("expected ExecutionFailure, got " + error.to_string())
+    Some(error) => fail("expected ExecutionFailed, got " + error.to_string())
     None => fail("expected synchronous JavaScript failure")
   }
   json_inspect(observed, content=["microtask"])
@@ -898,34 +879,30 @@ test "Execution Session checkpoints Promise jobs after a reusable script failure
 
 ///|
 test "Promise job failure takes precedence and faults the Execution Session" {
-  let session = @js_engine.HostEnvironment().create_session()
-  let failure : @js_engine.ExecutionSessionError? = try {
-    session.evaluate(
-      "queueMicrotask(() => { throw new Error('job failure'); });",
-    )
+  let session = @js_engine.Host().open_session()
+  let failure : @js_engine.SessionError? = try {
+    session.eval("queueMicrotask(() => { throw new Error('job failure'); });")
     None
   } catch {
     error => Some(error)
   }
   match failure {
-    Some(@js_engine.ExecutionFailure(diagnostic)) => {
-      inspect(diagnostic.failure_kind_code(), content="javascript-exception")
-      inspect(diagnostic.operation_code(), content="microtask-checkpoint")
-      assert_true(
-        diagnostic.engine_integrity() is @js_engine.EngineIntegrity::Discard,
-      )
+    Some(@js_engine.ExecutionFailed(diagnostic)) => {
+      inspect(diagnostic.kind(), content="javascript-exception")
+      inspect(diagnostic.operation(), content="microtask-checkpoint")
+      assert_true(diagnostic.integrity() is @js_engine.EngineIntegrity::Discard)
     }
-    Some(error) => fail("expected ExecutionFailure, got " + error.to_string())
+    Some(error) => fail("expected ExecutionFailed, got " + error.to_string())
     None => fail("expected Promise job failure")
   }
-  let rejected : @js_engine.ExecutionSessionError? = try {
-    session.evaluate("1 + 1")
+  let rejected : @js_engine.SessionError? = try {
+    session.eval("1 + 1")
     None
   } catch {
     error => Some(error)
   }
   match rejected {
-    Some(@js_engine.SessionFaulted) => ()
+    Some(@js_engine.SessionError::Faulted) => ()
     Some(error) => fail("expected SessionFaulted, got " + error.to_string())
     None => fail("faulted Execution Session accepted another Hosted Turn")
   }
@@ -933,9 +910,9 @@ test "Promise job failure takes precedence and faults the Execution Session" {
 
 ///|
 test "Promise job failure overrides a reusable synchronous failure" {
-  let session = @js_engine.HostEnvironment().create_session()
-  let failure : @js_engine.ExecutionSessionError? = try {
-    session.evaluate(
+  let session = @js_engine.Host().open_session()
+  let failure : @js_engine.SessionError? = try {
+    session.eval(
       "queueMicrotask(() => { throw new Error('job failure'); }); " +
       "throw new Error('synchronous failure');",
     )
@@ -944,14 +921,12 @@ test "Promise job failure overrides a reusable synchronous failure" {
     error => Some(error)
   }
   match failure {
-    Some(@js_engine.ExecutionFailure(diagnostic)) => {
-      inspect(diagnostic.operation_code(), content="microtask-checkpoint")
+    Some(@js_engine.ExecutionFailed(diagnostic)) => {
+      inspect(diagnostic.operation(), content="microtask-checkpoint")
       assert_true(diagnostic.message().contains("job failure"))
-      assert_true(
-        diagnostic.engine_integrity() is @js_engine.EngineIntegrity::Discard,
-      )
+      assert_true(diagnostic.integrity() is @js_engine.EngineIntegrity::Discard)
     }
-    Some(error) => fail("expected ExecutionFailure, got " + error.to_string())
+    Some(error) => fail("expected ExecutionFailed, got " + error.to_string())
     None => fail("expected Promise job failure")
   }
 }
@@ -975,7 +950,7 @@ test "Engine plain addition coercion remains reusable after abrupt completion" {
   json_inspect(engine.call_json("addBox", []), content=6)
   json_inspect(engine.take_output(), content=["default"])
   assert_true(engine.has_pending_microtasks())
-  assert_false(engine.run_microtask_checkpoint())
+  assert_false(engine.drain_microtasks())
   json_inspect(engine.take_output(), content=["micro"])
   let failure : @js_engine.EngineError? = try {
     engine.eval(
@@ -1059,12 +1034,8 @@ test "Engine iterable spread preserves deep guest re-entry and queued effects" {
     "next:3:0", "next:2:0", "next:1:0", "next:0:0", "next:0:1", "next:1:1", "next:2:1",
     "next:3:1",
   ])
-  expect_bool(engine.has_pending_microtasks(), true, "iterable spread queue")
-  expect_bool(
-    engine.run_microtask_checkpoint(),
-    false,
-    "iterable spread queue checkpoint",
-  )
+  as_bool(engine.has_pending_microtasks(), true, "iterable spread queue")
+  as_bool(engine.drain_microtasks(), false, "iterable spread queue checkpoint")
   json_inspect(engine.call_json("eventsSnapshot", []), content=[
     "next:3:0", "next:2:0", "next:1:0", "next:0:0", "next:0:1", "next:1:1", "next:2:1",
     "next:3:1", "micro:3:0",
@@ -1549,13 +1520,13 @@ test "Engine Array coercion hook matrix preserves parity" {
 }
 
 ///|
-test "Engine inject_json exposes immutable host-owned data" {
+test "Engine define_global_json exposes immutable host-owned data" {
   let engine = @js_engine.Engine()
   let config = Json::object({
     "environment": Json::string("production"),
     "limits": Json::object({ "retries": Json::number(3.0) }),
   })
-  match engine.inject_json("hostConfig", config) {
+  match engine.define_global_json("hostConfig", config) {
     Ok(_) => ()
     Err(_) => fail("expected host-owned JSON injection to succeed")
   }
@@ -1587,7 +1558,7 @@ test "Engine inject_json exposes immutable host-owned data" {
 }
 
 ///|
-test "Engine inject_json rejects collisions without changing state or queues" {
+test "Engine define_global_json rejects collisions without changing state or queues" {
   let engine = @js_engine.Engine()
   engine.eval(
     (
@@ -1604,7 +1575,7 @@ test "Engine inject_json rejects collisions without changing state or queues" {
   )
   for name in ["occupiedBinding", "occupiedProperty"] {
     let diagnostic = expect_engine_diagnostic(
-      engine.inject_json(name, Json::number(9.0)),
+      engine.define_global_json(name, Json::number(9.0)),
     )
     assert_engine_diagnostic(
       diagnostic,
@@ -1621,11 +1592,11 @@ test "Engine inject_json rejects collisions without changing state or queues" {
 }
 
 ///|
-test "Engine inject_json conversion failure is atomic and reusable" {
+test "Engine define_global_json conversion failure is atomic and reusable" {
   let engine = @js_engine.Engine()
   engine.eval("queueMicrotask(() => {});")
   let diagnostic = expect_engine_diagnostic(
-    engine.inject_json("retryableConfig", Json::number(1.0 / 0.0)),
+    engine.define_global_json("retryableConfig", Json::number(1.0 / 0.0)),
   )
   assert_engine_diagnostic(
     diagnostic,
@@ -1638,14 +1609,14 @@ test "Engine inject_json conversion failure is atomic and reusable" {
     "present",
   )
   assert_true(
-    engine.inject_json("retryableConfig", Json::string("valid")) is Ok(_),
+    engine.define_global_json("retryableConfig", Json::string("valid")) is Ok(_),
   )
   engine.eval("function readRetryableConfig() { return retryableConfig; }")
   json_inspect(engine.call_json("readRetryableConfig", []), content="valid")
 }
 
 ///|
-test "Engine inject_json does not execute mutable JavaScript hooks" {
+test "Engine define_global_json does not execute mutable JavaScript hooks" {
   let engine = @js_engine.Engine()
   engine.eval(
     (
@@ -1669,7 +1640,7 @@ test "Engine inject_json does not execute mutable JavaScript hooks" {
     "number": Json::number(4.5),
     "array": Json::array([Json::number(1.0), Json::number(2.0)]),
   })
-  assert_true(engine.inject_json("hostPayload", payload) is Ok(_))
+  assert_true(engine.define_global_json("hostPayload", payload) is Ok(_))
   json_inspect(engine.call_json("injectedHookSnapshot", []), content={
     "injectionHooksTouched": 0,
     "hostPayload": {
@@ -1683,14 +1654,14 @@ test "Engine inject_json does not execute mutable JavaScript hooks" {
 }
 
 ///|
-test "Engine inject_json copies values and prevents global replacement" {
+test "Engine define_global_json copies values and prevents global replacement" {
   let input = Json::object({
     "nested": Json::object({ "value": Json::number(1.0) }),
   })
   let first = @js_engine.Engine()
   let second = @js_engine.Engine()
-  assert_true(first.inject_json("sharedConfig", input) is Ok(_))
-  assert_true(second.inject_json("sharedConfig", input) is Ok(_))
+  assert_true(first.define_global_json("sharedConfig", input) is Ok(_))
+  assert_true(second.define_global_json("sharedConfig", input) is Ok(_))
   first.eval(
     (
       #|function mutateInjectedConfig() {
@@ -1711,7 +1682,7 @@ test "Engine inject_json copies values and prevents global replacement" {
 }
 
 ///|
-test "Engine inject_json rejects a non-extensible global before mutation" {
+test "Engine define_global_json rejects a non-extensible global before mutation" {
   let engine = @js_engine.Engine()
   engine.eval(
     (
@@ -1720,7 +1691,7 @@ test "Engine inject_json rejects a non-extensible global before mutation" {
     ),
   )
   let diagnostic = expect_engine_diagnostic(
-    engine.inject_json("blockedConfig", Json::number(1.0)),
+    engine.define_global_json("blockedConfig", Json::number(1.0)),
   )
   assert_engine_diagnostic(
     diagnostic,
@@ -1736,10 +1707,10 @@ test "Engine inject_json rejects a non-extensible global before mutation" {
 }
 
 ///|
-test "Engine inject_json accepts property names that are not identifiers" {
+test "Engine define_global_json accepts property names that are not identifiers" {
   let engine = @js_engine.Engine()
   assert_true(
-    engine.inject_json("feature.flags", Json::string("enabled")) is Ok(_),
+    engine.define_global_json("feature.flags", Json::string("enabled")) is Ok(_),
   )
   engine.eval(
     "function readFeatureFlags() { return globalThis[\"feature.flags\"]; }",
@@ -1752,7 +1723,7 @@ test "Engine detailed eval reports a portable parse diagnostic" {
   let engine = @js_engine.Engine()
   engine.eval("queueMicrotask(() => {}); setTimeout(() => {}, 0);")
   let diagnostic = expect_engine_diagnostic(
-    engine.eval_diagnostic("let =", source_id="rules.js"),
+    engine.try_eval("let =", source_name="rules.js"),
   )
   assert_engine_diagnostic(
     diagnostic,
@@ -1772,7 +1743,7 @@ test "Engine detailed eval reports a portable parse diagnostic" {
 test "Engine detailed eval keeps UTF-16 offsets after astral input" {
   let engine = @js_engine.Engine()
   let diagnostic = expect_engine_diagnostic(
-    engine.eval_diagnostic("𝒜;\nlet =", source_id="unicode.js"),
+    engine.try_eval("𝒜;\nlet =", source_name="unicode.js"),
   )
   assert_engine_diagnostic(
     diagnostic,
@@ -1792,9 +1763,9 @@ test "Engine detailed eval keeps UTF-16 offsets after astral input" {
 test "Engine detailed eval keeps UTF-16 offsets after astral private names" {
   let engine = @js_engine.Engine()
   let diagnostic = expect_engine_diagnostic(
-    engine.eval_diagnostic(
+    engine.try_eval(
       "class C { #𝒜; }\nlet =",
-      source_id="private-unicode.js",
+      source_name="private-unicode.js",
     ),
   )
   assert_source_range(diagnostic, 2, 5, 21, 2, 6, 22)
@@ -1804,11 +1775,11 @@ test "Engine detailed eval keeps UTF-16 offsets after astral private names" {
 test "Engine detailed eval computes multiline token range ends" {
   let engine = @js_engine.Engine()
   let crlf = expect_engine_diagnostic(
-    engine.eval_diagnostic("let `a\r\nb`", source_id="crlf.js"),
+    engine.try_eval("let `a\r\nb`", source_name="crlf.js"),
   )
   assert_source_range(crlf, 1, 5, 4, 2, 3, 10)
   let line_separator = expect_engine_diagnostic(
-    engine.eval_diagnostic("let `a\u2028b`", source_id="line-separator.js"),
+    engine.try_eval("let `a\u2028b`", source_name="line-separator.js"),
   )
   assert_source_range(line_separator, 1, 5, 4, 2, 3, 9)
 }
@@ -1817,18 +1788,18 @@ test "Engine detailed eval computes multiline token range ends" {
 test "Engine detailed operations preserve success values" {
   let engine = @js_engine.Engine()
   assert_true(
-    engine.eval_diagnostic("function echo(value) { return value; }") is Ok(_),
+    engine.try_eval("function echo(value) { return value; }") is Ok(_),
   )
-  match engine.call_json_diagnostic("echo", [Json::string("portable")]) {
+  match engine.try_call_json("echo", [Json::string("portable")]) {
     Ok(value) => json_inspect(value, content="portable")
     Err(_) => fail("expected call_json success")
   }
-  match engine.run_microtask_checkpoint_diagnostic() {
+  match engine.try_drain_microtasks() {
     Ok(has_more) => assert_false(has_more)
     Err(_) => fail("expected microtask checkpoint success")
   }
-  assert_true(engine.run_timer_checkpoint_diagnostic() is Ok(_))
-  match @js_engine.run_diagnostic("7", source_id="success.js") {
+  assert_true(engine.try_run_timers() is Ok(_))
+  match @js_engine.try_run("7", source_name="success.js") {
     Ok((output, value)) => {
       json_inspect(output, content=[])
       inspect(value, content="7")
@@ -1887,7 +1858,7 @@ test "Engine default object spread abrupt queue checkpoint and reuse" {
   assert_true(failed)
   json_inspect(engine.call_json("eventsSnapshot", []), content="ab")
   assert_true(engine.has_pending_microtasks())
-  assert_false(engine.run_microtask_checkpoint())
+  assert_false(engine.drain_microtasks())
   json_inspect(engine.call_json("eventsSnapshot", []), content="abm")
   assert_false(engine.has_pending_microtasks())
   json_inspect(engine.call_json("successSpread", []), content=1)
@@ -1898,12 +1869,12 @@ test "Engine default object spread abrupt queue checkpoint and reuse" {
 test "Engine detailed eval reports retained effects and pending jobs" {
   let engine = @js_engine.Engine()
   let diagnostic = expect_engine_diagnostic(
-    engine.eval_diagnostic(
+    engine.try_eval(
       (
         #|queueMicrotask(() => {});
         #|throw new Error("boom");
       ),
-      source_id="eval.js",
+      source_name="eval.js",
     ),
   )
   assert_engine_diagnostic(
@@ -1921,7 +1892,7 @@ test "Engine detailed eval reports retained effects and pending jobs" {
 ///|
 test "Engine detailed call_json classifies every current phase" {
   let engine = @js_engine.Engine()
-  let loaded = engine.eval_diagnostic(
+  let loaded = engine.try_eval(
     (
       #|let answer = 42;
       #|Object.defineProperty(globalThis, "throwingLookup", {
@@ -1931,11 +1902,11 @@ test "Engine detailed call_json classifies every current phase" {
       #|function identity(value) { return value; }
       #|function undefinedResult() { return undefined; }
     ),
-    source_id="library.js",
+    source_name="library.js",
   )
   assert_true(loaded is Ok(_))
   assert_engine_diagnostic(
-    expect_engine_diagnostic(engine.call_json_diagnostic("absent", [])),
+    expect_engine_diagnostic(engine.try_call_json("absent", [])),
     "missing-global",
     "call-json",
     "lookup",
@@ -1945,7 +1916,7 @@ test "Engine detailed call_json classifies every current phase" {
     "none",
   )
   assert_engine_diagnostic(
-    expect_engine_diagnostic(engine.call_json_diagnostic("answer", [])),
+    expect_engine_diagnostic(engine.try_call_json("answer", [])),
     "not-callable",
     "call-json",
     "lookup",
@@ -1955,7 +1926,7 @@ test "Engine detailed call_json classifies every current phase" {
     "none",
   )
   assert_engine_diagnostic(
-    expect_engine_diagnostic(engine.call_json_diagnostic("throwingLookup", [])),
+    expect_engine_diagnostic(engine.try_call_json("throwingLookup", [])),
     "javascript-exception",
     "call-json",
     "lookup",
@@ -1965,7 +1936,7 @@ test "Engine detailed call_json classifies every current phase" {
     "none",
   )
   assert_engine_diagnostic(
-    expect_engine_diagnostic(engine.call_json_diagnostic("throwDuringCall", [])),
+    expect_engine_diagnostic(engine.try_call_json("throwDuringCall", [])),
     "javascript-exception",
     "call-json",
     "execute",
@@ -1976,7 +1947,7 @@ test "Engine detailed call_json classifies every current phase" {
   )
   assert_engine_diagnostic(
     expect_engine_diagnostic(
-      engine.call_json_diagnostic("identity", [Json::number(1.0 / 0.0)]),
+      engine.try_call_json("identity", [Json::number(1.0 / 0.0)]),
     ),
     "json-conversion-error",
     "call-json",
@@ -1987,7 +1958,7 @@ test "Engine detailed call_json classifies every current phase" {
     "none",
   )
   assert_engine_diagnostic(
-    expect_engine_diagnostic(engine.call_json_diagnostic("undefinedResult", [])),
+    expect_engine_diagnostic(engine.try_call_json("undefinedResult", [])),
     "json-conversion-error",
     "call-json",
     "result-conversion",
@@ -2002,10 +1973,10 @@ test "Engine detailed call_json classifies every current phase" {
 test "Engine missing-global diagnostic snapshots an empty queue and remains reusable" {
   let engine = @js_engine.Engine()
   assert_true(
-    engine.eval_diagnostic("function stillUsable() { return 'ok'; }") is Ok(_),
+    engine.try_eval("function stillUsable() { return 'ok'; }") is Ok(_),
   )
   assert_engine_diagnostic(
-    expect_engine_diagnostic(engine.call_json_diagnostic("absent", [])),
+    expect_engine_diagnostic(engine.try_call_json("absent", [])),
     "missing-global",
     "call-json",
     "lookup",
@@ -2028,7 +1999,7 @@ test "Engine missing-global diagnostic preserves a pending microtask" {
     ),
   )
   assert_engine_diagnostic(
-    expect_engine_diagnostic(engine.call_json_diagnostic("absent", [])),
+    expect_engine_diagnostic(engine.try_call_json("absent", [])),
     "missing-global",
     "call-json",
     "lookup",
@@ -2039,7 +2010,7 @@ test "Engine missing-global diagnostic preserves a pending microtask" {
   )
   assert_true(engine.has_pending_microtasks())
   json_inspect(engine.call_json("snapshot", []), content=[])
-  assert_false(engine.run_microtask_checkpoint())
+  assert_false(engine.drain_microtasks())
   json_inspect(engine.call_json("snapshot", []), content=["pending"])
 }
 
@@ -2048,7 +2019,7 @@ test "Engine direct not-callable diagnostic snapshots an empty queue and remains
   let engine = @js_engine.Engine()
   engine.eval("let answer = 42; function stillUsable() { return true; }")
   assert_engine_diagnostic(
-    expect_engine_diagnostic(engine.call_json_diagnostic("answer", [])),
+    expect_engine_diagnostic(engine.try_call_json("answer", [])),
     "not-callable",
     "call-json",
     "lookup",
@@ -2072,7 +2043,7 @@ test "Engine direct not-callable diagnostic preserves a pending microtask" {
     ),
   )
   assert_engine_diagnostic(
-    expect_engine_diagnostic(engine.call_json_diagnostic("answer", [])),
+    expect_engine_diagnostic(engine.try_call_json("answer", [])),
     "not-callable",
     "call-json",
     "lookup",
@@ -2083,7 +2054,7 @@ test "Engine direct not-callable diagnostic preserves a pending microtask" {
   )
   assert_true(engine.has_pending_microtasks())
   json_inspect(engine.call_json("snapshot", []), content=[])
-  assert_false(engine.run_microtask_checkpoint())
+  assert_false(engine.drain_microtasks())
   json_inspect(engine.call_json("snapshot", []), content=["pending"])
 }
 
@@ -2104,7 +2075,7 @@ test "Engine accessor not-callable diagnostic preserves the microtask it queues"
     ),
   )
   assert_engine_diagnostic(
-    expect_engine_diagnostic(engine.call_json_diagnostic("accessorValue", [])),
+    expect_engine_diagnostic(engine.try_call_json("accessorValue", [])),
     "not-callable",
     "call-json",
     "lookup",
@@ -2115,7 +2086,7 @@ test "Engine accessor not-callable diagnostic preserves the microtask it queues"
   )
   assert_true(engine.has_pending_microtasks())
   json_inspect(engine.call_json("snapshot", []), content=["getter"])
-  assert_false(engine.run_microtask_checkpoint())
+  assert_false(engine.drain_microtasks())
   json_inspect(engine.call_json("snapshot", []), content=[
     "getter", "accessor microtask",
   ])
@@ -2125,16 +2096,16 @@ test "Engine accessor not-callable diagnostic preserves the microtask it queues"
 test "Engine detailed operations preserve per-origin source identity" {
   let call_engine = @js_engine.Engine()
   assert_true(
-    call_engine.eval_diagnostic(
+    call_engine.try_eval(
       "function failFromA() { throw new Error('A'); }",
-      source_id="a.js",
+      source_name="a.js",
     )
     is Ok(_),
   )
   assert_true(
-    call_engine.eval_diagnostic(
+    call_engine.try_eval(
       "function failFromB() { throw new Error('B'); }",
-      source_id="b.js",
+      source_name="b.js",
     )
     is Ok(_),
   )
@@ -2142,111 +2113,103 @@ test "Engine detailed operations preserve per-origin source identity" {
     "function failWithoutIdentity() { throw new Error('legacy'); }",
   )
   assert_true(
-    expect_engine_diagnostic(call_engine.call_json_diagnostic("failFromA", [])).source_identity() ==
+    expect_engine_diagnostic(call_engine.try_call_json("failFromA", [])).source_name() ==
     Some("a.js"),
   )
   assert_true(
-    expect_engine_diagnostic(call_engine.call_json_diagnostic("failFromB", [])).source_identity() ==
+    expect_engine_diagnostic(call_engine.try_call_json("failFromB", [])).source_name() ==
     Some("b.js"),
   )
   assert_true(
     expect_engine_diagnostic(
-      call_engine.call_json_diagnostic("failWithoutIdentity", []),
-    ).source_identity()
+      call_engine.try_call_json("failWithoutIdentity", []),
+    ).source_name()
     is None,
   )
   assert_true(
-    call_engine.eval_diagnostic(
+    call_engine.try_eval(
       "function nestedFailureFromB() { throw new Error('nested B'); }",
-      source_id="nested-b.js",
+      source_name="nested-b.js",
     )
     is Ok(_),
   )
   assert_true(
-    call_engine.eval_diagnostic(
+    call_engine.try_eval(
       "function entryFromA() { nestedFailureFromB(); }",
-      source_id="entry-a.js",
+      source_name="entry-a.js",
     )
     is Ok(_),
   )
   assert_true(
-    expect_engine_diagnostic(call_engine.call_json_diagnostic("entryFromA", [])).source_identity() ==
+    expect_engine_diagnostic(call_engine.try_call_json("entryFromA", [])).source_name() ==
     Some("nested-b.js"),
   )
   assert_true(
-    call_engine.eval_diagnostic(
+    call_engine.try_eval(
       (
         #|function catchBThenThrowA() {
         #|  try { nestedFailureFromB(); } catch (_) {}
         #|  throw new Error("new A");
         #|}
       ),
-      source_id="catch-a.js",
+      source_name="catch-a.js",
     )
     is Ok(_),
   )
   assert_true(
-    expect_engine_diagnostic(
-      call_engine.call_json_diagnostic("catchBThenThrowA", []),
-    ).source_identity() ==
+    expect_engine_diagnostic(call_engine.try_call_json("catchBThenThrowA", [])).source_name() ==
     Some("catch-a.js"),
   )
   assert_true(
-    call_engine.eval_diagnostic(
+    call_engine.try_eval(
       "function lookupFailureFromB() { throw new Error('lookup B'); }",
-      source_id="lookup-b.js",
+      source_name="lookup-b.js",
     )
     is Ok(_),
   )
   assert_true(
-    call_engine.eval_diagnostic(
+    call_engine.try_eval(
       (
         #|Object.defineProperty(globalThis, "nestedThrowingLookup", {
         #|  get() { lookupFailureFromB(); }
         #|});
       ),
-      source_id="getter-a.js",
+      source_name="getter-a.js",
     )
     is Ok(_),
   )
   assert_true(
     expect_engine_diagnostic(
-      call_engine.call_json_diagnostic("nestedThrowingLookup", []),
-    ).source_identity() ==
+      call_engine.try_call_json("nestedThrowingLookup", []),
+    ).source_name() ==
     Some("lookup-b.js"),
   )
 
   let microtask_engine = @js_engine.Engine()
   assert_true(
-    microtask_engine.eval_diagnostic(
+    microtask_engine.try_eval(
       "queueMicrotask(() => { throw new Error('microtask A'); });",
-      source_id="microtask-a.js",
+      source_name="microtask-a.js",
     )
     is Ok(_),
   )
+  assert_true(microtask_engine.try_eval("0", source_name="later-b.js") is Ok(_))
   assert_true(
-    microtask_engine.eval_diagnostic("0", source_id="later-b.js") is Ok(_),
-  )
-  assert_true(
-    expect_engine_diagnostic(
-      microtask_engine.run_microtask_checkpoint_diagnostic(),
-    ).source_identity() ==
+    expect_engine_diagnostic(microtask_engine.try_drain_microtasks()).source_name() ==
     Some("microtask-a.js"),
   )
 
   let timer_engine = @js_engine.Engine()
   assert_true(
-    timer_engine.eval_diagnostic(
+    timer_engine.try_eval(
       "setTimeout(() => { throw new Error('timer A'); }, 0);",
-      source_id="timer-a.js",
+      source_name="timer-a.js",
     )
     is Ok(_),
   )
+  assert_true(timer_engine.try_eval("0", source_name="later-b.js") is Ok(_))
   assert_true(
-    timer_engine.eval_diagnostic("0", source_id="later-b.js") is Ok(_),
-  )
-  assert_true(
-    expect_engine_diagnostic(timer_engine.run_timer_checkpoint_diagnostic()).source_identity() ==
+    expect_engine_diagnostic(timer_engine.try_run_timers()).source_name() ==
     Some("timer-a.js"),
   )
 }
@@ -2255,62 +2218,62 @@ test "Engine detailed operations preserve per-origin source identity" {
 test "Engine detailed eval reports the deepest cross-source failure" {
   let engine = @js_engine.Engine()
   assert_true(
-    engine.eval_diagnostic(
+    engine.try_eval(
       "function failFromLoadedSource() { throw new Error('loaded'); }",
-      source_id="loaded.js",
+      source_name="loaded.js",
     )
     is Ok(_),
   )
   let diagnostic = expect_engine_diagnostic(
-    engine.eval_diagnostic("failFromLoadedSource();", source_id="entry.js"),
+    engine.try_eval("failFromLoadedSource();", source_name="entry.js"),
   )
-  assert_true(diagnostic.source_identity() == Some("loaded.js"))
+  assert_true(diagnostic.source_name() == Some("loaded.js"))
   engine.eval("var boundLoadedFailure = failFromLoadedSource.bind(null);")
   let bound_diagnostic = expect_engine_diagnostic(
-    engine.eval_diagnostic("boundLoadedFailure();", source_id="bound-entry.js"),
+    engine.try_eval("boundLoadedFailure();", source_name="bound-entry.js"),
   )
-  assert_true(bound_diagnostic.source_identity() == Some("loaded.js"))
+  assert_true(bound_diagnostic.source_name() == Some("loaded.js"))
 }
 
 ///|
 test "checkpoint diagnostics preserve deepest source identity" {
   let engine = @js_engine.Engine()
   assert_true(
-    engine.eval_diagnostic(
+    engine.try_eval(
       "function asyncFailureFromB() { throw new Error('async B'); }",
-      source_id="async-b.js",
+      source_name="async-b.js",
     )
     is Ok(_),
   )
   assert_true(
-    engine.eval_diagnostic(
+    engine.try_eval(
       "queueMicrotask(() => { asyncFailureFromB(); });",
-      source_id="microtask-a.js",
+      source_name="microtask-a.js",
     )
     is Ok(_),
   )
   assert_true(
-    expect_engine_diagnostic(engine.run_microtask_checkpoint_diagnostic()).source_identity() ==
+    expect_engine_diagnostic(engine.try_drain_microtasks()).source_name() ==
     Some("async-b.js"),
   )
 
   let timer_engine = @js_engine.Engine()
   assert_true(
-    timer_engine.eval_diagnostic(
+    timer_engine.try_eval(
       "function timerFailureFromB() { throw new Error('timer B'); }",
-      source_id="timer-b.js",
+      source_name="timer-b.js",
     )
     is Ok(_),
   )
   assert_true(
-    timer_engine.eval_diagnostic(
+    timer_engine.try_eval(
       "setTimeout(() => { timerFailureFromB(); }, 0);",
-      source_id="timer-a.js",
+      source_name="timer-a.js",
     )
     is Ok(_),
   )
   assert_true(
-    expect_engine_diagnostic(timer_engine.run_timer_checkpoint_diagnostic()).source_identity() ==
+    expect_engine_diagnostic(timer_engine.try_run_timers()).source_name() ==
     Some("timer-b.js"),
   )
 }
@@ -2326,15 +2289,15 @@ test "identity-free nested code never inherits its caller source" {
     ),
   )
   assert_true(
-    engine.eval_diagnostic(
+    engine.try_eval(
       "function identifiedEntry() { scheduleLegacyFailure(); return null; }",
-      source_id="identified-entry.js",
+      source_name="identified-entry.js",
     )
     is Ok(_),
   )
-  assert_true(engine.call_json_diagnostic("identifiedEntry", []) is Ok(_))
+  assert_true(engine.try_call_json("identifiedEntry", []) is Ok(_))
   assert_true(
-    expect_engine_diagnostic(engine.run_microtask_checkpoint_diagnostic()).source_identity()
+    expect_engine_diagnostic(engine.try_drain_microtasks()).source_name()
     is None,
   )
 }
@@ -2351,7 +2314,7 @@ test "Engine detailed microtask checkpoint reports discard" {
     ),
   )
   assert_engine_diagnostic(
-    expect_engine_diagnostic(engine.run_microtask_checkpoint_diagnostic()),
+    expect_engine_diagnostic(engine.try_drain_microtasks()),
     "javascript-exception",
     "microtask-checkpoint",
     "microtask-dispatch",
@@ -2372,7 +2335,7 @@ test "Engine detailed timer checkpoint preserves callback phases" {
     ),
   )
   assert_engine_diagnostic(
-    expect_engine_diagnostic(callback_engine.run_timer_checkpoint_diagnostic()),
+    expect_engine_diagnostic(callback_engine.try_run_timers()),
     "javascript-exception",
     "timer-checkpoint",
     "timer-callback",
@@ -2393,9 +2356,7 @@ test "Engine detailed timer checkpoint preserves callback phases" {
     ),
   )
   assert_engine_diagnostic(
-    expect_engine_diagnostic(
-      checkpoint_engine.run_timer_checkpoint_diagnostic(),
-    ),
+    expect_engine_diagnostic(checkpoint_engine.try_run_timers()),
     "javascript-exception",
     "timer-checkpoint",
     "timer-microtask-checkpoint",
@@ -2409,7 +2370,7 @@ test "Engine detailed timer checkpoint preserves callback phases" {
     "setInterval(() => { throw new Error('interval failed'); }, 0);",
   )
   assert_engine_diagnostic(
-    expect_engine_diagnostic(interval_engine.run_timer_checkpoint_diagnostic()),
+    expect_engine_diagnostic(interval_engine.try_run_timers()),
     "javascript-exception",
     "timer-checkpoint",
     "interval-callback",
@@ -2423,7 +2384,7 @@ test "Engine detailed timer checkpoint preserves callback phases" {
 ///|
 test "one-shot detailed run preserves every public phase" {
   let parse_diagnostic = expect_engine_diagnostic(
-    @js_engine.run_diagnostic("let =", source_id="run.js"),
+    @js_engine.try_run("let =", source_name="run.js"),
   )
   assert_engine_diagnostic(
     parse_diagnostic,
@@ -2439,10 +2400,7 @@ test "one-shot detailed run preserves every public phase" {
   assert_source_range(parse_diagnostic, 1, 5, 4, 1, 6, 5)
   assert_engine_diagnostic(
     expect_engine_diagnostic(
-      @js_engine.run_diagnostic(
-        "throw new Error('run failed');",
-        source_id="run.js",
-      ),
+      @js_engine.try_run("throw new Error('run failed');", source_name="run.js"),
     ),
     "javascript-exception",
     "run",
@@ -2454,9 +2412,9 @@ test "one-shot detailed run preserves every public phase" {
   )
   assert_engine_diagnostic(
     expect_engine_diagnostic(
-      @js_engine.run_diagnostic(
+      @js_engine.try_run(
         "queueMicrotask(() => { throw new Error('microtask failed'); });",
-        source_id="run.js",
+        source_name="run.js",
       ),
     ),
     "javascript-exception",
@@ -2469,9 +2427,9 @@ test "one-shot detailed run preserves every public phase" {
   )
   assert_engine_diagnostic(
     expect_engine_diagnostic(
-      @js_engine.run_diagnostic(
+      @js_engine.try_run(
         "setTimeout(() => { throw new Error('timer failed'); }, 0);",
-        source_id="run.js",
+        source_name="run.js",
       ),
     ),
     "javascript-exception",
@@ -2484,13 +2442,13 @@ test "one-shot detailed run preserves every public phase" {
   )
   assert_engine_diagnostic(
     expect_engine_diagnostic(
-      @js_engine.run_diagnostic(
+      @js_engine.try_run(
         (
           #|setTimeout(() => {
           #|  queueMicrotask(() => { throw new Error("timer microtask failed"); });
           #|}, 0);
         ),
-        source_id="run.js",
+        source_name="run.js",
       ),
     ),
     "javascript-exception",
@@ -2923,9 +2881,9 @@ test "Engine leaves jobs pending until explicit checkpoints" {
   json_inspect(engine.call_json("jobState", []), content=[])
   inspect(engine.has_pending_microtasks(), content="true")
   inspect(engine.has_pending_timers(), content="true")
-  inspect(engine.run_microtask_checkpoint(), content="false")
+  inspect(engine.drain_microtasks(), content="false")
   json_inspect(engine.call_json("jobState", []), content=["initial microtask"])
-  engine.run_timer_checkpoint()
+  engine.run_timers()
   json_inspect(engine.call_json("jobState", []), content=[
     "initial microtask", "timer 1", "timer 1 microtask", "timer 2",
   ])
@@ -2955,8 +2913,8 @@ test "Engine failure reuse matrix: parse failure keeps prior state and queues" {
   json_inspect(engine.call_json("snapshot", []), content=["seed"])
   inspect(engine.has_pending_microtasks(), content="true")
   inspect(engine.has_pending_timers(), content="true")
-  inspect(engine.run_microtask_checkpoint(), content="false")
-  engine.run_timer_checkpoint()
+  inspect(engine.drain_microtasks(), content="false")
+  engine.run_timers()
   json_inspect(engine.call_json("snapshot", []), content=[
     "seed", "microtask", "timer",
   ])
@@ -2989,8 +2947,8 @@ test "Engine failure reuse matrix: eval throw retains state and queues" {
   json_inspect(engine.call_json("snapshot", []), content=["before throw"])
   inspect(engine.has_pending_microtasks(), content="true")
   inspect(engine.has_pending_timers(), content="true")
-  inspect(engine.run_microtask_checkpoint(), content="false")
-  engine.run_timer_checkpoint()
+  inspect(engine.drain_microtasks(), content="false")
+  engine.run_timers()
   json_inspect(engine.call_json("snapshot", []), content=[
     "before throw", "microtask", "timer",
   ])
@@ -3022,8 +2980,8 @@ test "Engine failure reuse matrix: JavaScript throw retains state and queues" {
   json_inspect(engine.call_json("snapshot", []), content=["before throw"])
   inspect(engine.has_pending_microtasks(), content="true")
   inspect(engine.has_pending_timers(), content="true")
-  inspect(engine.run_microtask_checkpoint(), content="false")
-  engine.run_timer_checkpoint()
+  inspect(engine.drain_microtasks(), content="false")
+  engine.run_timers()
   json_inspect(engine.call_json("snapshot", []), content=[
     "before throw", "microtask", "timer",
   ])
@@ -3057,8 +3015,8 @@ test "Engine failure reuse matrix: lookup throw retains state and queues" {
   json_inspect(engine.call_json("snapshot", []), content=["getter"])
   inspect(engine.has_pending_microtasks(), content="true")
   inspect(engine.has_pending_timers(), content="true")
-  inspect(engine.run_microtask_checkpoint(), content="false")
-  engine.run_timer_checkpoint()
+  inspect(engine.drain_microtasks(), content="false")
+  engine.run_timers()
   json_inspect(engine.call_json("snapshot", []), content=[
     "getter", "microtask", "timer",
   ])
@@ -3094,8 +3052,8 @@ test "Engine failure reuse matrix: JSON argument conversion failure skips call" 
   json_inspect(engine.call_json("snapshot", []), content=["seed", "getter"])
   inspect(engine.has_pending_microtasks(), content="true")
   inspect(engine.has_pending_timers(), content="true")
-  inspect(engine.run_microtask_checkpoint(), content="false")
-  engine.run_timer_checkpoint()
+  inspect(engine.drain_microtasks(), content="false")
+  engine.run_timers()
   json_inspect(engine.call_json("snapshot", []), content=[
     "seed", "getter", "existing microtask", "getter microtask", "existing timer",
     "getter timer",
@@ -3128,8 +3086,8 @@ test "Engine failure reuse matrix: JSON result conversion failure retains state 
   json_inspect(engine.call_json("snapshot", []), content=["called"])
   inspect(engine.has_pending_microtasks(), content="true")
   inspect(engine.has_pending_timers(), content="true")
-  inspect(engine.run_microtask_checkpoint(), content="false")
-  engine.run_timer_checkpoint()
+  inspect(engine.drain_microtasks(), content="false")
+  engine.run_timers()
   json_inspect(engine.call_json("snapshot", []), content=[
     "called", "microtask", "timer",
   ])
@@ -3168,12 +3126,12 @@ test "Engine checkpoint failure matrix: microtask throw consumes dispatched jobs
     ),
   )
   assert_javascript_exception(() => {
-    let _ = engine.run_microtask_checkpoint()
+    let _ = engine.drain_microtasks()
   })
   json_inspect(engine.call_json("snapshot", []), content=["prefix", "job:1"])
   inspect(engine.has_pending_microtasks(), content="true")
   inspect(engine.has_pending_timers(), content="false")
-  inspect(engine.run_microtask_checkpoint(), content="false")
+  inspect(engine.drain_microtasks(), content="false")
   // A failed drain consumes the completed prefix and throwing job. Diagnostic
   // retry runs only the nested job appended before the throw.
   json_inspect(engine.call_json("snapshot", []), content=[
@@ -3197,15 +3155,15 @@ test "Engine checkpoint failure matrix: timer callback throw consumes the timer"
       #|function snapshot() { return events; }
     ),
   )
-  assert_javascript_exception(() => engine.run_timer_checkpoint())
+  assert_javascript_exception(() => engine.run_timers())
   json_inspect(engine.call_json("snapshot", []), content=["throwing timer"])
   inspect(engine.has_pending_microtasks(), content="true")
   inspect(engine.has_pending_timers(), content="true")
-  inspect(engine.run_microtask_checkpoint(), content="false")
+  inspect(engine.drain_microtasks(), content="false")
   json_inspect(engine.call_json("snapshot", []), content=[
     "throwing timer", "queued microtask",
   ])
-  engine.run_timer_checkpoint()
+  engine.run_timers()
   json_inspect(engine.call_json("snapshot", []), content=[
     "throwing timer", "queued microtask", "later timer", "new timer",
   ])
@@ -3234,13 +3192,13 @@ test "Engine checkpoint failure matrix: timer microtask throw consumes dispatche
       #|function snapshot() { return events; }
     ),
   )
-  assert_javascript_exception(() => engine.run_timer_checkpoint())
+  assert_javascript_exception(() => engine.run_timers())
   json_inspect(engine.call_json("snapshot", []), content=[
     "timer 1", "microtask:1",
   ])
   inspect(engine.has_pending_microtasks(), content="true")
   inspect(engine.has_pending_timers(), content="true")
-  engine.run_timer_checkpoint()
+  engine.run_timers()
   json_inspect(engine.call_json("snapshot", []), content=[
     "timer 1", "microtask:1", "timer 2", "nested:1",
   ])
@@ -3261,11 +3219,11 @@ test "Engine checkpoint failure matrix: interval callback throw drops the interv
       #|function snapshot() { return events; }
     ),
   )
-  assert_javascript_exception(() => engine.run_timer_checkpoint())
+  assert_javascript_exception(() => engine.run_timers())
   json_inspect(engine.call_json("snapshot", []), content=["interval"])
   inspect(engine.has_pending_microtasks(), content="false")
   inspect(engine.has_pending_timers(), content="false")
-  engine.run_timer_checkpoint()
+  engine.run_timers()
   json_inspect(engine.call_json("snapshot", []), content=["interval"])
   inspect(engine.has_pending_microtasks(), content="false")
   inspect(engine.has_pending_timers(), content="false")
@@ -3283,7 +3241,7 @@ test "issue 892 stable Engine handler throw retains mutation and dependent enque
     ),
   )
   assert_true(engine.has_pending_microtasks())
-  inspect(engine.run_microtask_checkpoint(), content="false")
+  inspect(engine.drain_microtasks(), content="false")
   json_inspect(engine.call_json("snapshot", []), content=[
     "before", "sibling", "caught:boom",
   ])
@@ -3317,7 +3275,7 @@ test "issue 892 stable Engine custom resolve failure consumes selected job and r
     ),
   )
   assert_engine_diagnostic(
-    expect_engine_diagnostic(engine.run_microtask_checkpoint_diagnostic()),
+    expect_engine_diagnostic(engine.try_drain_microtasks()),
     "javascript-exception",
     "microtask-checkpoint",
     "microtask-dispatch",
@@ -3328,7 +3286,7 @@ test "issue 892 stable Engine custom resolve failure consumes selected job and r
   )
   json_inspect(engine.call_json("snapshot", []), content=["handler", "resolve"])
   assert_true(engine.has_pending_microtasks())
-  inspect(engine.run_microtask_checkpoint(), content="false")
+  inspect(engine.drain_microtasks(), content="false")
   json_inspect(engine.call_json("snapshot", []), content=[
     "handler", "resolve", "suffix",
   ])

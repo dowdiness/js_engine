@@ -15,7 +15,7 @@ fn candidate_last_index_of_guardrail_policy(
 
 ///|
 fn expect_candidate_last_index_of_result(
-  result : Result[Json, @js_engine.EngineDiagnostic],
+  result : Result[Json, @js_engine.Diagnostic],
   expected : Int32,
 ) -> Unit raise Error {
   match result {
@@ -32,16 +32,16 @@ test "candidate String.lastIndexOf observes the bounded execution budget" {
     "function lastIndexOfMissing() { return large.lastIndexOf(\"z\"); }",
   )
   match
-    engine.call_json_bounded(
+    engine.try_call_json(
       "lastIndexOfMissing",
       [],
-      candidate_last_index_of_guardrail_policy(1000L),
+      policy=candidate_last_index_of_guardrail_policy(1000L),
     ) {
     Ok(_) => fail("expected candidate String.lastIndexOf to exhaust the budget")
     Err(diagnostic) => {
-      inspect(diagnostic.failure_kind_code(), content="execution-limit")
-      inspect(diagnostic.operation_code(), content="call-json")
-      inspect(diagnostic.phase_code(), content="execute")
+      inspect(diagnostic.kind(), content="execution-limit")
+      inspect(diagnostic.operation(), content="call-json")
+      inspect(diagnostic.phase(), content="execute")
       assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
     }
   }
@@ -61,66 +61,66 @@ test "candidate String.lastIndexOf preserves boundaries and UTF-16 positions" {
     "function utf16Position() { return \"😀x\".lastIndexOf(\"x\"); }",
   )
   expect_candidate_last_index_of_result(
-    engine.call_json_bounded(
+    engine.try_call_json(
       "firstHit",
       [],
-      candidate_last_index_of_guardrail_policy(1000L),
+      policy=candidate_last_index_of_guardrail_policy(1000L),
     ),
     0,
   )
   expect_candidate_last_index_of_result(
-    engine.call_json_bounded(
+    engine.try_call_json(
       "nearEndHit",
       [],
-      candidate_last_index_of_guardrail_policy(1000L),
+      policy=candidate_last_index_of_guardrail_policy(1000L),
     ),
     4,
   )
   expect_candidate_last_index_of_result(
-    engine.call_json_bounded(
+    engine.try_call_json(
       "emptySearch",
       [],
-      candidate_last_index_of_guardrail_policy(1000L),
+      policy=candidate_last_index_of_guardrail_policy(1000L),
     ),
     0,
   )
   expect_candidate_last_index_of_result(
-    engine.call_json_bounded(
+    engine.try_call_json(
       "emptyClamped",
       [],
-      candidate_last_index_of_guardrail_policy(1000L),
+      policy=candidate_last_index_of_guardrail_policy(1000L),
     ),
     3,
   )
   expect_candidate_last_index_of_result(
-    engine.call_json_bounded(
+    engine.try_call_json(
       "impossible",
       [],
-      candidate_last_index_of_guardrail_policy(1000L),
+      policy=candidate_last_index_of_guardrail_policy(1000L),
     ),
     -1,
   )
   expect_candidate_last_index_of_result(
-    engine.call_json_bounded(
+    engine.try_call_json(
       "negativeStart",
       [],
-      candidate_last_index_of_guardrail_policy(1000L),
+      policy=candidate_last_index_of_guardrail_policy(1000L),
     ),
     -1,
   )
   expect_candidate_last_index_of_result(
-    engine.call_json_bounded(
+    engine.try_call_json(
       "regexpSearch",
       [],
-      candidate_last_index_of_guardrail_policy(1000L),
+      policy=candidate_last_index_of_guardrail_policy(1000L),
     ),
     -1,
   )
   expect_candidate_last_index_of_result(
-    engine.call_json_bounded(
+    engine.try_call_json(
       "utf16Position",
       [],
-      candidate_last_index_of_guardrail_policy(1000L),
+      policy=candidate_last_index_of_guardrail_policy(1000L),
     ),
     2,
   )
@@ -135,14 +135,14 @@ test "candidate String.lastIndexOf interrupts long common-prefix comparisons" {
     "function lateMismatch() { return haystack.lastIndexOf(needle); }",
   )
   match
-    engine.call_json_bounded(
+    engine.try_call_json(
       "lateMismatch",
       [],
-      candidate_last_index_of_guardrail_policy(1000L),
+      policy=candidate_last_index_of_guardrail_policy(1000L),
     ) {
     Ok(_) => fail("long candidate String.lastIndexOf unexpectedly completed")
     Err(diagnostic) => {
-      inspect(diagnostic.failure_kind_code(), content="execution-limit")
+      inspect(diagnostic.kind(), content="execution-limit")
       assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
     }
   }
@@ -172,20 +172,20 @@ test "candidate String.lastIndexOf preserves coercion order and reuse" {
     ),
   )
   expect_candidate_last_index_of_result(
-    engine.call_json_bounded(
+    engine.try_call_json(
       "lastWithCoercion",
       [],
-      candidate_last_index_of_guardrail_policy(1000L),
+      policy=candidate_last_index_of_guardrail_policy(1000L),
     ),
     1,
   )
   json_inspect(engine.call_json("readEvents", []), content="thissearchposition")
   json_inspect(engine.call_json("precedence", []), content=[true, true, true])
   expect_candidate_last_index_of_result(
-    engine.call_json_bounded(
+    engine.try_call_json(
       "smallLastIndexOf",
       [],
-      candidate_last_index_of_guardrail_policy(1000L),
+      policy=candidate_last_index_of_guardrail_policy(1000L),
     ),
     1,
   )
@@ -200,14 +200,14 @@ test "candidate String.lastIndexOf remains reusable after exhaustion" {
     "function smallLastIndexOf() { return \"abc\".lastIndexOf(\"bc\"); }",
   )
   match
-    engine.call_json_bounded(
+    engine.try_call_json(
       "largeLastIndexOf",
       [],
-      candidate_last_index_of_guardrail_policy(1000L),
+      policy=candidate_last_index_of_guardrail_policy(1000L),
     ) {
     Ok(_) => fail("large candidate String.lastIndexOf unexpectedly completed")
     Err(diagnostic) => {
-      inspect(diagnostic.failure_kind_code(), content="execution-limit")
+      inspect(diagnostic.kind(), content="execution-limit")
       assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
     }
   }

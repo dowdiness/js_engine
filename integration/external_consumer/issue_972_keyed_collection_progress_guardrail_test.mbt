@@ -15,15 +15,15 @@ fn default_issue_972_policy(
 
 ///|
 fn assert_default_issue_972_limit(
-  result : Result[Json, @js_engine.EngineDiagnostic],
+  result : Result[Json, @js_engine.Diagnostic],
   label : String,
 ) -> Unit raise Error {
   match result {
     Ok(_) => fail("expected " + label + " to exhaust the execution budget")
     Err(diagnostic) => {
-      inspect(diagnostic.failure_kind_code(), content="execution-limit")
-      inspect(diagnostic.operation_code(), content="call-json")
-      inspect(diagnostic.phase_code(), content="execute")
+      inspect(diagnostic.kind(), content="execution-limit")
+      inspect(diagnostic.operation(), content="call-json")
+      inspect(diagnostic.phase(), content="execute")
       assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
     }
   }
@@ -71,18 +71,18 @@ test "default Map and Set direct entry operations observe budget" {
   )
   let budget = default_issue_972_policy(1000L)
   assert_default_issue_972_limit(
-    engine.call_json_bounded("runMapForEachNative", [], budget),
+    engine.try_call_json("runMapForEachNative", [], policy=budget),
     "Map.prototype.forEach",
   )
   assert_default_issue_972_limit(
-    engine.call_json_bounded("runSetForEachNative", [], budget),
+    engine.try_call_json("runSetForEachNative", [], policy=budget),
     "Set.prototype.forEach",
   )
   assert_default_issue_972_limit(
-    engine.call_json_bounded("runSetTombstoneNext", [], budget),
+    engine.try_call_json("runSetTombstoneNext", [], policy=budget),
     "Set iterator tombstone skip",
   )
-  match engine.call_json_bounded("runSmall", [], budget) {
+  match engine.try_call_json("runSmall", [], policy=budget) {
     Ok(value) => json_inspect(value, content=[1, true, true])
     Err(diagnostic) => fail(diagnostic.message())
   }

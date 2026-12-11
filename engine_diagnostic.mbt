@@ -26,9 +26,9 @@ pub(all) enum PendingJobs {
 ///|
 /// A position within a source identified by an Engine diagnostic.
 pub struct SourcePosition {
-  line_ : Int32
-  column_ : Int32
-  offset_ : Int32
+  priv line_ : Int32
+  priv column_ : Int32
+  priv offset_ : Int32
 }
 
 ///|
@@ -44,8 +44,8 @@ fn SourcePosition::SourcePosition(
 ///|
 /// A half-open source range. The end position is absent when unavailable.
 pub struct SourceLocation {
-  start_ : SourcePosition
-  end_ : SourcePosition?
+  priv start_ : SourcePosition
+  priv end_ : SourcePosition?
 }
 
 ///|
@@ -59,91 +59,85 @@ fn SourceLocation::SourceLocation(
 
 ///|
 /// Portable, operation-aware details for a failed stable-facade operation.
-pub struct EngineDiagnostic {
-  failure_kind_code_ : String
-  message_ : String
-  operation_code_ : String
-  phase_code_ : String
-  source_identity_ : String?
-  source_location_ : SourceLocation?
-  engine_integrity_ : EngineIntegrity
-  retained_effects_ : RetainedEffects
-  pending_jobs_ : PendingJobs
+pub struct Diagnostic {
+  priv kind_ : String
+  priv message_ : String
+  priv operation_ : String
+  priv phase_ : String
+  priv source_name_ : String?
+  priv location_ : SourceLocation?
+  priv integrity_ : EngineIntegrity
+  priv retained_effects_ : RetainedEffects
+  priv pending_jobs_ : PendingJobs
 }
 
 ///|
-fn EngineDiagnostic::EngineDiagnostic(
-  failure_kind_code~ : String,
+fn Diagnostic::Diagnostic(
+  kind~ : String,
   message~ : String,
-  operation_code~ : String,
-  phase_code~ : String,
+  operation~ : String,
+  phase~ : String,
   source_identity~ : String?,
-  source_location~ : SourceLocation? = None,
-  engine_integrity~ : EngineIntegrity,
+  location~ : SourceLocation? = None,
+  integrity~ : EngineIntegrity,
   retained_effects~ : RetainedEffects,
   pending_jobs~ : PendingJobs,
-) -> EngineDiagnostic {
+) -> Diagnostic {
   {
-    failure_kind_code_: failure_kind_code,
+    kind_: kind,
     message_: message,
-    operation_code_: operation_code,
-    phase_code_: phase_code,
-    source_identity_: source_identity,
-    source_location_: source_location,
-    engine_integrity_: engine_integrity,
+    operation_: operation,
+    phase_: phase,
+    source_name_: source_identity,
+    location_: location,
+    integrity_: integrity,
     retained_effects_: retained_effects,
     pending_jobs_: pending_jobs,
   }
 }
 
 ///|
-pub fn EngineDiagnostic::failure_kind_code(self : EngineDiagnostic) -> String {
-  self.failure_kind_code_
+pub fn Diagnostic::kind(self : Diagnostic) -> String {
+  self.kind_
 }
 
 ///|
-pub fn EngineDiagnostic::message(self : EngineDiagnostic) -> String {
+pub fn Diagnostic::message(self : Diagnostic) -> String {
   self.message_
 }
 
 ///|
-pub fn EngineDiagnostic::operation_code(self : EngineDiagnostic) -> String {
-  self.operation_code_
+pub fn Diagnostic::operation(self : Diagnostic) -> String {
+  self.operation_
 }
 
 ///|
-pub fn EngineDiagnostic::phase_code(self : EngineDiagnostic) -> String {
-  self.phase_code_
+pub fn Diagnostic::phase(self : Diagnostic) -> String {
+  self.phase_
 }
 
 ///|
-pub fn EngineDiagnostic::source_identity(self : EngineDiagnostic) -> String? {
-  self.source_identity_
+pub fn Diagnostic::source_name(self : Diagnostic) -> String? {
+  self.source_name_
 }
 
 ///|
-pub fn EngineDiagnostic::source_location(
-  self : EngineDiagnostic,
-) -> SourceLocation? {
-  self.source_location_
+pub fn Diagnostic::location(self : Diagnostic) -> SourceLocation? {
+  self.location_
 }
 
 ///|
-pub fn EngineDiagnostic::engine_integrity(
-  self : EngineDiagnostic,
-) -> EngineIntegrity {
-  self.engine_integrity_
+pub fn Diagnostic::integrity(self : Diagnostic) -> EngineIntegrity {
+  self.integrity_
 }
 
 ///|
-pub fn EngineDiagnostic::retained_effects(
-  self : EngineDiagnostic,
-) -> RetainedEffects {
+pub fn Diagnostic::retained_effects(self : Diagnostic) -> RetainedEffects {
   self.retained_effects_
 }
 
 ///|
-pub fn EngineDiagnostic::pending_jobs(self : EngineDiagnostic) -> PendingJobs {
+pub fn Diagnostic::pending_jobs(self : Diagnostic) -> PendingJobs {
   self.pending_jobs_
 }
 
@@ -187,24 +181,21 @@ fn Engine::inject_json_expected_failure(
   kind : String,
   message : String,
   phase : String,
-) -> EngineDiagnostic {
+) -> Diagnostic {
   make_engine_diagnostic(
-    failure_kind_code=kind,
+    kind~,
     message~,
-    operation_code="inject-json",
-    phase_code=phase,
+    operation="inject-json",
+    phase~,
     source_identity=None,
-    engine_integrity=EngineIntegrity::Reusable,
+    integrity=EngineIntegrity::Reusable,
     retained_effects=RetainedEffects::None,
     pending_jobs=self.pending_jobs_snapshot(),
   )
 }
 
 ///|
-fn inject_json_internal_failure(
-  err : Error,
-  phase : String,
-) -> EngineDiagnostic {
+fn inject_json_internal_failure(err : Error, phase : String) -> Diagnostic {
   runtime_engine_diagnostic(
     err,
     operation="inject-json",
@@ -220,11 +211,11 @@ fn inject_json_internal_failure(
 ///|
 /// Copy host-owned JSON into this Engine as an immutable global binding and
 /// matching immutable own property of `globalThis`.
-pub fn Engine::inject_json(
+pub fn Engine::define_global_json(
   self : Engine,
   name : String,
   value : Json,
-) -> Result[Unit, EngineDiagnostic] {
+) -> Result[Unit, Diagnostic] {
   let has_binding = self.interp.global.has(name) catch {
     err => return Err(inject_json_internal_failure(err, "define"))
   }
@@ -297,16 +288,16 @@ fn Engine::eval_failure(
   phase : String,
   source_id : String?,
   effects : RetainedEffects,
-  source_location~ : SourceLocation? = None,
-) -> EngineDiagnostic {
-  EngineDiagnostic(
-    failure_kind_code=kind,
+  location~ : SourceLocation? = None,
+) -> Diagnostic {
+  Diagnostic(
+    kind~,
     message~,
-    operation_code="eval",
-    phase_code=phase,
+    operation="eval",
+    phase~,
     source_identity=source_id,
-    source_location~,
-    engine_integrity=EngineIntegrity::Reusable,
+    location~,
+    integrity=EngineIntegrity::Reusable,
     retained_effects=effects,
     pending_jobs=self.pending_jobs_snapshot(),
   )
@@ -335,7 +326,7 @@ fn Engine::eval_runtime_failure(
   self : Engine,
   err : Error,
   source_id : String?,
-) -> EngineDiagnostic {
+) -> Diagnostic {
   runtime_engine_diagnostic(
     err,
     operation="eval",
@@ -354,14 +345,14 @@ fn Engine::bounded_eval_guardrail_failure(
   kind : String,
   message : String,
   source_id : String?,
-) -> EngineDiagnostic {
+) -> Diagnostic {
   make_engine_diagnostic(
-    failure_kind_code=kind,
+    kind~,
     message~,
-    operation_code="eval",
-    phase_code="execute",
+    operation="eval",
+    phase="execute",
     source_identity=source_id,
-    engine_integrity=EngineIntegrity::Unknown,
+    integrity=EngineIntegrity::Unknown,
     retained_effects=RetainedEffects::MayRemain,
     pending_jobs=self.pending_jobs_snapshot(),
   )
@@ -381,12 +372,30 @@ fn execution_guardrail_message(kind : String) -> String {
 /// Evaluate source under one explicitly supplied, operation-scoped policy.
 /// Parsing remains outside the control carrier; all existing unbounded Engine
 /// entry points retain their current behavior and signatures.
-pub fn Engine::eval_bounded(
+
+///|
+/// Evaluate source and return structured diagnostics on failure.
+/// When `policy` is provided, execution runs under that operation-scoped budget.
+pub fn Engine::try_eval(
+  self : Engine,
+  source : String,
+  source_name? : String,
+  policy? : @runtime.ExecutionPolicy,
+) -> Result[Unit, Diagnostic] {
+  match policy {
+    Some(policy) => self.eval_with_policy(source, policy, source_name?)
+    None => self.eval_unbounded(source, source_name?)
+  }
+}
+
+///|
+fn Engine::eval_with_policy(
   self : Engine,
   source : String,
   policy : @runtime.ExecutionPolicy,
-  source_id? : String,
-) -> Result[Unit, EngineDiagnostic] {
+  source_name? : String,
+) -> Result[Unit, Diagnostic] {
+  let source_id = source_name
   let program = match @parser.parse_diagnostic(source, goal=@token.Script) {
     Ok(program) => program
     Err(failure) =>
@@ -397,7 +406,7 @@ pub fn Engine::eval_bounded(
           "parse",
           source_id,
           RetainedEffects::None,
-          source_location=parse_failure_location(failure),
+          location=parse_failure_location(failure),
         ),
       )
   }
@@ -456,11 +465,12 @@ pub fn Engine::eval_bounded(
 
 ///|
 /// Evaluate source while returning operation-aware failure details atomically.
-pub fn Engine::eval_diagnostic(
+fn Engine::eval_unbounded(
   self : Engine,
   source : String,
-  source_id? : String,
-) -> Result[Unit, EngineDiagnostic] {
+  source_name? : String,
+) -> Result[Unit, Diagnostic] {
+  let source_id = source_name
   let program = match @parser.parse_diagnostic(source, goal=@token.Script) {
     Ok(program) => program
     Err(failure) =>
@@ -471,7 +481,7 @@ pub fn Engine::eval_diagnostic(
           "parse",
           source_id,
           RetainedEffects::None,
-          source_location=parse_failure_location(failure),
+          location=parse_failure_location(failure),
         ),
       )
   }
@@ -513,24 +523,24 @@ pub fn Engine::eval_diagnostic(
 
 ///|
 fn make_engine_diagnostic(
-  failure_kind_code~ : String,
+  kind~ : String,
   message~ : String,
-  operation_code~ : String,
-  phase_code~ : String,
+  operation~ : String,
+  phase~ : String,
   source_identity~ : String?,
-  source_location~ : SourceLocation? = None,
-  engine_integrity~ : EngineIntegrity,
+  location~ : SourceLocation? = None,
+  integrity~ : EngineIntegrity,
   retained_effects~ : RetainedEffects,
   pending_jobs~ : PendingJobs,
-) -> EngineDiagnostic {
-  EngineDiagnostic(
-    failure_kind_code~,
+) -> Diagnostic {
+  Diagnostic(
+    kind~,
     message~,
-    operation_code~,
-    phase_code~,
+    operation~,
+    phase~,
     source_identity~,
-    source_location~,
-    engine_integrity~,
+    location~,
+    integrity~,
     retained_effects~,
     pending_jobs~,
   )
@@ -546,16 +556,16 @@ fn runtime_engine_diagnostic(
   javascript_effects~ : RetainedEffects,
   javascript_jobs~ : PendingJobs,
   internal_integrity~ : EngineIntegrity,
-) -> EngineDiagnostic {
+) -> Diagnostic {
   match err {
     @runtime.JsException(value) =>
       make_engine_diagnostic(
-        failure_kind_code="javascript-exception",
+        kind="javascript-exception",
         message=value.to_string(),
-        operation_code=operation,
-        phase_code=phase,
+        operation~,
+        phase~,
         source_identity~,
-        engine_integrity=javascript_integrity,
+        integrity=javascript_integrity,
         retained_effects=javascript_effects,
         pending_jobs=javascript_jobs,
       )
@@ -563,34 +573,34 @@ fn runtime_engine_diagnostic(
       match @errors.name_message_if_js_error(other) {
         Some(("InternalError", message)) =>
           make_engine_diagnostic(
-            failure_kind_code="internal-error",
+            kind="internal-error",
             message~,
-            operation_code=operation,
-            phase_code=phase,
+            operation~,
+            phase~,
             source_identity~,
-            engine_integrity=internal_integrity,
+            integrity=internal_integrity,
             retained_effects=RetainedEffects::Unknown,
             pending_jobs=PendingJobs::Unknown,
           )
         Some((name, message)) =>
           make_engine_diagnostic(
-            failure_kind_code="javascript-exception",
+            kind="javascript-exception",
             message=name + ": " + message,
-            operation_code=operation,
-            phase_code=phase,
+            operation~,
+            phase~,
             source_identity~,
-            engine_integrity=javascript_integrity,
+            integrity=javascript_integrity,
             retained_effects=javascript_effects,
             pending_jobs=javascript_jobs,
           )
         None =>
           make_engine_diagnostic(
-            failure_kind_code="internal-error",
+            kind="internal-error",
             message=other.to_string(),
-            operation_code=operation,
-            phase_code=phase,
+            operation~,
+            phase~,
             source_identity~,
-            engine_integrity=internal_integrity,
+            integrity=internal_integrity,
             retained_effects=RetainedEffects::Unknown,
             pending_jobs=PendingJobs::Unknown,
           )
@@ -620,7 +630,7 @@ fn Engine::get_global_export_for_diagnostic(
 fn Engine::call_json_lookup_diagnostic(
   self : Engine,
   name : String,
-) -> Result[@runtime.Value, EngineDiagnostic] {
+) -> Result[@runtime.Value, Diagnostic] {
   let lookup_result = @runtime.observe_source_failure(self.interp.realm_state, fn() raise {
     self.get_global_export_for_diagnostic(name)
   })
@@ -631,12 +641,12 @@ fn Engine::call_json_lookup_diagnostic(
         MissingGlobal(message) =>
           Err(
             make_engine_diagnostic(
-              failure_kind_code="missing-global",
+              kind="missing-global",
               message~,
-              operation_code="call-json",
-              phase_code="lookup",
+              operation="call-json",
+              phase="lookup",
               source_identity=None,
-              engine_integrity=EngineIntegrity::Reusable,
+              integrity=EngineIntegrity::Reusable,
               retained_effects=RetainedEffects::None,
               pending_jobs=self.pending_jobs_snapshot(),
             ),
@@ -660,11 +670,29 @@ fn Engine::call_json_lookup_diagnostic(
 
 ///|
 /// Call a JSON-boundary function while returning operation-aware failure details.
-pub fn Engine::call_json_diagnostic(
+
+///|
+/// Call a global JavaScript function through the JSON boundary and return
+/// structured diagnostics on failure. When `policy` is provided, the call runs
+/// under that operation-scoped budget.
+pub fn Engine::try_call_json(
   self : Engine,
   name : String,
   args : Array[Json],
-) -> Result[Json, EngineDiagnostic] {
+  policy? : @runtime.ExecutionPolicy,
+) -> Result[Json, Diagnostic] {
+  match policy {
+    Some(policy) => self.call_json_with_policy(name, args, policy)
+    None => self.call_json_unbounded(name, args)
+  }
+}
+
+///|
+fn Engine::call_json_unbounded(
+  self : Engine,
+  name : String,
+  args : Array[Json],
+) -> Result[Json, Diagnostic] {
   let callee = match self.call_json_lookup_diagnostic(name) {
     Ok(value) => value
     Err(diagnostic) => return Err(diagnostic)
@@ -672,12 +700,12 @@ pub fn Engine::call_json_diagnostic(
   guard @runtime.is_callable(callee) else {
     return Err(
       make_engine_diagnostic(
-        failure_kind_code="not-callable",
+        kind="not-callable",
         message=name,
-        operation_code="call-json",
-        phase_code="lookup",
+        operation="call-json",
+        phase="lookup",
         source_identity=None,
-        engine_integrity=EngineIntegrity::Reusable,
+        integrity=EngineIntegrity::Reusable,
         retained_effects=RetainedEffects::MayRemain,
         pending_jobs=self.pending_jobs_snapshot(),
       ),
@@ -689,12 +717,12 @@ pub fn Engine::call_json_diagnostic(
       @runtime.JsonBridgeFailure(message) =>
         return Err(
           make_engine_diagnostic(
-            failure_kind_code="json-conversion-error",
+            kind="json-conversion-error",
             message~,
-            operation_code="call-json",
-            phase_code="argument-conversion",
+            operation="call-json",
+            phase="argument-conversion",
             source_identity=None,
-            engine_integrity=EngineIntegrity::Reusable,
+            integrity=EngineIntegrity::Reusable,
             retained_effects=RetainedEffects::MayRemain,
             pending_jobs=self.pending_jobs_snapshot(),
           ),
@@ -730,12 +758,12 @@ pub fn Engine::call_json_diagnostic(
     @runtime.JsonBridgeFailure(message) =>
       return Err(
         make_engine_diagnostic(
-          failure_kind_code="json-conversion-error",
+          kind="json-conversion-error",
           message~,
-          operation_code="call-json",
-          phase_code="result-conversion",
+          operation="call-json",
+          phase="result-conversion",
           source_identity=None,
-          engine_integrity=EngineIntegrity::Reusable,
+          integrity=EngineIntegrity::Reusable,
           retained_effects=RetainedEffects::MayRemain,
           pending_jobs=self.pending_jobs_snapshot(),
         ),
@@ -835,18 +863,18 @@ fn Engine::bounded_call_observed_diagnostic(
   self : Engine,
   phase : String,
   failure : @runtime.SourceObservedFailure,
-) -> EngineDiagnostic {
+) -> Diagnostic {
   let cause = failure.cause()
   let source_identity = failure.source_identity()
   match @runtime.execution_control_failure_code(cause) {
     Some(kind) =>
       make_engine_diagnostic(
-        failure_kind_code=kind,
+        kind~,
         message=bounded_call_guardrail_message(kind),
-        operation_code="call-json",
-        phase_code=phase,
+        operation="call-json",
+        phase~,
         source_identity~,
-        engine_integrity=EngineIntegrity::Unknown,
+        integrity=EngineIntegrity::Unknown,
         retained_effects=RetainedEffects::MayRemain,
         pending_jobs=self.pending_jobs_snapshot(),
       )
@@ -856,12 +884,12 @@ fn Engine::bounded_call_observed_diagnostic(
             value,
           ) =>
           make_engine_diagnostic(
-            failure_kind_code="stack-depth-limit",
+            kind="stack-depth-limit",
             message=@runtime.stack_depth_limit_message(),
-            operation_code="call-json",
-            phase_code=phase,
+            operation="call-json",
+            phase~,
             source_identity~,
-            engine_integrity=EngineIntegrity::Unknown,
+            integrity=EngineIntegrity::Unknown,
             retained_effects=RetainedEffects::MayRemain,
             pending_jobs=self.pending_jobs_snapshot(),
           )
@@ -884,16 +912,16 @@ fn Engine::bounded_call_observed_diagnostic(
 fn Engine::bounded_call_diagnostic(
   self : Engine,
   failure : BoundedCallFailure,
-) -> EngineDiagnostic {
+) -> Diagnostic {
   match failure {
     Expected(kind, message, phase) =>
       make_engine_diagnostic(
-        failure_kind_code=kind,
+        kind~,
         message~,
-        operation_code="call-json",
-        phase_code=phase,
+        operation="call-json",
+        phase~,
         source_identity=None,
-        engine_integrity=EngineIntegrity::Reusable,
+        integrity=EngineIntegrity::Reusable,
         retained_effects=if kind == "missing-global" {
           RetainedEffects::None
         } else {
@@ -903,12 +931,12 @@ fn Engine::bounded_call_diagnostic(
       )
     JsonConversion(phase, message) =>
       make_engine_diagnostic(
-        failure_kind_code="json-conversion-error",
+        kind="json-conversion-error",
         message~,
-        operation_code="call-json",
-        phase_code=phase,
+        operation="call-json",
+        phase~,
         source_identity=None,
-        engine_integrity=EngineIntegrity::Reusable,
+        integrity=EngineIntegrity::Reusable,
         retained_effects=RetainedEffects::MayRemain,
         pending_jobs=self.pending_jobs_snapshot(),
       )
@@ -933,12 +961,12 @@ fn Engine::bounded_call_diagnostic(
 /// operation-scoped execution policy. The same fresh control carrier spans
 /// global lookup, direct JSON conversion, target execution, and direct result
 /// conversion. The direct bridge itself does not execute JavaScript.
-pub fn Engine::call_json_bounded(
+fn Engine::call_json_with_policy(
   self : Engine,
   name : String,
   args : Array[Json],
   policy : @runtime.ExecutionPolicy,
-) -> Result[Json, EngineDiagnostic] {
+) -> Result[Json, Diagnostic] {
   let outcome = self.interp.with_execution_policy(policy, () => {
     self.bounded_call_outcome(name, args)
   }) catch {
@@ -958,7 +986,7 @@ fn Engine::microtask_checkpoint_failure_diagnostic(
   self : Engine,
   error : Error,
   source_identity : String?,
-) -> EngineDiagnostic {
+) -> Diagnostic {
   let guardrail_kind = match @runtime.execution_control_failure_code(error) {
     Some(kind) => Some(kind)
     None =>
@@ -972,12 +1000,12 @@ fn Engine::microtask_checkpoint_failure_diagnostic(
   match guardrail_kind {
     Some(kind) =>
       make_engine_diagnostic(
-        failure_kind_code=kind,
+        kind~,
         message=execution_guardrail_message(kind),
-        operation_code="microtask-checkpoint",
-        phase_code="microtask-dispatch",
+        operation="microtask-checkpoint",
+        phase="microtask-dispatch",
         source_identity~,
-        engine_integrity=EngineIntegrity::Discard,
+        integrity=EngineIntegrity::Discard,
         retained_effects=RetainedEffects::MayRemain,
         pending_jobs=self.pending_jobs_snapshot(),
       )
@@ -996,38 +1024,26 @@ fn Engine::microtask_checkpoint_failure_diagnostic(
 }
 
 ///|
-/// Run a microtask checkpoint while returning operation-aware failure details.
-pub fn Engine::run_microtask_checkpoint_diagnostic(
+/// Drain queued microtasks and return whether more remain, reporting structured
+/// diagnostics on failure. When `policy` is provided, draining runs under that
+/// operation-scoped budget.
+pub fn Engine::try_drain_microtasks(
   self : Engine,
-) -> Result[Bool, EngineDiagnostic] {
-  let observed = self.interp.run_microtasks_observed() catch {
-    error =>
-      return Err(self.microtask_checkpoint_failure_diagnostic(error, None))
-  }
-  match observed {
-    Ok(_) => Ok(self.has_pending_microtasks())
-    Err(failure) =>
-      Err(
-        self.microtask_checkpoint_failure_diagnostic(
-          failure.cause(),
-          failure.source_identity(),
-        ),
-      )
-  }
-}
-
-///|
-/// Run one microtask checkpoint under a fresh operation-scoped execution
-/// policy. Empty-queue detection is outside the execution-step budget.
-pub fn Engine::run_microtask_checkpoint_bounded(
-  self : Engine,
-  policy : @runtime.ExecutionPolicy,
-) -> Result[Bool, EngineDiagnostic] {
-  let observed = self.interp.with_execution_policy(policy, () => {
-    self.interp.run_microtasks_observed()
-  }) catch {
-    error =>
-      return Err(self.microtask_checkpoint_failure_diagnostic(error, None))
+  policy? : @runtime.ExecutionPolicy,
+) -> Result[Bool, Diagnostic] {
+  let observed = match policy {
+    Some(policy) =>
+      self.interp.with_execution_policy(policy, () => {
+        self.interp.run_microtasks_observed()
+      }) catch {
+        error =>
+          return Err(self.microtask_checkpoint_failure_diagnostic(error, None))
+      }
+    None =>
+      self.interp.run_microtasks_observed() catch {
+        error =>
+          return Err(self.microtask_checkpoint_failure_diagnostic(error, None))
+      }
   }
   match observed {
     Ok(_) => Ok(self.has_pending_microtasks())
@@ -1053,7 +1069,7 @@ fn timer_failure_phase_code(phase : @runtime.TimerRunFailurePhase) -> String {
 }
 
 ///|
-fn timer_dispatch_diagnostic(err : Error) -> EngineDiagnostic {
+fn timer_dispatch_diagnostic(err : Error) -> Diagnostic {
   runtime_engine_diagnostic(
     err,
     operation="timer-checkpoint",
@@ -1070,7 +1086,7 @@ fn timer_dispatch_diagnostic(err : Error) -> EngineDiagnostic {
 fn Engine::timer_checkpoint_failure_diagnostic(
   self : Engine,
   failure : @runtime.TimerRunFailure,
-) -> EngineDiagnostic {
+) -> Diagnostic {
   let error = failure.cause()
   let guardrail_kind = match @runtime.execution_control_failure_code(error) {
     Some(kind) => Some(kind)
@@ -1086,12 +1102,12 @@ fn Engine::timer_checkpoint_failure_diagnostic(
   match guardrail_kind {
     Some(kind) =>
       make_engine_diagnostic(
-        failure_kind_code=kind,
+        kind~,
         message=execution_guardrail_message(kind),
-        operation_code="timer-checkpoint",
-        phase_code=phase,
+        operation="timer-checkpoint",
+        phase~,
         source_identity=failure.source_identity(),
-        engine_integrity=EngineIntegrity::Discard,
+        integrity=EngineIntegrity::Discard,
         retained_effects=RetainedEffects::MayRemain,
         pending_jobs=self.pending_jobs_snapshot(),
       )
@@ -1110,30 +1126,24 @@ fn Engine::timer_checkpoint_failure_diagnostic(
 }
 
 ///|
-/// Run a timer checkpoint while returning operation-aware failure details.
-pub fn Engine::run_timer_checkpoint_diagnostic(
+/// Run pending timers with microtask draining between callbacks, reporting
+/// structured diagnostics on failure. When `policy` is provided, execution runs
+/// under that operation-scoped budget.
+pub fn Engine::try_run_timers(
   self : Engine,
-) -> Result[Unit, EngineDiagnostic] {
-  let observed = self.interp.run_timers_observed() catch {
-    err => return Err(timer_dispatch_diagnostic(err))
-  }
-  match observed {
-    Ok(_) => Ok(())
-    Err(failure) => Err(self.timer_checkpoint_failure_diagnostic(failure))
-  }
-}
-
-///|
-/// Run one timer checkpoint under a fresh operation-scoped execution policy.
-/// Queue dispatch, callbacks, and timer-following microtasks share this scope.
-pub fn Engine::run_timer_checkpoint_bounded(
-  self : Engine,
-  policy : @runtime.ExecutionPolicy,
-) -> Result[Unit, EngineDiagnostic] {
-  let observed = self.interp.with_execution_policy(policy, () => {
-    self.interp.run_timers_observed()
-  }) catch {
-    err => return Err(timer_dispatch_diagnostic(err))
+  policy? : @runtime.ExecutionPolicy,
+) -> Result[Unit, Diagnostic] {
+  let observed = match policy {
+    Some(policy) =>
+      self.interp.with_execution_policy(policy, () => {
+        self.interp.run_timers_observed()
+      }) catch {
+        err => return Err(timer_dispatch_diagnostic(err))
+      }
+    None =>
+      self.interp.run_timers_observed() catch {
+        err => return Err(timer_dispatch_diagnostic(err))
+      }
   }
   match observed {
     Ok(_) => Ok(())
@@ -1147,7 +1157,7 @@ fn run_operation_diagnostic(
   phase : String,
   source_identity : String?,
   effects : RetainedEffects,
-) -> EngineDiagnostic {
+) -> Diagnostic {
   runtime_engine_diagnostic(
     err,
     operation="run",
@@ -1162,24 +1172,25 @@ fn run_operation_diagnostic(
 
 ///|
 /// Run a one-shot script while returning operation-aware failure details.
-pub fn run_diagnostic(
+pub fn try_run(
   source : String,
-  source_id? : String,
+  source_name? : String,
   annex_b~ : Bool = false,
-) -> Result[(Array[String], String), EngineDiagnostic] {
+) -> Result[(Array[String], String), Diagnostic] {
+  let source_id = source_name
   let interp = @interpreter.new_interpreter(annex_b~)
   let program = match @parser.parse_diagnostic(source, goal=@token.Script) {
     Ok(program) => program
     Err(failure) =>
       return Err(
         make_engine_diagnostic(
-          failure_kind_code="parse-error",
+          kind="parse-error",
           message=failure.message(),
-          operation_code="run",
-          phase_code="parse",
+          operation="run",
+          phase="parse",
           source_identity=source_id,
-          source_location=parse_failure_location(failure),
-          engine_integrity=EngineIntegrity::NotApplicable,
+          location=parse_failure_location(failure),
+          integrity=EngineIntegrity::NotApplicable,
           retained_effects=RetainedEffects::None,
           pending_jobs=PendingJobs::Unknown,
         ),

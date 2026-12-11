@@ -36,22 +36,22 @@ fn policy(
 
 ///|
 fn expect_guardrail(
-  result : Result[Unit, @js_engine.EngineDiagnostic],
+  result : Result[Unit, @js_engine.Diagnostic],
   kind : String,
   source_id : String,
-) -> @js_engine.EngineDiagnostic raise Error {
+) -> @js_engine.Diagnostic raise Error {
   match result {
     Ok(_) => fail("expected bounded evaluation to reject")
     Err(diagnostic) => {
-      inspect(diagnostic.failure_kind_code(), content=kind)
-      inspect(diagnostic.operation_code(), content="eval")
-      inspect(diagnostic.phase_code(), content="execute")
-      assert_true(diagnostic.source_identity() == Some(source_id))
+      inspect(diagnostic.kind(), content=kind)
+      inspect(diagnostic.operation(), content="eval")
+      inspect(diagnostic.phase(), content="execute")
+      assert_true(diagnostic.source_name() == Some(source_id))
       assert_true(
         diagnostic.retained_effects() is @js_engine.RetainedEffects::MayRemain,
       )
       assert_true(
-        diagnostic.engine_integrity() is @js_engine.EngineIntegrity::Unknown,
+        diagnostic.integrity() is @js_engine.EngineIntegrity::Unknown,
       )
       diagnostic
     }
@@ -64,24 +64,23 @@ test "external consumer can call the bounded eval facade" {
   let policy = policy(256L, 1L, interruption)
   let engine = @js_engine.Engine()
   assert_true(
-    engine.eval_bounded("1;", policy, source_id="bounded.js") is Ok(_),
+    engine.try_eval("1;", policy=policy, source_name="bounded.js") is Ok(_),
   )
 }
 
 ///|
 test "bounded eval preserves parser source ranges" {
   let engine = @js_engine.Engine()
-  let result = engine.eval_bounded(
+  let result = engine.try_eval(
     "let =",
-    policy(256L, 8L, @js_engine.InterruptionHandle()),
-    source_id="bounded-parse.js",
-  )
+    policy=policy(256L, 8L, @js_engine.InterruptionHandle()),
+    source_name="bounded-parse.js")
   match result {
     Ok(_) => fail("expected bounded parse failure")
     Err(diagnostic) => {
-      inspect(diagnostic.failure_kind_code(), content="parse-error")
-      inspect(diagnostic.phase_code(), content="parse")
-      guard diagnostic.source_location() is Some(location) else {
+      inspect(diagnostic.kind(), content="parse-error")
+      inspect(diagnostic.phase(), content="parse")
+      guard diagnostic.location() is Some(location) else {
         fail("expected bounded parser source location")
       }
       let start = location.start()
@@ -101,11 +100,10 @@ test "bounded eval preserves a finite exact result below the depth limit" {
   let engine = @js_engine.Engine()
   let interruption = @js_engine.InterruptionHandle()
   assert_true(
-    engine.eval_bounded(
+    engine.try_eval(
       FINITE_RECURSION_SOURCE,
-      policy(100000L, 257L, interruption),
-      source_id="finite.js",
-    )
+      policy=policy(100000L, 257L, interruption),
+      source_name="finite.js")
     is Ok(_),
   )
   engine.eval("function readAnswer(){return globalThis.answer;}")
@@ -116,11 +114,10 @@ test "bounded eval preserves a finite exact result below the depth limit" {
 test "bounded eval reports direct depth exhaustion with source identity" {
   let engine = @js_engine.Engine()
   let diagnostic = expect_guardrail(
-    engine.eval_bounded(
+    engine.try_eval(
       DIRECT_RECURSION_SOURCE,
-      policy(100000L, 1L, @js_engine.InterruptionHandle()),
-      source_id="direct.js",
-    ),
+      policy=policy(100000L, 1L, @js_engine.InterruptionHandle()),
+      source_name="direct.js"),
     "stack-depth-limit",
     "direct.js",
   )
@@ -131,11 +128,10 @@ test "bounded eval reports direct depth exhaustion with source identity" {
 test "bounded getter rejection leaves the child body unstarted" {
   let engine = @js_engine.Engine()
   let diagnostic = expect_guardrail(
-    engine.eval_bounded(
+    engine.try_eval(
       BOUNDED_GETTER_REENTRY_SOURCE,
-      policy(100000L, 1L, @js_engine.InterruptionHandle()),
-      source_id="getter.js",
-    ),
+      policy=policy(100000L, 1L, @js_engine.InterruptionHandle()),
+      source_name="getter.js"),
     "stack-depth-limit",
     "getter.js",
   )
@@ -149,11 +145,10 @@ test "zero budget rejects before the first guest effect" {
   let engine = @js_engine.Engine()
   engine.eval("let touched=0;function readTouched(){return touched;}")
   let diagnostic = expect_guardrail(
-    engine.eval_bounded(
+    engine.try_eval(
       "touched=1;",
-      policy(0L, 10L, @js_engine.InterruptionHandle()),
-      source_id="budget.js",
-    ),
+      policy=policy(0L, 10L, @js_engine.InterruptionHandle()),
+      source_name="budget.js"),
     "execution-limit",
     "budget.js",
   )
@@ -171,11 +166,10 @@ test "pre-requested interruption wins over budget and depth" {
   interruption.request()
   ignore(
     expect_guardrail(
-      engine.eval_bounded(
+      engine.try_eval(
         "touched=1;",
-        policy(0L, 0L, interruption),
-        source_id="interrupt.js",
-      ),
+        policy=policy(0L, 0L, interruption),
+        source_name="interrupt.js"),
       "interrupted",
       "interrupt.js",
     ),
@@ -188,11 +182,10 @@ test "bounded rejection preserves pending jobs in its diagnostic" {
   let engine = @js_engine.Engine()
   engine.eval("queueMicrotask(() => {});")
   let diagnostic = expect_guardrail(
-    engine.eval_bounded(
+    engine.try_eval(
       "globalThis.touched=1;",
-      policy(0L, 10L, @js_engine.InterruptionHandle()),
-      source_id="pending.js",
-    ),
+      policy=policy(0L, 10L, @js_engine.InterruptionHandle()),
+      source_name="pending.js"),
     "execution-limit",
     "pending.js",
   )
@@ -203,24 +196,22 @@ test "bounded rejection preserves pending jobs in its diagnostic" {
 test "guest lookalike remains a JavaScript exception while caught depth succeeds" {
   let engine = @js_engine.Engine()
   match
-    engine.eval_bounded(
+    engine.try_eval(
       "throw new RangeError(\"Maximum call stack size exceeded\");",
-      policy(1000L, 10L, @js_engine.InterruptionHandle()),
-      source_id="lookalike.js",
-    ) {
+      policy=policy(1000L, 10L, @js_engine.InterruptionHandle()),
+      source_name="lookalike.js") {
     Ok(_) => fail("guest RangeError must remain a JavaScript exception")
     Err(lookalike) => {
-      inspect(lookalike.failure_kind_code(), content="javascript-exception")
-      assert_true(lookalike.source_identity() == Some("lookalike.js"))
+      inspect(lookalike.kind(), content="javascript-exception")
+      assert_true(lookalike.source_name() == Some("lookalike.js"))
       assert_true(lookalike.message().length() > 0)
     }
   }
   assert_true(
-    engine.eval_bounded(
+    engine.try_eval(
       PROTECTED_RECURSION_SOURCE,
-      policy(100000L, 1L, @js_engine.InterruptionHandle()),
-      source_id="caught.js",
-    )
+      policy=policy(100000L, 1L, @js_engine.InterruptionHandle()),
+      source_name="caught.js")
     is Ok(_),
   )
 }

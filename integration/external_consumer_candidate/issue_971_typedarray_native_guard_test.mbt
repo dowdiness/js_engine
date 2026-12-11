@@ -19,16 +19,16 @@ fn expect_candidate_typedarray_guard_971(
   function_name : String,
 ) -> Unit raise Error {
   match
-    engine.call_json_bounded(
+    engine.try_call_json(
       function_name,
       [],
-      typedarray_native_guardrail_policy_971(1000L),
+      policy=typedarray_native_guardrail_policy_971(1000L),
     ) {
     Ok(_) => fail("expected candidate TypedArray native work to fail closed")
     Err(diagnostic) => {
-      inspect(diagnostic.failure_kind_code(), content="execution-limit")
-      inspect(diagnostic.operation_code(), content="call-json")
-      inspect(diagnostic.phase_code(), content="execute")
+      inspect(diagnostic.kind(), content="execution-limit")
+      inspect(diagnostic.operation(), content="call-json")
+      inspect(diagnostic.phase(), content="execute")
       assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
     }
   }

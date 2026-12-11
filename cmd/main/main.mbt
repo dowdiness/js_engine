@@ -94,7 +94,7 @@ fn resolve_shell_script(
 ) -> @lib.LoadedScript raise {
   let identity = resolve_shell_identity(request, referrer)
   let source = @fs.read_file_to_string(identity)
-  @lib.LoadedScript(identity~, source~)
+  @lib.LoadedScript(name=identity, source~)
 }
 
 ///|
@@ -193,11 +193,9 @@ fn main {
       try {
         let clock_origin = @bench.monotonic_clock_start()
         let shell = @lib.Shell(
-          load_source=resolve_shell_script,
+          load_script=resolve_shell_script,
           read_bytes=Some(resolve_shell_bytes),
-          now_millis=Some(() => {
-            @bench.monotonic_clock_end(clock_origin) / 1000.0
-          }),
+          now_ms=Some(() => @bench.monotonic_clock_end(clock_origin) / 1000.0),
           annex_b~,
         )
         let script_name = match script {

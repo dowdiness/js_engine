@@ -18,16 +18,15 @@ test "default String.repeat observes the bounded execution budget" {
   let engine = @js_engine.Engine()
   engine.eval("function repeatLength() { return \"x\".repeat(100000).length; }")
   match
-    engine.call_json_bounded(
+    engine.try_call_json(
       "repeatLength",
       [],
-      repeat_default_guardrail_policy(1000L),
-    ) {
+      policy=repeat_default_guardrail_policy(1000L)) {
     Ok(_) => fail("expected String.repeat to exhaust the execution budget")
     Err(diagnostic) => {
-      inspect(diagnostic.failure_kind_code(), content="execution-limit")
-      inspect(diagnostic.operation_code(), content="call-json")
-      inspect(diagnostic.phase_code(), content="execute")
+      inspect(diagnostic.kind(), content="execution-limit")
+      inspect(diagnostic.operation(), content="call-json")
+      inspect(diagnostic.phase(), content="execute")
       assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
     }
   }
@@ -57,14 +56,13 @@ test "default String.repeat preserves coercion and error precedence" {
     ),
   )
   match
-    engine.call_json_bounded(
+    engine.try_call_json(
       "repeatWithCoercion",
       [],
-      repeat_default_guardrail_policy(1000L),
-    ) {
+      policy=repeat_default_guardrail_policy(1000L)) {
     Ok(_) => fail("coercing String.repeat unexpectedly completed")
     Err(diagnostic) => {
-      inspect(diagnostic.failure_kind_code(), content="execution-limit")
+      inspect(diagnostic.kind(), content="execution-limit")
       assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
     }
   }
@@ -82,20 +80,18 @@ test "default String.repeat preserves normal completion" {
     "function smallRepeat() { return \"ab\".repeat(3); }",
   )
   match
-    engine.call_json_bounded(
+    engine.try_call_json(
       "emptyRepeat",
       [],
-      repeat_default_guardrail_policy(1000L),
-    ) {
+      policy=repeat_default_guardrail_policy(1000L)) {
     Ok(value) => json_inspect(value, content="")
     Err(diagnostic) => fail(diagnostic.message())
   }
   match
-    engine.call_json_bounded(
+    engine.try_call_json(
       "smallRepeat",
       [],
-      repeat_default_guardrail_policy(1000L),
-    ) {
+      policy=repeat_default_guardrail_policy(1000L)) {
     Ok(value) => json_inspect(value, content="ababab")
     Err(diagnostic) => fail(diagnostic.message())
   }

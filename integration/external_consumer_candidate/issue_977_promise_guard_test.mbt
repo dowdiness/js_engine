@@ -33,14 +33,14 @@ test "candidate Promise combinators fail closed before native iteration" {
       "issue977CandidateAnyLarge",
     ] {
     match
-      engine.call_json_bounded(
+      engine.try_call_json(
         function_name,
         [],
-        candidate_promise_guardrail_policy_977(1000L),
+        policy=candidate_promise_guardrail_policy_977(1000L),
       ) {
       Ok(_) => fail("candidate Promise bypassed bounded execution control")
       Err(diagnostic) => {
-        inspect(diagnostic.failure_kind_code(), content="execution-limit")
+        inspect(diagnostic.kind(), content="execution-limit")
         assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
       }
     }
@@ -73,14 +73,13 @@ test "candidate Promise combinators close each acquired iterator once" {
       "issue977CandidateGuardAny",
     ] {
     match
-      engine.call_json_bounded(
+      engine.try_call_json(
         function_name,
         [],
-        candidate_promise_guardrail_policy_977(1000L),
+        policy=candidate_promise_guardrail_policy_977(1000L),
       ) {
       Ok(_) => fail("candidate guard must reject before the first next call")
-      Err(diagnostic) =>
-        inspect(diagnostic.failure_kind_code(), content="execution-limit")
+      Err(diagnostic) => inspect(diagnostic.kind(), content="execution-limit")
     }
   }
   json_inspect(engine.call_json("issue977CandidateCounts", []), content=[0, 4])

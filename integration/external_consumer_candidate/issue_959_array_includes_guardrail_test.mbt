@@ -15,7 +15,7 @@ fn candidate_array_includes_guardrail_policy(
 
 ///|
 fn expect_candidate_array_result(
-  result : Result[Json, @js_engine.EngineDiagnostic],
+  result : Result[Json, @js_engine.Diagnostic],
   expected : Json,
 ) -> Unit raise Error {
   match result {
@@ -32,16 +32,16 @@ test "candidate Array.includes observes sparse traversal budget" {
     "function missing() { return sparse.includes(1); }",
   )
   match
-    engine.call_json_bounded(
+    engine.try_call_json(
       "missing",
       [],
-      candidate_array_includes_guardrail_policy(1000L),
+      policy=candidate_array_includes_guardrail_policy(1000L),
     ) {
     Ok(_) => fail("expected Array.includes to exhaust the execution budget")
     Err(diagnostic) => {
-      inspect(diagnostic.failure_kind_code(), content="execution-limit")
-      inspect(diagnostic.operation_code(), content="call-json")
-      inspect(diagnostic.phase_code(), content="execute")
+      inspect(diagnostic.kind(), content="execution-limit")
+      inspect(diagnostic.operation(), content="call-json")
+      inspect(diagnostic.phase(), content="execute")
       assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
     }
   }
@@ -71,10 +71,10 @@ test "candidate Array.includes preserves SameValueZero and fromIndex semantics" 
     ),
   )
   expect_candidate_array_result(
-    engine.call_json_bounded(
+    engine.try_call_json(
       "boundaries",
       [],
-      candidate_array_includes_guardrail_policy(1000L),
+      policy=candidate_array_includes_guardrail_policy(1000L),
     ),
     [true, true, true, true, false, true, true, true, false, true],
   )
@@ -115,26 +115,26 @@ test "candidate Array.includes preserves generic getter and length semantics" {
     ),
   )
   expect_candidate_array_result(
-    engine.call_json_bounded(
+    engine.try_call_json(
       "mutation",
       [],
-      candidate_array_includes_guardrail_policy(1000L),
+      policy=candidate_array_includes_guardrail_policy(1000L),
     ),
     [true, 0],
   )
   expect_candidate_array_result(
-    engine.call_json_bounded(
+    engine.try_call_json(
       "getterThrow",
       [],
-      candidate_array_includes_guardrail_policy(1000L),
+      policy=candidate_array_includes_guardrail_policy(1000L),
     ),
     "a",
   )
   expect_candidate_array_result(
-    engine.call_json_bounded(
+    engine.try_call_json(
       "lengthOnce",
       [],
-      candidate_array_includes_guardrail_policy(1000L),
+      policy=candidate_array_includes_guardrail_policy(1000L),
     ),
     [true, 1],
   )

@@ -9,7 +9,7 @@ test "R5 body nested calls and checkpoint retain one control instance" {
       None => original.val = Some(current)
       Some(first) => assert_true(physical_equal(first, current))
     }
-    events.push(args[0].expect_string())
+    events.push(args[0].as_string())
     args[0]
   })
   probe.define_function("invokeCarrier", (call, args) => {
@@ -26,10 +26,10 @@ test "R5 body nested calls and checkpoint retain one control instance" {
   })
   assert_eq(
     probe
-    .evaluate(
+    .eval(
       "observeCarrier('body'); invokeCarrier(() => { observeCarrier('nested'); queueMicrotask(() => observeCarrier('checkpoint')); }); 42",
     )
-    .expect_number(),
+    .as_number(),
     42.0,
   )
   json_inspect(events, content=["body", "nested", "checkpoint"])
@@ -62,16 +62,14 @@ test "R5 nested receiver and callee realms restore on every unwind" {
           parent_realm.constructor_prototype_registry,
         ),
       )
-      let target = probe.evaluate(
+      let target = probe.eval(
         "var realmTarget = { get x() { return realmExit(function() {}); }, method() { if (this !== realmTarget) throw 'wrong receiver'; return realmExit(function() {}); } }; realmTarget",
       )
       let callee = match entry {
         "get" =>
-          probe.evaluate(
-            "Object.getOwnPropertyDescriptor(realmTarget, 'x').get",
-          )
+          probe.eval("Object.getOwnPropertyDescriptor(realmTarget, 'x').get")
         "property" => target.get("method")
-        _ => probe.evaluate("(function() { return realmExit(function() {}); })")
+        _ => probe.eval("(function() { return realmExit(function() {}); })")
       }
       ignore(
         @runtime.stamp_function_realm(
@@ -92,7 +90,7 @@ test "R5 nested receiver and callee realms restore on every unwind" {
         match outcome {
           "guest" => call.throw_value(args[0])
           "host" => fail("realm unwind Host sentinel")
-          "terminal" => call.terminate(HostedExpectedNumber)
+          "terminal" => call.terminate(ExpectedNumber)
           _ => ()
         }
         args[0]
@@ -106,7 +104,7 @@ test "R5 nested receiver and callee realms restore on every unwind" {
         let result : Result[HostedValue, Error] = Ok(
           match entry {
             "get" => call.get(target, "x")
-            "property" => call.call_property(target, "method", [])
+            "property" => call.call_method(target, "method", [])
             _ => call.call(callee, [])
           },
         ) catch {
@@ -131,12 +129,12 @@ test "R5 nested receiver and callee realms restore on every unwind" {
         )
       })
       let observed = try {
-        ignore(probe.evaluate("invokeRealm()"))
+        ignore(probe.eval("invokeRealm()"))
         "normal"
       } catch {
-        HostedGuestThrow(_) => "guest"
-        HostedHostFailure(_) => "host"
-        HostedTerminal(_) => "terminal"
+        Thrown(_) => "guest"
+        HostFailed(_) => "host"
+        Terminated(_) => "terminal"
         error => raise error
       }
       assert_eq(observed, outcome)
@@ -149,7 +147,7 @@ test "R5 nested receiver and callee realms restore on every unwind" {
       )
       assert_true(realm.active_overrides.val is None)
       if outcome == "normal" || outcome == "guest" {
-        let later = probe.evaluate("(function() {})")
+        let later = probe.eval("(function() {})")
         assert_true(
           @runtime.strict_equal(
             @runtime.object_get_prototype_of(
@@ -185,12 +183,12 @@ test "R5 interruption at commit cannot publish a successful outcome" {
     )
     false
   } catch {
-    HostedTerminal(cause, diagnostic, _) => {
+    Terminated(cause, diagnostic, _) => {
       assert_eq(
         @runtime.execution_control_failure_code(cause),
         Some("interrupted"),
       )
-      assert_eq(diagnostic.phase_code(), "commit")
+      assert_eq(diagnostic.phase(), "commit")
       true
     }
     error => raise error

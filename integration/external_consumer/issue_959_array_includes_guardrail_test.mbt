@@ -15,7 +15,7 @@ fn default_array_includes_guardrail_policy(
 
 ///|
 fn expect_default_array_result(
-  result : Result[Json, @js_engine.EngineDiagnostic],
+  result : Result[Json, @js_engine.Diagnostic],
   expected : Json,
 ) -> Unit raise Error {
   match result {
@@ -32,16 +32,15 @@ test "default Array.includes observes sparse traversal budget" {
     "function missing() { return sparse.includes(1); }",
   )
   match
-    engine.call_json_bounded(
+    engine.try_call_json(
       "missing",
       [],
-      default_array_includes_guardrail_policy(1000L),
-    ) {
+      policy=default_array_includes_guardrail_policy(1000L)) {
     Ok(_) => fail("expected Array.includes to exhaust the execution budget")
     Err(diagnostic) => {
-      inspect(diagnostic.failure_kind_code(), content="execution-limit")
-      inspect(diagnostic.operation_code(), content="call-json")
-      inspect(diagnostic.phase_code(), content="execute")
+      inspect(diagnostic.kind(), content="execution-limit")
+      inspect(diagnostic.operation(), content="call-json")
+      inspect(diagnostic.phase(), content="execute")
       assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
     }
   }
@@ -71,11 +70,10 @@ test "default Array.includes preserves SameValueZero and fromIndex semantics" {
     ),
   )
   expect_default_array_result(
-    engine.call_json_bounded(
+    engine.try_call_json(
       "boundaries",
       [],
-      default_array_includes_guardrail_policy(1000L),
-    ),
+      policy=default_array_includes_guardrail_policy(1000L)),
     [true, true, true, true, false, true, true, true, false, true],
   )
 }
@@ -116,35 +114,31 @@ test "default Array.includes snapshots length and observes indexed effects" {
     ),
   )
   expect_default_array_result(
-    engine.call_json_bounded(
+    engine.try_call_json(
       "mutation",
       [],
-      default_array_includes_guardrail_policy(1000L),
-    ),
+      policy=default_array_includes_guardrail_policy(1000L)),
     [true, 0],
   )
   expect_default_array_result(
-    engine.call_json_bounded(
+    engine.try_call_json(
       "getterThrow",
       [],
-      default_array_includes_guardrail_policy(1000L),
-    ),
+      policy=default_array_includes_guardrail_policy(1000L)),
     "a",
   )
   expect_default_array_result(
-    engine.call_json_bounded(
+    engine.try_call_json(
       "fromIndexThrow",
       [],
-      default_array_includes_guardrail_policy(1000L),
-    ),
+      policy=default_array_includes_guardrail_policy(1000L)),
     "position",
   )
   expect_default_array_result(
-    engine.call_json_bounded(
+    engine.try_call_json(
       "lengthOnce",
       [],
-      default_array_includes_guardrail_policy(1000L),
-    ),
+      policy=default_array_includes_guardrail_policy(1000L)),
     [true, 1],
   )
 }

@@ -2,7 +2,7 @@
 /// Experimental stateful embedding facade used by the exception/reentry probes.
 /// This is intentionally small and is not a production API.
 pub struct HostedSession {
-  priv session : ExecutionSession
+  priv session : Session
   priv policy : @runtime.ExecutionPolicy
   priv mut next_frame : Int32
   priv mut current_frame : Int32?
@@ -11,10 +11,10 @@ pub struct HostedSession {
   // Failure-only retention for the admitted turn, not execution-control state.
   priv mut operation : String
   priv mut failure_phase : String
-  priv mut last_guest_failure : (Error, EngineDiagnostic)?
-  priv mut terminal_diagnostic : EngineDiagnostic?
+  priv mut last_guest_failure : (Error, Diagnostic)?
+  priv mut terminal_diagnostic : Diagnostic?
   priv mut completion_failure : HostedError?
-  priv mut secondary_diagnostics : Array[EngineDiagnostic]?
+  priv mut secondary_diagnostics : Array[Diagnostic]?
 }
 
 ///|
@@ -31,7 +31,7 @@ priv struct HostedFrame {
 }
 
 ///|
-pub struct HostCallbackContext {
+pub struct CallbackContext {
   priv frame : HostedFrame
 }
 
@@ -44,9 +44,7 @@ fn HostedValue::HostedValue(
 }
 
 ///|
-fn HostCallbackContext::HostCallbackContext(
-  frame : HostedFrame,
-) -> HostCallbackContext {
+fn CallbackContext::CallbackContext(frame : HostedFrame) -> CallbackContext {
   { frame, }
 }
 
@@ -59,41 +57,41 @@ priv suberror HostedCallbackFailure {
 
 ///|
 pub(all) suberror HostedError {
-  HostedParse(EngineDiagnostic)
-  HostedGuestThrow(HostedValue, EngineDiagnostic)
-  HostedGuestThrowWithSecondary(
+  ParseFailed(Diagnostic)
+  Thrown(HostedValue, Diagnostic)
+  ThrownWithSecondary(
     primary~ : HostedValue,
     secondary~ : HostedValue,
-    primary_diagnostic~ : EngineDiagnostic,
-    secondary_diagnostic~ : EngineDiagnostic,
+    primary_diagnostic~ : Diagnostic,
+    secondary_diagnostic~ : Diagnostic,
   )
-  HostedTerminal(Error, EngineDiagnostic, Array[EngineDiagnostic]?)
-  HostedHostFailure(Error, EngineDiagnostic, Array[EngineDiagnostic]?)
-  HostedForeignValue
-  HostedExpiredHostCall
-  HostedSessionBusy
-  HostedSessionClosed
-  HostedSessionFaulted
-  HostedExpectedNumber
-  HostedExpectedBool
-  HostedExpectedString
+  Terminated(Error, Diagnostic, Array[Diagnostic]?)
+  HostFailed(Error, Diagnostic, Array[Diagnostic]?)
+  ForeignValue
+  ExpiredCallback
+  SessionBusy
+  SessionClosed
+  SessionFaulted
+  ExpectedNumber
+  ExpectedBool
+  ExpectedString
 }
 
 ///|
 pub fn HostedSession::HostedSession(
   policy : @runtime.ExecutionPolicy,
 ) -> HostedSession raise HostedError {
-  let session = HostEnvironment().create_session() catch {
+  let session = Host().open_session() catch {
     error =>
-      raise HostedHostFailure(
+      raise HostFailed(
         error,
         make_engine_diagnostic(
-          failure_kind_code="host-failure",
+          kind="host-failure",
           message="Hosted session creation failed",
-          operation_code="create",
-          phase_code="admission",
+          operation="create",
+          phase="admission",
           source_identity=None,
-          engine_integrity=EngineIntegrity::NotApplicable,
+          integrity=EngineIntegrity::NotApplicable,
           retained_effects=RetainedEffects::None,
           pending_jobs=PendingJobs::Unknown,
         ),
@@ -120,7 +118,7 @@ pub fn HostedSession::HostedSession(
 pub fn HostedSession::define_function(
   self : HostedSession,
   name : String,
-  callback : (HostCallbackContext, Array[HostedValue]) -> HostedValue raise,
+  callback : (CallbackContext, Array[HostedValue]) -> HostedValue raise,
 ) -> Unit raise HostedError {
   self.require_available()
   let native = @runtime.make_native_func(
@@ -134,7 +132,7 @@ pub fn HostedSession::define_function(
 ///|
 fn HostedSession::dispatch_callback(
   self : HostedSession,
-  callback : (HostCallbackContext, Array[HostedValue]) -> HostedValue raise,
+  callback : (CallbackContext, Array[HostedValue]) -> HostedValue raise,
   args : Array[@runtime.Value],
 ) -> @runtime.Value raise {
   self.session.engine.interp.check_hosted_execution()
@@ -146,7 +144,7 @@ fn HostedSession::dispatch_callback(
   let result : Result[HostedValue, Error] = Ok(
     {
       let value = callback(
-        HostCallbackContext::HostCallbackContext(frame),
+        CallbackContext::CallbackContext(frame),
         args.map(value => HostedValue::HostedValue(self, value)),
       )
       self.require_owner(value)
@@ -179,9 +177,8 @@ fn HostedSession::dispatch_callback(
     Ok(value) => value.value
     Err(error) => {
       match error {
-        HostedGuestThrow(value, diagnostic) =>
-          self.rethrow_guest_value(value, diagnostic)
-        HostedGuestThrowWithSecondary(
+        Thrown(value, diagnostic) => self.rethrow_guest_value(value, diagnostic)
+        ThrownWithSecondary(
           primary~,
           secondary~,
           primary_diagnostic~,
@@ -201,11 +198,11 @@ fn HostedSession::dispatch_callback(
           }
           self.rethrow_guest_value(primary, primary_diagnostic)
         }
-        HostedTerminal(cause, diagnostic, secondary) => {
+        Terminated(cause, diagnostic, secondary) => {
           self.seed_terminal_diagnostic(diagnostic, secondary)
           self.session.engine.interp.terminate_hosted_execution(cause)
         }
-        HostedHostFailure(cause, diagnostic, secondary) => {
+        HostFailed(cause, diagnostic, secondary) => {
           self.seed_terminal_diagnostic(diagnostic, secondary)
           self.session.engine.interp.terminate_hosted_execution(
             HostedCallbackFailure(cause),
@@ -233,9 +230,9 @@ fn HostedSession::require_available(
 ) -> Unit raise HostedError {
   match self.session.state {
     Available => ()
-    Running => raise HostedSessionBusy
-    Closed => raise HostedSessionClosed
-    Faulted => raise HostedSessionFaulted
+    Running => raise SessionBusy
+    Closed => raise SessionClosed
+    Faulted => raise SessionFaulted
   }
 }
 
@@ -243,8 +240,8 @@ fn HostedSession::require_available(
 fn HostedSession::require_live(self : HostedSession) -> Unit raise HostedError {
   match self.session.state {
     Available | Running => ()
-    Closed => raise HostedSessionClosed
-    Faulted => raise HostedSessionFaulted
+    Closed => raise SessionClosed
+    Faulted => raise SessionFaulted
   }
 }
 
@@ -253,7 +250,7 @@ fn HostedSession::require_owner(
   self : HostedSession,
   value : HostedValue,
 ) -> Unit raise HostedError {
-  guard physical_equal(self, value.owner) else { raise HostedForeignValue }
+  guard physical_equal(self, value.owner) else { raise ForeignValue }
   self.require_live()
 }
 
@@ -267,7 +264,7 @@ fn HostedSession::begin_nested(
     Some(id) => id == frame.id
     None => false
   }
-  guard frame.active && current_matches else { raise HostedExpiredHostCall }
+  guard frame.active && current_matches else { raise ExpiredCallback }
   self.require_live()
   self.check_control(
     phase=if nested { self.nested_failure_phase() } else { self.failure_phase },
@@ -385,12 +382,12 @@ fn[T] HostedSession::public_turn(
         settled=true,
       )
       match failure {
-        HostedTerminal(cause, _, _) => {
+        Terminated(cause, _, _) => {
           self.session.state = Faulted
           self.terminal_cause = Some(cause)
           self.session.host_binding.invalidate_scheduled_turns()
         }
-        HostedHostFailure(cause, _, _) => {
+        HostFailed(cause, _, _) => {
           self.session.state = Faulted
           self.terminal_cause = Some(
             match @runtime.hosted_execution_failure_cause(error) {
@@ -423,8 +420,8 @@ fn same_hosted_terminal_report(error : Error, terminal : Error) -> Bool {
     return false
   }
   match error {
-    HostedTerminal(cause, _, _) => physical_equal(cause, first)
-    HostedHostFailure(cause, _, _) =>
+    Terminated(cause, _, _) => physical_equal(cause, first)
+    HostFailed(cause, _, _) =>
       match first {
         HostedCallbackFailure(original) => physical_equal(cause, original)
         _ => false
@@ -453,14 +450,14 @@ fn HostedSession::runtime_diagnostic(
   source_identity : String?,
   integrity : EngineIntegrity,
   phase~ : String = self.failure_phase,
-) -> EngineDiagnostic {
+) -> Diagnostic {
   make_engine_diagnostic(
-    failure_kind_code=kind,
+    kind~,
     message~,
-    operation_code=self.operation,
-    phase_code=phase,
+    operation=self.operation,
+    phase~,
     source_identity~,
-    engine_integrity=integrity,
+    integrity~,
     retained_effects=if phase == "admission" || phase == "inspection" {
       RetainedEffects::None
     } else {
@@ -476,7 +473,7 @@ fn HostedSession::guest_diagnostic(
   error : Error,
   source_identity : String?,
   phase~ : String = self.failure_phase,
-) -> EngineDiagnostic {
+) -> Diagnostic {
   match self.last_guest_failure {
     Some((original, diagnostic)) if physical_equal(original, error) =>
       enrich_hosted_failure_source(diagnostic, source_identity)
@@ -505,20 +502,20 @@ fn HostedSession::guest_diagnostic(
 // A later trusted unwind can identify the source of the same failure.
 // Never overwrite a known origin or mutate a diagnostic retained by a Host.
 fn enrich_hosted_failure_source(
-  diagnostic : EngineDiagnostic,
+  diagnostic : Diagnostic,
   source_identity : String?,
-) -> EngineDiagnostic {
-  guard diagnostic.source_identity() is None && source_identity is Some(_) else {
+) -> Diagnostic {
+  guard diagnostic.source_name() is None && source_identity is Some(_) else {
     return diagnostic
   }
   make_engine_diagnostic(
-    failure_kind_code=diagnostic.failure_kind_code(),
+    kind=diagnostic.kind(),
     message=diagnostic.message(),
-    operation_code=diagnostic.operation_code(),
-    phase_code=diagnostic.phase_code(),
+    operation=diagnostic.operation(),
+    phase=diagnostic.phase(),
     source_identity~,
-    source_location=diagnostic.source_location(),
-    engine_integrity=diagnostic.engine_integrity(),
+    location=diagnostic.location(),
+    integrity=diagnostic.integrity(),
     retained_effects=diagnostic.retained_effects(),
     pending_jobs=diagnostic.pending_jobs(),
   )
@@ -527,7 +524,7 @@ fn enrich_hosted_failure_source(
 ///|
 fn HostedSession::push_secondary(
   self : HostedSession,
-  diagnostic : EngineDiagnostic,
+  diagnostic : Diagnostic,
 ) -> Unit {
   match self.secondary_diagnostics {
     Some(diagnostics) => diagnostics.push(diagnostic)
@@ -543,10 +540,10 @@ fn HostedSession::remember_secondary_error(
   host_failure~ : Bool = false,
 ) -> Unit {
   match error {
-    HostedGuestThrow(_, diagnostic)
-    | HostedTerminal(_, diagnostic, _)
-    | HostedHostFailure(_, diagnostic, _) => self.push_secondary(diagnostic)
-    HostedGuestThrowWithSecondary(
+    Thrown(_, diagnostic)
+    | Terminated(_, diagnostic, _)
+    | HostFailed(_, diagnostic, _) => self.push_secondary(diagnostic)
+    ThrownWithSecondary(
       primary=_,
       secondary=_,
       primary_diagnostic~,
@@ -576,8 +573,8 @@ fn HostedSession::remember_secondary_error(
 ///|
 fn HostedSession::seed_terminal_diagnostic(
   self : HostedSession,
-  diagnostic : EngineDiagnostic,
-  secondary : Array[EngineDiagnostic]?,
+  diagnostic : Diagnostic,
+  secondary : Array[Diagnostic]?,
 ) -> Unit {
   if self.terminal_diagnostic is None {
     self.terminal_diagnostic = Some(diagnostic)
@@ -588,9 +585,9 @@ fn HostedSession::seed_terminal_diagnostic(
 ///|
 fn HostedSession::take_terminal_secondaries(
   self : HostedSession,
-) -> Array[EngineDiagnostic]? {
+) -> Array[Diagnostic]? {
   match self.completion_failure {
-    Some(HostedGuestThrow(_, diagnostic)) =>
+    Some(Thrown(_, diagnostic)) =>
       match self.secondary_diagnostics {
         Some(diagnostics) => {
           diagnostics.insert(0, diagnostic)
@@ -599,7 +596,7 @@ fn HostedSession::take_terminal_secondaries(
         None => Some([diagnostic])
       }
     Some(
-      HostedGuestThrowWithSecondary(
+      ThrownWithSecondary(
         primary=_,
         secondary=_,
         primary_diagnostic~,
@@ -628,7 +625,7 @@ fn HostedSession::terminal_failure(
 ) -> HostedError {
   let diagnostic = match self.terminal_diagnostic {
     Some(diagnostic) =>
-      if diagnostic.source_identity() is None && source_identity is Some(_) {
+      if diagnostic.source_name() is None && source_identity is Some(_) {
         let enriched = enrich_hosted_failure_source(diagnostic, source_identity)
         self.terminal_diagnostic = Some(enriched)
         enriched
@@ -668,8 +665,8 @@ fn HostedSession::terminal_failure(
   }
   match cause {
     HostedCallbackFailure(original) =>
-      HostedHostFailure(original, diagnostic, secondary)
-    _ => HostedTerminal(cause, diagnostic, secondary)
+      HostFailed(original, diagnostic, secondary)
+    _ => Terminated(cause, diagnostic, secondary)
   }
 }
 
@@ -731,11 +728,11 @@ fn HostedSession::classify_failure(
     Ok(_) => ()
   }
   match error {
-    HostedTerminal(cause, diagnostic, secondary) => {
+    Terminated(cause, diagnostic, secondary) => {
       self.seed_terminal_diagnostic(diagnostic, secondary)
       self.latch_terminal_failure(cause, source_identity, snapshot~, settled~)
     }
-    HostedHostFailure(cause, diagnostic, secondary) => {
+    HostFailed(cause, diagnostic, secondary) => {
       self.seed_terminal_diagnostic(diagnostic, secondary)
       self.latch_terminal_failure(
         HostedCallbackFailure(cause),
@@ -752,7 +749,7 @@ fn HostedSession::classify_failure(
           error,
           Some(self.session.engine.interp.global),
         )
-        HostedGuestThrow(HostedValue::HostedValue(self, value), diagnostic)
+        Thrown(HostedValue::HostedValue(self, value), diagnostic)
       } else {
         self.latch_terminal_failure(
           HostedCallbackFailure(error),
@@ -819,7 +816,7 @@ fn[T] HostedSession::observed_guest_action(
 fn HostedSession::rethrow_guest_value(
   self : HostedSession,
   value : HostedValue,
-  diagnostic : EngineDiagnostic,
+  diagnostic : Diagnostic,
 ) -> Unit raise Error {
   let ownership : Result[Unit, HostedError] = Ok(self.require_owner(value)) catch {
     error => Err(error)
@@ -853,7 +850,7 @@ fn[T] HostedSession::complete_public_body(
   let primary : Result[T, HostedError] = Ok(
     self.observed_guest_action("body", action, snapshot=false),
   ) catch {
-    HostedGuestThrow(_, _) as failure => {
+    Thrown(_, _) as failure => {
       self.completion_failure = Some(failure)
       Err(failure)
     }
@@ -880,15 +877,15 @@ fn[T] HostedSession::complete_public_body(
   match (primary, checkpoint) {
     (Ok(value), Ok(_)) => value
     (Err(failure), Ok(_)) => raise failure
-    (Ok(_), Err(HostedGuestThrow(_, _) as failure)) => {
+    (Ok(_), Err(Thrown(_, _) as failure)) => {
       self.completion_failure = Some(failure)
       raise failure
     }
     (
-      Err(HostedGuestThrow(first, primary_diagnostic)),
-      Err(HostedGuestThrow(second, secondary_diagnostic)),
+      Err(Thrown(first, primary_diagnostic)),
+      Err(Thrown(second, secondary_diagnostic)),
     ) => {
-      let failure = HostedGuestThrowWithSecondary(
+      let failure = ThrownWithSecondary(
         primary=first,
         secondary=second,
         primary_diagnostic~,
@@ -916,7 +913,7 @@ pub fn HostedSession::global(
 }
 
 ///|
-pub fn HostedSession::evaluate(
+pub fn HostedSession::eval(
   self : HostedSession,
   source : String,
 ) -> HostedValue raise HostedError {
@@ -924,15 +921,15 @@ pub fn HostedSession::evaluate(
   let program = match @parser.parse_diagnostic(source, goal=@token.Script) {
     Ok(program) => program
     Err(failure) =>
-      raise HostedParse(
+      raise ParseFailed(
         make_engine_diagnostic(
-          failure_kind_code="parse-error",
+          kind="parse-error",
           message=failure.message(),
-          operation_code="evaluate",
-          phase_code="parse",
+          operation="evaluate",
+          phase="parse",
           source_identity=None,
-          source_location=parse_failure_location(failure),
-          engine_integrity=EngineIntegrity::Reusable,
+          location=parse_failure_location(failure),
+          integrity=EngineIntegrity::Reusable,
           retained_effects=RetainedEffects::None,
           pending_jobs=self.session.engine.pending_jobs_snapshot(),
         ),
@@ -982,22 +979,22 @@ pub fn HostedSession::state(self : HostedSession) -> String {
 ///|
 pub fn HostedSession::close(self : HostedSession) -> Unit raise HostedError {
   self.session.close() catch {
-    SessionBusy => raise HostedSessionBusy
-    SessionClosed => raise HostedSessionClosed
-    SessionFaulted => raise HostedSessionFaulted
+    SessionError::Busy => raise SessionBusy
+    SessionError::Closed => raise SessionClosed
+    SessionError::Faulted => raise SessionFaulted
     error => {
       self.session.state = Faulted
       self.terminal_cause = Some(error)
       self.session.host_binding.invalidate_scheduled_turns()
-      raise HostedHostFailure(
+      raise HostFailed(
         error,
         make_engine_diagnostic(
-          failure_kind_code="host-failure",
+          kind="host-failure",
           message="Unexpected Session close failure",
-          operation_code="close",
-          phase_code="admission",
+          operation="close",
+          phase="admission",
           source_identity=None,
-          engine_integrity=EngineIntegrity::Discard,
+          integrity=EngineIntegrity::Discard,
           retained_effects=RetainedEffects::None,
           pending_jobs=self.session.engine.pending_jobs_snapshot(),
         ),
@@ -1008,13 +1005,11 @@ pub fn HostedSession::close(self : HostedSession) -> Unit raise HostedError {
 }
 
 ///|
-pub fn HostedValue::expect_number(
-  self : HostedValue,
-) -> Double raise HostedError {
+pub fn HostedValue::as_number(self : HostedValue) -> Double raise HostedError {
   self.owner.require_live()
   match self.value {
     Number(value) => value
-    _ => raise HostedExpectedNumber
+    _ => raise ExpectedNumber
   }
 }
 
@@ -1024,22 +1019,20 @@ pub fn HostedSession::terminal_cause(self : HostedSession) -> Error? {
 }
 
 ///|
-pub fn HostedValue::expect_bool(self : HostedValue) -> Bool raise HostedError {
+pub fn HostedValue::as_bool(self : HostedValue) -> Bool raise HostedError {
   self.owner.require_live()
   match self.value {
     Bool(value) => value
-    _ => raise HostedExpectedBool
+    _ => raise ExpectedBool
   }
 }
 
 ///|
-pub fn HostedValue::expect_string(
-  self : HostedValue,
-) -> String raise HostedError {
+pub fn HostedValue::as_string(self : HostedValue) -> String raise HostedError {
   self.owner.require_live()
   match self.value {
     String_(value) => value
-    _ => raise HostedExpectedString
+    _ => raise ExpectedString
   }
 }
 
@@ -1086,7 +1079,7 @@ pub fn HostedValue::call(
 }
 
 ///|
-pub fn HostedValue::call_property(
+pub fn HostedValue::call_method(
   self : HostedValue,
   name : String,
   args : Array[HostedValue],
@@ -1119,8 +1112,8 @@ pub fn HostedValue::call_property(
 }
 
 ///|
-pub fn HostCallbackContext::get(
-  self : HostCallbackContext,
+pub fn CallbackContext::get(
+  self : CallbackContext,
   value : HostedValue,
   name : String,
 ) -> HostedValue raise HostedError {
@@ -1128,8 +1121,8 @@ pub fn HostCallbackContext::get(
 }
 
 ///|
-pub fn HostCallbackContext::call(
-  self : HostCallbackContext,
+pub fn CallbackContext::call(
+  self : CallbackContext,
   function : HostedValue,
   args : Array[HostedValue],
 ) -> HostedValue raise HostedError {
@@ -1142,8 +1135,8 @@ pub fn HostCallbackContext::call(
 }
 
 ///|
-pub fn HostCallbackContext::call_property(
-  self : HostCallbackContext,
+pub fn CallbackContext::call_method(
+  self : CallbackContext,
   value : HostedValue,
   name : String,
   args : Array[HostedValue],
@@ -1159,8 +1152,8 @@ pub fn HostCallbackContext::call_property(
 }
 
 ///|
-pub fn HostCallbackContext::record_effect(
-  self : HostCallbackContext,
+pub fn CallbackContext::record_effect(
+  self : CallbackContext,
 ) -> Unit raise HostedError {
   self.frame.owner.begin_nested(self.frame)
   self.frame.owner.effects += 1
@@ -1185,8 +1178,8 @@ pub fn HostedSession::string(
 }
 
 ///|
-fn HostCallbackContext::guest_failure(
-  self : HostCallbackContext,
+fn CallbackContext::guest_failure(
+  self : CallbackContext,
   value : HostedValue,
 ) -> HostedError raise HostedError {
   self.frame.owner.begin_nested(self.frame)
@@ -1196,7 +1189,7 @@ fn HostCallbackContext::guest_failure(
     @runtime.String_(text) => text
     _ => "JavaScript exception"
   }
-  HostedGuestThrow(
+  Thrown(
     value,
     owner.runtime_diagnostic(
       "javascript-exception",
@@ -1209,16 +1202,16 @@ fn HostCallbackContext::guest_failure(
 }
 
 ///|
-pub fn HostCallbackContext::throw_value(
-  self : HostCallbackContext,
+pub fn CallbackContext::throw_value(
+  self : CallbackContext,
   value : HostedValue,
 ) -> Unit raise HostedError {
   raise self.guest_failure(value)
 }
 
 ///|
-pub fn HostCallbackContext::terminate(
-  self : HostCallbackContext,
+pub fn CallbackContext::terminate(
+  self : CallbackContext,
   cause : Error,
 ) -> Unit raise HostedError {
   self.frame.owner.begin_nested(self.frame)

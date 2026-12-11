@@ -19,16 +19,15 @@ fn expect_default_typedarray_guard_971(
   function_name : String,
 ) -> Unit raise Error {
   match
-    engine.call_json_bounded(
+    engine.try_call_json(
       function_name,
       [],
-      typedarray_guardrail_policy_971(1000L),
-    ) {
+      policy=typedarray_guardrail_policy_971(1000L)) {
     Ok(_) => fail("expected default TypedArray native work to fail closed")
     Err(diagnostic) => {
-      inspect(diagnostic.failure_kind_code(), content="execution-limit")
-      inspect(diagnostic.operation_code(), content="call-json")
-      inspect(diagnostic.phase_code(), content="execute")
+      inspect(diagnostic.kind(), content="execution-limit")
+      inspect(diagnostic.operation(), content="call-json")
+      inspect(diagnostic.phase(), content="execute")
       assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
     }
   }
@@ -100,11 +99,10 @@ test "default TypedArray sort validates comparefn before the guard" {
     "}",
   )
   match
-    engine.call_json_bounded(
+    engine.try_call_json(
       "invalidCompare",
       [],
-      typedarray_guardrail_policy_971(1000L),
-    ) {
+      policy=typedarray_guardrail_policy_971(1000L)) {
     Ok(value) => json_inspect(value, content="TypeError")
     Err(_) => fail("comparefn TypeError must precede the bounded guard")
   }
@@ -120,11 +118,10 @@ test "default TypedArray empty sort paths do not guard" {
     "}",
   )
   match
-    engine.call_json_bounded(
+    engine.try_call_json(
       "emptySorts",
       [],
-      typedarray_guardrail_policy_971(1000L),
-    ) {
+      policy=typedarray_guardrail_policy_971(1000L)) {
     Ok(value) => json_inspect(value, content=[0, 0])
     Err(_) => fail("empty TypedArray sort paths must not hit the guard")
   }
@@ -166,14 +163,13 @@ test "default TypedArray iterator construction observes newTarget prototype befo
     ),
   )
   match
-    engine.call_json_bounded(
+    engine.try_call_json(
       "constructWithPrototype",
       [],
-      typedarray_guardrail_policy_971(1000L),
-    ) {
+      policy=typedarray_guardrail_policy_971(1000L)) {
     Ok(_) => fail("iterator construction must fail closed before next")
     Err(diagnostic) =>
-      inspect(diagnostic.failure_kind_code(), content="execution-limit")
+      inspect(diagnostic.kind(), content="execution-limit")
   }
   json_inspect(engine.call_json("readEvents", []), content=[
     "prototype", "iterator-get", "iterator-call", "return",

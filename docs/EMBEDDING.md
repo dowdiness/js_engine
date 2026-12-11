@@ -47,18 +47,18 @@ bindings. `eval` and `call_json` do not run pending microtasks or timers.
 
 ## Application embedding with selected Host Capabilities
 
-Use `HostEnvironment` and `ExecutionSession` for application integrations that
+Use `Host` and `Session` for application integrations that
 need an explicit Host Capability Set, per-Session service bindings, lifecycle
-checks, and automatic Promise-job checkpoints. A `HostEnvironment` is an
-immutable, reusable plan. Each created `ExecutionSession` owns an independent
+checks, and automatic Promise-job checkpoints. A `Host` is an
+immutable, reusable plan. Each created `Session` owns an independent
 Realm and accepts only one Hosted Turn at a time.
 
 ```moonbit
 let output : Array[String] = []
-let environment = @js_engine.HostEnvironment(console=true)
-let session = environment.create_session(
-  bindings=@js_engine.SessionBindings(
-    console_output_sink=Some(event => output.push(event.text())),
+let environment = @js_engine.Host(console=true)
+let session = environment.open_session(
+  handlers=@js_engine.HostHandlers(
+    on_console=Some(event => output.push(event.text())),
   ),
 )
 session.evaluate(
@@ -73,37 +73,37 @@ session.close()
 
 The selected capabilities are fixed when the environment is constructed.
 Supplying a binding for an absent capability, or omitting a required binding,
-raises `SessionCreationError`. The current capability surfaces are:
+raises `SessionConfigError`. The current capability surfaces are:
 
 | Selection | Required Session binding | JavaScript surface |
 |---|---|---|
-| `console=true` | optional `console_output_sink` | ordinary `console` global with `assert`, `debug`, `error`, `info`, `log`, and `warn` |
-| `script_resources=true` | `script_resource_resolver` | `load(request)` |
-| `timers=true` | `timer_scheduler` | `setTimeout` and `clearTimeout` |
+| `console=true` | optional `on_console` | ordinary `console` global with `assert`, `debug`, `error`, `info`, `log`, and `warn` |
+| `scripts=true` | `load_script` | `load(request)` |
+| `timers=true` | `on_timer` | `setTimeout` and `clearTimeout` |
 
 Console output is delivered as rendered text with a distinct `Log`, `Debug`,
 `Info`, `Warn`, or `Error` kind. An Execution Session does not retain the
 low-level Engine compatibility output buffer: omitting the optional sink
 discards Console output.
 
-A Script Resource resolver receives a `ScriptResourceRequest` containing an
-opaque request and optional opaque referrer. Returning `Some(ScriptResource)`
+A Script Resource resolver receives a `ScriptRequest` containing an
+opaque request and optional opaque referrer. Returning `Some(ScriptSource)`
 loads its source under its identity. Returning `None` produces a JavaScript
 `Error` that script code may catch. Raising from the resolver is a Host Failure
 and faults only the invoking Session.
 
-The timer scheduler receives a `TimerSchedule` with a non-negative delay and
-an opaque `ScheduledTurn`. It does not receive a Runtime Value or JavaScript
+The timer scheduler receives a `ScheduledTimer` with a non-negative delay and
+an opaque `TimerTask`. It does not receive a Runtime Value or JavaScript
 callback. The application later passes the token to
-`ExecutionSession::resume_scheduled_turn`; the Session checks ownership and
+`Session::run_timer`; the Session checks ownership and
 lifecycle, consumes the token exactly once, runs the callback as a new Hosted
 Turn, and performs the required Promise-job checkpoint. Timer tasks never run
 as part of the checkpoint that ends the scheduling turn. Closing or faulting a
 Session invalidates all of its outstanding tokens.
 
-`evaluate`, `call_json`, and `resume_scheduled_turn` report
-`ExecutionSessionError`. Parse, JavaScript, and data-copy failures retain the
-full `EngineDiagnostic`. A reusable diagnostic returns the Session to its
+`evaluate`, `call_json`, and `run_timer` report
+`SessionError`. Parse, JavaScript, and data-copy failures retain the
+full `Diagnostic`. A reusable diagnostic returns the Session to its
 available state; discard, unknown, Host Failure, and Promise-job checkpoint
 failure fault it. Requests against a running, closed, or faulted Session are
 rejected before starting JavaScript. An application may close an available or
@@ -118,12 +118,12 @@ or experimental execution paths and are not used by this guide.
 
 | Classification | Root entry points |
 |---|---|
-| **Stable embedding** | `run`; `EngineError`; `Engine`, `Engine::Engine`, `Engine::eval`, `Engine::call_json`, `Engine::inject_json`, `Engine::take_output`, `Engine::has_pending_microtasks`, `Engine::has_pending_timers`, `Engine::run_microtask_checkpoint`, `Engine::run_timer_checkpoint`; `HostEnvironment`, `SessionBindings`, `ExecutionSession`, `ExecutionSessionError`, `SessionCreationError`; `ConsoleOutputKind`, `ConsoleOutput`, `ScriptResourceRequest`, `ScriptResource`, `TimerSchedule`, `ScheduledTurn` |
+| **Stable embedding** | `run`; `EngineError`; `Engine`, `Engine::Engine`, `Engine::eval`, `Engine::call_json`, `Engine::define_global_json`, `Engine::take_output`, `Engine::has_pending_microtasks`, `Engine::has_pending_timers`, `Engine::drain_microtasks`, `Engine::run_timers`; `Host`, `HostHandlers`, `Session`, `SessionError`, `SessionConfigError`; `ConsoleOutputKind`, `ConsoleOutput`, `ScriptRequest`, `ScriptSource`, `ScheduledTimer`, `TimerTask` |
 | **Stable shell** | `LoadedScript`; `Shell`, `Shell::Shell`, `Shell::eval`, `Shell::run_file`, `Shell::run_modules`, `Shell::set_arguments`, `Shell::take_output`, `Shell::drain_jobs` |
-| **Stable diagnostics** | `run_diagnostic`; `Engine::eval_diagnostic`, `Engine::call_json_diagnostic`, `Engine::run_microtask_checkpoint_diagnostic`, `Engine::run_timer_checkpoint_diagnostic`; `EngineDiagnostic` and its accessors; `EngineIntegrity`, `RetainedEffects`, `PendingJobs`; `SourceLocation`, `SourcePosition` |
-| **Staged Stage 4 availability** | `Engine::eval_bounded`, `Engine::call_json_bounded`, `Engine::run_microtask_checkpoint_bounded`, `Engine::run_timer_checkpoint_bounded`, `ExecutionPolicy`, `ExecutionPolicyError`, `InterruptionHandle` |
+| **Stable diagnostics** | `try_run`; `Engine::try_eval`, `Engine::try_call_json`, `Engine::try_drain_microtasks`, `Engine::try_run_timers`; `Diagnostic` and its accessors; `EngineIntegrity`, `RetainedEffects`, `PendingJobs`; `SourceLocation`, `SourcePosition` |
+| **Staged Stage 4 availability** | `Engine::try_eval`, `Engine::try_call_json`, `Engine::try_drain_microtasks`, `Engine::try_run_timers`, `ExecutionPolicy`, `ExecutionPolicyError`, `InterruptionHandle` |
 | **Compatibility** | `run_module`, `run_modules` |
-| **Advanced/internal** | `run_compiled`, `run_with_event_loop`, `has_pending_microtasks`, `has_pending_timers`, `run_microtask_checkpoint`, `run_timer_checkpoint` |
+| **Advanced/internal** | `run_compiled`, `run_with_event_loop`, `has_pending_microtasks`, `has_pending_timers`, `drain_microtasks`, `run_timers` |
 
 `run_module` and `run_modules` are compatibility APIs because their export maps
 contain raw runtime `Value`s. The module-level event-loop helpers are
@@ -132,25 +132,25 @@ advanced/internal because they accept or return a raw `Interpreter`.
 
 ## Staged Stage 4 bounded operations
 
-`Engine::eval_bounded`, `Engine::call_json_bounded`,
-`Engine::run_microtask_checkpoint_bounded`, and
-`Engine::run_timer_checkpoint_bounded` are staged Stage 4 availability slices.
+`Engine::try_eval`, `Engine::try_call_json`,
+`Engine::try_drain_microtasks`, and
+`Engine::try_run_timers` are staged Stage 4 availability slices.
 They install one fresh operation-scoped policy around the currently observed
 runtime paths and return structured guardrail diagnostics. They do
 **not** claim complete execution accounting, protection from every native or
 host loop, rollback, or process isolation. Hosts must discard an Engine after
 an `Unknown` or `Discard` guardrail failure.
 
-`Engine::call_json_bounded` keeps one policy across global lookup, lookup
+`Engine::try_call_json` keeps one policy across global lookup, lookup
 getters, direct host-JSON argument copying, target execution, and direct result
 copying. Direct JSON copying remains outside execution accounting and does not
 consult mutable `JSON`, invoke `toJSON`, getters, or Proxy traps. Guardrail
 failures report operation `call-json`, phase `lookup` or `execute`, integrity
 `unknown`, retained effects `may-remain`, and the actual pending-job snapshot
-made after control unwinds. Existing `call_json`, `call_json_diagnostic`, and
+made after control unwinds. Existing `call_json`, `try_call_json`, and
 `EngineError` behavior is unchanged.
 
-`Engine::run_microtask_checkpoint_bounded` resets one policy at checkpoint
+`Engine::try_drain_microtasks` resets one policy at checkpoint
 entry and shares it across the complete FIFO drain, including jobs appended by
 earlier jobs. Empty detection is free. A dispatch limit or interruption is
 observed before selection; completed jobs remain consumed, while the rejected
@@ -187,7 +187,7 @@ synchronous JSON-returning function afterward when a script uses promises.
 
 ## Inject host-owned JSON
 
-`Engine::inject_json(name, value)` copies MoonBit `Json` into the Engine and
+`Engine::define_global_json(name, value)` copies MoonBit `Json` into the Engine and
 publishes the copy as both an immutable global binding and an own property of
 `globalThis`:
 
@@ -196,7 +196,7 @@ let policy = Json::object({
   "adminRole": Json::string("admin"),
   "readAction": Json::string("read"),
 })
-match engine.inject_json("hostPolicy", policy) {
+match engine.define_global_json("hostPolicy", policy) {
   Ok(_) => ()
   Err(diagnostic) => fail(diagnostic.message())
 }
@@ -219,7 +219,7 @@ second injection using the same name, or a non-extensible global object. It
 does not replace or update an existing name. Inherited properties do not
 collide and may be shadowed by the injected own property.
 
-The operation returns `Result[Unit, EngineDiagnostic]`. JSON conversion failure
+The operation returns `Result[Unit, Diagnostic]`. JSON conversion failure
 reports kind `json-conversion-error`, operation `inject-json`, phase
 `conversion`. A name or extensibility conflict reports kind
 `injection-conflict`, operation `inject-json`, phase `define`. Expected
@@ -255,11 +255,11 @@ conversion above, which does not execute getters or other conversion hooks.
 Persistent calls leave queued jobs pending until the host advances them:
 
 - `has_pending_microtasks()` and `has_pending_timers()` report queue presence.
-- `run_microtask_checkpoint()` drains microtasks until the queue is empty,
+- `drain_microtasks()` drains microtasks until the queue is empty,
   including microtasks queued by other microtasks. Its `Bool` result says
   whether microtasks remain after a successful checkpoint; the normal complete
   drain returns `false`.
-- `run_timer_checkpoint()` runs the pending timer queue. Timers run by delay and
+- `run_timers()` runs the pending timer queue. Timers run by delay and
   insertion order, and each timer is followed by a complete microtask
   checkpoint before the next timer. It returns `Unit`.
 
@@ -306,13 +306,13 @@ queued jobs survive if they happened before the failure.
 | Argument `JsonConversionError` | Callee lookup ran, but the target did not. Any lookup-getter effects remain. | Earlier jobs and jobs queued by the getter. |
 | Result `JsonConversionError` | The target ran before its result was converted. Its effects remain. | Jobs queued by the target. |
 
-Use `run_microtask_checkpoint()` and `run_timer_checkpoint()` when the surviving
+Use `drain_microtasks()` and `run_timers()` when the surviving
 jobs should run. Neither `eval` nor `call_json` runs them automatically.
 
 Recovery from `InternalError` is not supported. As described above, an error
 raised by a queue checkpoint also requires discarding the `Engine`. The staged
 bounded slices report interruption and execution-budget failures through
-`EngineDiagnostic`; the unbounded compatibility APIs do not gain implicit
+`Diagnostic`; the unbounded compatibility APIs do not gain implicit
 limits.
 
 The [failure/reuse decision record](decisions/engine-failure-reuse-matrix.md)

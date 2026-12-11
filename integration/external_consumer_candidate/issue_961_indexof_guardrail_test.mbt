@@ -15,7 +15,7 @@ fn candidate_index_of_observation_guardrail_policy_961(
 
 ///|
 fn expect_candidate_array_index_result_961(
-  result : Result[Json, @js_engine.EngineDiagnostic],
+  result : Result[Json, @js_engine.Diagnostic],
   expected : Json,
 ) -> Unit raise Error {
   match result {
@@ -32,16 +32,16 @@ test "candidate Array.indexOf observes sparse traversal budget" {
     "function missing() { return sparse.indexOf(1); }",
   )
   match
-    engine.call_json_bounded(
+    engine.try_call_json(
       "missing",
       [],
-      candidate_index_of_observation_guardrail_policy_961(1000L),
+      policy=candidate_index_of_observation_guardrail_policy_961(1000L),
     ) {
     Ok(_) => fail("expected candidate Array.indexOf to exhaust the budget")
     Err(diagnostic) => {
-      inspect(diagnostic.failure_kind_code(), content="execution-limit")
-      inspect(diagnostic.operation_code(), content="call-json")
-      inspect(diagnostic.phase_code(), content="execute")
+      inspect(diagnostic.kind(), content="execution-limit")
+      inspect(diagnostic.operation(), content="call-json")
+      inspect(diagnostic.phase(), content="execute")
       assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
     }
   }
@@ -69,10 +69,10 @@ test "candidate Array.indexOf preserves strict equality and fromIndex" {
     ),
   )
   expect_candidate_array_index_result_961(
-    engine.call_json_bounded(
+    engine.try_call_json(
       "boundaries",
       [],
-      candidate_index_of_observation_guardrail_policy_961(1000L),
+      policy=candidate_index_of_observation_guardrail_policy_961(1000L),
     ),
     [1, -1, 0, -1, -1, 0, 0, -1, 0],
   )
@@ -118,26 +118,26 @@ test "candidate Array.indexOf preserves generic inherited and proxy semantics" {
     ),
   )
   expect_candidate_array_index_result_961(
-    engine.call_json_bounded(
+    engine.try_call_json(
       "inheritedIndex",
       [],
-      candidate_index_of_observation_guardrail_policy_961(1000L),
+      policy=candidate_index_of_observation_guardrail_policy_961(1000L),
     ),
     0,
   )
   expect_candidate_array_index_result_961(
-    engine.call_json_bounded(
+    engine.try_call_json(
       "proxyIndex",
       [],
-      candidate_index_of_observation_guardrail_policy_961(1000L),
+      policy=candidate_index_of_observation_guardrail_policy_961(1000L),
     ),
     [1, "get:length|has:0|has:1|get:1"],
   )
   expect_candidate_array_index_result_961(
-    engine.call_json_bounded(
+    engine.try_call_json(
       "getterAbrupt",
       [],
-      candidate_index_of_observation_guardrail_policy_961(1000L),
+      policy=candidate_index_of_observation_guardrail_policy_961(1000L),
     ),
     "get:0",
   )
@@ -152,14 +152,14 @@ test "candidate Array.indexOf reuses the Engine after budget exhaustion" {
     "function small() { return [1, 2, 3].indexOf(2); }",
   )
   match
-    engine.call_json_bounded(
+    engine.try_call_json(
       "missing",
       [],
-      candidate_index_of_observation_guardrail_policy_961(1000L),
+      policy=candidate_index_of_observation_guardrail_policy_961(1000L),
     ) {
     Ok(_) => fail("expected candidate Array.indexOf to exhaust the budget")
     Err(diagnostic) => {
-      inspect(diagnostic.failure_kind_code(), content="execution-limit")
+      inspect(diagnostic.kind(), content="execution-limit")
       assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
     }
   }

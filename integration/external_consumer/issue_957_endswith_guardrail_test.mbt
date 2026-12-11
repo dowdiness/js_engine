@@ -15,7 +15,7 @@ fn ends_with_guardrail_policy(
 
 ///|
 fn expect_ends_with_result(
-  result : Result[Json, @js_engine.EngineDiagnostic],
+  result : Result[Json, @js_engine.Diagnostic],
   expected : Bool,
 ) -> Unit raise Error {
   match result {
@@ -38,14 +38,13 @@ test "default String.endsWith search reaches execution limit" {
     "function endsWithLateMismatch() { return large.endsWith(needle); }",
   )
   match
-    engine.call_json_bounded(
+    engine.try_call_json(
       "endsWithLateMismatch",
       [],
-      ends_with_guardrail_policy(1000L),
-    ) {
+      policy=ends_with_guardrail_policy(1000L)) {
     Ok(_) => fail("endsWith search must be interruptible")
     Err(diagnostic) =>
-      inspect(diagnostic.failure_kind_code(), content="execution-limit")
+      inspect(diagnostic.kind(), content="execution-limit")
   }
 }
 
@@ -62,51 +61,46 @@ test "default String.endsWith preserves comparison boundaries" {
     "function impossible() { return \"abc\".endsWith(\"abcd\"); }",
   )
   expect_ends_with_result(
-    engine.call_json_bounded("firstHit", [], ends_with_guardrail_policy(1000L)),
+    engine.try_call_json("firstHit", [], policy=ends_with_guardrail_policy(1000L)),
     true,
   )
   expect_ends_with_result(
-    engine.call_json_bounded("fullMatch", [], ends_with_guardrail_policy(1000L)),
+    engine.try_call_json("fullMatch", [], policy=ends_with_guardrail_policy(1000L)),
     true,
   )
   expect_ends_with_result(
-    engine.call_json_bounded(
+    engine.try_call_json(
       "firstMismatch",
       [],
-      ends_with_guardrail_policy(1000L),
-    ),
+      policy=ends_with_guardrail_policy(1000L)),
     false,
   )
   expect_ends_with_result(
-    engine.call_json_bounded(
+    engine.try_call_json(
       "emptySearch",
       [],
-      ends_with_guardrail_policy(1000L),
-    ),
+      policy=ends_with_guardrail_policy(1000L)),
     true,
   )
   expect_ends_with_result(
-    engine.call_json_bounded(
+    engine.try_call_json(
       "negativePosition",
       [],
-      ends_with_guardrail_policy(1000L),
-    ),
+      policy=ends_with_guardrail_policy(1000L)),
     false,
   )
   expect_ends_with_result(
-    engine.call_json_bounded(
+    engine.try_call_json(
       "positiveClamp",
       [],
-      ends_with_guardrail_policy(1000L),
-    ),
+      policy=ends_with_guardrail_policy(1000L)),
     true,
   )
   expect_ends_with_result(
-    engine.call_json_bounded(
+    engine.try_call_json(
       "impossible",
       [],
-      ends_with_guardrail_policy(1000L),
-    ),
+      policy=ends_with_guardrail_policy(1000L)),
     false,
   )
 }
@@ -120,11 +114,10 @@ test "default String.endsWith completes with sufficient budget" {
     "function endsWithLateMismatch() { return large.endsWith(needle); }",
   )
   expect_ends_with_result(
-    engine.call_json_bounded(
+    engine.try_call_json(
       "endsWithLateMismatch",
       [],
-      ends_with_guardrail_policy(200000L),
-    ),
+      policy=ends_with_guardrail_policy(200000L)),
     false,
   )
 }
@@ -139,14 +132,13 @@ test "default String.endsWith remains reusable after exhaustion" {
     "function smallEndsWith() { return \"abc\".endsWith(\"bc\"); }",
   )
   match
-    engine.call_json_bounded(
+    engine.try_call_json(
       "endsWithLateMismatch",
       [],
-      ends_with_guardrail_policy(1000L),
-    ) {
+      policy=ends_with_guardrail_policy(1000L)) {
     Ok(_) => fail("large String.endsWith unexpectedly completed")
     Err(diagnostic) => {
-      inspect(diagnostic.failure_kind_code(), content="execution-limit")
+      inspect(diagnostic.kind(), content="execution-limit")
       assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
     }
   }

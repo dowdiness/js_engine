@@ -15,7 +15,7 @@ fn candidate_ends_with_guardrail_policy(
 
 ///|
 fn expect_candidate_ends_with_result(
-  result : Result[Json, @js_engine.EngineDiagnostic],
+  result : Result[Json, @js_engine.Diagnostic],
   expected : Bool,
 ) -> Unit raise Error {
   match result {
@@ -38,16 +38,16 @@ test "candidate String.endsWith observes the bounded execution budget" {
     "function endsWithLateMismatch() { return large.endsWith(needle); }",
   )
   match
-    engine.call_json_bounded(
+    engine.try_call_json(
       "endsWithLateMismatch",
       [],
-      candidate_ends_with_guardrail_policy(1000L),
+      policy=candidate_ends_with_guardrail_policy(1000L),
     ) {
     Ok(_) => fail("expected candidate String.endsWith to exhaust the budget")
     Err(diagnostic) => {
-      inspect(diagnostic.failure_kind_code(), content="execution-limit")
-      inspect(diagnostic.operation_code(), content="call-json")
-      inspect(diagnostic.phase_code(), content="execute")
+      inspect(diagnostic.kind(), content="execution-limit")
+      inspect(diagnostic.operation(), content="call-json")
+      inspect(diagnostic.phase(), content="execute")
       assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
     }
   }
@@ -66,58 +66,58 @@ test "candidate String.endsWith preserves comparison boundaries" {
     "function impossible() { return \"abc\".endsWith(\"abcd\"); }",
   )
   expect_candidate_ends_with_result(
-    engine.call_json_bounded(
+    engine.try_call_json(
       "firstHit",
       [],
-      candidate_ends_with_guardrail_policy(1000L),
+      policy=candidate_ends_with_guardrail_policy(1000L),
     ),
     true,
   )
   expect_candidate_ends_with_result(
-    engine.call_json_bounded(
+    engine.try_call_json(
       "fullMatch",
       [],
-      candidate_ends_with_guardrail_policy(1000L),
+      policy=candidate_ends_with_guardrail_policy(1000L),
     ),
     true,
   )
   expect_candidate_ends_with_result(
-    engine.call_json_bounded(
+    engine.try_call_json(
       "firstMismatch",
       [],
-      candidate_ends_with_guardrail_policy(1000L),
+      policy=candidate_ends_with_guardrail_policy(1000L),
     ),
     false,
   )
   expect_candidate_ends_with_result(
-    engine.call_json_bounded(
+    engine.try_call_json(
       "emptySearch",
       [],
-      candidate_ends_with_guardrail_policy(1000L),
+      policy=candidate_ends_with_guardrail_policy(1000L),
     ),
     true,
   )
   expect_candidate_ends_with_result(
-    engine.call_json_bounded(
+    engine.try_call_json(
       "negativePosition",
       [],
-      candidate_ends_with_guardrail_policy(1000L),
+      policy=candidate_ends_with_guardrail_policy(1000L),
     ),
     false,
   )
   expect_candidate_ends_with_result(
-    engine.call_json_bounded(
+    engine.try_call_json(
       "positiveClamp",
       [],
-      candidate_ends_with_guardrail_policy(1000L),
+      policy=candidate_ends_with_guardrail_policy(1000L),
     ),
     true,
   )
   expect_candidate_ends_with_result(
-    engine.call_json_bounded(
+    engine.try_call_json(
       "impossible",
       [],
-      candidate_ends_with_guardrail_policy(1000L),
+      policy=candidate_ends_with_guardrail_policy(1000L),
     ),
     false,
   )
@@ -132,10 +132,10 @@ test "candidate String.endsWith completes with sufficient budget" {
     "function endsWithLateMismatch() { return large.endsWith(needle); }",
   )
   expect_candidate_ends_with_result(
-    engine.call_json_bounded(
+    engine.try_call_json(
       "endsWithLateMismatch",
       [],
-      candidate_ends_with_guardrail_policy(200000L),
+      policy=candidate_ends_with_guardrail_policy(200000L),
     ),
     false,
   )
@@ -151,14 +151,14 @@ test "candidate String.endsWith remains reusable after exhaustion" {
     "function smallEndsWith() { return \"abc\".endsWith(\"bc\"); }",
   )
   match
-    engine.call_json_bounded(
+    engine.try_call_json(
       "endsWithLateMismatch",
       [],
-      candidate_ends_with_guardrail_policy(1000L),
+      policy=candidate_ends_with_guardrail_policy(1000L),
     ) {
     Ok(_) => fail("large candidate String.endsWith unexpectedly completed")
     Err(diagnostic) => {
-      inspect(diagnostic.failure_kind_code(), content="execution-limit")
+      inspect(diagnostic.kind(), content="execution-limit")
       assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
     }
   }

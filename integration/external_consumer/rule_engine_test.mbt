@@ -99,7 +99,7 @@ test "stable facade injects host-owned policy without runtime values" {
     "adminRole": Json::string("admin"),
     "readAction": Json::string("read"),
   })
-  match engine.inject_json("hostPolicy", policy) {
+  match engine.define_global_json("hostPolicy", policy) {
     Ok(_) => ()
     Err(_) => fail("expected host policy injection to succeed")
   }
@@ -123,29 +123,29 @@ test "stable facade injects host-owned policy without runtime values" {
 ///|
 test "external consumer can inspect opaque structured diagnostics" {
   let engine = @js_engine.Engine()
-  match engine.eval_diagnostic("let =", source_id="consumer-input.js") {
+  match engine.try_eval("let =", source_name="consumer-input.js") {
     Ok(_) => fail("expected parse failure")
     Err(diagnostic) => {
       inspect(
-        portable_code_or_fallback(diagnostic.failure_kind_code()),
+        portable_code_or_fallback(diagnostic.kind()),
         content="parse-error",
       )
       inspect(
-        portable_code_or_fallback(diagnostic.operation_code()),
+        portable_code_or_fallback(diagnostic.operation()),
         content="eval",
       )
       inspect(
-        portable_code_or_fallback(diagnostic.phase_code()),
+        portable_code_or_fallback(diagnostic.phase()),
         content="parse",
       )
       inspect(portable_code_or_fallback("future-code"), content="other")
-      assert_true(diagnostic.source_identity() == Some("consumer-input.js"))
-      match diagnostic.source_location() {
+      assert_true(diagnostic.source_name() == Some("consumer-input.js"))
+      match diagnostic.location() {
         None => ()
         Some(location) => ignore(source_location_fields(location))
       }
       inspect(
-        diagnostic_integrity_code(diagnostic.engine_integrity()),
+        diagnostic_integrity_code(diagnostic.integrity()),
         content="reusable",
       )
       inspect(

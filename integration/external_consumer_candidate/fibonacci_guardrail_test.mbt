@@ -25,19 +25,17 @@ test "candidate Fibonacci observes the bounded execution budget" {
     ),
   )
   match
-    engine.call_json_bounded(
+    engine.try_call_json(
       "fib",
       [Json::number(30.0)],
-      fibonacci_guardrail_policy(1000L),
+      policy=fibonacci_guardrail_policy(1000L),
     ) {
     Ok(_) => fail("expected Fibonacci to exhaust the execution budget")
     Err(diagnostic) => {
-      inspect(diagnostic.failure_kind_code(), content="execution-limit")
-      inspect(diagnostic.operation_code(), content="call-json")
-      inspect(diagnostic.phase_code(), content="execute")
-      assert_true(
-        diagnostic.engine_integrity() is @js_engine.EngineIntegrity::Unknown,
-      )
+      inspect(diagnostic.kind(), content="execution-limit")
+      inspect(diagnostic.operation(), content="call-json")
+      inspect(diagnostic.phase(), content="execute")
+      assert_true(diagnostic.integrity() is @js_engine.EngineIntegrity::Unknown)
       assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
     }
   }

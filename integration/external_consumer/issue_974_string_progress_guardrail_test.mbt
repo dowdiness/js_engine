@@ -15,15 +15,15 @@ fn default_issue_974_policy(
 
 ///|
 fn assert_default_issue_974_limit(
-  result : Result[Json, @js_engine.EngineDiagnostic],
+  result : Result[Json, @js_engine.Diagnostic],
   label : String,
 ) -> Unit raise Error {
   match result {
     Ok(_) => fail("expected " + label + " to exhaust the execution budget")
     Err(diagnostic) => {
-      inspect(diagnostic.failure_kind_code(), content="execution-limit")
-      inspect(diagnostic.operation_code(), content="call-json")
-      inspect(diagnostic.phase_code(), content="execute")
+      inspect(diagnostic.kind(), content="execution-limit")
+      inspect(diagnostic.operation(), content="call-json")
+      inspect(diagnostic.phase(), content="execute")
       assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
     }
   }
@@ -50,34 +50,34 @@ test "default residual String methods observe code-unit and output budget" {
   )
   let budget = default_issue_974_policy(1000L)
   assert_default_issue_974_limit(
-    engine.call_json_bounded("runConcat", [], budget),
+    engine.try_call_json("runConcat", [], policy=budget),
     "String.prototype.concat",
   )
   assert_default_issue_974_limit(
-    engine.call_json_bounded("runSlice", [], budget),
+    engine.try_call_json("runSlice", [], policy=budget),
     "String.prototype.slice",
   )
   assert_default_issue_974_limit(
-    engine.call_json_bounded("runUpper", [], budget),
+    engine.try_call_json("runUpper", [], policy=budget),
     "String.prototype.toUpperCase",
   )
   assert_default_issue_974_limit(
-    engine.call_json_bounded("runTrim", [], budget),
+    engine.try_call_json("runTrim", [], policy=budget),
     "String.prototype.trim",
   )
   assert_default_issue_974_limit(
-    engine.call_json_bounded("runSplit", [], budget),
+    engine.try_call_json("runSplit", [], policy=budget),
     "String.prototype.split",
   )
   assert_default_issue_974_limit(
-    engine.call_json_bounded("runReplaceAll", [], budget),
+    engine.try_call_json("runReplaceAll", [], policy=budget),
     "String.prototype.replaceAll",
   )
   assert_default_issue_974_limit(
-    engine.call_json_bounded("runPadStart", [], budget),
+    engine.try_call_json("runPadStart", [], policy=budget),
     "String.prototype.padStart",
   )
-  match engine.call_json_bounded("runSmall", [], budget) {
+  match engine.try_call_json("runSmall", [], policy=budget) {
     Ok(value) => json_inspect(value, content=["hi", "AB", "00x"])
     Err(diagnostic) => fail(diagnostic.message())
   }

@@ -4,7 +4,7 @@ const PROTOCOL_VERSION = 1
 ///|
 #export_name("playground_run")
 pub fn playground_run(source : String, source_id : String) -> String {
-  match @js_engine.run_diagnostic(source, source_id~) {
+  match @js_engine.try_run(source, source_name=source_id) {
     Ok((output, result)) => completed_response(output, result).stringify()
     Err(diagnostic) => failed_response(diagnostic).stringify()
   }
@@ -24,7 +24,7 @@ fn completed_response(output : Array[String], result : String) -> Json {
 }
 
 ///|
-fn failed_response(diagnostic : @js_engine.EngineDiagnostic) -> Json {
+fn failed_response(diagnostic : @js_engine.Diagnostic) -> Json {
   Json::object({
     "protocolVersion": Json::number(
       PROTOCOL_VERSION.to_double(),
@@ -38,16 +38,16 @@ fn failed_response(diagnostic : @js_engine.EngineDiagnostic) -> Json {
 }
 
 ///|
-fn diagnostic_json(diagnostic : @js_engine.EngineDiagnostic) -> Json {
+fn diagnostic_json(diagnostic : @js_engine.Diagnostic) -> Json {
   Json::object({
-    "failureKind": Json::string(diagnostic.failure_kind_code()),
+    "failureKind": Json::string(diagnostic.kind()),
     "message": Json::string(diagnostic.message()),
-    "operation": Json::string(diagnostic.operation_code()),
-    "phase": Json::string(diagnostic.phase_code()),
-    "sourceId": optional_string_json(diagnostic.source_identity()),
-    "location": optional_location_json(diagnostic.source_location()),
+    "operation": Json::string(diagnostic.operation()),
+    "phase": Json::string(diagnostic.phase()),
+    "sourceId": optional_string_json(diagnostic.source_name()),
+    "location": optional_location_json(diagnostic.location()),
     "engineIntegrity": Json::string(
-      engine_integrity_code(diagnostic.engine_integrity()),
+      engine_integrity_code(diagnostic.integrity()),
     ),
     "retainedEffects": Json::string(
       retained_effects_code(diagnostic.retained_effects()),
