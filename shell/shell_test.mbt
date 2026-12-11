@@ -3,7 +3,7 @@ test "Shell keeps host capabilities outside the JavaScript core" {
   let load_script = fn(request, referrer) raise {
     match (request, referrer) {
       ("entry.js", None) =>
-        @js_engine.ScriptSource(
+        @shell.ScriptSource(
           name="/fixtures/entry.js",
           source=(
             #|load("nested.js");
@@ -15,7 +15,7 @@ test "Shell keeps host capabilities outside the JavaScript core" {
           ),
         )
       ("nested.js", Some("/fixtures/entry.js")) =>
-        @js_engine.ScriptSource(
+        @shell.ScriptSource(
           name="/fixtures/nested.js",
           source="console.log(40 + 2);",
         )
@@ -28,7 +28,7 @@ test "Shell keeps host capabilities outside the JavaScript core" {
     }
     Bytes::from_array([b'\x01', b'\xFF'])
   }
-  let shell = @js_engine.Shell(
+  let shell = @shell.Shell(
     load_script~,
     read_bytes=Some(read_bytes),
     now_ms=Some(() => 1.25),
@@ -43,7 +43,7 @@ test "Shell keeps host capabilities outside the JavaScript core" {
 
 ///|
 test "Shell host functions are ordinary global object properties" {
-  let shell = @js_engine.Shell(
+  let shell = @shell.Shell(
     load_script=fn(_, _) raise { fail("load is not expected") },
     read_bytes=Some(fn(_, _) raise { fail("read is not expected") }),
     now_ms=Some(() => 1.25),
@@ -62,7 +62,7 @@ test "Shell host functions are ordinary global object properties" {
 
 ///|
 test "Shell preserves empty Console messages" {
-  let shell = @js_engine.Shell(load_script=fn(_, _) raise {
+  let shell = @shell.Shell(load_script=fn(_, _) raise {
     fail("load is not expected")
   })
   shell.eval("console.log(); console.info();")
@@ -71,7 +71,7 @@ test "Shell preserves empty Console messages" {
 
 ///|
 test "runString child Realm shares its Shell Console destination" {
-  let shell = @js_engine.Shell(load_script=fn(_, _) raise {
+  let shell = @shell.Shell(load_script=fn(_, _) raise {
     fail("load is not expected")
   })
   let source =
@@ -86,7 +86,7 @@ test "runString reads child resources into the child Realm" {
   let load_script = fn(request, referrer) raise {
     match (request, referrer) {
       ("entry.js", None) =>
-        @js_engine.ScriptSource(
+        @shell.ScriptSource(
           name="/fixtures/entry.js",
           source=(
             #|let child = runString('load("child.js")');
@@ -94,7 +94,7 @@ test "runString reads child resources into the child Realm" {
           ),
         )
       ("child.js", Some("/fixtures/entry.js")) =>
-        @js_engine.ScriptSource(
+        @shell.ScriptSource(
           name="/fixtures/sub/child.js",
           source=(
             #|globalThis.binaryIsLocal =
@@ -110,7 +110,7 @@ test "runString reads child resources into the child Realm" {
     }
     Bytes::from_array([b'\x2A'])
   }
-  let shell = @js_engine.Shell(load_script~, read_bytes=Some(read_bytes))
+  let shell = @shell.Shell(load_script~, read_bytes=Some(read_bytes))
   shell.run_file("entry.js")
   json_inspect(shell.take_output(), content=["true"])
 }

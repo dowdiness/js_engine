@@ -91,10 +91,10 @@ fn resolve_shell_identity(request : String, referrer : String?) -> String {
 fn resolve_shell_script(
   request : String,
   referrer : String?,
-) -> @lib.ScriptSource raise {
+) -> @shell.ScriptSource raise {
   let identity = resolve_shell_identity(request, referrer)
   let source = @fs.read_file_to_string(identity)
-  @lib.ScriptSource(name=identity, source~)
+  @shell.ScriptSource(name=identity, source~)
 }
 
 ///|
@@ -192,7 +192,7 @@ fn main {
     _ =>
       try {
         let clock_origin = @bench.monotonic_clock_start()
-        let shell = @lib.Shell(
+        let shell = @shell.Shell(
           load_script=resolve_shell_script,
           read_bytes=Some(resolve_shell_bytes),
           now_ms=Some(() => @bench.monotonic_clock_end(clock_origin) / 1000.0),
@@ -258,8 +258,16 @@ fn main {
           Err(err) => raise err
         }
       } catch {
-        @lib.EngineError({ kind: JavaScriptException, message, .. }) => {
+        @shell.ShellError::JavaScriptException(message) => {
           println(message)
+          exit_with_error()
+        }
+        @shell.ShellError::ParseError(message) => {
+          println("SyntaxError: \{message}")
+          exit_with_error()
+        }
+        @shell.ShellError::InternalError(message) => {
+          println("Error: \{message}")
           exit_with_error()
         }
         @runtime.JsException(value) => {

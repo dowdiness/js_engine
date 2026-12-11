@@ -1,6 +1,17 @@
 ///|
 fn sync_delegate_result_test_interpreter() -> Interpreter {
   let interp = Interpreter::new()
+  let log = make_native_func(name="log", realm_state=Some(interp.realm_state), fn(
+    args,
+  ) raise {
+    let parts : Array[String] = args.map(value => value.to_string())
+    interp.host.emit_console_output(ConsoleOutputKind::Log, parts.join(" "))
+    Undefined
+  })
+  interp.global.def_builtin(
+    "console",
+    make_host_object(name="console", proto=Null, methods={ "log": log }),
+  )
   interp.global.def_builtin(
     "iterKey",
     Symbol(interp.realm_state.well_known_symbols.iterator),

@@ -300,17 +300,6 @@ pub fn SessionState::to_repr(Self) -> @debug.Repr
 pub fn SessionState::to_string(Self) -> String
 pub impl Show for SessionState
 
-pub struct Shell {
-  // private fields
-}
-pub fn Shell::Shell(load_script~ : (String, String?) -> ScriptSource raise, read_bytes? : ((String, String?) -> Bytes raise)?, now_ms? : (() -> Double)?, annex_b? : Bool) -> Self
-pub fn Shell::drain_jobs(Self) -> Unit raise EngineError
-pub fn Shell::eval(Self, String) -> Unit raise EngineError
-pub fn Shell::run_file(Self, String) -> Unit raise EngineError
-pub fn Shell::run_modules(Self, Array[(String, String)]) -> Unit raise EngineError
-pub fn Shell::set_arguments(Self, String, Array[String]) -> Unit raise EngineError
-pub fn Shell::take_output(Self) -> Array[String]
-
 #derive(Eq, @debug.Debug)
 pub struct SourceLocation {
   start : SourcePosition

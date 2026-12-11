@@ -86,8 +86,6 @@ pub fn setup_promise(@runtime.Environment, @runtime.RealmState) -> Unit
 
 pub fn setup_string_prototype(@runtime.Value, @runtime.RealmState, annex_b? : Bool) -> Unit
 
-pub fn setup_timers(@runtime.Environment) -> Unit
-
 pub fn setup_typedarray_builtins(@runtime.Environment, @runtime.WellKnownSymbols, @runtime.RealmState) -> Unit
 
 pub fn setup_weakmap_set_builtins(@runtime.Environment, @runtime.WellKnownSymbols, @runtime.RealmState) -> Unit

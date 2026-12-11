@@ -1,0 +1,23 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "dowdiness/js_engine/web_apis"
+
+import {
+  "dowdiness/js_engine/interpreter/runtime",
+}
+
+// Values
+pub fn install_all(@runtime.Interpreter, console? : Bool, timers? : Bool, queue_microtask? : Bool) -> Unit
+
+pub fn install_console(@runtime.Interpreter) -> Unit
+
+pub fn install_queue_microtask(@runtime.Interpreter) -> Unit
+
+pub fn install_timers(@runtime.Interpreter) -> Unit
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

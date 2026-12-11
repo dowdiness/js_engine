@@ -171,40 +171,52 @@
       "pattern": "Binding",
       "kind": "type",
       "reason": "compiler must not import or inspect the runtime Binding representation",
-      "areas": ["compiler"]
+      "areas": [
+        "compiler"
+      ]
     },
     {
       "id": "runtime-binding-kind-type",
       "pattern": "BindingKind",
       "kind": "type",
       "reason": "compiler must not inspect runtime binding-kind representation",
-      "areas": ["compiler"]
+      "areas": [
+        "compiler"
+      ]
     },
     {
       "id": "runtime-binding-fields",
       "pattern": ".value|.initialized|.kind",
       "kind": "field",
       "reason": "compiler must not inspect or mutate mutable Binding state",
-      "areas": ["semantic"]
+      "areas": [
+        "semantic"
+      ]
     },
     {
       "id": "runtime-environment-bindings-field",
       "pattern": ".bindings",
       "kind": "field",
       "reason": "compiler must not inspect the Environment.bindings collection",
-      "areas": ["semantic"]
+      "areas": [
+        "semantic"
+      ]
     }
   ],
   "semantic_member_rules": [
     {
       "id": "runtime-binding-fields",
       "receiver_type": "@runtime.Binding",
-      "areas": ["compiler"]
+      "areas": [
+        "compiler"
+      ]
     },
     {
       "id": "runtime-environment-bindings-field",
       "receiver_type": "@runtime.Environment",
-      "areas": ["compiler"]
+      "areas": [
+        "compiler"
+      ]
     }
   ],
   "semantic_allowlisted_access": [
@@ -1680,8 +1692,8 @@
     {
       "path": "interpreter/stdlib/builtins_promise.mbt",
       "pattern_id": "representation-callable-field",
-      "allowed_count": 5,
-      "fingerprint": "5:147:119755:932653",
+      "allowed_count": 2,
+      "fingerprint": "2:60:542661:248824",
       "owner": "stdlib runtime operation migration",
       "retire_by_stage": "Stage 7-12",
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
@@ -1716,8 +1728,8 @@
     {
       "path": "interpreter/stdlib/builtins_promise.mbt",
       "pattern_id": "runtime-object-constructor",
-      "allowed_count": 22,
-      "fingerprint": "22:580:11832:977834",
+      "allowed_count": 19,
+      "fingerprint": "19:517:550528:15460",
       "owner": "stdlib runtime operation migration",
       "retire_by_stage": "Stage 7-12",
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"

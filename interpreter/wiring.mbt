@@ -1,7 +1,7 @@
 ///|
 /// Wiring layer: connects the execution engine (runtime) with the
-/// standard library implementations (stdlib). Creates a fully-configured
-/// interpreter that has all built-in methods hooked up.
+/// standard library implementations (stdlib) and optional WHATWG Web APIs.
+/// Creates a fully-configured interpreter that has all built-in methods hooked up.
 
 ///|
 pub using @runtime {type Value, type Interpreter, type Environment}
@@ -14,12 +14,13 @@ pub fn new_interpreter(
   module_loader~ : @runtime.ModuleLoader? = None,
   console_enabled~ : Bool = true,
   console_output_sink~ : ((@runtime.ConsoleOutputKind, String) -> Unit raise Error)? = None,
+  timers_enabled~ : Bool = true,
+  queue_microtask_enabled~ : Bool = true,
   setup_test262_harness~ : Bool = true,
 ) -> @runtime.Interpreter {
-  @runtime.Interpreter::new(
+  let interp = @runtime.Interpreter::new(
     annex_b~,
     module_loader~,
-    console_enabled~,
     console_output_sink~,
     setup_builtins=fn(env, output, realm_state, ab) {
       @stdlib.setup_builtins_with_realm_state(
@@ -36,6 +37,13 @@ pub fn new_interpreter(
     },
     stdlib_hooks=make_stdlib_hooks(),
   )
+  @web_apis.install_all(
+    interp,
+    console=console_enabled,
+    timers=timers_enabled,
+    queue_microtask=queue_microtask_enabled,
+  )
+  interp
 }
 
 ///|
