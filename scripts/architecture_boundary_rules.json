@@ -54,6 +54,12 @@
       ]
     },
     {
+      "name": "web_apis",
+      "packages": [
+        "web_apis"
+      ]
+    },
+    {
       "name": "commands",
       "packages": [
         "cmd/*"
@@ -469,6 +475,42 @@
       "to": "token",
       "scope": "prod",
       "reason": "shell supplies parse goals and host call locations"
+    },
+    {
+      "from": "web_apis",
+      "to": "interpreter/runtime",
+      "scope": "prod",
+      "reason": "WHATWG Web APIs install host globals on runtime realms"
+    },
+    {
+      "from": "web_apis",
+      "to": "errors",
+      "scope": "prod",
+      "reason": "WHATWG Web APIs raise standard JavaScript TypeErrors on invalid arguments"
+    },
+    {
+      "from": "web_apis",
+      "to": "interpreter",
+      "scope": "test",
+      "reason": "web_apis tests verify pure-ECMA and selective-install realms"
+    },
+    {
+      "from": "web_apis",
+      "to": "parser",
+      "scope": "test",
+      "reason": "web_apis tests parse fixture scripts"
+    },
+    {
+      "from": "web_apis",
+      "to": "token",
+      "scope": "test",
+      "reason": "web_apis tests specify Script parse goals"
+    },
+    {
+      "from": "interpreter",
+      "to": "web_apis",
+      "scope": "prod",
+      "reason": "wiring layer optionally installs WHATWG Web APIs when requested"
     }
   ],
   "allowlisted_import_debt": [

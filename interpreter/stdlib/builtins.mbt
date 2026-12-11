@@ -1359,8 +1359,6 @@ fn setup_builtins_with_realm_state_active(
   setup_date_builtins(env, well_known_symbols, realm_state)
   mark_builtin_setup_phase(profile, "date")
 
-  // Set up timer APIs (setTimeout, clearTimeout, setInterval, clearInterval)
-  setup_timers(env)
   mark_builtin_setup_phase(profile, "timers")
 
   // Set up Proxy constructor and Proxy.revocable

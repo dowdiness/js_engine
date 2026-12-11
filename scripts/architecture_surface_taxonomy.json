@@ -75,6 +75,11 @@
       "package": "dowdiness/js_engine/shell",
       "category": "stable_public",
       "reason": "dedicated CLI and test-harness shell host package separated from the ECMA-262 root facade"
+    },
+    {
+      "package": "dowdiness/js_engine/web_apis",
+      "category": "stable_public",
+      "reason": "optional WHATWG Web Platform APIs separated from pure ECMA-262 runtime and stdlib"
     }
   ],
   "symbol_overrides": [

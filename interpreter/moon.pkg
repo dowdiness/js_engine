@@ -1,6 +1,7 @@
 import {
   "dowdiness/js_engine/interpreter/runtime",
   "dowdiness/js_engine/interpreter/stdlib",
+  "dowdiness/js_engine/web_apis",
 }
 
 import {
