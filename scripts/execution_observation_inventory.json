@@ -206,18 +206,20 @@
       "operation_family": "activation dispatch",
       "entry_category": "residual general constructor activation routes",
       "contract_observation_category": "dispatch-point",
-      "current_accounting_owner": "not yet charged by a complete construct audit",
+      "current_accounting_owner": "interpreter/runtime/construct.mbt#Interpreter::construct_value_impl",
       "intended_final_accounting_owner": "activation-dispatch-constructor",
-      "status": "unobserved",
-      "duplicate_charge_risk": "Residual tree-walker, Proxy, bound, class, native, and other construct routes must not duplicate the direct-executor activation charge already owned by #739.",
-      "owning_implementation_or_issue": "#752",
-      "tracking_issue": "#752",
+      "status": "observed-exactly-once",
+      "duplicate_charge_risk": "Constructable callable arms observe once via with_observed_activation in construct_value_impl; BoundFunc and untrapped Proxy forwarding delegates, Proxy construct trap (already charged by call_value_impl), ExecutorCallable (already charged by run_executor_function), and pre-activation TypeErrors do not charge.",
+      "owning_implementation_or_issue": "interpreter/runtime/construct.mbt",
       "focused_evidence": [
-        "interpreter/runtime/construct.mbt#Interpreter::eval_new",
+        "interpreter/runtime/construct.mbt#Interpreter::construct_value_impl",
         "docs/decisions/engine-execution-guardrail-contract.md#Stack-depth guard"
       ],
-      "public_facade_evidence_required": false,
-      "public_facade_evidence": []
+      "public_facade_evidence_required": true,
+      "public_facade_evidence": [
+        "integration/external_consumer/issue_752_constructor_activation_test.mbt#default constructor activations enforce stack-depth-limit without double-counting forwarding",
+        "integration/external_consumer_candidate/issue_752_constructor_activation_test.mbt#candidate constructor activations enforce stack-depth-limit without double-counting forwarding"
+      ]
     },
     {
       "id": "activation-dispatch-property-proxy-entry",
