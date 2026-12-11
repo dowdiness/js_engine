@@ -19,17 +19,19 @@ fn expect_candidate_array_complex_guard_969(
   function_name : String,
 ) -> Unit raise Error {
   match
-    engine.call_json_bounded(
-      function_name,
-      [],
-      candidate_array_complex_guardrail_policy_969(1000L),
-    ) {
+    catch_engine_error(() => {
+      engine.call_json(
+        function_name,
+        [],
+        policy=candidate_array_complex_guardrail_policy_969(1000L),
+      )
+    }) {
     Ok(_) => fail("expected candidate Array native work to fail closed")
     Err(diagnostic) => {
-      inspect(diagnostic.failure_kind_code(), content="execution-limit")
-      inspect(diagnostic.operation_code(), content="call-json")
-      inspect(diagnostic.phase_code(), content="execute")
-      assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
+      inspect(diagnostic.kind, content="execution-limit")
+      inspect(diagnostic.operation, content="call-json")
+      inspect(diagnostic.phase, content="execute")
+      assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
   }
 }

@@ -21,14 +21,15 @@ test "default Array.sort rejects unobserved collection progress" {
     "function sortLarge() { sparse.sort(); return 1; }",
   )
   match
-    engine.call_json_bounded(
-      "sortLarge",
-      [],
-      array_complex_guardrail_policy_969(1000L),
-    ) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "sortLarge",
+        [],
+        policy=array_complex_guardrail_policy_969(1000L),
+      )
+    }) {
     Ok(_) => fail("expected Array.sort to fail closed before collection")
-    Err(diagnostic) =>
-      inspect(diagnostic.failure_kind_code(), content="execution-limit")
+    Err(diagnostic) => inspect(diagnostic.kind, content="execution-limit")
   }
 }
 
@@ -40,14 +41,15 @@ test "default Array.toSorted rejects unobserved collection progress" {
     "function toSortLarge() { return sparse.toSorted().length; }",
   )
   match
-    engine.call_json_bounded(
-      "toSortLarge",
-      [],
-      array_complex_guardrail_policy_969(1000L),
-    ) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "toSortLarge",
+        [],
+        policy=array_complex_guardrail_policy_969(1000L),
+      )
+    }) {
     Ok(_) => fail("expected Array.toSorted to fail closed before collection")
-    Err(diagnostic) =>
-      inspect(diagnostic.failure_kind_code(), content="execution-limit")
+    Err(diagnostic) => inspect(diagnostic.kind, content="execution-limit")
   }
 }
 
@@ -59,14 +61,15 @@ test "default Array.flat rejects unobserved collection progress" {
     "function flattenLarge() { return sparse.flat().length; }",
   )
   match
-    engine.call_json_bounded(
-      "flattenLarge",
-      [],
-      array_complex_guardrail_policy_969(1000L),
-    ) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "flattenLarge",
+        [],
+        policy=array_complex_guardrail_policy_969(1000L),
+      )
+    }) {
     Ok(_) => fail("expected Array.flat to fail closed before collection")
-    Err(diagnostic) =>
-      inspect(diagnostic.failure_kind_code(), content="execution-limit")
+    Err(diagnostic) => inspect(diagnostic.kind, content="execution-limit")
   }
 }
 
@@ -78,14 +81,15 @@ test "default Array.flatMap rejects unobserved collection progress" {
     "function flatMapLarge() { return sparse.flatMap(Array).length; }",
   )
   match
-    engine.call_json_bounded(
-      "flatMapLarge",
-      [],
-      array_complex_guardrail_policy_969(1000L),
-    ) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "flatMapLarge",
+        [],
+        policy=array_complex_guardrail_policy_969(1000L),
+      )
+    }) {
     Ok(_) => fail("expected Array.flatMap to fail closed before collection")
-    Err(diagnostic) =>
-      inspect(diagnostic.failure_kind_code(), content="execution-limit")
+    Err(diagnostic) => inspect(diagnostic.kind, content="execution-limit")
   }
 }
 
@@ -113,14 +117,15 @@ test "default Array.from rejects before the first iterator step" {
     ),
   )
   match
-    engine.call_json_bounded(
-      "fromEmptyIterator",
-      [],
-      array_complex_guardrail_policy_969(1000L),
-    ) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "fromEmptyIterator",
+        [],
+        policy=array_complex_guardrail_policy_969(1000L),
+      )
+    }) {
     Ok(_) => fail("expected Array.from to fail closed before IteratorStep")
-    Err(diagnostic) =>
-      inspect(diagnostic.failure_kind_code(), content="execution-limit")
+    Err(diagnostic) => inspect(diagnostic.kind, content="execution-limit")
   }
   json_inspect(engine.call_json("iteratorCounts", []), content=[0, 1])
 }
@@ -155,14 +160,15 @@ test "default Array.from keeps constructor and iterator acquisition effects" {
     ),
   )
   match
-    engine.call_json_bounded(
-      "fromWithConstructor",
-      [],
-      array_complex_guardrail_policy_969(1000L),
-    ) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "fromWithConstructor",
+        [],
+        policy=array_complex_guardrail_policy_969(1000L),
+      )
+    }) {
     Ok(_) => fail("expected Array.from to fail closed before IteratorStep")
-    Err(diagnostic) =>
-      inspect(diagnostic.failure_kind_code(), content="execution-limit")
+    Err(diagnostic) => inspect(diagnostic.kind, content="execution-limit")
   }
   json_inspect(engine.call_json("constructorCounts", []), content=[1, 0, 1])
 }
@@ -181,24 +187,26 @@ test "default Array ordering guards precede comparator calls" {
     ),
   )
   match
-    engine.call_json_bounded(
-      "sortWithCompare",
-      [],
-      array_complex_guardrail_policy_969(1000L),
-    ) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "sortWithCompare",
+        [],
+        policy=array_complex_guardrail_policy_969(1000L),
+      )
+    }) {
     Ok(_) => fail("expected sort to fail before comparator calls")
-    Err(diagnostic) =>
-      inspect(diagnostic.failure_kind_code(), content="execution-limit")
+    Err(diagnostic) => inspect(diagnostic.kind, content="execution-limit")
   }
   match
-    engine.call_json_bounded(
-      "toSortWithCompare",
-      [],
-      array_complex_guardrail_policy_969(1000L),
-    ) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "toSortWithCompare",
+        [],
+        policy=array_complex_guardrail_policy_969(1000L),
+      )
+    }) {
     Ok(_) => fail("expected toSorted to fail before comparator calls")
-    Err(diagnostic) =>
-      inspect(diagnostic.failure_kind_code(), content="execution-limit")
+    Err(diagnostic) => inspect(diagnostic.kind, content="execution-limit")
   }
   json_inspect(engine.call_json("readComparatorCalls", []), content=0)
 }
@@ -216,14 +224,15 @@ test "default Array.flatMap guard precedes callback and source Get" {
     ),
   )
   match
-    engine.call_json_bounded(
-      "flatMapWithMapper",
-      [],
-      array_complex_guardrail_policy_969(1000L),
-    ) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "flatMapWithMapper",
+        [],
+        policy=array_complex_guardrail_policy_969(1000L),
+      )
+    }) {
     Ok(_) => fail("expected flatMap to fail before callback calls")
-    Err(diagnostic) =>
-      inspect(diagnostic.failure_kind_code(), content="execution-limit")
+    Err(diagnostic) => inspect(diagnostic.kind, content="execution-limit")
   }
   json_inspect(engine.call_json("readCallbackCalls", []), content=0)
 }
@@ -264,9 +273,10 @@ test "default Array complex consumers keep zero-length fast returns" {
     ),
   )
   let policy = array_complex_guardrail_policy_969(1000L)
-  match engine.call_json_bounded("emptyResults", [], policy) {
+  match
+    catch_engine_error(() => engine.call_json("emptyResults", [], policy~)) {
     Ok(value) => json_inspect(value, content=[0, 0, 0, 0])
-    Err(diagnostic) => fail(diagnostic.message())
+    Err(diagnostic) => fail(diagnostic.message)
   }
 }
 
@@ -299,16 +309,18 @@ test "default Array complex guards preserve prelude error precedence" {
     ),
   )
   match
-    engine.call_json_bounded(
-      "preludeErrors",
-      [],
-      array_complex_guardrail_policy_969(1000L),
-    ) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "preludeErrors",
+        [],
+        policy=array_complex_guardrail_policy_969(1000L),
+      )
+    }) {
     Ok(value) =>
       json_inspect(value, content=[
         "TypeError", "TypeError", "depth", "TypeError", "TypeError", 0,
       ])
-    Err(diagnostic) => fail(diagnostic.message())
+    Err(diagnostic) => fail(diagnostic.message)
   }
 }
 
@@ -346,14 +358,15 @@ test "default Array.flat retains species effects before the guard" {
     ),
   )
   match
-    engine.call_json_bounded(
-      "flattenWithSpecies",
-      [],
-      array_complex_guardrail_policy_969(1000L),
-    ) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "flattenWithSpecies",
+        [],
+        policy=array_complex_guardrail_policy_969(1000L),
+      )
+    }) {
     Ok(_) => fail("expected Array.flat to fail closed after species")
-    Err(diagnostic) =>
-      inspect(diagnostic.failure_kind_code(), content="execution-limit")
+    Err(diagnostic) => inspect(diagnostic.kind, content="execution-limit")
   }
   json_inspect(engine.call_json("readSpeciesCalls", []), content=1)
 }

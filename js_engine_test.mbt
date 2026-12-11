@@ -12,11 +12,7 @@ fn expect_string(
 }
 
 ///|
-fn expect_bool(
-  actual : Bool,
-  expected : Bool,
-  label : String,
-) -> Unit raise Error {
+fn as_bool(actual : Bool, expected : Bool, label : String) -> Unit raise Error {
   guard actual == expected else {
     fail(
       label +
@@ -46,18 +42,8 @@ fn run_outcome(src : String) -> String {
     let (_, result) = @js_engine.run(src)
     "value:" + result
   } catch {
-    @runtime.JsException(value) => "throw:" + value.to_string()
-    err => "error:" + err.to_string()
-  }
-}
-
-///|
-fn run_compiled_outcome(src : String) -> String {
-  try {
-    let (_, result) = @js_engine.run_compiled(src)
-    "value:" + result
-  } catch {
-    @runtime.JsException(value) => "throw:" + value.to_string()
+    @js_engine.EngineError({ kind: JavaScriptException, message, .. }) =>
+      "throw:" + message
     err => "error:" + err.to_string()
   }
 }
@@ -306,10 +292,10 @@ test "Engine default keeps the stable tree-walker consumer contract" {
   json_inspect(engine.call_json("answer", [41]), content=42)
   engine.eval("console.log(\"default\");")
   json_inspect(engine.take_output(), content=["default"])
-  expect_bool(engine.has_pending_microtasks(), false, "default microtasks")
-  expect_bool(engine.has_pending_timers(), false, "default timers")
-  expect_bool(engine.run_microtask_checkpoint(), false, "default checkpoint")
-  engine.run_timer_checkpoint()
+  as_bool(engine.has_pending_microtasks(), false, "default microtasks")
+  as_bool(engine.has_pending_timers(), false, "default timers")
+  as_bool(engine.drain_microtasks(), false, "default checkpoint")
+  engine.run_timers()
 }
 
 ///|
@@ -319,31 +305,6 @@ test "Engine default retains earlier functions across later evals" {
   engine.eval("function anotherFunction(value) { return value + 2; }")
   json_inspect(engine.call_json("oldFunction", [1]), content=2)
   json_inspect(engine.call_json("anotherFunction", [1]), content=3)
-}
-
-///|
-test "run_compiled facade closure factory" {
-  let src =
-    #|function makeCounter(start) {
-    #|  var count = start;
-    #|  return function() {
-    #|    count = count + 1;
-    #|    return count;
-    #|  };
-    #|}
-    #|var counters = [];
-    #|for (var i = 0; i < 5; i++) {
-    #|  counters.push(makeCounter(i));
-    #|}
-    #|var total = 0;
-    #|for (var i = 0; i < 5; i++) {
-    #|  total = total + counters[i]();
-    #|}
-    #|console.log(total);
-    #|total;
-  let (output, result) = @js_engine.run_compiled(src)
-  json_inspect(output, content=["15"])
-  expect_string(result, "15", "compiled result")
 }
 
 ///|
@@ -405,70 +366,6 @@ test "declaration-list destructuring preserves binding order and scope" {
   expect_run_case(
     "mixed patterns remain visible after the declaration", "const {a} = {a: 1}, [b] = [2]; a + b",
     "3",
-  )
-}
-
-///|
-test "run_compiled facade constructor calls" {
-  let src =
-    #|function C(x) { this.x = x; }
-    #|var o = new C(41);
-    #|console.log(o.x + 1);
-    #|o.x + 1;
-  let (output, result) = @js_engine.run_compiled(src)
-  json_inspect(output, content=["42"])
-  expect_string(result, "42", "compiled result")
-}
-
-///|
-test "run_compiled facade loop control" {
-  let src =
-    #|var i = 0;
-    #|var total = 0;
-    #|while (i < 10) {
-    #|  i++;
-    #|  if (i % 2 === 0) { continue; }
-    #|  if (i > 7) { break; }
-    #|  total += i;
-    #|}
-    #|var once = 0;
-    #|do { once = once + 1; } while (false);
-    #|console.log(total + once);
-    #|total + once;
-  let (output, result) = @js_engine.run_compiled(src)
-  json_inspect(output, content=["17"])
-  expect_string(result, "17", "compiled result")
-}
-
-///|
-test "run_compiled facade thrown values match interpreter" {
-  let src = "function fail() { throw \"boom\"; } fail();"
-  expect_bool(
-    run_compiled_outcome(src) == run_outcome(src),
-    true,
-    "compiled thrown outcome should match interpreter",
-  )
-}
-
-///|
-test "run_compiled facade reports unsupported syntax clearly" {
-  expect_bool(
-    run_compiled_outcome("var o = { ...{ x: 1 } }; o.x;").contains(
-      "closure conversion prototype does not support object literal spread property",
-    ),
-    true,
-    "unsupported syntax diagnostic",
-  )
-}
-
-///|
-test "run_compiled no-substitution template literal compiles correctly" {
-  let src =
-    #|`hello`;
-  expect_string(
-    run_compiled_outcome(src),
-    "value:hello",
-    "no-sub template in compiled path",
   )
 }
 
@@ -1001,44 +898,38 @@ test "setTimeout with Promise inside" {
 
 ///|
 test "stage0: event-loop queues are interpreter-owned" {
-  let (interp_a, _) = @js_engine.run_with_event_loop(
+  let engine_a = @js_engine.Engine()
+  engine_a.eval(
     (
       #|queueMicrotask(function() { console.log("a microtask"); });
       #|setTimeout(function() { console.log("a timer"); }, 0);
       #|console.log("a sync");
     ),
   )
-  let (interp_b, _) = @js_engine.run_with_event_loop(
+  let engine_b = @js_engine.Engine()
+  engine_b.eval(
     (
       #|console.log("b sync");
     ),
   )
-  expect_bool(
-    @js_engine.has_pending_microtasks(interp_a),
+  as_bool(
+    engine_a.has_pending_microtasks(),
     true,
-    "interpreter A microtasks pending",
+    "engine A microtasks pending",
   )
-  expect_bool(
-    @js_engine.has_pending_timers(interp_a),
-    true,
-    "interpreter A timers pending",
-  )
-  expect_bool(
-    @js_engine.has_pending_microtasks(interp_b),
+  as_bool(engine_a.has_pending_timers(), true, "engine A timers pending")
+  as_bool(
+    engine_b.has_pending_microtasks(),
     false,
-    "interpreter B microtasks pending",
+    "engine B microtasks pending",
   )
-  expect_bool(
-    @js_engine.has_pending_timers(interp_b),
-    false,
-    "interpreter B timers pending",
-  )
-  let _ = @js_engine.run_microtask_checkpoint(interp_a)
-  @js_engine.run_timer_checkpoint(interp_a)
-  json_inspect(interp_a.host.output, content=[
+  as_bool(engine_b.has_pending_timers(), false, "engine B timers pending")
+  let _ = engine_a.drain_microtasks()
+  engine_a.run_timers()
+  json_inspect(engine_a.take_output(), content=[
     "a sync", "a microtask", "a timer",
   ])
-  json_inspect(interp_b.host.output, content=["b sync"])
+  json_inspect(engine_b.take_output(), content=["b sync"])
 }
 
 ///|
@@ -1242,7 +1133,7 @@ test "ES module: export function declaration" {
       #|export function add(a, b) { return a + b; }
     ),
   )
-  expect_bool(exports.contains("add"), true, "export add")
+  as_bool(exports.contains("add"), true, "export add")
 }
 
 ///|
@@ -1255,7 +1146,7 @@ test "ES module: function declarations use realm prototypes" {
     ),
   )
   json_inspect(output, content=["true", "true"])
-  expect_bool(exports.contains("f"), true, "export f")
+  as_bool(exports.contains("f"), true, "export f")
 }
 
 ///|
@@ -1275,7 +1166,7 @@ test "ES module: export default function" {
       #|export default function greet() { return "hi"; }
     ),
   )
-  expect_bool(exports.contains("default"), true, "default export")
+  as_bool(exports.contains("default"), true, "default export")
 }
 
 ///|
@@ -1285,7 +1176,7 @@ test "ES module: export default class" {
       #|export default class Foo { constructor() { this.x = 1; } }
     ),
   )
-  expect_bool(exports.contains("default"), true, "default export")
+  as_bool(exports.contains("default"), true, "default export")
 }
 
 ///|
@@ -1310,7 +1201,7 @@ test "ES module: export named with alias" {
     ),
   )
   expect_export_value(exports, "myX", "10")
-  expect_bool(exports.contains("x"), false, "unaliased export x")
+  as_bool(exports.contains("x"), false, "unaliased export x")
 }
 
 ///|
@@ -1322,7 +1213,7 @@ test "ES module: export class declaration" {
       #|}
     ),
   )
-  expect_bool(exports.contains("MyClass"), true, "export MyClass")
+  as_bool(exports.contains("MyClass"), true, "export MyClass")
 }
 
 ///|
@@ -1396,7 +1287,7 @@ test "ES module: ambiguous export star makes named import throw" {
   } catch {
     e => e.to_string()
   }
-  expect_bool(
+  as_bool(
     result.contains("does not export 'x'"),
     true,
     "ambiguous star named import error",
@@ -1417,7 +1308,7 @@ test "ES module: equal-valued distinct star bindings remain ambiguous" {
   } catch {
     e => e.to_string()
   }
-  expect_bool(
+  as_bool(
     result.contains("does not export 'x'"),
     true,
     "equal-valued ambiguous star named import error",
@@ -1499,7 +1390,7 @@ test "ES module: named default class stays in TDZ across a cycle" {
     @errors.ReferenceError(_) => true
     _ => false
   }
-  expect_bool(raised, true, "named default class cycle TDZ")
+  as_bool(raised, true, "named default class cycle TDZ")
 }
 
 ///|
@@ -1514,7 +1405,7 @@ test "ES module: named default class local binding starts in TDZ" {
     @errors.ReferenceError(_) => true
     _ => false
   }
-  expect_bool(raised, true, "named default class local TDZ")
+  as_bool(raised, true, "named default class local TDZ")
 }
 
 ///|
@@ -1529,7 +1420,7 @@ test "ES module: named default class conflicts with a lexical declaration" {
     @errors.SyntaxError(_) => true
     _ => false
   }
-  expect_bool(raised, true, "named default class duplicate declaration")
+  as_bool(raised, true, "named default class duplicate declaration")
 }
 
 ///|
@@ -1539,7 +1430,7 @@ test "class name stays in TDZ while evaluating its heritage" {
   ]
   for source in sources {
     let outcome = run_outcome(source)
-    expect_bool(
+    as_bool(
       outcome.contains("ReferenceError"),
       true,
       "class heritage self-reference TDZ: " + source,
@@ -1574,7 +1465,7 @@ test "ES module: named default class name is in TDZ during heritage" {
     @errors.ReferenceError(_) => true
     _ => false
   }
-  expect_bool(raised, true, "named default class heritage TDZ")
+  as_bool(raised, true, "named default class heritage TDZ")
 }
 
 ///|
@@ -1594,7 +1485,7 @@ test "ES module: named default declarations conflict with local declarations" {
       @errors.SyntaxError(_) => true
       _ => false
     }
-    expect_bool(raised, true, "named default declaration conflict")
+    as_bool(raised, true, "named default declaration conflict")
   }
 }
 
@@ -1957,7 +1848,7 @@ test "ES module: string-named import requires alias" {
   let src =
     #|import { "[[x]]" } from './m';
   let result = run_module_throws(src)
-  expect_bool(
+  as_bool(
     result.contains("String-literal import names require an explicit alias"),
     true,
     "string import alias error",
@@ -2282,7 +2173,7 @@ test "ES module: mixed exports" {
     ),
   )
   expect_export_value(exports, "X", "1")
-  expect_bool(exports.contains("getX"), true, "export getX")
+  as_bool(exports.contains("getX"), true, "export getX")
   expect_export_value(exports, "default", "default_value")
 }
 

@@ -22,17 +22,19 @@ test "candidate String.localeCompare fails closed before opaque comparison" {
     "function compareLocaleLarge() { return localeLeft.localeCompare(localeRight); }",
   )
   match
-    engine.call_json_bounded(
-      "compareLocaleLarge",
-      [],
-      candidate_locale_compare_guardrail_policy(1000L),
-    ) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "compareLocaleLarge",
+        [],
+        policy=candidate_locale_compare_guardrail_policy(1000L),
+      )
+    }) {
     Ok(_) => fail("candidate localeCompare must fail closed")
     Err(diagnostic) => {
-      inspect(diagnostic.failure_kind_code(), content="execution-limit")
-      inspect(diagnostic.operation_code(), content="call-json")
-      inspect(diagnostic.phase_code(), content="execute")
-      assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
+      inspect(diagnostic.kind, content="execution-limit")
+      inspect(diagnostic.operation, content="call-json")
+      inspect(diagnostic.phase, content="execute")
+      assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
   }
 }
@@ -62,14 +64,15 @@ test "candidate String.localeCompare preserves coercion order" {
     "function readEvents() { return events; }",
   )
   match
-    engine.call_json_bounded(
-      "compareCoercions",
-      [],
-      candidate_locale_compare_guardrail_policy(1000L),
-    ) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "compareCoercions",
+        [],
+        policy=candidate_locale_compare_guardrail_policy(1000L),
+      )
+    }) {
     Ok(_) => fail("candidate guard must follow both conversions")
-    Err(diagnostic) =>
-      inspect(diagnostic.failure_kind_code(), content="execution-limit")
+    Err(diagnostic) => inspect(diagnostic.kind, content="execution-limit")
   }
   json_inspect(engine.call_json("readEvents", []), content="ra")
 }
@@ -84,15 +87,17 @@ test "candidate String.localeCompare leaves the Engine reusable" {
     "function compareLocaleSmall() { return 'a'.localeCompare('b'); }",
   )
   match
-    engine.call_json_bounded(
-      "compareLocaleLarge",
-      [],
-      candidate_locale_compare_guardrail_policy(1000L),
-    ) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "compareLocaleLarge",
+        [],
+        policy=candidate_locale_compare_guardrail_policy(1000L),
+      )
+    }) {
     Ok(_) => fail("large candidate localeCompare unexpectedly completed")
     Err(diagnostic) => {
-      inspect(diagnostic.failure_kind_code(), content="execution-limit")
-      assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
+      inspect(diagnostic.kind, content="execution-limit")
+      assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
   }
   json_inspect(engine.call_json("compareLocaleSmall", []), content=-1)
@@ -105,13 +110,14 @@ test "candidate String.normalize rejects unobserved native progress" {
     "function normalizeValue() { return ('a'.repeat(2000) + '\\u0301').normalize(); }",
   )
   match
-    engine.call_json_bounded(
-      "normalizeValue",
-      [],
-      candidate_locale_compare_guardrail_policy(1000L),
-    ) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "normalizeValue",
+        [],
+        policy=candidate_locale_compare_guardrail_policy(1000L),
+      )
+    }) {
     Ok(_) => fail("candidate normalize must fail closed")
-    Err(diagnostic) =>
-      inspect(diagnostic.failure_kind_code(), content="execution-limit")
+    Err(diagnostic) => inspect(diagnostic.kind, content="execution-limit")
   }
 }

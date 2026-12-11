@@ -10,13 +10,10 @@ code and open a docs fix.
 ## Experimental Hosted API
 
 `HostedSession` owns the execution state and lifetime of its `HostedValue`
-handles. A `HostCallbackContext` permits synchronous JS reentry only during
+handles. A `CallbackContext` permits synchronous JS reentry only during
 the current Host callback; retaining a value does not retain that authority.
 Fallible facade operations raise `HostedError`, with distinct guest, terminal,
 Host Failure, and admission categories. These are not stable facade APIs.
-
-The numeric adapters `host_number_unary`, `host_number_binary`, and
-`js_number_unary` support strict `Double` conversion only.
 
 ```moonbit
 // dowdiness/js_engine → @js_engine
@@ -32,39 +29,26 @@ fn hosted_examples() -> Double raise {
   }
   let session = HostedSession(policy)
 
-  // A. Define a Host function and call it from JS.
-  session.define_function("double", @js_engine.host_number_unary(n => n * 2))
-  session.define_function("sum", @js_engine.host_number_binary((a, b) => a + b))
-  assert_eq(session.evaluate("double(21)").expect_number(), 42.0)
-  assert_eq(session.evaluate("sum(20, 22)").expect_number(), 42.0)
-
-  // B. Reenter JS through the current callback context.
+  // A. Reenter JS through the current callback context.
   // Value creation requires Available: create the argument before the callback.
   let argument = session.number(21)
   session.define_function("invoke", (context, args) => {
     context.call(args[0], [argument])
   })
-  assert_eq(session.evaluate("invoke(n => n * 2)").expect_number(), 42.0)
+  assert_eq(session.eval("invoke(n => n * 2)").as_number(), 42.0)
 
-  // C. Retain a JS function and call it in a later public Turn.
-  let function = session.evaluate("(n) => n + 1")
-  let increment = @js_engine.js_number_unary(function)
-  increment(41) // 42
+  // B. Retain a JS function and call it in a later public Turn.
+  let function = session.eval("(n) => n + 1")
+  let input = session.number(41)
+  function.call([input]).as_number() // 42.0
 }
 ```
 
-Missing/non-number Host arguments throw an actual, JS-catchable TypeError
-before entering the user's MoonBit function. Conversion does not invoke
-`valueOf`, `toString`, getters, or Proxy traps; extra arguments are ignored.
-Guest rebinding of `TypeError` does not replace the mapped error's intrinsic
-prototype. User-function errors are **not** automatically mapped: an unmapped
-error remains a Host Failure and faults the session.
-
-`js_number_unary` retains the original function and owner, not its global
-name. Each call uses the ordinary public Hosted turn/checkpoint boundary and
-strictly checks the result. Calling it while the owner is Running rejects
-`HostedSessionBusy`; it does not implicitly authorize reentry. Use the active
-`HostCallbackContext` explicitly when nested guest execution is intended.
+`HostedValue::call` retains the original function and owner, not its global
+name. Each call uses the ordinary public Hosted turn/checkpoint boundary.
+Calling it while the owner is Running rejects with `HostedError::SessionBusy`;
+it does not implicitly authorize reentry. Use the active `CallbackContext`
+explicitly when nested guest execution is intended.
 
 The Hosted path shares one cooperative step/depth policy across the body,
 authorized nested calls, and the eligible outer checkpoint. A self-extending
@@ -326,7 +310,7 @@ interp.run_timers()
 ```
 
 Or drive checkpoints with the facade helpers `run_with_event_loop`,
-`run_microtask_checkpoint`, `run_timer_checkpoint`,
+`drain_microtasks`, `run_timers`,
 `has_pending_microtasks`, and `has_pending_timers`. See the README
 “As a Library” section.
 

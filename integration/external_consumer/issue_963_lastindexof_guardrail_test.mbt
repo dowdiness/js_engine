@@ -15,12 +15,12 @@ fn array_last_index_of_guardrail_policy_963(
 
 ///|
 fn expect_array_last_index_of_result_963(
-  result : Result[Json, @js_engine.EngineDiagnostic],
+  result : Result[Json, @js_engine.Diagnostic],
   expected : Json,
 ) -> Unit raise Error {
   match result {
     Ok(value) => json_inspect(value, content=expected)
-    Err(diagnostic) => fail(diagnostic.message())
+    Err(diagnostic) => fail(diagnostic.message)
   }
 }
 
@@ -32,17 +32,19 @@ test "default Array.lastIndexOf observes sparse reverse traversal budget" {
     "function missing() { return sparse.lastIndexOf(1); }",
   )
   match
-    engine.call_json_bounded(
-      "missing",
-      [],
-      array_last_index_of_guardrail_policy_963(1000L),
-    ) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "missing",
+        [],
+        policy=array_last_index_of_guardrail_policy_963(1000L),
+      )
+    }) {
     Ok(_) => fail("expected Array.lastIndexOf to exhaust the execution budget")
     Err(diagnostic) => {
-      inspect(diagnostic.failure_kind_code(), content="execution-limit")
-      inspect(diagnostic.operation_code(), content="call-json")
-      inspect(diagnostic.phase_code(), content="execute")
-      assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
+      inspect(diagnostic.kind, content="execution-limit")
+      inspect(diagnostic.operation, content="call-json")
+      inspect(diagnostic.phase, content="execute")
+      assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
   }
   json_inspect(engine.call_json("missing", []), content=-1)
@@ -70,11 +72,13 @@ test "default Array.lastIndexOf preserves strict equality and fromIndex" {
     ),
   )
   expect_array_last_index_of_result_963(
-    engine.call_json_bounded(
-      "boundaries",
-      [],
-      array_last_index_of_guardrail_policy_963(1000L),
-    ),
+    catch_engine_error(() => {
+      engine.call_json(
+        "boundaries",
+        [],
+        policy=array_last_index_of_guardrail_policy_963(1000L),
+      )
+    }),
     [2, 0, 0, 2, -1, 0, 2, -1, 0, -1],
   )
 }
@@ -122,27 +126,33 @@ test "default Array.lastIndexOf preserves inherited, proxy, and abrupt semantics
     ),
   )
   expect_array_last_index_of_result_963(
-    engine.call_json_bounded(
-      "inheritedIndex",
-      [],
-      array_last_index_of_guardrail_policy_963(1000L),
-    ),
+    catch_engine_error(() => {
+      engine.call_json(
+        "inheritedIndex",
+        [],
+        policy=array_last_index_of_guardrail_policy_963(1000L),
+      )
+    }),
     0,
   )
   expect_array_last_index_of_result_963(
-    engine.call_json_bounded(
-      "proxyIndex",
-      [],
-      array_last_index_of_guardrail_policy_963(1000L),
-    ),
+    catch_engine_error(() => {
+      engine.call_json(
+        "proxyIndex",
+        [],
+        policy=array_last_index_of_guardrail_policy_963(1000L),
+      )
+    }),
     [1, "has:1|get:1"],
   )
   expect_array_last_index_of_result_963(
-    engine.call_json_bounded(
-      "throwingHas",
-      [],
-      array_last_index_of_guardrail_policy_963(1000L),
-    ),
+    catch_engine_error(() => {
+      engine.call_json(
+        "throwingHas",
+        [],
+        policy=array_last_index_of_guardrail_policy_963(1000L),
+      )
+    }),
     "get:length|has:1",
   )
 }
@@ -167,19 +177,23 @@ test "default Array.lastIndexOf snapshots length and preserves mutation" {
     ),
   )
   expect_array_last_index_of_result_963(
-    engine.call_json_bounded(
-      "mutation",
-      [],
-      array_last_index_of_guardrail_policy_963(1000L),
-    ),
+    catch_engine_error(() => {
+      engine.call_json(
+        "mutation",
+        [],
+        policy=array_last_index_of_guardrail_policy_963(1000L),
+      )
+    }),
     [0, 0],
   )
   expect_array_last_index_of_result_963(
-    engine.call_json_bounded(
-      "emptyLengthSkipsFromIndex",
-      [],
-      array_last_index_of_guardrail_policy_963(1000L),
-    ),
+    catch_engine_error(() => {
+      engine.call_json(
+        "emptyLengthSkipsFromIndex",
+        [],
+        policy=array_last_index_of_guardrail_policy_963(1000L),
+      )
+    }),
     [-1, 0],
   )
 }
@@ -193,15 +207,17 @@ test "default Array.lastIndexOf reuses the Engine after budget exhaustion" {
     "function small() { return [1, 2, 1].lastIndexOf(1); }",
   )
   match
-    engine.call_json_bounded(
-      "missing",
-      [],
-      array_last_index_of_guardrail_policy_963(1000L),
-    ) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "missing",
+        [],
+        policy=array_last_index_of_guardrail_policy_963(1000L),
+      )
+    }) {
     Ok(_) => fail("expected Array.lastIndexOf to exhaust the execution budget")
     Err(diagnostic) => {
-      inspect(diagnostic.failure_kind_code(), content="execution-limit")
-      assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
+      inspect(diagnostic.kind, content="execution-limit")
+      assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
   }
   json_inspect(engine.call_json("small", []), content=2)

@@ -1,9 +1,5 @@
 ///|
-fn expect_bool(
-  actual : Bool,
-  expected : Bool,
-  label : String,
-) -> Unit raise Error {
+fn as_bool(actual : Bool, expected : Bool, label : String) -> Unit raise Error {
   guard actual == expected else {
     fail(label + ": expected " + expected.to_string())
   }
@@ -19,26 +15,18 @@ test "candidate override fixture uses the stable Engine contract" {
   json_inspect(engine.call_json("answer", []), content=42)
   engine.eval("console.log(\"candidate\");")
   json_inspect(engine.take_output(), content=["candidate"])
-  expect_bool(engine.has_pending_microtasks(), false, "candidate microtasks")
-  expect_bool(engine.has_pending_timers(), false, "candidate timers")
-  expect_bool(engine.run_microtask_checkpoint(), false, "candidate checkpoint")
-  engine.run_timer_checkpoint()
+  as_bool(engine.has_pending_microtasks(), false, "candidate microtasks")
+  as_bool(engine.has_pending_timers(), false, "candidate timers")
+  as_bool(engine.drain_microtasks(), false, "candidate checkpoint")
+  engine.run_timers()
   engine.eval(
     "console.log(\"before\"); queueMicrotask(() => console.log(\"after\"));",
   )
   json_inspect(engine.take_output(), content=["before"])
-  expect_bool(
-    engine.has_pending_microtasks(),
-    true,
-    "candidate queued microtask",
-  )
-  expect_bool(
-    engine.run_microtask_checkpoint(),
-    false,
-    "candidate drained checkpoint",
-  )
+  as_bool(engine.has_pending_microtasks(), true, "candidate queued microtask")
+  as_bool(engine.drain_microtasks(), false, "candidate drained checkpoint")
   json_inspect(engine.take_output(), content=["after"])
-  expect_bool(engine.has_pending_microtasks(), false, "candidate drained queue")
+  as_bool(engine.has_pending_microtasks(), false, "candidate drained queue")
 }
 
 ///|
@@ -90,12 +78,8 @@ test "candidate Engine iterable spread preserves deep guest re-entry and queue" 
     "next:3:0", "next:2:0", "next:1:0", "next:0:0", "next:0:1", "next:1:1", "next:2:1",
     "next:3:1",
   ])
-  expect_bool(engine.has_pending_microtasks(), true, "candidate spread queue")
-  expect_bool(
-    engine.run_microtask_checkpoint(),
-    false,
-    "candidate spread queue checkpoint",
-  )
+  as_bool(engine.has_pending_microtasks(), true, "candidate spread queue")
+  as_bool(engine.drain_microtasks(), false, "candidate spread queue checkpoint")
   json_inspect(engine.call_json("eventsSnapshot", []), content=[
     "next:3:0", "next:2:0", "next:1:0", "next:0:0", "next:0:1", "next:1:1", "next:2:1",
     "next:3:1", "micro:3:0",
@@ -506,12 +490,8 @@ test "candidate Engine routes plain addition coercion and remains reusable" {
   )
   json_inspect(engine.call_json("addBox", []), content=6)
   json_inspect(engine.take_output(), content=["default"])
-  expect_bool(engine.has_pending_microtasks(), true, "addition queue")
-  expect_bool(
-    engine.run_microtask_checkpoint(),
-    false,
-    "addition queue checkpoint",
-  )
+  as_bool(engine.has_pending_microtasks(), true, "addition queue")
+  as_bool(engine.drain_microtasks(), false, "addition queue checkpoint")
   json_inspect(engine.take_output(), content=["micro"])
   engine.eval(
     "var bad = {}; " +
@@ -524,7 +504,7 @@ test "candidate Engine routes plain addition coercion and remains reusable" {
   } catch {
     error => error.to_string().contains("addition")
   }
-  expect_bool(failed, true, "candidate addition abrupt completion")
+  as_bool(failed, true, "candidate addition abrupt completion")
   engine.eval("function afterAdditionFailure() { return 9 + 1; }")
   json_inspect(engine.call_json("afterAdditionFailure", []), content=10)
 }
@@ -556,18 +536,18 @@ test "candidate Engine plain subtraction preserves queue state and reuse" {
   } catch {
     error => error.to_string().contains("right")
   }
-  expect_bool(failed, true, "candidate subtraction right conversion error")
+  as_bool(failed, true, "candidate subtraction right conversion error")
   json_inspect(
     engine.call_json("eventSnapshot", []),
     content="left:number;left:number;right:number;",
   )
-  expect_bool(
+  as_bool(
     engine.has_pending_microtasks(),
     true,
     "candidate subtraction pending queue",
   )
-  expect_bool(
-    engine.run_microtask_checkpoint(),
+  as_bool(
+    engine.drain_microtasks(),
     false,
     "candidate subtraction queue checkpoint",
   )
@@ -575,13 +555,13 @@ test "candidate Engine plain subtraction preserves queue state and reuse" {
     engine.call_json("eventSnapshot", []),
     content="left:number;left:number;right:number;micro;",
   )
-  expect_bool(
+  as_bool(
     engine.has_pending_microtasks(),
     false,
     "candidate subtraction drained queue",
   )
-  expect_bool(
-    engine.run_microtask_checkpoint(),
+  as_bool(
+    engine.drain_microtasks(),
     false,
     "candidate subtraction second checkpoint",
   )
@@ -802,7 +782,7 @@ test "candidate mode guest throw leaves Engine reusable" {
   } catch {
     error => error.to_string().contains("boom")
   }
-  expect_bool(failed, true, "candidate guest throw")
+  as_bool(failed, true, "candidate guest throw")
   engine.eval("function recovered() { return 9; }")
   json_inspect(engine.call_json("recovered", []), content=9)
 }
@@ -820,7 +800,7 @@ test "candidate mode reuses an eligible function after abrupt completion" {
   } catch {
     error => error.to_string().contains("boom")
   }
-  expect_bool(failed, true, "candidate repeated guest throw")
+  as_bool(failed, true, "candidate repeated guest throw")
   json_inspect(engine.call_json("maybeFail", [false]), content=7)
 }
 
@@ -854,20 +834,20 @@ test "candidate Engine object spread abrupt queue checkpoint and reuse" {
   } catch {
     error => error.to_string().contains("Error: spread")
   }
-  expect_bool(failed, true, "candidate object spread Error")
+  as_bool(failed, true, "candidate object spread Error")
   json_inspect(engine.call_json("eventsSnapshot", []), content="ab")
-  expect_bool(
+  as_bool(
     engine.has_pending_microtasks(),
     true,
     "candidate object spread queued one microtask",
   )
-  expect_bool(
-    engine.run_microtask_checkpoint(),
+  as_bool(
+    engine.drain_microtasks(),
     false,
     "candidate object spread checkpoint",
   )
   json_inspect(engine.call_json("eventsSnapshot", []), content="abm")
-  expect_bool(
+  as_bool(
     engine.has_pending_microtasks(),
     false,
     "candidate object spread queue drained",

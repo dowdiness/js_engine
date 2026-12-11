@@ -19,14 +19,15 @@ fn expect_candidate_keyed_collection_guard_973(
   function_name : String,
 ) -> Unit raise Error {
   match
-    engine.call_json_bounded(
-      function_name,
-      [],
-      candidate_keyed_collection_policy_973(1000L),
-    ) {
+    catch_engine_error(() => {
+      engine.call_json(
+        function_name,
+        [],
+        policy=candidate_keyed_collection_policy_973(1000L),
+      )
+    }) {
     Ok(_) => fail("expected candidate keyed collection work to fail closed")
-    Err(diagnostic) =>
-      inspect(diagnostic.failure_kind_code(), content="execution-limit")
+    Err(diagnostic) => inspect(diagnostic.kind, content="execution-limit")
   }
 }
 

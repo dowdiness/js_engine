@@ -29,15 +29,17 @@ test "default Promise.all fails closed before first iterator step" {
     "function issue977Counts() { return [issue977NextCalls, issue977CloseCalls]; }",
   )
   match
-    engine.call_json_bounded(
-      "issue977PromiseAllLarge",
-      [],
-      promise_guardrail_policy_977(1000L),
-    ) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "issue977PromiseAllLarge",
+        [],
+        policy=promise_guardrail_policy_977(1000L),
+      )
+    }) {
     Ok(_) => fail("Promise.all silently bypassed bounded execution control")
     Err(diagnostic) => {
-      inspect(diagnostic.failure_kind_code(), content="execution-limit")
-      assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
+      inspect(diagnostic.kind, content="execution-limit")
+      assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
   }
   json_inspect(engine.call_json("issue977Counts", []), content=[0, 1])
@@ -59,15 +61,17 @@ test "default Promise combinators fail closed before native iteration" {
       "issue977AllLarge", "issue977RaceLarge", "issue977AllSettledLarge", "issue977AnyLarge",
     ] {
     match
-      engine.call_json_bounded(
-        function_name,
-        [],
-        promise_guardrail_policy_977(1000L),
-      ) {
+      catch_engine_error(() => {
+        engine.call_json(
+          function_name,
+          [],
+          policy=promise_guardrail_policy_977(1000L),
+        )
+      }) {
       Ok(_) => fail("Promise combinator silently bypassed bounded execution")
       Err(diagnostic) => {
-        inspect(diagnostic.failure_kind_code(), content="execution-limit")
-        assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
+        inspect(diagnostic.kind, content="execution-limit")
+        assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
       }
     }
   }
@@ -95,7 +99,7 @@ test "default Promise combinators do not close iterator-step abrupt completion" 
   )
   json_inspect(engine.call_json("issue977OrdinaryAbrupt", []), content=1)
   json_inspect(engine.call_json("issue977OrdinaryCounts", []), content=[1, 0])
-  inspect(engine.run_microtask_checkpoint(), content="false")
+  inspect(engine.drain_microtasks(), content="false")
   json_inspect(engine.call_json("issue977OrdinarySnapshot", []), content=[
     "rejected",
   ])
@@ -124,14 +128,15 @@ test "default Promise combinators close each acquired iterator once" {
       "issue977GuardAll", "issue977GuardRace", "issue977GuardAllSettled", "issue977GuardAny",
     ] {
     match
-      engine.call_json_bounded(
-        function_name,
-        [],
-        promise_guardrail_policy_977(1000L),
-      ) {
+      catch_engine_error(() => {
+        engine.call_json(
+          function_name,
+          [],
+          policy=promise_guardrail_policy_977(1000L),
+        )
+      }) {
       Ok(_) => fail("Promise guard must reject before the first next call")
-      Err(diagnostic) =>
-        inspect(diagnostic.failure_kind_code(), content="execution-limit")
+      Err(diagnostic) => inspect(diagnostic.kind, content="execution-limit")
     }
   }
   json_inspect(engine.call_json("issue977GuardCounts", []), content=[0, 4])
@@ -171,7 +176,7 @@ test "default Promise combinators reject iterator abrupt completion without clos
     json_inspect(engine.call_json(function_name, []), content=1)
   }
   json_inspect(engine.call_json("issue977AbruptCounts", []), content=[4, 0])
-  inspect(engine.run_microtask_checkpoint(), content="false")
+  inspect(engine.drain_microtasks(), content="false")
   json_inspect(engine.call_json("issue977AbruptSnapshot", []), content=[
     "all-rejected", "race-rejected", "settled-rejected", "any-rejected",
   ])
@@ -206,14 +211,15 @@ test "default Promise.all runs capability and iterator prelude before guard" {
     "function issue977PreludeSnapshot() { return issue977PreludeEvents; }",
   )
   match
-    engine.call_json_bounded(
-      "issue977PreludeAll",
-      [],
-      promise_guardrail_policy_977(1000L),
-    ) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "issue977PreludeAll",
+        [],
+        policy=promise_guardrail_policy_977(1000L),
+      )
+    }) {
     Ok(_) => fail("Promise guard must run after the iterator prelude")
-    Err(diagnostic) =>
-      inspect(diagnostic.failure_kind_code(), content="execution-limit")
+    Err(diagnostic) => inspect(diagnostic.kind, content="execution-limit")
   }
   json_inspect(
     engine.call_json("issue977PreludeSnapshot", []),
@@ -252,7 +258,7 @@ test "default Promise combinators preserve pre-iterator errors without close" {
   )
   json_inspect(engine.call_json("issue977BadResolve", []), content=1)
   json_inspect(engine.call_json("issue977BadNext", []), content=1)
-  inspect(engine.run_microtask_checkpoint(), content="false")
+  inspect(engine.drain_microtasks(), content="false")
   json_inspect(engine.call_json("issue977PreIteratorSnapshot", []), content=[
     "resolve-type", "next-type",
   ])
@@ -272,14 +278,15 @@ test "default Promise guard preserves control failure when IteratorClose throws"
     "function issue977CloseThrowSnapshot() { return issue977CloseThrowEvents; }",
   )
   match
-    engine.call_json_bounded(
-      "issue977CloseThrow",
-      [],
-      promise_guardrail_policy_977(1000L),
-    ) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "issue977CloseThrow",
+        [],
+        policy=promise_guardrail_policy_977(1000L),
+      )
+    }) {
     Ok(_) => fail("IteratorClose failure must not replace execution control")
-    Err(diagnostic) =>
-      inspect(diagnostic.failure_kind_code(), content="execution-limit")
+    Err(diagnostic) => inspect(diagnostic.kind, content="execution-limit")
   }
   json_inspect(engine.call_json("issue977CloseThrowSnapshot", []), content="gR")
 }
@@ -314,7 +321,7 @@ test "default Promise combinators close on PromiseResolve and then abrupt comple
     1,
     ["resolve"],
   ])
-  inspect(engine.run_microtask_checkpoint(), content="false")
+  inspect(engine.drain_microtasks(), content="false")
   json_inspect(engine.call_json("issue977ResolveThenSnapshot", []), content=[
     1,
     1,
@@ -335,7 +342,7 @@ test "default Promise combinators close on PromiseResolve and then abrupt comple
     2,
     ["resolve", "all-rejected", "then"],
   ])
-  inspect(engine.run_microtask_checkpoint(), content="false")
+  inspect(engine.drain_microtasks(), content="false")
   json_inspect(engine.call_json("issue977ResolveThenSnapshot", []), content=[
     2,
     2,
@@ -364,7 +371,7 @@ test "default Promise combinators preserve unbounded settlement behavior" {
     ] {
     json_inspect(engine.call_json(function_name, []), content=1)
   }
-  inspect(engine.run_microtask_checkpoint(), content="false")
+  inspect(engine.drain_microtasks(), content="false")
   json_inspect(engine.call_json("issue977NormalSnapshot", []), content=[
     "all:2", "race:1", "settled:1", "any:1",
   ])

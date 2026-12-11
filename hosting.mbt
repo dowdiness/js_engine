@@ -2,11 +2,11 @@
 pub using @runtime {type ConsoleOutputKind}
 
 ///|
-/// Realm-independent Console Output delivered to an application-owned Output
-/// Sink. Runtime Values never cross this boundary.
+/// Realm-independent console output delivered to an application handler.
+/// Readonly outside this package: fields can be read and pattern-matched directly.
 pub struct ConsoleOutput {
-  priv kind_ : ConsoleOutputKind
-  priv text_ : String
+  kind : ConsoleOutputKind
+  text : String
 }
 
 ///|
@@ -14,212 +14,132 @@ fn ConsoleOutput::ConsoleOutput(
   kind~ : ConsoleOutputKind,
   text~ : String,
 ) -> ConsoleOutput {
-  { kind_: kind, text_: text, }
+  { kind, text, }
 }
 
 ///|
-pub fn ConsoleOutput::kind(self : ConsoleOutput) -> ConsoleOutputKind {
-  self.kind_
-}
-
-///|
-pub fn ConsoleOutput::text(self : ConsoleOutput) -> String {
-  self.text_
-}
-
-///|
-/// Application-defined request for a Script Resource. The request and
+/// Application-defined request for a script resource. The specifier and
 /// referrer are opaque names; the engine does not apply path or URL rules.
-pub struct ScriptResourceRequest {
-  priv request_ : String
-  priv referrer_ : String?
+pub struct ScriptRequest {
+  specifier : String
+  referrer : String?
 }
 
 ///|
-fn ScriptResourceRequest::ScriptResourceRequest(
-  request~ : String,
+fn ScriptRequest::ScriptRequest(
+  specifier~ : String,
   referrer~ : String?,
-) -> ScriptResourceRequest {
-  { request_: request, referrer_: referrer, }
+) -> ScriptRequest {
+  { specifier, referrer, }
 }
 
 ///|
-pub fn ScriptResourceRequest::request(self : ScriptResourceRequest) -> String {
-  self.request_
+/// JavaScript source resolved by an application under an opaque name.
+pub struct ScriptSource {
+  name : String
+  source : String
 }
 
 ///|
-pub fn ScriptResourceRequest::referrer(self : ScriptResourceRequest) -> String? {
-  self.referrer_
-}
-
-///|
-/// JavaScript source resolved by an application under an opaque identity.
-pub struct ScriptResource {
-  priv identity_ : String
-  priv source_ : String
-}
-
-///|
-pub fn ScriptResource::ScriptResource(
-  identity~ : String,
+pub fn ScriptSource::ScriptSource(
+  name~ : String,
   source~ : String,
-) -> ScriptResource {
-  { identity_: identity, source_: source, }
-}
-
-///|
-pub fn ScriptResource::identity(self : ScriptResource) -> String {
-  self.identity_
-}
-
-///|
-pub fn ScriptResource::source(self : ScriptResource) -> String {
-  self.source_
+) -> ScriptSource {
+  { name, source, }
 }
 
 ///|
 /// Opaque permission to resume one Session-owned timer callback once.
-pub struct ScheduledTurn {
+pub struct TimerTask {
   priv host_binding : SessionHostBinding
   priv id : Int32
 }
 
 ///|
-fn ScheduledTurn::ScheduledTurn(
+fn TimerTask::TimerTask(
   host_binding~ : SessionHostBinding,
   id~ : Int32,
-) -> ScheduledTurn {
+) -> TimerTask {
   { host_binding, id, }
 }
 
 ///|
 /// A timer request delivered to an application-owned scheduler.
-pub struct TimerSchedule {
-  priv delay_milliseconds_ : Int32
-  priv turn_ : ScheduledTurn
+pub struct ScheduledTimer {
+  delay_ms : Int32
+  task : TimerTask
 }
 
 ///|
-fn TimerSchedule::TimerSchedule(
-  delay_milliseconds~ : Int32,
-  turn~ : ScheduledTurn,
-) -> TimerSchedule {
-  { delay_milliseconds_: delay_milliseconds, turn_: turn, }
-}
-
-///|
-pub fn TimerSchedule::delay_milliseconds(self : TimerSchedule) -> Int32 {
-  self.delay_milliseconds_
-}
-
-///|
-pub fn TimerSchedule::turn(self : TimerSchedule) -> ScheduledTurn {
-  self.turn_
+fn ScheduledTimer::ScheduledTimer(
+  delay_ms~ : Int32,
+  task~ : TimerTask,
+) -> ScheduledTimer {
+  { delay_ms, task, }
 }
 
 ///|
 const MAX_SCHEDULED_TURN_ID : Int32 = 0x7FFFFFFF
 
 ///|
-/// Reusable application-owned configuration for creating independent
-/// Execution Sessions.
-pub struct HostEnvironment {
+/// How a `Host` handles JavaScript `console.*` output.
+pub(all) enum ConsoleMode {
+  Disabled
+  Discard
+  Capture((ConsoleOutput) -> Unit raise)
+}
+
+///|
+/// Reusable application-owned configuration for opening independent `Session`s.
+/// Providing a handler enables its capability; omitting it keeps the capability
+/// disabled, making invalid capability/handler combinations impossible.
+pub struct Host {
   priv annex_b : Bool
-  priv console : Bool
-  priv script_resources : Bool
-  priv timers : Bool
+  priv console : ConsoleMode
+  priv load_script : ((ScriptRequest) -> ScriptSource? raise)?
+  priv on_timer : ((ScheduledTimer) -> Unit raise)?
 }
 
 ///|
-pub fn HostEnvironment::HostEnvironment(
+pub fn Host::Host(
   annex_b~ : Bool = false,
-  console~ : Bool = false,
-  script_resources~ : Bool = false,
-  timers~ : Bool = false,
-) -> HostEnvironment {
-  { annex_b, console, script_resources, timers, }
+  console~ : ConsoleMode = Disabled,
+  load_script? : (ScriptRequest) -> ScriptSource? raise,
+  on_timer? : (ScheduledTimer) -> Unit raise,
+) -> Host {
+  { annex_b, console, load_script, on_timer, }
 }
 
 ///|
-/// Application services bound while creating one Execution Session.
-pub struct SessionBindings {
-  priv console_output_sink : ((ConsoleOutput) -> Unit raise Error)?
-  priv script_resource_resolver : ((ScriptResourceRequest) -> ScriptResource? raise Error)?
-  priv timer_scheduler : ((TimerSchedule) -> Unit raise Error)?
+/// Errors reported by a `Session` at its application boundary.
+pub(all) suberror SessionError {
+  ExecutionFailed(Diagnostic)
+  HostError(capability~ : String, detail~ : String)
+  Busy
+  Closed
+  Faulted
+  TimerUnavailable
 }
 
 ///|
-pub fn SessionBindings::SessionBindings(
-  console_output_sink~ : ((ConsoleOutput) -> Unit raise Error)? = None,
-  script_resource_resolver~ : ((ScriptResourceRequest) -> ScriptResource? raise Error)? = None,
-  timer_scheduler~ : ((TimerSchedule) -> Unit raise Error)? = None,
-) -> SessionBindings {
-  { console_output_sink, script_resource_resolver, timer_scheduler, }
-}
-
-///|
-/// Invalid combinations of a fixed Host Capability Set and Session Bindings.
-#derive(Debug)
-pub(all) suberror SessionCreationError {
-  BindingForAbsentCapability(String)
-  MissingBindingForCapability(String)
-}
-
-///|
-pub extend SessionCreationError with @debug.Debug::{to_repr}
-
-///|
-pub impl Show for SessionCreationError with fn output(self, logger) {
+pub impl Show for SessionError with fn output(self, logger) {
   match self {
-    BindingForAbsentCapability(capability) => {
-      logger.write_string("BindingForAbsentCapability: ")
-      logger.write_string(capability)
-    }
-    MissingBindingForCapability(capability) => {
-      logger.write_string("MissingBindingForCapability: ")
-      logger.write_string(capability)
-    }
-  }
-}
-
-///|
-pub extend SessionCreationError with Show::{output, to_string}
-
-///|
-/// Errors reported by an Execution Session at its application boundary.
-pub(all) suberror ExecutionSessionError {
-  ExecutionFailure(EngineDiagnostic)
-  HostFailure(capability~ : String, detail~ : String)
-  SessionBusy
-  SessionClosed
-  SessionFaulted
-  ScheduledTurnUnavailable
-}
-
-///|
-pub impl Show for ExecutionSessionError with fn output(self, logger) {
-  match self {
-    ExecutionFailure(diagnostic) => {
-      logger.write_string(diagnostic.failure_kind_code())
-      logger.write_string(": ")
-      logger.write_string(diagnostic.message())
-    }
-    HostFailure(capability~, detail~) => {
-      logger.write_string("HostFailure(")
+    ExecutionFailed(diagnostic) => diagnostic.output(logger)
+    HostError(capability~, detail~) => {
+      logger.write_string("HostError(")
       logger.write_string(capability)
       logger.write_string("): ")
       logger.write_string(detail)
     }
-    SessionBusy => logger.write_string("SessionBusy")
-    SessionClosed => logger.write_string("SessionClosed")
-    SessionFaulted => logger.write_string("SessionFaulted")
-    ScheduledTurnUnavailable => logger.write_string("ScheduledTurnUnavailable")
+    Busy => logger.write_string("Busy")
+    Closed => logger.write_string("Closed")
+    Faulted => logger.write_string("Faulted")
+    TimerUnavailable => logger.write_string("TimerUnavailable")
   }
 }
 
 ///|
-pub extend ExecutionSessionError with Show::{output, to_string}
+pub extend SessionError with Show::{output, to_string}
 
 ///|
 priv struct SessionHostFailure {
@@ -248,9 +168,9 @@ impl Show for ScheduledTurnAllocationFailure with fn output(self, logger) {
 
 ///|
 priv struct SessionHostBinding {
-  console_output_sink : ((ConsoleOutput) -> Unit raise Error)?
-  script_resource_resolver : ((ScriptResourceRequest) -> ScriptResource? raise Error)?
-  timer_scheduler : ((TimerSchedule) -> Unit raise Error)?
+  on_console : ((ConsoleOutput) -> Unit raise Error)?
+  load_script : ((ScriptRequest) -> ScriptSource? raise Error)?
+  on_timer : ((ScheduledTimer) -> Unit raise Error)?
   load_stack : Array[String]
   scheduled_callbacks : Map[Int32, ScheduledCallback]
   mut next_scheduled_turn_id : Int32
@@ -259,12 +179,14 @@ priv struct SessionHostBinding {
 
 ///|
 fn SessionHostBinding::SessionHostBinding(
-  bindings : SessionBindings,
+  on_console : ((ConsoleOutput) -> Unit raise Error)?,
+  load_script : ((ScriptRequest) -> ScriptSource? raise Error)?,
+  on_timer : ((ScheduledTimer) -> Unit raise Error)?,
 ) -> SessionHostBinding {
   {
-    console_output_sink: bindings.console_output_sink,
-    script_resource_resolver: bindings.script_resource_resolver,
-    timer_scheduler: bindings.timer_scheduler,
+    on_console,
+    load_script,
+    on_timer,
     load_stack: [],
     scheduled_callbacks: Map([]),
     next_scheduled_turn_id: 1,
@@ -288,7 +210,7 @@ fn SessionHostBinding::emit_console_output(
   self : SessionHostBinding,
   output : ConsoleOutput,
 ) -> Unit raise Error {
-  match self.console_output_sink {
+  match self.on_console {
     Some(sink) => {
       let result : Result[Unit, Error] = Ok(sink(output)) catch {
         error => Err(error)
@@ -324,12 +246,12 @@ fn SessionHostBinding::load_referrer(self : SessionHostBinding) -> String? {
 fn SessionHostBinding::resolve_script_resource(
   self : SessionHostBinding,
   request : String,
-) -> ScriptResource? raise Error {
-  guard self.script_resource_resolver is Some(resolve) else {
+) -> ScriptSource? raise Error {
+  guard self.load_script is Some(resolve) else {
     fail("selected Script Resources capability has no Session binding")
   }
-  let result : Result[ScriptResource?, Error] = Ok(
-    resolve(ScriptResourceRequest(request~, referrer=self.load_referrer())),
+  let result : Result[ScriptSource?, Error] = Ok(
+    resolve(ScriptRequest(specifier=request, referrer=self.load_referrer())),
   ) catch {
     error => Err(error)
   }
@@ -347,9 +269,9 @@ fn SessionHostBinding::schedule_timer(
   self : SessionHostBinding,
   callback : @runtime.Value,
   arguments : Array[@runtime.Value],
-  delay_milliseconds : Int32,
+  delay_ms : Int32,
 ) -> Int32 raise Error {
-  guard self.timer_scheduler is Some(schedule) else {
+  guard self.on_timer is Some(schedule) else {
     fail("selected Timers capability has no Session binding")
   }
   guard self.next_scheduled_turn_id >= 1 &&
@@ -362,12 +284,7 @@ fn SessionHostBinding::schedule_timer(
   self.next_scheduled_turn_id += 1
   self.scheduled_callbacks[id] = { callback, arguments, }
   let result : Result[Unit, Error] = Ok(
-    schedule(
-      TimerSchedule(
-        delay_milliseconds~,
-        turn=ScheduledTurn(host_binding=self, id~),
-      ),
-    ),
+    schedule(ScheduledTimer(delay_ms~, task=TimerTask(host_binding=self, id~))),
   ) catch {
     error => Err(error)
   }
@@ -392,7 +309,7 @@ fn SessionHostBinding::cancel_scheduled_turn(
 ///|
 fn SessionHostBinding::take_scheduled_callback(
   self : SessionHostBinding,
-  turn : ScheduledTurn,
+  turn : TimerTask,
 ) -> ScheduledCallback? {
   guard physical_equal(self, turn.host_binding) else { return None }
   let callback = self.scheduled_callbacks.get(turn.id)
@@ -485,9 +402,9 @@ fn Engine::install_script_resource_loader(
           return @runtime.Undefined
         }
       }
-      host_binding.load_stack.push(resource.identity())
+      host_binding.load_stack.push(resource.name)
       let evaluated : Result[Unit, Error] = Ok(
-        self.eval_host_loaded_script(resource.source(), resource.identity()),
+        self.eval_host_loaded_script(resource.source, resource.name),
       ) catch {
         error => Err(error)
       }
@@ -567,13 +484,13 @@ fn Engine::install_timer_scheduler(
 fn Engine::for_host_environment(
   annex_b : Bool,
   console_enabled : Bool,
-  console_output_sink : ((ConsoleOutputKind, String) -> Unit raise Error)?,
+  on_console : ((ConsoleOutputKind, String) -> Unit raise Error)?,
 ) -> Engine {
   let engine : Engine = {
     interp: @interpreter.new_interpreter(
       annex_b~,
       console_enabled~,
-      console_output_sink~,
+      console_output_sink=on_console,
       setup_test262_harness=false,
     ),
   }
@@ -587,7 +504,7 @@ fn Engine::for_host_environment(
 fn Engine::run_scheduled_callback_diagnostic(
   self : Engine,
   scheduled : ScheduledCallback,
-) -> Result[Unit, EngineDiagnostic] {
+) -> Result[Unit, Diagnostic] {
   let observed = @runtime.observe_source_failure(self.interp.realm_state, fn() raise {
     ignore(
       self.interp.call_value(
@@ -604,8 +521,8 @@ fn Engine::run_scheduled_callback_diagnostic(
       Err(
         runtime_engine_diagnostic(
           failure.cause(),
-          operation="scheduled-turn",
-          phase="callback",
+          operation=Operation::RunTimer,
+          phase=Phase::Callback,
           source_identity=failure.source_identity(),
           javascript_integrity=EngineIntegrity::Reusable,
           javascript_effects=RetainedEffects::MayRemain,
@@ -617,28 +534,19 @@ fn Engine::run_scheduled_callback_diagnostic(
 }
 
 ///|
-/// Create a new Execution Session with an independent Hosted Realm.
-pub fn HostEnvironment::create_session(
-  self : HostEnvironment,
-  bindings~ : SessionBindings = SessionBindings(),
-) -> ExecutionSession raise SessionCreationError {
-  guard self.console || bindings.console_output_sink is None else {
-    raise BindingForAbsentCapability("Console")
+/// Open a new `Session` with an independent JavaScript realm.
+pub fn Host::open_session(self : Host) -> Session {
+  let (console_enabled, on_console) = match self.console {
+    Disabled => (false, Option::None)
+    Discard => (true, Option::None)
+    Capture(handler) => (true, Some(handler))
   }
-  guard self.script_resources || bindings.script_resource_resolver is None else {
-    raise BindingForAbsentCapability("Script Resources")
-  }
-  guard !self.script_resources || bindings.script_resource_resolver is Some(_) else {
-    raise MissingBindingForCapability("Script Resources")
-  }
-  guard self.timers || bindings.timer_scheduler is None else {
-    raise BindingForAbsentCapability("Timers")
-  }
-  guard !self.timers || bindings.timer_scheduler is Some(_) else {
-    raise MissingBindingForCapability("Timers")
-  }
-  let host_binding = SessionHostBinding(bindings)
-  let console_output_sink = if self.console {
+  let host_binding = SessionHostBinding(
+    on_console,
+    self.load_script,
+    self.on_timer,
+  )
+  let console_sink = if console_enabled {
     Some(fn(kind, text) raise {
       host_binding.emit_console_output(ConsoleOutput(kind~, text~))
     })
@@ -647,30 +555,33 @@ pub fn HostEnvironment::create_session(
   }
   let engine = Engine::for_host_environment(
     self.annex_b,
-    self.console,
-    console_output_sink,
+    console_enabled,
+    console_sink,
   )
-  if self.script_resources {
+  if self.load_script is Some(_) {
     engine.install_script_resource_loader(host_binding)
   }
-  if self.timers {
+  if self.on_timer is Some(_) {
     engine.install_timer_scheduler(host_binding)
   }
-  ExecutionSession(engine, host_binding)
+  Session(engine, host_binding)
 }
 
 ///|
-priv enum ExecutionSessionState {
-  Available
-  Running
-  Closed
-  Faulted
+/// Open a `Session`, pass it to `body`, and automatically close it on exit.
+pub fn[T] Host::with_session(
+  self : Host,
+  body : (Session) -> T raise,
+) -> T raise {
+  let session = self.open_session()
+  defer (session.close() catch { _ => () })
+  body(session)
 }
 
 ///|
 fn execution_session_state_after_integrity(
   integrity : EngineIntegrity,
-) -> ExecutionSessionState {
+) -> SessionState {
   match integrity {
     EngineIntegrity::Reusable => Available
     EngineIntegrity::Discard
@@ -681,69 +592,64 @@ fn execution_session_state_after_integrity(
 
 ///|
 fn[T] execution_session_should_checkpoint(
-  result : Result[T, EngineDiagnostic],
+  result : Result[T, Diagnostic],
 ) -> Bool {
   match result {
     Ok(_) => true
-    Err(diagnostic) =>
-      diagnostic.engine_integrity() is EngineIntegrity::Reusable
+    Err(diagnostic) => diagnostic.integrity is EngineIntegrity::Reusable
   }
 }
 
 ///|
 /// One mutable JavaScript execution state created from a Host Environment.
-pub struct ExecutionSession {
+pub struct Session {
   priv engine : Engine
   priv host_binding : SessionHostBinding
-  priv mut state : ExecutionSessionState
+  priv mut state : SessionState
 }
 
 ///|
-fn ExecutionSession::ExecutionSession(
+fn Session::Session(
   engine : Engine,
   host_binding : SessionHostBinding,
-) -> ExecutionSession {
+) -> Session {
   { engine, host_binding, state: Available, }
 }
 
 ///|
-fn ExecutionSession::require_available(
-  self : ExecutionSession,
-) -> Unit raise ExecutionSessionError {
+fn Session::require_available(self : Session) -> Unit raise SessionError {
   match self.state {
     Available => self.state = Running
-    Running => raise SessionBusy
-    Closed => raise SessionClosed
-    Faulted => raise SessionFaulted
+    Running => raise Busy
+    Closed => raise Closed
+    Faulted => raise Faulted
   }
 }
 
 ///|
 /// Permanently make this Execution Session unavailable for new Hosted Turns.
 /// Closing a running Session is rejected and does not interrupt execution.
-pub fn ExecutionSession::close(
-  self : ExecutionSession,
-) -> Unit raise ExecutionSessionError {
+pub fn Session::close(self : Session) -> Unit raise SessionError {
   match self.state {
     Available | Faulted => {
       self.host_binding.invalidate_scheduled_turns()
       self.state = Closed
     }
-    Running => raise SessionBusy
-    Closed => raise SessionClosed
+    Running => raise Busy
+    Closed => raise Closed
   }
 }
 
 ///|
-fn[T] ExecutionSession::finish_turn(
-  self : ExecutionSession,
-  result : Result[T, EngineDiagnostic],
-) -> T raise ExecutionSessionError {
+fn[T] Session::finish_turn(
+  self : Session,
+  result : Result[T, Diagnostic],
+) -> T raise SessionError {
   match self.host_binding.take_failure() {
     Some(failure) => {
       self.state = Faulted
       self.host_binding.invalidate_scheduled_turns()
-      raise HostFailure(capability=failure.capability, detail=failure.detail)
+      raise HostError(capability=failure.capability, detail=failure.detail)
     }
     None =>
       match result {
@@ -753,33 +659,33 @@ fn[T] ExecutionSession::finish_turn(
         }
         Err(diagnostic) => {
           self.state = execution_session_state_after_integrity(
-            diagnostic.engine_integrity(),
+            diagnostic.integrity,
           )
           if self.state is Faulted {
             self.host_binding.invalidate_scheduled_turns()
           }
-          raise ExecutionFailure(diagnostic)
+          raise ExecutionFailed(diagnostic)
         }
       }
   }
 }
 
 ///|
-fn[T] ExecutionSession::complete_running_turn(
-  self : ExecutionSession,
-  result : Result[T, EngineDiagnostic],
-) -> T raise ExecutionSessionError {
+fn[T] Session::complete_running_turn(
+  self : Session,
+  result : Result[T, Diagnostic],
+) -> T raise SessionError {
   match self.host_binding.take_failure() {
     Some(failure) => {
       self.state = Faulted
       self.host_binding.invalidate_scheduled_turns()
-      raise HostFailure(capability=failure.capability, detail=failure.detail)
+      raise HostError(capability=failure.capability, detail=failure.detail)
     }
     None => ()
   }
   let should_checkpoint = execution_session_should_checkpoint(result)
   guard should_checkpoint else { return self.finish_turn(result) }
-  let completed = match self.engine.run_microtask_checkpoint_diagnostic() {
+  let completed = match self.engine.drain_microtasks_result() {
     Ok(_) => result
     Err(diagnostic) => Err(diagnostic)
   }
@@ -787,24 +693,24 @@ fn[T] ExecutionSession::complete_running_turn(
 }
 
 ///|
-fn[T] ExecutionSession::run_hosted_turn(
-  self : ExecutionSession,
-  action : () -> Result[T, EngineDiagnostic],
-) -> T raise ExecutionSessionError {
+fn[T] Session::run_hosted_turn(
+  self : Session,
+  action : () -> Result[T, Diagnostic],
+) -> T raise SessionError {
   self.require_available()
   self.complete_running_turn(action())
 }
 
 ///|
 /// Resume one application-scheduled callback as a new Hosted Turn.
-pub fn ExecutionSession::resume_scheduled_turn(
-  self : ExecutionSession,
-  turn : ScheduledTurn,
-) -> Unit raise ExecutionSessionError {
+pub fn Session::run_timer(
+  self : Session,
+  turn : TimerTask,
+) -> Unit raise SessionError {
   self.require_available()
   guard self.host_binding.take_scheduled_callback(turn) is Some(scheduled) else {
     self.state = Available
-    raise ScheduledTurnUnavailable
+    raise TimerUnavailable
   }
   self.complete_running_turn(
     self.engine.run_scheduled_callback_diagnostic(scheduled),
@@ -813,20 +719,47 @@ pub fn ExecutionSession::resume_scheduled_turn(
 
 ///|
 /// Evaluate source in this Execution Session's persistent Realm.
-pub fn ExecutionSession::evaluate(
-  self : ExecutionSession,
+pub fn Session::eval(
+  self : Session,
   source : String,
-) -> Unit raise ExecutionSessionError {
-  self.run_hosted_turn(() => self.engine.eval_diagnostic(source))
+) -> Unit raise SessionError {
+  self.run_hosted_turn(() => self.engine.eval_result(source))
 }
 
 ///|
 /// Call a global JavaScript function through the explicit JSON Data Copy
 /// boundary.
-pub fn ExecutionSession::call_json(
-  self : ExecutionSession,
+pub fn Session::call_json(
+  self : Session,
   name : String,
   arguments : Array[Json],
-) -> Json raise ExecutionSessionError {
-  self.run_hosted_turn(() => self.engine.call_json_diagnostic(name, arguments))
+) -> Json raise SessionError {
+  self.run_hosted_turn(() => self.engine.call_json_result(name, arguments))
+}
+
+///|
+/// Call a global JavaScript function with typed MoonBit arguments (`&ToJson`)
+/// and decode its return value via `@json.FromJson`.
+pub fn[R : @json.FromJson] Session::call(
+  self : Session,
+  name : String,
+  args : Array[&ToJson],
+) -> R raise SessionError {
+  let json_args = args.map(arg => arg.to_json())
+  let result_json = self.call_json(name, json_args)
+  @json.from_json(result_json) catch {
+    err =>
+      raise ExecutionFailed(
+        make_engine_diagnostic(
+          kind=FailureKind::JsonConversionError,
+          message=err.to_string(),
+          operation=Operation::CallJson,
+          phase=Phase::ResultConversion,
+          source_identity=None,
+          integrity=EngineIntegrity::Reusable,
+          retained_effects=RetainedEffects::MayRemain,
+          pending_jobs=self.engine.pending_jobs_snapshot(),
+        ),
+      )
+  }
 }

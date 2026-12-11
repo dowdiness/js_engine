@@ -22,7 +22,7 @@ test "Engine preserves named closures and Promise callbacks across eval turns" {
     #|  };
     #|}
   engine.eval(later)
-  let _ = engine.run_microtask_checkpoint()
+  let _ = engine.drain_microtasks()
   json_inspect(engine.call_json("check", [Json::string(function_source)]), content={
     "escapedClosure": true,
     "promiseCallback": true,

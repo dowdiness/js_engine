@@ -26,7 +26,7 @@ test "candidate root does not lend its materializer to retained async work" {
       #|function issue991ReadState() { return [issue991Result, issue991Error]; }
     ),
   )
-  let _ = engine.run_microtask_checkpoint()
+  let _ = engine.drain_microtasks()
   json_inspect(engine.call_json("issue991ReadState", []), content=[42, ""])
 }
 
@@ -53,6 +53,6 @@ test "candidate root does not lend its materializer to extended async work" {
       #|}
     ),
   )
-  let _ = engine.run_microtask_checkpoint()
+  let _ = engine.drain_microtasks()
   json_inspect(engine.call_json("issue991ReadExtState", []), content=[42, ""])
 }

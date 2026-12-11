@@ -59,7 +59,7 @@ fn portable_code_or_fallback(code : String) -> String {
 fn source_position_fields(
   position : @js_engine.SourcePosition,
 ) -> (Int32, Int32, Int32) {
-  (position.line(), position.column(), position.offset())
+  (position.line, position.column, position.offset)
 }
 
 ///|
@@ -67,8 +67,8 @@ fn source_location_fields(
   location : @js_engine.SourceLocation,
 ) -> ((Int32, Int32, Int32), (Int32, Int32, Int32)?) {
   (
-    source_position_fields(location.start()),
-    location.end().map(source_position_fields),
+    source_position_fields(location.start),
+    location.end.map(source_position_fields),
   )
 }
 
@@ -99,10 +99,7 @@ test "stable facade injects host-owned policy without runtime values" {
     "adminRole": Json::string("admin"),
     "readAction": Json::string("read"),
   })
-  match engine.inject_json("hostPolicy", policy) {
-    Ok(_) => ()
-    Err(_) => fail("expected host policy injection to succeed")
-  }
+  engine.define_global_json("hostPolicy", policy)
   engine.eval(
     (
       #|function allowWithHostPolicy(request) {
@@ -123,37 +120,40 @@ test "stable facade injects host-owned policy without runtime values" {
 ///|
 test "external consumer can inspect opaque structured diagnostics" {
   let engine = @js_engine.Engine()
-  match engine.eval_diagnostic("let =", source_id="consumer-input.js") {
+  match
+    catch_engine_error(() => {
+      engine.eval("let =", source_name="consumer-input.js")
+    }) {
     Ok(_) => fail("expected parse failure")
     Err(diagnostic) => {
       inspect(
-        portable_code_or_fallback(diagnostic.failure_kind_code()),
+        portable_code_or_fallback(diagnostic.kind.to_string()),
         content="parse-error",
       )
       inspect(
-        portable_code_or_fallback(diagnostic.operation_code()),
+        portable_code_or_fallback(diagnostic.operation.to_string()),
         content="eval",
       )
       inspect(
-        portable_code_or_fallback(diagnostic.phase_code()),
+        portable_code_or_fallback(diagnostic.phase.to_string()),
         content="parse",
       )
       inspect(portable_code_or_fallback("future-code"), content="other")
-      assert_true(diagnostic.source_identity() == Some("consumer-input.js"))
-      match diagnostic.source_location() {
+      assert_true(diagnostic.source_name == Some("consumer-input.js"))
+      match diagnostic.location {
         None => ()
         Some(location) => ignore(source_location_fields(location))
       }
       inspect(
-        diagnostic_integrity_code(diagnostic.engine_integrity()),
+        diagnostic_integrity_code(diagnostic.integrity),
         content="reusable",
       )
       inspect(
-        diagnostic_effects_code(diagnostic.retained_effects()),
+        diagnostic_effects_code(diagnostic.retained_effects),
         content="none",
       )
-      inspect(diagnostic_jobs_code(diagnostic.pending_jobs()), content="none")
-      assert_true(diagnostic.message().length() > 0)
+      inspect(diagnostic_jobs_code(diagnostic.pending_jobs), content="none")
+      assert_true(diagnostic.message.length() > 0)
     }
   }
 }

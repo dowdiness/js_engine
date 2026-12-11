@@ -22,14 +22,15 @@ test "default Map constructor rejects unobserved iterable progress" {
     "function constructLarge() { return new Map(source).size; }",
   )
   match
-    engine.call_json_bounded(
-      "constructLarge",
-      [],
-      keyed_collection_guardrail_policy_973(1000L),
-    ) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "constructLarge",
+        [],
+        policy=keyed_collection_guardrail_policy_973(1000L),
+      )
+    }) {
     Ok(_) => fail("expected Map constructor to fail closed before iteration")
-    Err(diagnostic) =>
-      inspect(diagnostic.failure_kind_code(), content="execution-limit")
+    Err(diagnostic) => inspect(diagnostic.kind, content="execution-limit")
   }
 }
 
@@ -39,14 +40,15 @@ fn expect_keyed_collection_guard_973(
   function_name : String,
 ) -> Unit raise Error {
   match
-    engine.call_json_bounded(
-      function_name,
-      [],
-      keyed_collection_guardrail_policy_973(1000L),
-    ) {
+    catch_engine_error(() => {
+      engine.call_json(
+        function_name,
+        [],
+        policy=keyed_collection_guardrail_policy_973(1000L),
+      )
+    }) {
     Ok(_) => fail("expected keyed collection native work to fail closed")
-    Err(diagnostic) =>
-      inspect(diagnostic.failure_kind_code(), content="execution-limit")
+    Err(diagnostic) => inspect(diagnostic.kind, content="execution-limit")
   }
 }
 

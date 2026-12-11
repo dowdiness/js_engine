@@ -196,7 +196,7 @@ test "dynamic Function constructors: reject hashbang and wrapper breakout, allow
       #|}
     ),
   )
-  let _ = engine.run_microtask_checkpoint()
+  let _ = engine.drain_microtasks()
   json_inspect(engine.call_json("__get_dynfn_log", []), content=[
     "SyntaxError", "SyntaxError", "SyntaxError", "SyntaxError", "42", "function anonymous(<!-- c\na\n) {\n<!-- c\nreturn a + 1\n}",
     "SyntaxError", "SyntaxError", "SyntaxError", "SyntaxError", "SyntaxError", "async function anonymous(x\n) {\nreturn await Promise.resolve(x + 1);\n}",

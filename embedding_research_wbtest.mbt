@@ -1,13 +1,81 @@
 ///|
-using @js_engine {
-  type HostedSession,
-  type HostCallbackContext,
-  type HostedError,
-  type HostedValue,
-  host_number_unary,
-  host_number_binary,
-  js_number_unary,
+fn research_number_argument(
+  call : CallbackContext,
+  argument : HostedValue?,
+) -> Double raise {
+  let owner = call.frame.owner
+  owner.begin_nested(call.frame)
+  let value = match argument {
+    Some(value) => value
+    None => HostedValue::HostedValue(owner, @runtime.Undefined)
+  }
+  owner.require_owner(value)
+  value.as_number() catch {
+    ExpectedNumber => {
+      // Authority/control were checked before allocating the mapped JS error.
+      let thrown = @runtime.js_error_to_value_with_env(
+        @errors.TypeError(message="Expected a numeric argument"),
+        Some(owner.session.engine.interp.global),
+      )
+      // Engine-private registry, not mutable guest TypeError/prototype lookup.
+      let prototype = match
+        owner.session.engine.interp.realm_state.constructor_prototype_registry {
+        @runtime.Object(registry) =>
+          match registry.bag.properties.get("TypeError") {
+            Some(@runtime.Object(_) as prototype) => prototype
+            _ => fail("missing intrinsic TypeError prototype")
+          }
+        _ => fail("missing intrinsic constructor prototype registry")
+      }
+      match thrown {
+        @runtime.Object(error) => error.prototype = prototype
+        _ => fail("TypeError allocation did not produce an object")
+      }
+      raise call.guest_failure(HostedValue::HostedValue(owner, thrown))
+    }
+    error => raise error
+  }
 }
+
+///|
+/// Experimental unary Host adapter. Only strict Double conversion is supported.
+/// Missing/non-number arguments throw JS TypeError; user errors are not mapped.
+fn number_fn(
+  f : (Double) -> Double raise,
+) -> (CallbackContext, Array[HostedValue]) -> HostedValue raise {
+  (call, args) => {
+    let value = research_number_argument(call, args.get(0))
+    let result = f(value)
+    call.frame.owner.begin_nested(call.frame)
+    HostedValue::HostedValue(call.frame.owner, @runtime.Number(result))
+  }
+}
+
+///|
+/// Experimental binary Host adapter. Both strict arguments precede user code.
+fn number_fn2(
+  f : (Double, Double) -> Double raise,
+) -> (CallbackContext, Array[HostedValue]) -> HostedValue raise {
+  (call, args) => {
+    let a = research_number_argument(call, args.get(0))
+    let b = research_number_argument(call, args.get(1))
+    let result = f(a, b)
+    call.frame.owner.begin_nested(call.frame)
+    HostedValue::HostedValue(call.frame.owner, @runtime.Number(result))
+  }
+}
+
+///|
+/// Retain a unary JS function with strict Double input/output. Calls are public
+/// Hosted turns, not callback-context reentry: Running rejects Busy before argument creation.
+fn as_number_fn(function : HostedValue) -> (Double) -> Double raise HostedError {
+  arg => {
+    let value = function.owner.number(arg)
+    function.call([value]).as_number()
+  }
+}
+
+///|
 
 ///|
 fn research_hosted_probe() -> HostedSession raise {
@@ -25,14 +93,14 @@ test "R4 numeric Host adapters reject before user code with catchable TypeError 
   let entered = Ref(0)
   probe.define_function(
     "double",
-    host_number_unary((n : Double) => {
+    number_fn((n : Double) => {
       entered.val += 1
       n * 2
     }),
   )
   probe.define_function(
     "sum",
-    host_number_binary((a : Double, b : Double) => {
+    number_fn2((a : Double, b : Double) => {
       entered.val += 1
       a + b
     }),
@@ -44,14 +112,14 @@ test "R4 numeric Host adapters reject before user code with catchable TypeError 
     #|var valid = [double(21), sum(20, 22), double(21, 99)];
     #|var rejected = [() => double(), () => double(undefined), () => double('21'), () => double(object), () => double(proxy), () => sum(), () => sum(20), () => sum('20', 22), () => sum(20, object)];
     #|for (var invoke of rejected) { try { invoke(); } catch (e) { if (!(e instanceof TypeError)) throw e; caught++; } }
-  ignore(probe.evaluate(source))
+  ignore(probe.eval(source))
   assert_eq(entered.val, 3)
-  assert_eq(probe.global("valid").get("0").expect_number(), 42.0)
-  assert_eq(probe.global("valid").get("1").expect_number(), 42.0)
-  assert_eq(probe.global("valid").get("2").expect_number(), 42.0)
-  assert_eq(probe.global("caught").expect_number(), 9.0)
-  assert_eq(probe.global("coercions").expect_number(), 0.0)
-  assert_eq(probe.state(), "available")
+  assert_eq(probe.global("valid").get("0").as_number(), 42.0)
+  assert_eq(probe.global("valid").get("1").as_number(), 42.0)
+  assert_eq(probe.global("valid").get("2").as_number(), 42.0)
+  assert_eq(probe.global("caught").as_number(), 9.0)
+  assert_eq(probe.global("coercions").as_number(), 0.0)
+  assert_eq(probe.state(), SessionState::Available)
 }
 
 ///|
@@ -60,27 +128,27 @@ test "R4 uncaught typed mismatch retains a real TypeError and leaves Available" 
   let entered = Ref(0)
   probe.define_function(
     "double",
-    host_number_unary((n : Double) => {
+    number_fn((n : Double) => {
       entered.val += 1
       n * 2
     }),
   )
   let thrown : HostedValue? = try {
-    ignore(probe.evaluate("double('21')"))
+    ignore(probe.eval("double('21')"))
     None
   } catch {
-    HostedError::HostedGuestThrow(value, _) => Some(value)
+    HostedError::Thrown(value, _) => Some(value)
     error => raise error
   }
   let value = match thrown {
     Some(value) => value
     None => fail("expected guest TypeError")
   }
-  assert_eq(value.get("name").expect_string(), "TypeError")
-  let is_type_error = probe.evaluate("(e) => e instanceof TypeError")
-  assert_true(is_type_error.call([value]).expect_bool())
+  assert_eq(value.get("name").as_string(), "TypeError")
+  let is_type_error = probe.eval("(e) => e instanceof TypeError")
+  assert_true(is_type_error.call([value]).as_bool())
   assert_eq(entered.val, 0)
-  assert_eq(probe.state(), "available")
+  assert_eq(probe.state(), SessionState::Available)
 }
 
 ///|
@@ -92,7 +160,7 @@ test "R4 user function errors remain original noncatchable Host Failures" {
   let guest_cleanup = Ref(0)
   probe.define_function(
     "explode",
-    host_number_unary((n : Double) => {
+    number_fn((n : Double) => {
       if n == 1 {
         raise original
       }
@@ -105,13 +173,13 @@ test "R4 user function errors remain original noncatchable Host Failures" {
   })
   let faulted = try {
     ignore(
-      probe.evaluate(
+      probe.eval(
         "try { explode(1); } catch (e) { mark(1); } finally { mark(2); }",
       ),
     )
     false
   } catch {
-    HostedError::HostedHostFailure(cause, _, _) => {
+    HostedError::HostFailed(cause, _, _) => {
       assert_true(physical_equal(cause, original))
       true
     }
@@ -119,7 +187,7 @@ test "R4 user function errors remain original noncatchable Host Failures" {
   }
   assert_true(faulted)
   assert_eq(guest_cleanup.val, 0)
-  assert_eq(probe.state(), "faulted")
+  assert_eq(probe.state(), SessionState::Faulted)
 }
 
 ///|
@@ -130,26 +198,26 @@ test "R4 retained numeric closure preserves identity and rejects implicit Runnin
     entered.val += 1
     args[0]
   })
-  ignore(probe.evaluate("function saved(n) { touch(0); return n + 1; }"))
-  let saved : (Double) -> Double raise HostedError = js_number_unary(
+  ignore(probe.eval("function saved(n) { touch(0); return n + 1; }"))
+  let saved : (Double) -> Double raise HostedError = as_number_fn(
     probe.global("saved"),
   )
   assert_eq(saved(41), 42.0)
-  ignore(probe.evaluate("saved = function(n) { return n + 1000; };"))
+  ignore(probe.eval("saved = function(n) { return n + 1000; };"))
   probe.define_function("busySaved", (_call, args) => {
     let busy = try {
       ignore(saved(41))
       false
     } catch {
-      HostedError::HostedSessionBusy => true
+      HostedError::SessionBusy => true
       error => raise error
     }
     assert_true(busy)
     assert_eq(entered.val, 1)
     args[0]
   })
-  assert_eq(probe.evaluate("busySaved(7)").expect_number(), 7.0)
-  assert_eq(probe.state(), "available")
+  assert_eq(probe.eval("busySaved(7)").as_number(), 7.0)
+  assert_eq(probe.state(), SessionState::Available)
   assert_eq(saved(40), 41.0)
   assert_eq(entered.val, 2)
 }
@@ -160,20 +228,20 @@ test "R4 retained numeric result mismatch does not coerce or fault" {
   let source =
     #|var coercions = 0;
     #|function saved(n) { return { get valueOf() { coercions++; return () => n; }, get toString() { coercions++; return () => '' + n; } }; }
-  ignore(probe.evaluate(source))
-  let saved : (Double) -> Double raise HostedError = js_number_unary(
+  ignore(probe.eval(source))
+  let saved : (Double) -> Double raise HostedError = as_number_fn(
     probe.global("saved"),
   )
   let rejected = try {
     ignore(saved(21))
     false
   } catch {
-    HostedError::HostedExpectedNumber => true
+    HostedError::ExpectedNumber => true
     error => raise error
   }
   assert_true(rejected)
-  assert_eq(probe.global("coercions").expect_number(), 0.0)
-  assert_eq(probe.state(), "available")
+  assert_eq(probe.global("coercions").as_number(), 0.0)
+  assert_eq(probe.state(), SessionState::Available)
 }
 
 ///|
@@ -183,8 +251,8 @@ test "R4 exposed Host adapter validates owner and live authority before user cod
   let foreign = donor.number(21)
   let owned = probe.number(21)
   let entered = Ref(0)
-  let escaped : Ref[HostCallbackContext?] = Ref(None)
-  let typed = host_number_unary(n => {
+  let escaped : Ref[CallbackContext?] = Ref(None)
+  let typed = number_fn(n => {
     entered.val += 1
     n * 2
   })
@@ -195,24 +263,24 @@ test "R4 exposed Host adapter validates owner and live authority before user cod
       ignore(typed(call, [foreign]))
       false
     } catch {
-      HostedError::HostedForeignValue => true
+      HostedError::ForeignValue => true
       error => raise error
     }
     assert_true(rejected)
     assert_eq(entered.val, 0)
     args[0]
   })
-  assert_eq(probe.evaluate("checkForeign(7)").expect_number(), 7.0)
+  assert_eq(probe.eval("checkForeign(7)").as_number(), 7.0)
   let expired = try {
     ignore(typed(escaped.val.unwrap(), [owned]))
     false
   } catch {
-    HostedError::HostedExpiredHostCall => true
+    HostedError::ExpiredCallback => true
     error => raise error
   }
   assert_true(expired)
   assert_eq(entered.val, 0)
-  assert_eq(probe.state(), "available")
+  assert_eq(probe.state(), SessionState::Available)
 }
 
 ///|
@@ -221,7 +289,7 @@ test "R4 mapped TypeError keeps intrinsic identity after guest constructor rebin
   let entered = Ref(0)
   probe.define_function(
     "double",
-    host_number_unary(n => {
+    number_fn(n => {
       entered.val += 1
       n * 2
     }),
@@ -232,7 +300,7 @@ test "R4 mapped TypeError keeps intrinsic identity after guest constructor rebin
     #|var intrinsic = false;
     #|try { double('21'); } catch (e) { intrinsic = e instanceof NativeTypeError; }
     #|intrinsic;
-  assert_true(probe.evaluate(source).expect_bool())
+  assert_true(probe.eval(source).as_bool())
   assert_eq(entered.val, 0)
-  assert_eq(probe.state(), "available")
+  assert_eq(probe.state(), SessionState::Available)
 }

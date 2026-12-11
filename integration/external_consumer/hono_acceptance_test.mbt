@@ -88,7 +88,7 @@ test "stable facade runs default Hono core across targets" {
   engine.eval(WEB_SHIM)
   engine.eval(HONO_4_12_31_BUNDLE)
   engine.eval(HONO_ACCEPTANCE_SCENARIO)
-  inspect(engine.run_microtask_checkpoint(), content="false")
+  inspect(engine.drain_microtasks(), content="false")
   json_inspect(engine.call_json("readHonoAcceptanceResult", []), content={
     "status": 200,
     "headers": { "content-type": "application/json" },

@@ -42,8 +42,8 @@ fn run_diago_source(
   source : String,
 ) -> Unit raise @js_engine.EngineError {
   engine.eval(source)
-  ignore(engine.run_microtask_checkpoint())
-  engine.run_timer_checkpoint()
+  ignore(engine.drain_microtasks())
+  engine.run_timers()
 }
 
 ///|
@@ -65,8 +65,8 @@ fn render_mathjax(
   source : String,
 ) -> Json raise @js_engine.EngineError {
   let result = engine.call_json("__diagoReadinessRender", [Json::string(source)])
-  ignore(engine.run_microtask_checkpoint())
-  engine.run_timer_checkpoint()
+  ignore(engine.drain_microtasks())
+  engine.run_timers()
   result
 }
 
@@ -78,8 +78,8 @@ fn render_complex_mathjax(
   let result = engine.call_json("__diagoReadinessComplex", [
     Json::string(source),
   ])
-  ignore(engine.run_microtask_checkpoint())
-  engine.run_timer_checkpoint()
+  ignore(engine.drain_microtasks())
+  engine.run_timers()
   result
 }
 

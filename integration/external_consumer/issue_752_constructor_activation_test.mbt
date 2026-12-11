@@ -16,16 +16,16 @@ fn default_issue_752_policy(
 
 ///|
 fn assert_default_issue_752_depth_limit(
-  result : Result[Json, @js_engine.EngineDiagnostic],
+  result : Result[Json, @js_engine.Diagnostic],
   label : String,
 ) -> Unit raise Error {
   match result {
     Ok(_) => fail("expected " + label + " to hit stack-depth-limit")
     Err(diagnostic) => {
-      inspect(diagnostic.failure_kind_code(), content="stack-depth-limit")
-      inspect(diagnostic.operation_code(), content="call-json")
-      inspect(diagnostic.phase_code(), content="execute")
-      assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
+      inspect(diagnostic.kind, content="stack-depth-limit")
+      inspect(diagnostic.operation, content="call-json")
+      inspect(diagnostic.phase, content="execute")
+      assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
   }
 }
@@ -89,13 +89,18 @@ test "default constructor activations enforce stack-depth-limit without double-c
   let depth3 = default_issue_752_policy(100000L, 3L)
 
   // Ordinary constructor recursion: callCtor(1) -> new Ctor(1) -> new Ctor(0) needs depth 3.
-  match engine.call_json_bounded("callCtor", [Json::number(1.0)], depth3) {
+  match
+    catch_engine_error(() => {
+      engine.call_json("callCtor", [Json::number(1.0)], policy=depth3)
+    }) {
     Ok(v) => json_inspect(v, content=1)
-    Err(d) => fail("callCtor(1) should fit in depth 3: " + d.message())
+    Err(d) => fail("callCtor(1) should fit in depth 3: " + d.message)
   }
   engine.eval("ctorEntered = 0;")
   assert_default_issue_752_depth_limit(
-    engine.call_json_bounded("callCtor", [Json::number(1.0)], depth2),
+    catch_engine_error(() => {
+      engine.call_json("callCtor", [Json::number(1.0)], policy=depth2)
+    }),
     "UserFunc constructor at depth 2",
   )
   // Outer callCtor (depth 1) -> new Ctor(1) (depth 2) ran, inner new Ctor(0) (depth 3) rejected.
@@ -107,7 +112,9 @@ test "default constructor activations enforce stack-depth-limit without double-c
   // Rejected constructor activation at limit must not read newTarget.prototype or run body.
   engine.eval("ctorEntered = 0; protoReads = 0;")
   assert_default_issue_752_depth_limit(
-    engine.call_json_bounded("callGuardedProto", [], depth1),
+    catch_engine_error(() => {
+      engine.call_json("callGuardedProto", [], policy=depth1)
+    }),
     "GuardedProto at depth 1",
   )
   json_inspect(
@@ -122,7 +129,9 @@ test "default constructor activations enforce stack-depth-limit without double-c
   // Extended-parameter constructor recursion rejects before default param eval.
   engine.eval("ctorEntered = 0;")
   assert_default_issue_752_depth_limit(
-    engine.call_json_bounded("callCtorExt", [Json::number(1.0)], depth2),
+    catch_engine_error(() => {
+      engine.call_json("callCtorExt", [Json::number(1.0)], policy=depth2)
+    }),
     "UserFuncExt constructor at depth 2",
   )
   json_inspect(
@@ -131,71 +140,113 @@ test "default constructor activations enforce stack-depth-limit without double-c
   )
 
   // Class constructor: callBase(0) -> new Base(0) fits in depth 2; callDerived(0) -> Derived -> Base needs depth 3.
-  match engine.call_json_bounded("callBase", [Json::number(0.0)], depth2) {
+  match
+    catch_engine_error(() => {
+      engine.call_json("callBase", [Json::number(0.0)], policy=depth2)
+    }) {
     Ok(v) => json_inspect(v, content=0)
-    Err(d) => fail("callBase(0) should fit in depth 2: " + d.message())
+    Err(d) => fail("callBase(0) should fit in depth 2: " + d.message)
   }
   assert_default_issue_752_depth_limit(
-    engine.call_json_bounded("callBase", [Json::number(1.0)], depth2),
+    catch_engine_error(() => {
+      engine.call_json("callBase", [Json::number(1.0)], policy=depth2)
+    }),
     "ClassConstructor recursion at depth 2",
   )
   assert_default_issue_752_depth_limit(
-    engine.call_json_bounded("callDerived", [Json::number(0.0)], depth2),
+    catch_engine_error(() => {
+      engine.call_json("callDerived", [Json::number(0.0)], policy=depth2)
+    }),
     "Derived super() at depth 2",
   )
-  match engine.call_json_bounded("callDerived", [Json::number(0.0)], depth3) {
+  match
+    catch_engine_error(() => {
+      engine.call_json("callDerived", [Json::number(0.0)], policy=depth3)
+    }) {
     Ok(v) => json_inspect(v, content=0)
-    Err(d) => fail("callDerived(0) should fit in depth 3: " + d.message())
+    Err(d) => fail("callDerived(0) should fit in depth 3: " + d.message)
   }
   assert_default_issue_752_depth_limit(
-    engine.call_json_bounded("callImplicitDerived", [Json::number(0.0)], depth2),
+    catch_engine_error(() => {
+      engine.call_json(
+        "callImplicitDerived",
+        [Json::number(0.0)],
+        policy=depth2,
+      )
+    }),
     "ImplicitDerived super() at depth 2",
   )
   match
-    engine.call_json_bounded("callImplicitDerived", [Json::number(0.0)], depth3) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "callImplicitDerived",
+        [Json::number(0.0)],
+        policy=depth3,
+      )
+    }) {
     Ok(v) => json_inspect(v, content=0)
-    Err(d) =>
-      fail("callImplicitDerived(0) should fit in depth 3: " + d.message())
+    Err(d) => fail("callImplicitDerived(0) should fit in depth 3: " + d.message)
   }
 
   // BoundFunc and untrapped Proxy forwarding do not double-count.
-  match engine.call_json_bounded("callBoundLeaf", [], depth2) {
+  match
+    catch_engine_error(() => {
+      engine.call_json("callBoundLeaf", [], policy=depth2)
+    }) {
     Ok(v) => json_inspect(v, content=42)
-    Err(d) => fail("callBoundLeaf should fit in depth 2: " + d.message())
+    Err(d) => fail("callBoundLeaf should fit in depth 2: " + d.message)
   }
-  match engine.call_json_bounded("callProxyLeaf", [], depth2) {
+  match
+    catch_engine_error(() => {
+      engine.call_json("callProxyLeaf", [], policy=depth2)
+    }) {
     Ok(v) => json_inspect(v, content=42)
-    Err(d) => fail("callProxyLeaf should fit in depth 2: " + d.message())
+    Err(d) => fail("callProxyLeaf should fit in depth 2: " + d.message)
   }
 
   // Reflect.construct (depth 2) + Leaf (depth 3) needs depth 3.
   assert_default_issue_752_depth_limit(
-    engine.call_json_bounded("callReflectConstruct", [], depth2),
+    catch_engine_error(() => {
+      engine.call_json("callReflectConstruct", [], policy=depth2)
+    }),
     "Reflect.construct at depth 2",
   )
-  match engine.call_json_bounded("callReflectConstruct", [], depth3) {
+  match
+    catch_engine_error(() => {
+      engine.call_json("callReflectConstruct", [], policy=depth3)
+    }) {
     Ok(v) => json_inspect(v, content=42)
-    Err(d) => fail("callReflectConstruct should fit in depth 3: " + d.message())
+    Err(d) => fail("callReflectConstruct should fit in depth 3: " + d.message)
   }
 
   // Proxy construct trap: callProxyTrapLeaf (1) -> trap (2) -> Reflect.construct (3) -> Leaf (4).
   assert_default_issue_752_depth_limit(
-    engine.call_json_bounded("callProxyTrapLeaf", [], depth3),
+    catch_engine_error(() => {
+      engine.call_json("callProxyTrapLeaf", [], policy=depth3)
+    }),
     "Proxy construct trap at depth 3",
   )
   let depth4 = default_issue_752_policy(100000L, 4L)
-  match engine.call_json_bounded("callProxyTrapLeaf", [], depth4) {
+  match
+    catch_engine_error(() => {
+      engine.call_json("callProxyTrapLeaf", [], policy=depth4)
+    }) {
     Ok(v) => json_inspect(v, content=42)
-    Err(d) => fail("callProxyTrapLeaf should fit in depth 4: " + d.message())
+    Err(d) => fail("callProxyTrapLeaf should fit in depth 4: " + d.message)
   }
 
   // Native/builtin constructor consumes depth.
   assert_default_issue_752_depth_limit(
-    engine.call_json_bounded("callBuiltinArray", [], depth1),
+    catch_engine_error(() => {
+      engine.call_json("callBuiltinArray", [], policy=depth1)
+    }),
     "new Array() at depth 1",
   )
-  match engine.call_json_bounded("callBuiltinArray", [], depth2) {
+  match
+    catch_engine_error(() => {
+      engine.call_json("callBuiltinArray", [], policy=depth2)
+    }) {
     Ok(v) => json_inspect(v, content=1)
-    Err(d) => fail("callBuiltinArray should fit in depth 2: " + d.message())
+    Err(d) => fail("callBuiltinArray should fit in depth 2: " + d.message)
   }
 }

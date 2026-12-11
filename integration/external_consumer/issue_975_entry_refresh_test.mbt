@@ -31,13 +31,14 @@ test "default String.localeCompare fails closed before opaque comparison" {
     Ok(policy) => policy
     Err(_) => fail("expected a valid issue-975 entry policy")
   }
-  match engine.call_json_bounded("compareLocaleLarge", [], policy) {
+  match
+    catch_engine_error(() => engine.call_json("compareLocaleLarge", [], policy~)) {
     Ok(_) => fail("localeCompare must fail closed before opaque comparison")
     Err(diagnostic) => {
-      inspect(diagnostic.failure_kind_code(), content="execution-limit")
-      inspect(diagnostic.operation_code(), content="call-json")
-      inspect(diagnostic.phase_code(), content="execute")
-      assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
+      inspect(diagnostic.kind, content="execution-limit")
+      inspect(diagnostic.operation, content="call-json")
+      inspect(diagnostic.phase, content="execute")
+      assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
   }
 }
@@ -65,15 +66,17 @@ test "default String.localeCompare leaves the Engine reusable after rejection" {
     "function compareLocaleSmall() { return 'a'.localeCompare('b'); }",
   )
   match
-    engine.call_json_bounded(
-      "compareLocaleLarge",
-      [],
-      locale_compare_guardrail_policy(1000L),
-    ) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "compareLocaleLarge",
+        [],
+        policy=locale_compare_guardrail_policy(1000L),
+      )
+    }) {
     Ok(_) => fail("large localeCompare unexpectedly completed")
     Err(diagnostic) => {
-      inspect(diagnostic.failure_kind_code(), content="execution-limit")
-      assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
+      inspect(diagnostic.kind, content="execution-limit")
+      assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
   }
   json_inspect(engine.call_json("compareLocaleSmall", []), content=-1)
@@ -91,14 +94,15 @@ test "default String.localeCompare coerces receiver and argument before guard" {
     "function readEvents() { return events; }",
   )
   match
-    engine.call_json_bounded(
-      "compareCoercions",
-      [],
-      locale_compare_guardrail_policy(1000L),
-    ) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "compareCoercions",
+        [],
+        policy=locale_compare_guardrail_policy(1000L),
+      )
+    }) {
     Ok(_) => fail("localeCompare guard must run after both conversions")
-    Err(diagnostic) =>
-      inspect(diagnostic.failure_kind_code(), content="execution-limit")
+    Err(diagnostic) => inspect(diagnostic.kind, content="execution-limit")
   }
   json_inspect(engine.call_json("readEvents", []), content="ra")
 }
@@ -116,14 +120,16 @@ test "default String.localeCompare conversion throws precede the guard" {
   )
   for function_name in ["receiverThrows", "argumentThrows"] {
     match
-      engine.call_json_bounded(
-        function_name,
-        [],
-        locale_compare_guardrail_policy(1000L),
-      ) {
+      catch_engine_error(() => {
+        engine.call_json(
+          function_name,
+          [],
+          policy=locale_compare_guardrail_policy(1000L),
+        )
+      }) {
       Ok(_) => fail("conversion throw must precede localeCompare guard")
       Err(diagnostic) =>
-        inspect(diagnostic.failure_kind_code(), content="javascript-exception")
+        inspect(diagnostic.kind, content="javascript-exception")
     }
   }
 }
@@ -135,15 +141,17 @@ test "default String.normalize rejects unobserved native progress" {
     "function normalizeValue() { return ('a'.repeat(2000) + '\\u0301').normalize(); }",
   )
   match
-    engine.call_json_bounded(
-      "normalizeValue",
-      [],
-      locale_compare_guardrail_policy(1000L),
-    ) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "normalizeValue",
+        [],
+        policy=locale_compare_guardrail_policy(1000L),
+      )
+    }) {
     Ok(_) => fail("normalize must fail closed before native normalization")
     Err(diagnostic) => {
-      inspect(diagnostic.failure_kind_code(), content="execution-limit")
-      assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
+      inspect(diagnostic.kind, content="execution-limit")
+      assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
   }
 }
@@ -153,14 +161,15 @@ test "default String.normalize validates form before bounded guard" {
   let engine = @js_engine.Engine()
   engine.eval("function normalizeValue() { return 'abc'.normalize('BAD'); }")
   match
-    engine.call_json_bounded(
-      "normalizeValue",
-      [],
-      locale_compare_guardrail_policy(1000L),
-    ) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "normalizeValue",
+        [],
+        policy=locale_compare_guardrail_policy(1000L),
+      )
+    }) {
     Ok(_) => fail("invalid normalize form must reject")
-    Err(diagnostic) =>
-      inspect(diagnostic.failure_kind_code(), content="javascript-exception")
+    Err(diagnostic) => inspect(diagnostic.kind, content="javascript-exception")
   }
 }
 
@@ -174,14 +183,15 @@ test "default String.normalize receiver coercion precedes bounded guard" {
     "function readEvents() { return events; }",
   )
   match
-    engine.call_json_bounded(
-      "normalizeValue",
-      [],
-      locale_compare_guardrail_policy(1000L),
-    ) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "normalizeValue",
+        [],
+        policy=locale_compare_guardrail_policy(1000L),
+      )
+    }) {
     Ok(_) => fail("normalize must fail closed after receiver coercion")
-    Err(diagnostic) =>
-      inspect(diagnostic.failure_kind_code(), content="execution-limit")
+    Err(diagnostic) => inspect(diagnostic.kind, content="execution-limit")
   }
   json_inspect(engine.call_json("readEvents", []), content="r")
 }

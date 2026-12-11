@@ -9,9 +9,9 @@ fn run_value(source : String) -> String raise Error {
 
 ///|
 fn run_failure_message(source : String) -> String raise Error {
-  match @js_engine.run_diagnostic(source) {
+  match catch_engine_error(() => @js_engine.run(source)) {
     Ok(_) => fail("expected the source to fail")
-    Err(diagnostic) => diagnostic.message()
+    Err(diagnostic) => diagnostic.message
   }
 }
 
@@ -570,28 +570,26 @@ test "stack safety public facade: bounded eval owns logical-depth exhaustion" {
     Err(_) => fail("expected a valid bounded policy")
   }
   match
-    engine.eval_bounded(
-      SELF_RECURSION_SOURCE,
-      policy,
-      source_id="stack-safety-direct.js",
-    ) {
+    catch_engine_error(() => {
+      engine.eval(
+        SELF_RECURSION_SOURCE,
+        policy~,
+        source_name="stack-safety-direct.js",
+      )
+    }) {
     Ok(_) =>
       fail("expected direct recursion to exhaust the logical depth limit")
     Err(diagnostic) => {
-      inspect(diagnostic.failure_kind_code(), content="stack-depth-limit")
-      assert_true(diagnostic.message().length() > 0)
-      inspect(diagnostic.message(), content="Maximum call stack size exceeded")
-      inspect(diagnostic.operation_code(), content="eval")
-      inspect(diagnostic.phase_code(), content="execute")
+      inspect(diagnostic.kind, content="stack-depth-limit")
+      assert_true(diagnostic.message.length() > 0)
+      inspect(diagnostic.message, content="Maximum call stack size exceeded")
+      inspect(diagnostic.operation, content="eval")
+      inspect(diagnostic.phase, content="execute")
+      assert_true(diagnostic.source_name == Some("stack-safety-direct.js"))
       assert_true(
-        diagnostic.source_identity() == Some("stack-safety-direct.js"),
+        diagnostic.retained_effects is @js_engine.RetainedEffects::MayRemain,
       )
-      assert_true(
-        diagnostic.retained_effects() is @js_engine.RetainedEffects::MayRemain,
-      )
-      assert_true(
-        diagnostic.engine_integrity() is @js_engine.EngineIntegrity::Unknown,
-      )
+      assert_true(diagnostic.integrity is @js_engine.EngineIntegrity::Unknown)
     }
   }
 }

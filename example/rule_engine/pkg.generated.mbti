@@ -1,11 +1,20 @@
 // Generated using `moon info`, DON'T EDIT IT
 package "dowdiness/js_engine/example/rule_engine"
 
+import {
+  "moonbitlang/core/json",
+}
+
 // Values
 
 // Errors
 
 // Types and methods
+#derive(@json.FromJson, @json.ToJson)
+type AccessDecision
+
+#derive(@json.ToJson)
+type AccessRequest
 
 // Type aliases
 

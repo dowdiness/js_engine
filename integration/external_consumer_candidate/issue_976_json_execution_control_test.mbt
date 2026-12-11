@@ -20,15 +20,17 @@ test "candidate JSON.parse stops bounded execution before native parsing" {
     "return JSON.parse(issue976CandidateJsonText); }",
   )
   match
-    engine.call_json_bounded(
-      "issue976CandidateParseLarge",
-      [],
-      issue_976_candidate_policy(),
-    ) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "issue976CandidateParseLarge",
+        [],
+        policy=issue_976_candidate_policy(),
+      )
+    }) {
     Ok(_) => fail("candidate JSON.parse bypassed bounded execution control")
     Err(diagnostic) => {
-      inspect(diagnostic.failure_kind_code(), content="execution-limit")
-      assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
+      inspect(diagnostic.kind, content="execution-limit")
+      assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
   }
 }
@@ -42,15 +44,17 @@ test "candidate JSON.stringify stops bounded execution before native escaping" {
     "return JSON.stringify(issue976CandidateStringValue); }",
   )
   match
-    engine.call_json_bounded(
-      "issue976CandidateStringifyLarge",
-      [],
-      issue_976_candidate_policy(),
-    ) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "issue976CandidateStringifyLarge",
+        [],
+        policy=issue_976_candidate_policy(),
+      )
+    }) {
     Ok(_) => fail("candidate JSON.stringify bypassed bounded execution control")
     Err(diagnostic) => {
-      inspect(diagnostic.failure_kind_code(), content="execution-limit")
-      assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
+      inspect(diagnostic.kind, content="execution-limit")
+      assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
   }
 }
@@ -69,15 +73,16 @@ test "candidate JSON.stringify preserves root protocol ordering before execution
     "function issue976CandidateReadEvents() { return issue976CandidateEvents; }",
   )
   match
-    engine.call_json_bounded(
-      "issue976CandidateStringifyPrelude",
-      [],
-      issue_976_candidate_policy(),
-    ) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "issue976CandidateStringifyPrelude",
+        [],
+        policy=issue_976_candidate_policy(),
+      )
+    }) {
     Ok(_) =>
       fail("candidate root serialization bypassed bounded execution control")
-    Err(diagnostic) =>
-      inspect(diagnostic.failure_kind_code(), content="execution-limit")
+    Err(diagnostic) => inspect(diagnostic.kind, content="execution-limit")
   }
   json_inspect(
     engine.call_json("issue976CandidateReadEvents", []),
@@ -104,14 +109,15 @@ test "candidate JSON.stringify preserves revoked Proxy IsArray error precedence"
     "return issue976CandidateProxyEvents; }",
   )
   match
-    engine.call_json_bounded(
-      "issue976CandidateStringifyRevokedProxy",
-      [],
-      issue_976_candidate_policy(),
-    ) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "issue976CandidateStringifyRevokedProxy",
+        [],
+        policy=issue_976_candidate_policy(),
+      )
+    }) {
     Ok(_) => fail("candidate revoked Proxy must report its IsArray TypeError")
-    Err(diagnostic) =>
-      inspect(diagnostic.failure_kind_code(), content="javascript-exception")
+    Err(diagnostic) => inspect(diagnostic.kind, content="javascript-exception")
   }
   json_inspect(
     engine.call_json("issue976CandidateReadProxyEvents", []),
@@ -128,23 +134,27 @@ test "candidate JSON.stringify treats callable Proxy as undefined without native
     "return JSON.stringify(issue976CandidateCallableProxy); }",
   )
   match
-    engine.call_json_bounded(
-      "issue976CandidateStringifyCallableProxy",
-      [],
-      issue_976_candidate_policy(),
-    ) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "issue976CandidateStringifyCallableProxy",
+        [],
+        policy=issue_976_candidate_policy(),
+      )
+    }) {
     Ok(_) =>
       fail("candidate callable Proxy must not enter native JSON progress")
     Err(diagnostic) => {
-      inspect(diagnostic.failure_kind_code(), content="json-conversion-error")
-      inspect(diagnostic.phase_code(), content="result-conversion")
+      inspect(diagnostic.kind, content="json-conversion-error")
+      inspect(diagnostic.phase, content="result-conversion")
     }
   }
   let unbounded_kind = try {
     let _ = engine.call_json("issue976CandidateStringifyCallableProxy", [])
     "completed"
   } catch {
-    @js_engine.JsonConversionError(_) => "json-conversion-error"
+    @js_engine.EngineError(
+      { kind: @js_engine.FailureKind::JsonConversionError, .. },
+    ) => "json-conversion-error"
     _ => "other-error"
   }
   inspect(unbounded_kind, content="json-conversion-error")
@@ -185,15 +195,16 @@ test "candidate JSON.stringify observes boxed String ToPrimitive before native e
     "return issue976CandidateFallbackBoxEvents; }",
   )
   match
-    engine.call_json_bounded(
-      "issue976CandidateStringifyBox",
-      [],
-      issue_976_candidate_policy(),
-    ) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "issue976CandidateStringifyBox",
+        [],
+        policy=issue_976_candidate_policy(),
+      )
+    }) {
     Ok(_) =>
       fail("candidate boxed String replacement must reach execution control")
-    Err(diagnostic) =>
-      inspect(diagnostic.failure_kind_code(), content="execution-limit")
+    Err(diagnostic) => inspect(diagnostic.kind, content="execution-limit")
   }
   json_inspect(
     engine.call_json("issue976CandidateReadBoxEvents", []),
@@ -204,15 +215,16 @@ test "candidate JSON.stringify observes boxed String ToPrimitive before native e
     content=true,
   )
   match
-    engine.call_json_bounded(
-      "issue976CandidateStringifyThrowBox",
-      [],
-      issue_976_candidate_policy(),
-    ) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "issue976CandidateStringifyThrowBox",
+        [],
+        policy=issue_976_candidate_policy(),
+      )
+    }) {
     Ok(_) =>
       fail("candidate boxed String conversion throw must precede control")
-    Err(diagnostic) =>
-      inspect(diagnostic.failure_kind_code(), content="javascript-exception")
+    Err(diagnostic) => inspect(diagnostic.kind, content="javascript-exception")
   }
   json_inspect(
     engine.call_json("issue976CandidateReadBoxEvents", []),
@@ -235,13 +247,15 @@ test "candidate JSON.stringify trivial primitive remains bounded" {
     "function issue976CandidateStringifyNumber() { return JSON.stringify(1); }",
   )
   match
-    engine.call_json_bounded(
-      "issue976CandidateStringifyNumber",
-      [],
-      issue_976_candidate_policy(),
-    ) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "issue976CandidateStringifyNumber",
+        [],
+        policy=issue_976_candidate_policy(),
+      )
+    }) {
     Ok(value) => json_inspect(value, content="1")
-    Err(diagnostic) => fail(diagnostic.message())
+    Err(diagnostic) => fail(diagnostic.message)
   }
 }
 
@@ -255,14 +269,15 @@ test "candidate JSON.parse execution-control stop leaves the Engine reusable" {
     "function issue976CandidateParseReusableSmall() { return JSON.parse('3'); }",
   )
   match
-    engine.call_json_bounded(
-      "issue976CandidateParseReusableLarge",
-      [],
-      issue_976_candidate_policy(),
-    ) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "issue976CandidateParseReusableLarge",
+        [],
+        policy=issue_976_candidate_policy(),
+      )
+    }) {
     Ok(_) => fail("candidate JSON.parse unexpectedly completed")
-    Err(diagnostic) =>
-      inspect(diagnostic.failure_kind_code(), content="execution-limit")
+    Err(diagnostic) => inspect(diagnostic.kind, content="execution-limit")
   }
   json_inspect(
     engine.call_json("issue976CandidateParseReusableSmall", []),
@@ -287,14 +302,15 @@ test "candidate JSON.stringify replacer list stops after length and before first
     "return issue976CandidateListEvents; }",
   )
   match
-    engine.call_json_bounded(
-      "issue976CandidateStringifyList",
-      [],
-      issue_976_candidate_policy(),
-    ) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "issue976CandidateStringifyList",
+        [],
+        policy=issue_976_candidate_policy(),
+      )
+    }) {
     Ok(_) => fail("candidate replacer-list traversal unexpectedly completed")
-    Err(diagnostic) =>
-      inspect(diagnostic.failure_kind_code(), content="execution-limit")
+    Err(diagnostic) => inspect(diagnostic.kind, content="execution-limit")
   }
   json_inspect(
     engine.call_json("issue976CandidateReadListEvents", []),
@@ -312,14 +328,15 @@ test "candidate JSON.parse conversion throws before execution control" {
     "return JSON.parse(issue976CandidateBadParseInput); }",
   )
   match
-    engine.call_json_bounded(
-      "issue976CandidateParseConversionThrows",
-      [],
-      issue_976_candidate_policy(),
-    ) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "issue976CandidateParseConversionThrows",
+        [],
+        policy=issue_976_candidate_policy(),
+      )
+    }) {
     Ok(_) =>
       fail("candidate JSON.parse conversion must precede execution control")
-    Err(diagnostic) =>
-      inspect(diagnostic.failure_kind_code(), content="javascript-exception")
+    Err(diagnostic) => inspect(diagnostic.kind, content="javascript-exception")
   }
 }
