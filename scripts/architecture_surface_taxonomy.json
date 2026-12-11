@@ -75,81 +75,825 @@
   "symbol_overrides": [
     {
       "package": "dowdiness/js_engine",
-      "symbol": "EngineError",
-      "category": "stable_embedding",
-      "reason": "documented error contract for stateful Engine embedding"
+      "symbol": "CallbackContext",
+      "category": "experimental_public",
+      "reason": "hosted value-handle execution surface"
     },
     {
       "package": "dowdiness/js_engine",
-      "symbol": "EngineError::output",
-      "category": "stable_embedding",
-      "reason": "existing error trait method exported explicitly for MoonBit compatibility"
+      "symbol": "CallbackContext::call",
+      "category": "experimental_public",
+      "reason": "hosted value-handle execution surface"
     },
     {
       "package": "dowdiness/js_engine",
-      "symbol": "EngineError::to_repr",
-      "category": "stable_embedding",
-      "reason": "existing error trait method exported explicitly for MoonBit compatibility"
+      "symbol": "CallbackContext::call_method",
+      "category": "experimental_public",
+      "reason": "hosted value-handle execution surface"
     },
     {
       "package": "dowdiness/js_engine",
-      "symbol": "EngineError::to_string",
+      "symbol": "CallbackContext::get",
+      "category": "experimental_public",
+      "reason": "hosted value-handle execution surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "CallbackContext::record_effect",
+      "category": "experimental_public",
+      "reason": "hosted value-handle execution surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "CallbackContext::terminate",
+      "category": "experimental_public",
+      "reason": "hosted value-handle execution surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "CallbackContext::throw_value",
+      "category": "experimental_public",
+      "reason": "hosted value-handle execution surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "ConsoleMode",
       "category": "stable_embedding",
-      "reason": "existing error trait method exported explicitly for MoonBit compatibility"
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "ConsoleOutput",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "ConsoleOutputKind",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Diagnostic",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Diagnostic::equal",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Diagnostic::not_equal",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Diagnostic::output",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Diagnostic::to_repr",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Diagnostic::to_string",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
     },
     {
       "package": "dowdiness/js_engine",
       "symbol": "Engine",
       "category": "stable_embedding",
-      "reason": "documented persistent realm for application embedding"
+      "reason": "documented root embedding API surface"
     },
     {
       "package": "dowdiness/js_engine",
       "symbol": "Engine::Engine",
       "category": "stable_embedding",
-      "reason": "documented constructor for persistent Engine realms"
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Engine::call",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Engine::call_json",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Engine::define_global",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Engine::define_global_json",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Engine::drain_microtasks",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
     },
     {
       "package": "dowdiness/js_engine",
       "symbol": "Engine::eval",
       "category": "stable_embedding",
-      "reason": "documented stateful script evaluation entry point"
+      "reason": "documented root embedding API surface"
     },
     {
       "package": "dowdiness/js_engine",
-      "symbol": "Engine::eval_bounded",
+      "symbol": "Engine::has_pending_microtasks",
       "category": "stable_embedding",
-      "reason": "staged Stage 4 operation-scoped bounded evaluation availability slice"
+      "reason": "documented root embedding API surface"
     },
     {
       "package": "dowdiness/js_engine",
-      "symbol": "Engine::call_json_bounded",
+      "symbol": "Engine::has_pending_timers",
       "category": "stable_embedding",
-      "reason": "staged Stage 4 operation-scoped bounded JSON-call availability slice"
+      "reason": "documented root embedding API surface"
     },
     {
       "package": "dowdiness/js_engine",
-      "symbol": "Engine::run_microtask_checkpoint_bounded",
+      "symbol": "Engine::run_timers",
       "category": "stable_embedding",
-      "reason": "staged Stage 4 operation-scoped bounded microtask-checkpoint availability slice"
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Engine::take_output",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "EngineError",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "EngineError::diagnostic",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "EngineError::equal",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "EngineError::not_equal",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "EngineError::output",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "EngineError::to_repr",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "EngineError::to_string",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "EngineIntegrity",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "EngineIntegrity::equal",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "EngineIntegrity::not_equal",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "EngineIntegrity::output",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "EngineIntegrity::to_repr",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "EngineIntegrity::to_string",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
     },
     {
       "package": "dowdiness/js_engine",
       "symbol": "ExecutionPolicy",
       "category": "stable_embedding",
-      "reason": "documented opaque bounded-evaluation policy input"
+      "reason": "documented root embedding API surface"
     },
     {
       "package": "dowdiness/js_engine",
       "symbol": "ExecutionPolicyError",
       "category": "stable_embedding",
-      "reason": "documented bounded-evaluation policy validation error"
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "FailureKind",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "FailureKind::equal",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "FailureKind::not_equal",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "FailureKind::output",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "FailureKind::to_repr",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "FailureKind::to_string",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Host",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Host::Host",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Host::open_session",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Host::with_session",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "HostedError",
+      "category": "experimental_public",
+      "reason": "hosted value-handle execution surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "HostedSession",
+      "category": "experimental_public",
+      "reason": "hosted value-handle execution surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "HostedSession::HostedSession",
+      "category": "experimental_public",
+      "reason": "hosted value-handle execution surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "HostedSession::bool",
+      "category": "experimental_public",
+      "reason": "hosted value-handle execution surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "HostedSession::close",
+      "category": "experimental_public",
+      "reason": "hosted value-handle execution surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "HostedSession::define_function",
+      "category": "experimental_public",
+      "reason": "hosted value-handle execution surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "HostedSession::effect_count",
+      "category": "experimental_public",
+      "reason": "hosted value-handle execution surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "HostedSession::eval",
+      "category": "experimental_public",
+      "reason": "hosted value-handle execution surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "HostedSession::global",
+      "category": "experimental_public",
+      "reason": "hosted value-handle execution surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "HostedSession::number",
+      "category": "experimental_public",
+      "reason": "hosted value-handle execution surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "HostedSession::state",
+      "category": "experimental_public",
+      "reason": "hosted value-handle execution surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "HostedSession::string",
+      "category": "experimental_public",
+      "reason": "hosted value-handle execution surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "HostedSession::terminal_cause",
+      "category": "experimental_public",
+      "reason": "hosted value-handle execution surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "HostedValue",
+      "category": "experimental_public",
+      "reason": "hosted value-handle execution surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "HostedValue::as_bool",
+      "category": "experimental_public",
+      "reason": "hosted value-handle execution surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "HostedValue::as_number",
+      "category": "experimental_public",
+      "reason": "hosted value-handle execution surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "HostedValue::as_string",
+      "category": "experimental_public",
+      "reason": "hosted value-handle execution surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "HostedValue::call",
+      "category": "experimental_public",
+      "reason": "hosted value-handle execution surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "HostedValue::call_method",
+      "category": "experimental_public",
+      "reason": "hosted value-handle execution surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "HostedValue::get",
+      "category": "experimental_public",
+      "reason": "hosted value-handle execution surface"
     },
     {
       "package": "dowdiness/js_engine",
       "symbol": "InterruptionHandle",
       "category": "stable_embedding",
-      "reason": "documented monotonic bounded-evaluation interruption input"
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Operation",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Operation::equal",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Operation::not_equal",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Operation::output",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Operation::to_repr",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Operation::to_string",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "PendingJobs",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "PendingJobs::equal",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "PendingJobs::not_equal",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "PendingJobs::output",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "PendingJobs::to_repr",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "PendingJobs::to_string",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Phase",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Phase::equal",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Phase::not_equal",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Phase::output",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Phase::to_repr",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Phase::to_string",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "RetainedEffects",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "RetainedEffects::equal",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "RetainedEffects::not_equal",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "RetainedEffects::output",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "RetainedEffects::to_repr",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "RetainedEffects::to_string",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "ScheduledTimer",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "ScriptRequest",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "ScriptSource",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "ScriptSource::ScriptSource",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Session",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Session::call",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Session::call_json",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Session::close",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Session::eval",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Session::run_timer",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "SessionError",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "SessionError::output",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "SessionError::to_string",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "SessionState",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "SessionState::equal",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "SessionState::not_equal",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "SessionState::output",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "SessionState::to_repr",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "SessionState::to_string",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Shell",
+      "category": "stable_embedding",
+      "reason": "documented CLI shell execution host"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Shell::Shell",
+      "category": "stable_embedding",
+      "reason": "documented CLI shell execution host"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Shell::drain_jobs",
+      "category": "stable_embedding",
+      "reason": "documented CLI shell execution host"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Shell::eval",
+      "category": "stable_embedding",
+      "reason": "documented CLI shell execution host"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Shell::run_file",
+      "category": "stable_embedding",
+      "reason": "documented CLI shell execution host"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Shell::run_modules",
+      "category": "stable_embedding",
+      "reason": "documented CLI shell execution host"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Shell::set_arguments",
+      "category": "stable_embedding",
+      "reason": "documented CLI shell execution host"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Shell::take_output",
+      "category": "stable_embedding",
+      "reason": "documented CLI shell execution host"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "SourceLocation",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "SourceLocation::equal",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "SourceLocation::not_equal",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "SourceLocation::to_repr",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "SourcePosition",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "SourcePosition::equal",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "SourcePosition::not_equal",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "SourcePosition::to_repr",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "TimerTask",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "run",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "run_module",
+      "category": "compatibility_public",
+      "reason": "compatibility module execution entry point returning raw runtime values"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "run_modules",
+      "category": "compatibility_public",
+      "reason": "compatibility module execution entry point returning raw runtime values"
     },
     {
       "package": "dowdiness/js_engine/interpreter/runtime",
@@ -186,690 +930,6 @@
       "symbol": "InterruptionHandle::request",
       "category": "stable_embedding",
       "reason": "monotonic interruption request available through the stable facade re-export"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "Engine::call_json",
-      "category": "stable_embedding",
-      "reason": "documented strict JSON call boundary"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "Engine::inject_json",
-      "category": "stable_embedding",
-      "reason": "documented host-owned JSON injection boundary"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "Engine::take_output",
-      "category": "stable_embedding",
-      "reason": "documented consuming console-output operation"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "Engine::has_pending_microtasks",
-      "category": "stable_embedding",
-      "reason": "documented Engine microtask state query"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "Engine::has_pending_timers",
-      "category": "stable_embedding",
-      "reason": "documented Engine timer state query"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "Engine::run_microtask_checkpoint",
-      "category": "stable_embedding",
-      "reason": "documented explicit Engine microtask checkpoint"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "Engine::run_timer_checkpoint",
-      "category": "stable_embedding",
-      "reason": "documented explicit Engine timer checkpoint"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "Engine::run_timer_checkpoint_bounded",
-      "category": "stable_embedding",
-      "reason": "documented operation-scoped bounded Engine timer checkpoint"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "run",
-      "category": "stable_embedding",
-      "reason": "documented library entry point for script execution"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "run_diagnostic",
-      "category": "stable_embedding",
-      "reason": "documented one-shot structured diagnostic entry point"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "Engine::call_json_diagnostic",
-      "category": "stable_embedding",
-      "reason": "documented strict JSON call boundary with structured diagnostics"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "Engine::eval_diagnostic",
-      "category": "stable_embedding",
-      "reason": "documented source-aware evaluation boundary with structured diagnostics"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "Engine::run_microtask_checkpoint_diagnostic",
-      "category": "stable_embedding",
-      "reason": "documented explicit microtask checkpoint with structured diagnostics"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "Engine::run_timer_checkpoint_diagnostic",
-      "category": "stable_embedding",
-      "reason": "documented explicit timer checkpoint with structured diagnostics"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "EngineDiagnostic",
-      "category": "stable_embedding",
-      "reason": "documented opaque diagnostic returned by stable embedding operations"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "EngineDiagnostic::engine_integrity",
-      "category": "stable_embedding",
-      "reason": "documented accessor for the diagnostic Engine reuse contract"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "EngineDiagnostic::failure_kind_code",
-      "category": "stable_embedding",
-      "reason": "documented accessor for portable failure classification"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "EngineDiagnostic::message",
-      "category": "stable_embedding",
-      "reason": "documented accessor for the human-readable diagnostic message"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "EngineDiagnostic::operation_code",
-      "category": "stable_embedding",
-      "reason": "documented accessor for the failed public operation"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "EngineDiagnostic::pending_jobs",
-      "category": "stable_embedding",
-      "reason": "documented accessor for pending Engine jobs at failure"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "EngineDiagnostic::phase_code",
-      "category": "stable_embedding",
-      "reason": "documented accessor for the failure phase"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "EngineDiagnostic::retained_effects",
-      "category": "stable_embedding",
-      "reason": "documented accessor for retained effects at failure"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "EngineDiagnostic::source_identity",
-      "category": "stable_embedding",
-      "reason": "documented accessor for attributable host source identity"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "EngineDiagnostic::source_location",
-      "category": "stable_embedding",
-      "reason": "documented accessor for optional portable source coordinates"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "EngineIntegrity",
-      "category": "stable_embedding",
-      "reason": "documented closed Engine reuse state in structured diagnostics"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "PendingJobs",
-      "category": "stable_embedding",
-      "reason": "documented closed pending-jobs state in structured diagnostics"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "RetainedEffects",
-      "category": "stable_embedding",
-      "reason": "documented closed retained-effects state in structured diagnostics"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "SourceLocation",
-      "category": "stable_embedding",
-      "reason": "documented opaque portable source range"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "SourceLocation::end",
-      "category": "stable_embedding",
-      "reason": "documented accessor for an optional exclusive source-range end"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "SourceLocation::start",
-      "category": "stable_embedding",
-      "reason": "documented accessor for an inclusive source-range start"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "SourcePosition",
-      "category": "stable_embedding",
-      "reason": "documented opaque portable source position"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "SourcePosition::column",
-      "category": "stable_embedding",
-      "reason": "documented accessor for a portable source column"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "SourcePosition::line",
-      "category": "stable_embedding",
-      "reason": "documented accessor for a portable source line"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "SourcePosition::offset",
-      "category": "stable_embedding",
-      "reason": "documented accessor for a portable source offset"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "ConsoleOutputKind",
-      "category": "stable_embedding",
-      "reason": "documented realm-independent Console output classification"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "ConsoleOutput",
-      "category": "stable_embedding",
-      "reason": "documented realm-independent Console output record"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "ConsoleOutput::kind",
-      "category": "stable_embedding",
-      "reason": "documented Console output classification accessor"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "ConsoleOutput::text",
-      "category": "stable_embedding",
-      "reason": "documented Console output text accessor"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "HostEnvironment",
-      "category": "stable_embedding",
-      "reason": "documented immutable application capability selection"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "HostEnvironment::HostEnvironment",
-      "category": "stable_embedding",
-      "reason": "documented Host Environment constructor"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "HostEnvironment::create_session",
-      "category": "stable_embedding",
-      "reason": "documented application Session creation boundary"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "SessionBindings",
-      "category": "stable_embedding",
-      "reason": "documented application capability binding set"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "SessionBindings::SessionBindings",
-      "category": "stable_embedding",
-      "reason": "documented Session binding constructor"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "SessionCreationError",
-      "category": "stable_embedding",
-      "reason": "documented capability and binding validation failure"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "SessionCreationError::output",
-      "category": "stable_embedding",
-      "reason": "existing error trait method exported explicitly for MoonBit compatibility"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "SessionCreationError::to_repr",
-      "category": "stable_embedding",
-      "reason": "existing error trait method exported explicitly for MoonBit compatibility"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "SessionCreationError::to_string",
-      "category": "stable_embedding",
-      "reason": "existing error trait method exported explicitly for MoonBit compatibility"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "ExecutionSession",
-      "category": "stable_embedding",
-      "reason": "documented single-Realm Hosted Turn owner"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "ExecutionSessionError",
-      "category": "stable_embedding",
-      "reason": "documented Hosted Turn and Session lifecycle failure"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "ExecutionSessionError::output",
-      "category": "stable_embedding",
-      "reason": "existing error trait method exported explicitly for MoonBit compatibility"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "ExecutionSessionError::to_string",
-      "category": "stable_embedding",
-      "reason": "existing error trait method exported explicitly for MoonBit compatibility"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "ExecutionSession::evaluate",
-      "category": "stable_embedding",
-      "reason": "documented Hosted Turn source evaluation boundary"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "ExecutionSession::call_json",
-      "category": "stable_embedding",
-      "reason": "documented Hosted Turn JSON call boundary"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "ExecutionSession::close",
-      "category": "stable_embedding",
-      "reason": "documented explicit Session lifecycle boundary"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "ExecutionSession::resume_scheduled_turn",
-      "category": "stable_embedding",
-      "reason": "documented application-scheduled Hosted Turn boundary"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "ScriptResourceRequest",
-      "category": "stable_embedding",
-      "reason": "documented opaque application resource request"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "ScriptResourceRequest::request",
-      "category": "stable_embedding",
-      "reason": "documented resource request accessor"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "ScriptResourceRequest::referrer",
-      "category": "stable_embedding",
-      "reason": "documented resource referrer accessor"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "ScriptResource",
-      "category": "stable_embedding",
-      "reason": "documented application-resolved JavaScript source"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "ScriptResource::ScriptResource",
-      "category": "stable_embedding",
-      "reason": "documented resolved Script Resource constructor"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "ScriptResource::identity",
-      "category": "stable_embedding",
-      "reason": "documented Script Resource identity accessor"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "ScriptResource::source",
-      "category": "stable_embedding",
-      "reason": "documented Script Resource source accessor"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "TimerSchedule",
-      "category": "stable_embedding",
-      "reason": "documented application scheduling request"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "TimerSchedule::delay_milliseconds",
-      "category": "stable_embedding",
-      "reason": "documented timer delay accessor"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "TimerSchedule::turn",
-      "category": "stable_embedding",
-      "reason": "documented opaque Scheduled Turn accessor"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "ScheduledTurn",
-      "category": "stable_embedding",
-      "reason": "documented opaque single-use Session scheduling token"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "LoadedScript",
-      "category": "stable_shell",
-      "reason": "documented source record supplied to the general JavaScript shell"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "LoadedScript::LoadedScript",
-      "category": "stable_shell",
-      "reason": "documented general-shell source record constructor"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "Shell",
-      "category": "stable_shell",
-      "reason": "documented persistent general JavaScript shell Realm"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "Shell::Shell",
-      "category": "stable_shell",
-      "reason": "documented general JavaScript shell constructor"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "Shell::eval",
-      "category": "stable_shell",
-      "reason": "documented general-shell source evaluation operation"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "Shell::run_file",
-      "category": "stable_shell",
-      "reason": "documented general-shell resource execution operation"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "Shell::run_modules",
-      "category": "stable_shell",
-      "reason": "documented general-shell module graph execution operation"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "Shell::set_arguments",
-      "category": "stable_shell",
-      "reason": "documented general-shell script argument operation"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "Shell::take_output",
-      "category": "stable_shell",
-      "reason": "documented general-shell output retrieval operation"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "Shell::drain_jobs",
-      "category": "stable_shell",
-      "reason": "documented general-shell job and timer drain operation"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "run_module",
-      "category": "compatibility",
-      "reason": "existing module facade returns raw runtime Value exports and is not the stable embedding model"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "run_modules",
-      "category": "compatibility",
-      "reason": "existing multi-module facade returns raw runtime Value exports and is not the stable embedding model"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "run_with_event_loop",
-      "category": "advanced_internal",
-      "reason": "advanced compatibility entry point that exposes raw Interpreter and Value representations"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "run_microtask_checkpoint",
-      "category": "advanced_internal",
-      "reason": "advanced compatibility helper that operates on a raw Interpreter"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "run_timer_checkpoint",
-      "category": "advanced_internal",
-      "reason": "advanced compatibility helper that operates on a raw Interpreter"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "has_pending_microtasks",
-      "category": "advanced_internal",
-      "reason": "advanced compatibility query that operates on a raw Interpreter"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "has_pending_timers",
-      "category": "advanced_internal",
-      "reason": "advanced compatibility query that operates on a raw Interpreter"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "run_compiled",
-      "category": "advanced_internal",
-      "reason": "closure-conversion entry point; may be removed when closure legacy retires"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "HostedError",
-      "category": "experimental_public",
-      "reason": "experimental hosted execution contract probe error"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "HostCallbackContext",
-      "category": "experimental_public",
-      "reason": "experimental callback-frame capability probe"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "HostCallbackContext::get",
-      "category": "experimental_public",
-      "reason": "experimental callback-frame property access probe"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "HostCallbackContext::call",
-      "category": "experimental_public",
-      "reason": "experimental callback-frame call probe"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "HostCallbackContext::call_property",
-      "category": "experimental_public",
-      "reason": "experimental callback-frame method call probe"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "HostCallbackContext::record_effect",
-      "category": "experimental_public",
-      "reason": "experimental callback-frame effect probe"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "HostCallbackContext::throw_value",
-      "category": "experimental_public",
-      "reason": "experimental guest-throw identity probe"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "HostCallbackContext::terminate",
-      "category": "experimental_public",
-      "reason": "experimental terminal propagation probe"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "HostedSession",
-      "category": "experimental_public",
-      "reason": "experimental stateful hosted execution probe"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "HostedSession::HostedSession",
-      "category": "experimental_public",
-      "reason": "experimental hosted execution probe constructor"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "HostedSession::bool",
-      "category": "experimental_public",
-      "reason": "experimental hosted value constructor probe"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "HostedSession::close",
-      "category": "experimental_public",
-      "reason": "experimental hosted session lifecycle probe"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "HostedSession::effect_count",
-      "category": "experimental_public",
-      "reason": "experimental hosted effect observation probe"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "HostedSession::evaluate",
-      "category": "experimental_public",
-      "reason": "experimental hosted execution probe entry point"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "HostedSession::global",
-      "category": "experimental_public",
-      "reason": "experimental hosted global value probe"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "HostedSession::number",
-      "category": "experimental_public",
-      "reason": "experimental hosted value constructor probe"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "HostedSession::define_function",
-      "category": "experimental_public",
-      "reason": "experimental host callback registration probe"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "HostedSession::state",
-      "category": "experimental_public",
-      "reason": "experimental hosted session state probe"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "HostedSession::string",
-      "category": "experimental_public",
-      "reason": "experimental hosted value constructor probe"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "HostedSession::terminal_cause",
-      "category": "experimental_public",
-      "reason": "experimental terminal cause observation probe"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "HostedValue",
-      "category": "experimental_public",
-      "reason": "experimental retained hosted value handle"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "HostedValue::call",
-      "category": "experimental_public",
-      "reason": "experimental retained value call probe"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "HostedValue::call_property",
-      "category": "experimental_public",
-      "reason": "experimental retained value method call probe"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "HostedValue::expect_bool",
-      "category": "experimental_public",
-      "reason": "experimental retained value inspection probe"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "HostedValue::expect_number",
-      "category": "experimental_public",
-      "reason": "experimental retained value inspection probe"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "HostedValue::expect_string",
-      "category": "experimental_public",
-      "reason": "experimental retained value inspection probe"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "HostedValue::get",
-      "category": "experimental_public",
-      "reason": "experimental retained value property probe"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "host_number_unary",
-      "category": "experimental_public",
-      "reason": "selected strict Double unary Hosted callback adapter"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "host_number_binary",
-      "category": "experimental_public",
-      "reason": "selected strict Double binary Hosted callback adapter"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "js_number_unary",
-      "category": "experimental_public",
-      "reason": "selected strict Double unary retained Hosted function adapter"
     }
   ]
 }
