@@ -234,7 +234,7 @@ test "finite timer-following microtask consumes the shared remaining budget" {
   ignore(
     expect_timer_guardrail(
       engine.run_timer_checkpoint_bounded(
-        bounded_timer_policy(12L, 100L, @js_engine.InterruptionHandle()),
+        bounded_timer_policy(15L, 100L, @js_engine.InterruptionHandle()),
       ),
       "execution-limit",
       "timer-microtask-checkpoint",

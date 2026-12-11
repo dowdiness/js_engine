@@ -4,7 +4,11 @@ fn includes_observation_probe(observations : Ref[Int32]) -> Value {
     Map([]),
     Null,
     Some(
-      NonConstructableCallable("issue-946-includes-observer", fn(_args) {
+      NonConstructableCallable("issue-946-includes-observer", fn(args) {
+        match args {
+          [String_("activation")] | [String_("release")] => return Undefined
+          _ => ()
+        }
         observations.val += 1
         Undefined
       }),

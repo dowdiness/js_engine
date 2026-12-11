@@ -230,18 +230,9 @@ pub fn[T] Interpreter::run_materialized_function(
   materializer : FunctionMaterializer?,
   thunk : () -> T raise Error,
 ) -> T raise Error {
-  // Executor activations own their observation separately and do not enter
-  // this tree-function shell. Keep its activation live across Host reentry.
-  let observe_hosted = self.hosted_execution_control is Some(_)
-  if observe_hosted {
-    self.observe_execution_activation()
-  }
-  errdefer (if observe_hosted { self.release_execution_activation() })
-  let result = self.run_materializer_lifecycle(materializer, thunk)
-  if observe_hosted {
-    self.release_execution_activation()
-  }
-  result
+  // Activation observation is owned by call/constructor dispatch; this shell
+  // manages only the materializer capability lifecycle.
+  self.run_materializer_lifecycle(materializer, thunk)
 }
 
 ///|

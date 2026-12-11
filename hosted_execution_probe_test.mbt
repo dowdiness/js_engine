@@ -225,7 +225,7 @@ test "hosted depth retains outer activation across host and releases siblings" {
     source in [
       "(function() { return invoke(() => 42); })", "(function outer() { return invoke(() => 42); })",
     ] {
-    let allowed = HostedSession(hosted_policy(100000L, 2L))
+    let allowed = HostedSession(hosted_policy(100000L, 3L))
     allowed.define_function("invoke", (call, args) => {
       ignore(call.call(args[0], []))
       let result = call.call(args[0], [])
@@ -247,7 +247,7 @@ test "hosted depth retains outer activation across host and releases siblings" {
 
 ///|
 test "hosted guest throw releases depth and restores parent authority" {
-  let probe = HostedSession(hosted_policy(100000L, 2L))
+  let probe = HostedSession(hosted_policy(100000L, 3L))
   probe.define_function("recover", (call, args) => {
     let caught = try {
       ignore(call.call(args[0], []))

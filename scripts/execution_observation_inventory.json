@@ -162,18 +162,24 @@
       "operation_family": "activation dispatch",
       "entry_category": "general callable entry route",
       "contract_observation_category": "dispatch-point",
-      "current_accounting_owner": "not yet charged by a complete general-call audit",
+      "current_accounting_owner": "interpreter/runtime/call.mbt#Interpreter::call_value_impl, interpreter/runtime/call.mbt#Interpreter::call_direct_eval_or_shadowed, interpreter/runtime/call.mbt#Interpreter::eval_call, and interpreter/runtime/executor_activation.mbt#Interpreter::run_executor_function",
       "intended_final_accounting_owner": "activation-dispatch-general-call",
-      "status": "unobserved",
-      "duplicate_charge_risk": "General callable routes can overlap direct, bound, native, and interpreter-backed calls.",
-      "owning_implementation_or_issue": "#751",
-      "tracking_issue": "#751",
+      "status": "observed-exactly-once",
+      "duplicate_charge_risk": "General callable execution arms observe once via with_observed_activation in call_value_impl, direct eval sites, and run_executor_function; BoundFunc, FuncCallMethod, FuncApplyMethod, and untrapped Proxy forwarding delegates do not charge, and run_materialized_function and generator call/resume no longer double-charge.",
+      "owning_implementation_or_issue": "interpreter/runtime/execution_control.mbt, interpreter/runtime/call.mbt, interpreter/runtime/executor_activation.mbt, interpreter/runtime/function_materializer.mbt, and interpreter/runtime/generator.mbt",
       "focused_evidence": [
-        "interpreter/runtime/call.mbt#Interpreter::call_value",
-        "docs/decisions/engine-execution-guardrail-contract.md#Stack-depth guard"
+        "interpreter/runtime/execution_control.mbt#Interpreter::with_observed_activation",
+        "interpreter/runtime/call.mbt#Interpreter::call_value_impl",
+        "interpreter/runtime/call.mbt#Interpreter::call_direct_eval_or_shadowed",
+        "interpreter/runtime/call.mbt#Interpreter::eval_call",
+        "interpreter/runtime/executor_activation.mbt#Interpreter::run_executor_function",
+        "hosted_execution_probe_test.mbt#hosted depth retains outer activation across host and releases siblings"
       ],
-      "public_facade_evidence_required": false,
-      "public_facade_evidence": []
+      "public_facade_evidence_required": true,
+      "public_facade_evidence": [
+        "integration/external_consumer/issue_751_general_callable_activation_test.mbt#default general callable activations enforce stack-depth-limit without double-counting forwarding",
+        "integration/external_consumer_candidate/issue_751_general_callable_activation_test.mbt#candidate general callable activations enforce stack-depth-limit without double-counting forwarding"
+      ]
     },
     {
       "id": "activation-dispatch-direct-executor-constructor-entry",
@@ -630,7 +636,7 @@
       "operation_family": "bounded evaluation",
       "entry_category": "Promise.all/race/allSettled/any iterator consumption and reaction creation native work",
       "contract_observation_category": "script-controlled-execution-time-loop",
-      "current_accounting_owner": "interpreter/stdlib/builtins_promise.mbt#get_promise_iterator_record → Promise combinator entry boundary",
+      "current_accounting_owner": "interpreter/stdlib/builtins_promise.mbt#get_promise_iterator_record \u2192 Promise combinator entry boundary",
       "intended_final_accounting_owner": "bounded-evaluation-promise-native-progress-guard",
       "status": "guarded-by-bounded-execution",
       "duplicate_charge_risk": "#977 performs one shared fail-closed check after NewPromiseCapability, GetPromiseResolve, iterator acquisition, and callable next validation, and before the first IteratorStep/reaction creation. It does not add per-entry charges or alter microtask observation ownership; ordinary JavaScript abrupt completions still reject and close, while typed execution-control failures close once and are re-raised without calling reject.",

@@ -474,9 +474,9 @@ test "legacy wrapper preserves one pre-call effect at child depth guardrail" {
 }
 
 ///|
-test "legacy wrapper observes an admitted leaf activation at depth zero" {
+test "legacy wrapper rejects before body at depth zero" {
   let engine = legacy_wrapper_recursive_island_engine()
-  let diagnostic = expect_call_guardrail(
+  let _diagnostic = expect_call_guardrail(
     engine.call_json_bounded(
       "legacyLeaf",
       [Json::number(1.0)],
@@ -486,8 +486,7 @@ test "legacy wrapper observes an admitted leaf activation at depth zero" {
     "execute",
     @js_engine.PendingJobs::None,
   )
-  assert_true(diagnostic.source_identity() == Some("legacy-island.js"))
-  json_inspect(engine.call_json("readEntries", []), content=1)
+  json_inspect(engine.call_json("readEntries", []), content=0)
 }
 
 ///|

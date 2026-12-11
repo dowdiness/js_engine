@@ -10,6 +10,10 @@ fn array_last_index_of_observation_probe_963(
       NonConstructableCallable("issue-963-array-last-index-of-observer", fn(
         _args,
       ) raise {
+        match _args {
+          [String_("activation")] | [String_("release")] => return Undefined
+          _ => ()
+        }
         trace.val.push("observe")
         if raises {
           raise @errors.TypeError(message="issue-963 observer interrupted")
@@ -82,7 +86,11 @@ test "Array.lastIndexOf observes before indexed getter work" {
     Map([]),
     Null,
     Some(
-      NonConstructableCallable("issue-963-array-lastindexof-getter", fn(_args) {
+      NonConstructableCallable("issue-963-array-lastindexof-getter", fn(args) {
+        match args {
+          [String_("activation")] | [String_("release")] => return Undefined
+          _ => ()
+        }
         trace.val.push("get")
         Number(1.0)
       }),

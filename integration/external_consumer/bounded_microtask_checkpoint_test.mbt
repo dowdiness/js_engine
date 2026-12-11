@@ -201,7 +201,7 @@ test "one microtask budget spans the complete drain" {
   ignore(
     expect_microtask_guardrail(
       engine.run_microtask_checkpoint_bounded(
-        bounded_microtask_policy(4L, 100L, @js_engine.InterruptionHandle()),
+        bounded_microtask_policy(5L, 100L, @js_engine.InterruptionHandle()),
       ),
       "execution-limit",
       @js_engine.PendingJobs::Present,

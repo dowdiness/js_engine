@@ -1022,6 +1022,7 @@ fn install_executor_activation_probe(
     annex_b_hoisted: false,
     is_parameter: false,
   }
+  interp.realm_state.execution_control_carrier_cache.val = UnresolvedExecutionControlCarrier
 }
 
 ///|
@@ -2318,7 +2319,9 @@ test "non-root requester handles fallback error before child cleanup" {
     ExecutorActivationReturn(Number(value)) => inspect(value, content="9")
     _ => fail("non-root requester must remain resumable after request failure")
   }
-  json_inspect(events, content=["attempt:cleared", "release:cleared"])
+  json_inspect(events, content=[
+    "attempt:cleared", "attempt:cleared", "release:cleared", "release:cleared",
+  ])
 }
 
 ///|
@@ -2565,7 +2568,7 @@ test "legacy call enters an admitted child without replaying abrupt effects" {
   let events : Array[String] = []
   let control = ExecutionControl(
     remaining_steps=100,
-    maximum_active_depth=2,
+    maximum_active_depth=3,
     interruption=ExecutionInterruptionRequest(),
   )
   install_executor_activation_probe(interp, events, None, control=Some(control))
@@ -2617,7 +2620,8 @@ test "legacy call enters an admitted child without replaying abrupt effects" {
     None => fail("the admitted child must propagate its abrupt completion")
   }
   json_inspect(events, content=[
-    "attempt:cleared", "attempt:outer", "release:outer", "release:cleared",
+    "attempt:cleared", "attempt:cleared", "attempt:outer", "release:outer", "release:cleared",
+    "release:cleared",
   ])
   assert_eq(control.active_depth(), 0L)
   assert_true(interp.global.get("before") is Number(1.0))
@@ -2649,7 +2653,7 @@ test "legacy call releases one admitted leaf activation on normal completion" {
   let events : Array[String] = []
   let control = ExecutionControl(
     remaining_steps=100,
-    maximum_active_depth=1,
+    maximum_active_depth=2,
     interruption=ExecutionInterruptionRequest(),
   )
   install_executor_activation_probe(interp, events, None, control=Some(control))
@@ -2663,7 +2667,9 @@ test "legacy call releases one admitted leaf activation on normal completion" {
     Number(value) => assert_true(value == 2.0)
     _ => fail("the admitted leaf must return through its legacy consumer")
   }
-  json_inspect(events, content=["attempt:cleared", "release:cleared"])
+  json_inspect(events, content=[
+    "attempt:cleared", "attempt:cleared", "release:cleared", "release:cleared",
+  ])
   assert_eq(control.active_depth(), 0L)
   assert_true(interp.global.get("entries") is Number(1.0))
 }
@@ -2681,7 +2687,7 @@ test "unsupported tree body stays legacy before observable execution" {
   let legacy = interp.global.get("legacyNearMiss")
   let control = ExecutionControl(
     remaining_steps=100,
-    maximum_active_depth=0,
+    maximum_active_depth=1,
     interruption=ExecutionInterruptionRequest(),
   )
   let root = ExecutorActivationCallFrame(
@@ -2721,7 +2727,7 @@ test "tree admission rejects unsupported earlier calls before effects" {
   )
   let control = ExecutionControl(
     remaining_steps=100,
-    maximum_active_depth=0,
+    maximum_active_depth=2,
     interruption=ExecutionInterruptionRequest(),
   )
   let root = ExecutorActivationCallFrame(
@@ -2873,7 +2879,7 @@ test "generic executor code cannot gain tree admission" {
   install_executor_activation_probe(interp, events, None)
   let control = ExecutionControl(
     remaining_steps=100,
-    maximum_active_depth=1,
+    maximum_active_depth=2,
     interruption=ExecutionInterruptionRequest(),
   )
   let root = ExecutorActivationCallFrame(
@@ -2915,7 +2921,7 @@ test "tree admission rejects native target resolution without preflight effects"
   install_executor_activation_probe(interp, events, None)
   let control = ExecutionControl(
     remaining_steps=100,
-    maximum_active_depth=0,
+    maximum_active_depth=2,
     interruption=ExecutionInterruptionRequest(),
   )
   let root = ExecutorActivationCallFrame(
@@ -3220,7 +3226,7 @@ test "tree admission rejects dynamic member keys without preflight effects" {
   }
   let control = ExecutionControl(
     remaining_steps=100,
-    maximum_active_depth=1,
+    maximum_active_depth=2,
     interruption=ExecutionInterruptionRequest(),
   )
   let root = ExecutorActivationCallFrame(
@@ -3498,7 +3504,7 @@ test "result-fed inner native target keeps the root legacy" {
   install_executor_activation_probe(interp, events, None)
   let control = ExecutionControl(
     remaining_steps=200,
-    maximum_active_depth=1,
+    maximum_active_depth=2,
     interruption=ExecutionInterruptionRequest(),
   )
   let root = ExecutorActivationCallFrame(
@@ -3544,7 +3550,7 @@ test "result-fed outer native target keeps the root legacy" {
   install_executor_activation_probe(interp, events, None)
   let control = ExecutionControl(
     remaining_steps=200,
-    maximum_active_depth=1,
+    maximum_active_depth=2,
     interruption=ExecutionInterruptionRequest(),
   )
   let root = ExecutorActivationCallFrame(
@@ -3581,7 +3587,7 @@ test "result-fed inner unresolved target rejects the whole root before admission
   install_executor_activation_probe(interp, events, None)
   let control = ExecutionControl(
     remaining_steps=200,
-    maximum_active_depth=0,
+    maximum_active_depth=1,
     interruption=ExecutionInterruptionRequest(),
   )
   let root = ExecutorActivationCallFrame(
@@ -3624,7 +3630,7 @@ test "result-fed outer unresolved target rejects the whole root before admission
   install_executor_activation_probe(interp, events, None)
   let control = ExecutionControl(
     remaining_steps=200,
-    maximum_active_depth=0,
+    maximum_active_depth=1,
     interruption=ExecutionInterruptionRequest(),
   )
   let root = ExecutorActivationCallFrame(
@@ -3668,7 +3674,7 @@ test "result-fed inner arity mismatch keeps the root legacy" {
   install_executor_activation_probe(interp, events, None)
   let control = ExecutionControl(
     remaining_steps=200,
-    maximum_active_depth=1,
+    maximum_active_depth=2,
     interruption=ExecutionInterruptionRequest(),
   )
   let root = ExecutorActivationCallFrame(
@@ -3705,7 +3711,7 @@ test "result-fed outer arity mismatch keeps the root legacy" {
   install_executor_activation_probe(interp, events, None)
   let control = ExecutionControl(
     remaining_steps=200,
-    maximum_active_depth=1,
+    maximum_active_depth=2,
     interruption=ExecutionInterruptionRequest(),
   )
   let root = ExecutorActivationCallFrame(
@@ -3913,7 +3919,7 @@ test "tree admission rejects an unsupported unselected branch without preflight 
   install_executor_activation_probe(interp, probe_events, None)
   let control = ExecutionControl(
     remaining_steps=200,
-    maximum_active_depth=1,
+    maximum_active_depth=2,
     interruption=ExecutionInterruptionRequest(),
   )
   let root = ExecutorActivationCallFrame(
@@ -4034,7 +4040,7 @@ test "tree admission rejects a supported and native callee together" {
   install_executor_activation_probe(interp, events, None)
   let control = ExecutionControl(
     remaining_steps=100,
-    maximum_active_depth=1,
+    maximum_active_depth=2,
     interruption=ExecutionInterruptionRequest(),
   )
   let root = ExecutorActivationCallFrame(
@@ -4068,7 +4074,7 @@ test "tree admission rejects a direct callee with mismatched arity" {
   )
   let control = ExecutionControl(
     remaining_steps=100,
-    maximum_active_depth=0,
+    maximum_active_depth=2,
     interruption=ExecutionInterruptionRequest(),
   )
   let root = ExecutorActivationCallFrame(
@@ -4101,7 +4107,7 @@ test "tree admission rejects object coercion before valueOf effects" {
   )
   let control = ExecutionControl(
     remaining_steps=100,
-    maximum_active_depth=0,
+    maximum_active_depth=2,
     interruption=ExecutionInterruptionRequest(),
   )
   let root = ExecutorActivationCallFrame(
@@ -4157,7 +4163,7 @@ test "tree admission rejects executor object results before parent effects" {
   )
   let control = ExecutionControl(
     remaining_steps=100,
-    maximum_active_depth=1,
+    maximum_active_depth=2,
     interruption=ExecutionInterruptionRequest(),
   )
   let events : Array[String] = []
@@ -4201,7 +4207,7 @@ test "tree admission rejects with getter closures without preflight effects" {
   )
   let control = ExecutionControl(
     remaining_steps=100,
-    maximum_active_depth=1,
+    maximum_active_depth=2,
     interruption=ExecutionInterruptionRequest(),
   )
   let root = ExecutorActivationCallFrame(
@@ -4290,7 +4296,7 @@ test "tree admission rejects with proxy closures without preflight traps" {
   interp.global.def_builtin("savedProxyCall", saved)
   let control = ExecutionControl(
     remaining_steps=100,
-    maximum_active_depth=1,
+    maximum_active_depth=2,
     interruption=ExecutionInterruptionRequest(),
   )
   let root = ExecutorActivationCallFrame(

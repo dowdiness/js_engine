@@ -190,7 +190,12 @@ test "reverse observes upper index before its native getter" {
   )
   interp.global.def(
     "[[ExecutionControl]]",
-    @runtime.make_native_func(name="issue968ReverseObserver", _args => {
+    @runtime.make_native_func(name="issue968ReverseObserver", args => {
+      match args {
+        [String_("activation")] | [String_("release")] =>
+          return @runtime.Value::Undefined
+        _ => ()
+      }
       events.val.push("observe")
       if arm.val {
         raise @errors.TypeError(message="upper observation")
@@ -323,7 +328,12 @@ test "Tree Array order observes before indexed getter work" {
   let interp = @interpreter.new_interpreter()
   interp.global.def(
     "[[ExecutionControl]]",
-    @runtime.make_native_func(name="issue968Observer", _args => {
+    @runtime.make_native_func(name="issue968Observer", args => {
+      match args {
+        [String_("activation")] | [String_("release")] =>
+          return @runtime.Value::Undefined
+        _ => ()
+      }
       trace.val.push("observe")
       @runtime.Value::Undefined
     }),
@@ -371,7 +381,12 @@ test "Array holes and early errors keep method-specific semantics" {
   let interp = @interpreter.new_interpreter()
   interp.global.def(
     "[[ExecutionControl]]",
-    @runtime.make_native_func(name="issue968HoleObserver", _args => {
+    @runtime.make_native_func(name="issue968HoleObserver", args => {
+      match args {
+        [String_("activation")] | [String_("release")] =>
+          return @runtime.Value::Undefined
+        _ => ()
+      }
       trace.val.push("observe")
       @runtime.Value::Undefined
     }),
