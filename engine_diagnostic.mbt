@@ -392,7 +392,7 @@ fn Diagnostic::Diagnostic(
 }
 
 ///|
-/// Structured error raised by `run`, `Engine`, and `Shell` operations.
+/// Structured error raised by `run` and `Engine` operations.
 #derive(Eq, Debug)
 pub suberror EngineError {
   EngineError(Diagnostic)

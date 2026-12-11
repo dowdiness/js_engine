@@ -70,6 +70,11 @@
       "package": "dowdiness/js_engine/internal/*",
       "category": "internal_api",
       "reason": "module-private release and maintainer contracts are not library APIs"
+    },
+    {
+      "package": "dowdiness/js_engine/shell",
+      "category": "stable_public",
+      "reason": "dedicated CLI and test-harness shell host package separated from the ECMA-262 root facade"
     }
   ],
   "symbol_overrides": [
@@ -774,54 +779,6 @@
       "symbol": "SessionState::to_string",
       "category": "stable_embedding",
       "reason": "documented root embedding API surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "Shell",
-      "category": "stable_embedding",
-      "reason": "documented CLI shell execution host"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "Shell::Shell",
-      "category": "stable_embedding",
-      "reason": "documented CLI shell execution host"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "Shell::drain_jobs",
-      "category": "stable_embedding",
-      "reason": "documented CLI shell execution host"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "Shell::eval",
-      "category": "stable_embedding",
-      "reason": "documented CLI shell execution host"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "Shell::run_file",
-      "category": "stable_embedding",
-      "reason": "documented CLI shell execution host"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "Shell::run_modules",
-      "category": "stable_embedding",
-      "reason": "documented CLI shell execution host"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "Shell::set_arguments",
-      "category": "stable_embedding",
-      "reason": "documented CLI shell execution host"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "Shell::take_output",
-      "category": "stable_embedding",
-      "reason": "documented CLI shell execution host"
     },
     {
       "package": "dowdiness/js_engine",

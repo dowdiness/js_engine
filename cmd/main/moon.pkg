@@ -1,5 +1,5 @@
 import {
-  "dowdiness/js_engine" @lib,
+  "dowdiness/js_engine/shell",
   "moonbitlang/core/env",
   "moonbitlang/core/set",
   "moonbitlang/core/argparse",

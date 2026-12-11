@@ -3,59 +3,98 @@
   "package_groups": [
     {
       "name": "frontend-core",
-      "packages": ["token", "errors", "ast", "lexer", "parser"]
+      "packages": [
+        "token",
+        "errors",
+        "ast",
+        "lexer",
+        "parser"
+      ]
     },
     {
       "name": "syntax-core",
-      "packages": ["regexp_syntax"]
+      "packages": [
+        "regexp_syntax"
+      ]
     },
     {
       "name": "runtime",
-      "packages": ["interpreter/runtime"]
+      "packages": [
+        "interpreter/runtime"
+      ]
     },
     {
       "name": "stdlib",
-      "packages": ["interpreter/stdlib"]
+      "packages": [
+        "interpreter/stdlib"
+      ]
     },
     {
       "name": "wiring",
-      "packages": ["interpreter"]
+      "packages": [
+        "interpreter"
+      ]
     },
     {
       "name": "compiler",
-      "packages": ["compiler"]
+      "packages": [
+        "compiler"
+      ]
     },
     {
       "name": "facade",
-      "packages": ["."]
+      "packages": [
+        "."
+      ]
+    },
+    {
+      "name": "shell",
+      "packages": [
+        "shell"
+      ]
     },
     {
       "name": "commands",
-      "packages": ["cmd/*"]
+      "packages": [
+        "cmd/*"
+      ]
     },
     {
       "name": "tooling",
-      "packages": ["tooling/*"]
+      "packages": [
+        "tooling/*"
+      ]
     },
     {
       "name": "benchmarks",
-      "packages": ["benchmarks"]
+      "packages": [
+        "benchmarks"
+      ]
     },
     {
       "name": "examples",
-      "packages": ["example/*"]
+      "packages": [
+        "example/*"
+      ]
     },
     {
       "name": "playground",
-      "packages": ["playground/*"]
+      "packages": [
+        "playground/*"
+      ]
     },
     {
       "name": "static-semantics",
-      "packages": ["static_semantics"]
+      "packages": [
+        "static_semantics"
+      ]
     },
     {
       "name": "external",
-      "packages": ["moonbitlang/*", "moonbit-community/normalization"]
+      "packages": [
+        "moonbitlang/*",
+        "moonbit-community/normalization"
+      ]
     }
   ],
   "allowed_imports": [
@@ -82,12 +121,6 @@
       "to": "interpreter/runtime",
       "scope": "prod",
       "reason": "stateful Engine delegates JSON conversion, calls, and queue control to runtime semantic APIs"
-    },
-    {
-      "from": ".",
-      "to": "interpreter/stdlib",
-      "scope": "prod",
-      "reason": "the general shell converts host-owned byte reads into the standard ArrayBuffer representation"
     },
     {
       "from": ".",
@@ -388,6 +421,54 @@
       "to": "internal/benchmark_workloads",
       "scope": "prod",
       "reason": "benchmark executable re-exports canonical workload sources"
+    },
+    {
+      "from": "shell",
+      "to": "parser",
+      "scope": "prod",
+      "reason": "shell parses scripts and loaded sources through the frontend"
+    },
+    {
+      "from": "shell",
+      "to": "interpreter",
+      "scope": "prod",
+      "reason": "shell instantiates and runs interpreter realms"
+    },
+    {
+      "from": "shell",
+      "to": "interpreter/runtime",
+      "scope": "prod",
+      "reason": "shell registers host globals, arguments, and runs module graphs"
+    },
+    {
+      "from": "shell",
+      "to": "interpreter/stdlib",
+      "scope": "prod",
+      "reason": "shell converts host-owned byte reads into standard ArrayBuffer values"
+    },
+    {
+      "from": "shell",
+      "to": "compiler",
+      "scope": "prod",
+      "reason": "shell respects candidate-mode evaluation when enabled"
+    },
+    {
+      "from": "shell",
+      "to": "internal/engine_candidate_mode",
+      "scope": "prod",
+      "reason": "shell checks build-time candidate-mode policy"
+    },
+    {
+      "from": "shell",
+      "to": "errors",
+      "scope": "prod",
+      "reason": "shell classifies JavaScript errors and raises host errors"
+    },
+    {
+      "from": "shell",
+      "to": "token",
+      "scope": "prod",
+      "reason": "shell supplies parse goals and host call locations"
     }
   ],
   "allowlisted_import_debt": [
