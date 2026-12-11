@@ -1003,6 +1003,336 @@ pub fn Interpreter::construct_value(
 }
 
 ///|
+priv enum ObservedConstructor {
+  SimpleUserFunc(FuncData)
+  ExtUserFunc(FuncDataExt)
+  Native((Array[Value]) -> Value raise Error)
+  NativeWithCtx((CallContext, Array[Value]) -> Value raise Error)
+  Interp((Interpreter, Value, Array[Value]) -> Value raise Error)
+  InterpWithCtx(
+    (Interpreter, CallContext, Value, Array[Value]) -> Value raise Error,
+  )
+  CtorOnly((Interpreter, Array[Value]) -> Value raise Error)
+  Class(ClassConstructorData)
+}
+
+///|
+fn Interpreter::construct_user_func(
+  self : Interpreter,
+  ctor : Value,
+  data : FuncData,
+  args : Array[Value],
+  loc : @token.Loc,
+  proto_override : Value?,
+  new_target : Value,
+) -> Value raise Error {
+  let func_strict = data.strict
+  let func_ctx : ExecContext = { strict: func_strict, current_generator: None, }
+  if func_strict {
+    // Strict mode: check for duplicate parameters and reserved names
+    check_duplicate_params(data.params)
+    for p in data.params {
+      @static_semantics.validate_strict_binding_name(p)
+    }
+  }
+  let proto = match proto_override {
+    Some(p) => p
+    None => self.get_prototype_from_constructor(new_target, loc)
+  }
+  let new_obj = make_constructor_instance(proto, "Object")
+  let func_env = Environment::new(parent=Some(data.closure))
+  func_env.is_var_scope = true
+  func_env.def_builtin("[[EvalMethodContext]]", Bool(false))
+  func_env.def("this", new_obj, LetBinding)
+  func_env.def("<new.target>", new_target, LetBinding)
+  for i = 0; i < data.params.length(); i = i + 1 {
+    let val : Value = if i < args.length() { args[i] } else { Undefined }
+    // In sloppy mode, duplicate params are allowed; last value wins
+    if func_env.bindings.contains(data.params[i]) {
+      func_env.assign(data.params[i], val)
+    } else {
+      func_env.def_parameter(data.params[i], val)
+    }
+  }
+  if !params_include_arguments(data.params, None) {
+    let tte : Value? = if func_env.has("[[ThrowTypeError]]") {
+      Some(func_env.get("[[ThrowTypeError]]"))
+    } else {
+      None
+    }
+    func_env.def(
+      "arguments",
+      make_arguments_object(
+        self.realm_state,
+        self.realm_state.well_known_symbols,
+        args,
+        ctor,
+        func_strict,
+        throw_type_error=tte,
+        mapped_names=data.params,
+        mapped_env=Some(func_env),
+      ),
+      VarBinding,
+    )
+  }
+  self.run_materialized_function(data.materializer, fn() raise {
+    // Hoist declarations and top-level lexical TDZ markers.
+    self.hoist_declarations(data.body, func_env, strict=func_strict)
+    hoist_block_tdz(data.body, func_env)
+    if data.has_name_binding {
+      match data.name {
+        Some(name) =>
+          if !func_env.bindings.contains(name) {
+            func_env.def(name, ctor, FunctionNameBinding)
+          }
+        None => ()
+      }
+    }
+    let exec_result = self.exec_stmts(func_ctx, data.body, func_env)
+    raise_if_break_continue(exec_result)
+    match exec_result {
+      Normal(_) => new_obj
+      ReturnSignal(v) =>
+        if is_object_like_for_constructor_return(v) {
+          v
+        } else {
+          new_obj
+        }
+      _ => new_obj
+    }
+  })
+}
+
+///|
+fn Interpreter::construct_user_func_ext(
+  self : Interpreter,
+  ctor : Value,
+  data : FuncDataExt,
+  args : Array[Value],
+  loc : @token.Loc,
+  proto_override : Value?,
+  new_target : Value,
+) -> Value raise Error {
+  let func_strict = data.strict
+  let func_ctx : ExecContext = { strict: func_strict, current_generator: None, }
+  if func_strict {
+    // Strict mode: check for duplicate parameters and reserved names
+    check_duplicate_params_ext(data.params, data.rest_param)
+    validate_strict_param_binding_names_ext(data.params, data.rest_param)
+  }
+  let proto = match proto_override {
+    Some(p) => p
+    None => self.get_prototype_from_constructor(new_target, loc)
+  }
+  let new_obj = make_constructor_instance(proto, "Object")
+  // §15.2.5: install the self-name on a dedicated env between
+  // data.closure and param_env so default expressions can see it
+  // (`function f(a = () => f) {}`). Params on param_env shadow
+  // naturally; body-local decls of the same name shadow via
+  // lexical lookup. Gated on has_name_binding — methods and
+  // function declarations don't get this binding.
+  let self_name_env : Environment = if data.has_name_binding {
+    match data.name {
+      Some(name) => {
+        let ne = Environment::new(parent=Some(data.closure))
+        ne.def(name, ctor, FunctionNameBinding)
+        ne
+      }
+      None => data.closure
+    }
+  } else {
+    data.closure
+  }
+  let param_env = Environment::new(parent=Some(self_name_env))
+  param_env.is_var_scope = true
+  param_env.def_builtin("[[EvalMethodContext]]", Bool(false))
+  param_env.def("this", new_obj, LetBinding)
+  param_env.def("<new.target>", new_target, LetBinding)
+  if !ext_params_include_arguments(data.params, data.rest_param) {
+    // Create arguments object before binding params so defaults can reference it,
+    // unless a formal parameter is named `arguments`.
+    let tte2 : Value? = if param_env.has("[[ThrowTypeError]]") {
+      Some(param_env.get("[[ThrowTypeError]]"))
+    } else {
+      None
+    }
+    param_env.def(
+      "arguments",
+      make_arguments_object(
+        self.realm_state,
+        self.realm_state.well_known_symbols,
+        args,
+        ctor,
+        func_strict,
+        throw_type_error=tte2,
+      ),
+      VarBinding,
+    )
+  }
+  // ES §10.2.2 [[Construct]] steps 13-14: object-like return
+  // replaces the instance; anything else yields `new_obj`.
+  self.run_materialized_function(data.materializer, fn() raise {
+    match
+      self.bind_ext_params_and_exec_body_signal(
+        data,
+        args,
+        param_env,
+        func_ctx,
+        is_arrow=false,
+      ) {
+      ReturnSignal(v) =>
+        if is_object_like_for_constructor_return(v) {
+          v
+        } else {
+          new_obj
+        }
+      _ => new_obj
+    }
+  })
+}
+
+///|
+fn Interpreter::construct_class_constructor(
+  self : Interpreter,
+  ctor : Value,
+  obj_data : ObjectData,
+  class_data : ClassConstructorData,
+  args : Array[Value],
+  loc : @token.Loc,
+  proto_override : Value?,
+  new_target : Value,
+) -> Value raise Error {
+  let {
+    name: class_name,
+    proto,
+    super_ctor,
+    ctor_fn,
+    closure,
+    super_proto,
+    instance_fields,
+    private_instance_fields,
+    materializer,
+    private_brand,
+    ..
+  } = class_data
+  // Class bodies are always strict mode
+  let class_ctx : ExecContext = { strict: true, current_generator: None, }
+  // Base constructors allocate their receiver here, so this is the
+  // point where OrdinaryCreateFromConstructor observes newTarget.
+  // Derived constructors allocate only when super() reaches a base
+  // constructor; their local object is an unobservable fallback used
+  // by the evaluator and must not read newTarget.prototype early.
+  let instance_proto = match super_ctor {
+    Some(_) => proto
+    None =>
+      match proto_override {
+        Some(value) => value
+        None =>
+          if physical_equal(new_target, ctor) {
+            proto
+          } else {
+            self.get_prototype_from_constructor(new_target, loc)
+          }
+      }
+  }
+  let new_obj = make_constructor_instance(instance_proto, class_name)
+  // Set up the constructor environment
+  let ctor_env = Environment::new(parent=Some(closure))
+  ctor_env.is_var_scope = true
+  // For derived classes, 'this' is in TDZ until super() is called
+  match super_ctor {
+    Some(_) => {
+      // Put 'this' in TDZ - will be initialized by super() call
+      ctor_env.def_tdz("this", LetBinding)
+      // Keep the active class function, not a snapshot of its
+      // [[Prototype]]. Each SuperCall performs GetSuperConstructor
+      // immediately before evaluating that call's arguments.
+      ctor_env.def_builtin("[[ActiveClassFunction]]", ctor)
+      ctor_env.def_builtin("[[SuperPrototype]]", super_proto)
+      // Store the new instance for super() to use
+      ctor_env.def_builtin("[[PendingThis]]", new_obj)
+      // For explicit constructors: fields are deferred; super() will
+      // call [[InitInstanceFields]] after establishing `this`.
+      // For implicit constructors (ctor_fn=None): fields are applied
+      // directly at each return/fallthrough site in the None arm below.
+      if ctor_fn is Some(_) &&
+        (instance_fields.length() > 0 || private_instance_fields.length() > 0) {
+        ctor_env.def_builtin(
+          "[[InitInstanceFields]]",
+          make_instance_fields_init(
+            instance_fields,
+            private_instance_fields,
+            Some(private_brand),
+            self.realm_state,
+          ),
+        )
+      }
+    }
+    None => {
+      ctor_env.def_builtin("this", new_obj)
+      // Keep [[SuperPrototype]] directly available to constructor
+      // parameter defaults that evaluate super.prop.
+      ctor_env.def_builtin("[[SuperPrototype]]", super_proto)
+      // Base class: initialize instance fields before constructor body
+      self.install_instance_fields(new_obj, instance_fields)
+      self.install_private_fields(
+        new_obj, private_instance_fields, private_brand,
+      )
+    }
+  }
+  ctor_env.def("<new.target>", new_target, LetBinding)
+  // Execute the constructor if one was defined
+  match ctor_fn {
+    Some((params, rest_param, body)) => {
+      // Class constructors are always strict — validate params
+      check_duplicate_params_ext(params, rest_param)
+      validate_strict_param_binding_names_ext(params, rest_param)
+      let exec_result = self.run_materialized_function(materializer, fn() raise {
+        self.bind_class_ctor_params_and_exec_body_signal(
+          params, rest_param, body, ctor, args, ctor_env, class_ctx,
+        )
+      })
+      raise_if_break_continue(exec_result)
+      match exec_result {
+        Normal(_) =>
+          apply_class_constructor_return(ctor_env, super_ctor, Undefined)
+        ReturnSignal(v) =>
+          apply_class_constructor_return(ctor_env, super_ctor, v)
+        _ => apply_class_constructor_return(ctor_env, super_ctor, Undefined)
+      }
+    }
+    None =>
+      // The default derived constructor is specified as
+      // `constructor(...args) { super(...args); }`. Re-enter the
+      // canonical [[Construct]] path so Proxy traps, forwarded
+      // newTarget, nested derived classes, and abrupt completions all
+      // share exactly the same behavior as an explicit super() call.
+      match super_ctor {
+        Some(_) => {
+          let sc = obj_data.prototype
+          if !is_constructor_value(sc) {
+            raise @errors.TypeError(
+              message="super constructor is not a constructor",
+            )
+          }
+          let super_result = self.construct_value(
+            sc,
+            args,
+            @token.Loc::default(),
+            new_target=Some(new_target),
+          )
+          self.install_instance_fields(super_result, instance_fields)
+          self.install_private_fields(
+            super_result, private_instance_fields, private_brand,
+          )
+          super_result
+        }
+        None => new_obj
+      }
+  }
+}
+
+///|
 fn Interpreter::construct_value_impl(
   self : Interpreter,
   ctor : Value,
@@ -1059,7 +1389,7 @@ fn Interpreter::construct_value_impl(
         message=format_loc_context("is not a constructor", loc),
       )
   }
-  let callable = match obj_data.callable {
+  let target = match obj_data.callable {
     Some(BoundFunc(target, _, bound_args)) => {
       // new BoundFunc(...args) delegates to new Target(...boundArgs, ...args)
       // §10.4.1.2 [[Construct]] step 6-7: if newTarget === bound function,
@@ -1110,6 +1440,44 @@ fn Interpreter::construct_value_impl(
         args,
       )
     }
+    Some(UserFunc(data)) =>
+      if data.is_method {
+        raise @errors.TypeError(
+          message=format_loc_context("is not a constructor", loc),
+        )
+      } else {
+        SimpleUserFunc(data)
+      }
+    Some(UserFuncExt(data)) =>
+      if data.is_method {
+        raise @errors.TypeError(
+          message=format_loc_context("is not a constructor", loc),
+        )
+      } else {
+        ExtUserFunc(data)
+      }
+    Some(NativeCallable(_, func)) => Native(func)
+    Some(NativeCallableWithContext(_, func)) => NativeWithCtx(func)
+    Some(InterpreterCallable(name, func)) =>
+      if !interpreter_callable_is_constructor(obj_data) {
+        raise @errors.TypeError(
+          message=format_loc_context(name + " is not a constructor", loc),
+        )
+      } else {
+        Interp(func)
+      }
+    Some(InterpreterCallableWithContext(name, func)) =>
+      if !interpreter_callable_is_constructor(obj_data) {
+        raise @errors.TypeError(
+          message=format_loc_context(name + " is not a constructor", loc),
+        )
+      } else if name == "Symbol" {
+        raise @errors.TypeError(message="Symbol is not a constructor")
+      } else {
+        InterpWithCtx(func)
+      }
+    Some(ConstructorOnlyCallable(_, func)) => CtorOnly(func)
+    Some(ClassConstructor(class_data)) => Class(class_data)
     Some(
       NonConstructableCallable(name, _)
       | NonConstructableInterpreterCallable(name, _)
@@ -1124,357 +1492,30 @@ fn Interpreter::construct_value_impl(
           "arrow functions cannot be used as constructors", loc,
         ),
       )
-    Some(UserFunc(data)) if data.is_method =>
+    Some(FuncCallMethod(_)) | Some(FuncApplyMethod(_)) | None =>
       raise @errors.TypeError(
         message=format_loc_context("is not a constructor", loc),
       )
-    Some(UserFuncExt(data)) if data.is_method =>
-      raise @errors.TypeError(
-        message=format_loc_context("is not a constructor", loc),
-      )
-    Some(InterpreterCallable(name, _)) if !interpreter_callable_is_constructor(
-        obj_data,
-      ) =>
-      raise @errors.TypeError(
-        message=format_loc_context(name + " is not a constructor", loc),
-      )
-    Some(InterpreterCallableWithContext(name, _)) if !interpreter_callable_is_constructor(
-        obj_data,
-      ) =>
-      raise @errors.TypeError(
-        message=format_loc_context(name + " is not a constructor", loc),
-      )
-    Some(InterpreterCallableWithContext("Symbol", _)) =>
-      raise @errors.TypeError(message="Symbol is not a constructor")
-    None =>
-      raise @errors.TypeError(
-        message=format_loc_context("is not a constructor", loc),
-      )
-    Some(callable) => callable
   }
   self.with_observed_activation(fn() raise {
-    match callable {
-      UserFunc(data) => {
-        let func_strict = data.strict
-        let func_ctx : ExecContext = {
-          strict: func_strict,
-          current_generator: None,
-        }
-        if func_strict {
-          // Strict mode: check for duplicate parameters and reserved names
-          check_duplicate_params(data.params)
-          for p in data.params {
-            @static_semantics.validate_strict_binding_name(p)
-          }
-        }
-        let proto = match proto_override {
-          Some(p) => p
-          None => self.get_prototype_from_constructor(new_target, loc)
-        }
-        let new_obj = make_constructor_instance(proto, "Object")
-        let func_env = Environment::new(parent=Some(data.closure))
-        func_env.is_var_scope = true
-        func_env.def_builtin("[[EvalMethodContext]]", Bool(data.is_method))
-        func_env.def("this", new_obj, LetBinding)
-        func_env.def("<new.target>", new_target, LetBinding)
-        for i = 0; i < data.params.length(); i = i + 1 {
-          let val : Value = if i < args.length() { args[i] } else { Undefined }
-          // In sloppy mode, duplicate params are allowed; last value wins
-          if func_env.bindings.contains(data.params[i]) {
-            func_env.assign(data.params[i], val)
-          } else {
-            func_env.def_parameter(data.params[i], val)
-          }
-        }
-        if !params_include_arguments(data.params, None) {
-          let tte : Value? = if func_env.has("[[ThrowTypeError]]") {
-            Some(func_env.get("[[ThrowTypeError]]"))
-          } else {
-            None
-          }
-          func_env.def(
-            "arguments",
-            make_arguments_object(
-              self.realm_state,
-              self.realm_state.well_known_symbols,
-              args,
-              ctor,
-              func_strict,
-              throw_type_error=tte,
-              mapped_names=data.params,
-              mapped_env=Some(func_env),
-            ),
-            VarBinding,
-          )
-        }
-        self.run_materialized_function(data.materializer, fn() raise {
-          // Hoist declarations and top-level lexical TDZ markers.
-          self.hoist_declarations(data.body, func_env, strict=func_strict)
-          hoist_block_tdz(data.body, func_env)
-          if data.has_name_binding {
-            match data.name {
-              Some(name) =>
-                if !func_env.bindings.contains(name) {
-                  func_env.def(name, ctor, FunctionNameBinding)
-                }
-              None => ()
-            }
-          }
-          let exec_result = self.exec_stmts(func_ctx, data.body, func_env)
-          raise_if_break_continue(exec_result)
-          match exec_result {
-            Normal(_) => new_obj
-            ReturnSignal(v) =>
-              if is_object_like_for_constructor_return(v) {
-                v
-              } else {
-                new_obj
-              }
-            _ => new_obj
-          }
-        })
-      }
-      UserFuncExt(data) => {
-        let func_strict = data.strict
-        let func_ctx : ExecContext = {
-          strict: func_strict,
-          current_generator: None,
-        }
-        if func_strict {
-          // Strict mode: check for duplicate parameters and reserved names
-          check_duplicate_params_ext(data.params, data.rest_param)
-          validate_strict_param_binding_names_ext(data.params, data.rest_param)
-        }
-        let proto = match proto_override {
-          Some(p) => p
-          None => self.get_prototype_from_constructor(new_target, loc)
-        }
-        let new_obj = make_constructor_instance(proto, "Object")
-        // §15.2.5: install the self-name on a dedicated env between
-        // data.closure and param_env so default expressions can see it
-        // (`function f(a = () => f) {}`). Params on param_env shadow
-        // naturally; body-local decls of the same name shadow via
-        // lexical lookup. Gated on has_name_binding — methods and
-        // function declarations don't get this binding.
-        let self_name_env : Environment = if data.has_name_binding {
-          match data.name {
-            Some(name) => {
-              let ne = Environment::new(parent=Some(data.closure))
-              ne.def(name, ctor, FunctionNameBinding)
-              ne
-            }
-            None => data.closure
-          }
-        } else {
-          data.closure
-        }
-        let param_env = Environment::new(parent=Some(self_name_env))
-        param_env.is_var_scope = true
-        param_env.def_builtin("[[EvalMethodContext]]", Bool(data.is_method))
-        param_env.def("this", new_obj, LetBinding)
-        param_env.def("<new.target>", new_target, LetBinding)
-        if !ext_params_include_arguments(data.params, data.rest_param) {
-          // Create arguments object before binding params so defaults can reference it,
-          // unless a formal parameter is named `arguments`.
-          let tte2 : Value? = if param_env.has("[[ThrowTypeError]]") {
-            Some(param_env.get("[[ThrowTypeError]]"))
-          } else {
-            None
-          }
-          param_env.def(
-            "arguments",
-            make_arguments_object(
-              self.realm_state,
-              self.realm_state.well_known_symbols,
-              args,
-              ctor,
-              func_strict,
-              throw_type_error=tte2,
-            ),
-            VarBinding,
-          )
-        }
-        // ES §10.2.2 [[Construct]] steps 13-14: object-like return
-        // replaces the instance; anything else yields `new_obj`.
-        self.run_materialized_function(data.materializer, fn() raise {
-          match
-            self.bind_ext_params_and_exec_body_signal(
-              data,
-              args,
-              param_env,
-              func_ctx,
-              is_arrow=false,
-            ) {
-            ReturnSignal(v) =>
-              if is_object_like_for_constructor_return(v) {
-                v
-              } else {
-                new_obj
-              }
-            _ => new_obj
-          }
-        })
-      }
-      NativeCallable(_, func) => func(args)
-      NativeCallableWithContext(_, func) =>
-        func(ConstructWithTarget(new_target), args)
-      InterpreterCallable(_, func) => func(self, Undefined, args)
-      InterpreterCallableWithContext(_, func) =>
+    match target {
+      SimpleUserFunc(data) =>
+        self.construct_user_func(
+          ctor, data, args, loc, proto_override, new_target,
+        )
+      ExtUserFunc(data) =>
+        self.construct_user_func_ext(
+          ctor, data, args, loc, proto_override, new_target,
+        )
+      Native(func) => func(args)
+      NativeWithCtx(func) => func(ConstructWithTarget(new_target), args)
+      Interp(func) => func(self, Undefined, args)
+      InterpWithCtx(func) =>
         func(self, ConstructWithTarget(new_target), Undefined, args)
-      ConstructorOnlyCallable(_, func) => func(self, args)
-      ClassConstructor(
-        {
-          name: class_name,
-          proto,
-          super_ctor,
-          ctor_fn,
-          closure,
-          super_proto,
-          instance_fields,
-          private_instance_fields,
-          materializer,
-          private_brand,
-          ..
-        },
-      ) => {
-        // Class bodies are always strict mode
-        let class_ctx : ExecContext = { strict: true, current_generator: None, }
-        // Create the new instance with the class prototype
-        let result = {
-          // Create the new instance with the class prototype
-          // Base constructors allocate their receiver here, so this is the
-          // point where OrdinaryCreateFromConstructor observes newTarget.
-          // Derived constructors allocate only when super() reaches a base
-          // constructor; their local object is an unobservable fallback used
-          // by the evaluator and must not read newTarget.prototype early.
-          let instance_proto = match super_ctor {
-            Some(_) => proto
-            None =>
-              match proto_override {
-                Some(value) => value
-                None =>
-                  if physical_equal(new_target, ctor) {
-                    proto
-                  } else {
-                    self.get_prototype_from_constructor(new_target, loc)
-                  }
-              }
-          }
-          let new_obj = make_constructor_instance(instance_proto, class_name)
-          // Set up the constructor environment
-          let ctor_env = Environment::new(parent=Some(closure))
-          ctor_env.is_var_scope = true
-          // For derived classes, 'this' is in TDZ until super() is called
-          match super_ctor {
-            Some(_) => {
-              // Put 'this' in TDZ - will be initialized by super() call
-              ctor_env.def_tdz("this", LetBinding)
-              // Keep the active class function, not a snapshot of its
-              // [[Prototype]]. Each SuperCall performs GetSuperConstructor
-              // immediately before evaluating that call's arguments.
-              ctor_env.def_builtin("[[ActiveClassFunction]]", ctor)
-              ctor_env.def_builtin("[[SuperPrototype]]", super_proto)
-              // Store the new instance for super() to use
-              ctor_env.def_builtin("[[PendingThis]]", new_obj)
-              // For explicit constructors: fields are deferred; super() will
-              // call [[InitInstanceFields]] after establishing `this`.
-              // For implicit constructors (ctor_fn=None): fields are applied
-              // directly at each return/fallthrough site in the None arm below.
-              if ctor_fn is Some(_) &&
-                (
-                  instance_fields.length() > 0 ||
-                  private_instance_fields.length() > 0
-                ) {
-                ctor_env.def_builtin(
-                  "[[InitInstanceFields]]",
-                  make_instance_fields_init(
-                    instance_fields,
-                    private_instance_fields,
-                    Some(private_brand),
-                    self.realm_state,
-                  ),
-                )
-              }
-            }
-            None => {
-              ctor_env.def_builtin("this", new_obj)
-              // Keep [[SuperPrototype]] directly available to constructor
-              // parameter defaults that evaluate super.prop.
-              ctor_env.def_builtin("[[SuperPrototype]]", super_proto)
-              // Base class: initialize instance fields before constructor body
-              self.install_instance_fields(new_obj, instance_fields)
-              self.install_private_fields(
-                new_obj, private_instance_fields, private_brand,
-              )
-            }
-          }
-          ctor_env.def("<new.target>", new_target, LetBinding)
-          // Execute the constructor if one was defined
-          match ctor_fn {
-            Some((params, rest_param, body)) => {
-              // Class constructors are always strict — validate params
-              check_duplicate_params_ext(params, rest_param)
-              validate_strict_param_binding_names_ext(params, rest_param)
-              let exec_result = self.run_materialized_function(materializer, fn() raise {
-                self.bind_class_ctor_params_and_exec_body_signal(
-                  params, rest_param, body, ctor, args, ctor_env, class_ctx,
-                )
-              })
-              raise_if_break_continue(exec_result)
-              match exec_result {
-                Normal(_) =>
-                  apply_class_constructor_return(
-                    ctor_env,
-                    super_ctor,
-                    Undefined,
-                  )
-                ReturnSignal(v) =>
-                  apply_class_constructor_return(ctor_env, super_ctor, v)
-                _ =>
-                  apply_class_constructor_return(
-                    ctor_env,
-                    super_ctor,
-                    Undefined,
-                  )
-              }
-            }
-            None => {
-              // The default derived constructor is specified as
-              // `constructor(...args) { super(...args); }`. Re-enter the
-              // canonical [[Construct]] path so Proxy traps, forwarded
-              // newTarget, nested derived classes, and abrupt completions all
-              // share exactly the same behavior as an explicit super() call.
-              match super_ctor {
-                Some(_) => {
-                  let sc = obj_data.prototype
-                  if !is_constructor_value(sc) {
-                    raise @errors.TypeError(
-                      message="super constructor is not a constructor",
-                    )
-                  }
-                  let super_result = self.construct_value(
-                    sc,
-                    args,
-                    @token.Loc::default(),
-                    new_target=Some(new_target),
-                  )
-                  self.install_instance_fields(super_result, instance_fields)
-                  self.install_private_fields(
-                    super_result, private_instance_fields, private_brand,
-                  )
-                  return super_result
-                }
-                None => ()
-              }
-              new_obj
-            }
-          }
-        }
-        result
-      }
-      _ =>
-        raise @errors.TypeError(
-          message=format_loc_context("is not a constructor", loc),
+      CtorOnly(func) => func(self, args)
+      Class(class_data) =>
+        self.construct_class_constructor(
+          ctor, obj_data, class_data, args, loc, proto_override, new_target,
         )
     }
   })
