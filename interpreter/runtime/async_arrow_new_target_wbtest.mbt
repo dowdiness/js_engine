@@ -1,8 +1,25 @@
 ///|
+fn async_arrow_new_target_test_interpreter() -> Interpreter {
+  let interp = Interpreter::new()
+  let log = make_native_func(name="log", realm_state=Some(interp.realm_state), fn(
+    args,
+  ) raise {
+    let parts : Array[String] = args.map(value => value.to_string())
+    interp.host.emit_console_output(ConsoleOutputKind::Log, parts.join(" "))
+    Undefined
+  })
+  interp.global.def_builtin(
+    "console",
+    make_host_object(name="console", proto=Null, methods={ "log": log }),
+  )
+  interp
+}
+
+///|
 fn async_arrow_new_target_run_output(
   source : String,
 ) -> Array[String] raise Error {
-  let interp = Interpreter::new()
+  let interp = async_arrow_new_target_test_interpreter()
   try {
     let _ = interp.run(@parser.parse(source, goal=@token.Script).stmts)
     interp.host.output
@@ -17,7 +34,7 @@ fn async_arrow_new_target_run_output(
 fn async_arrow_new_target_run_pending_output(
   source : String,
 ) -> Array[String] raise Error {
-  let interp = Interpreter::new()
+  let interp = async_arrow_new_target_test_interpreter()
   let pending_data = new_promise_data()
   interp.global.def_builtin("pending", Promise(pending_data))
   try {
