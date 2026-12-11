@@ -55,7 +55,7 @@
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
-        "pkg.generated.mbti#Engine::eval"
+        "pkg.generated.mbti#Realm::eval"
       ]
     },
     {
@@ -75,7 +75,7 @@
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
-        "pkg.generated.mbti#Engine::eval"
+        "pkg.generated.mbti#Realm::eval"
       ]
     },
     {
@@ -90,13 +90,13 @@
       "duplicate_charge_risk": "Lookup, direct conversion, target execution, and result conversion share one fresh carrier; the call path must not delegate to a diagnostic operation that snapshots state before control unwinds.",
       "owning_implementation_or_issue": "value.mbt#Value::call",
       "focused_evidence": [
-        "diagnostic.mbt#Engine::bounded_call_outcome",
+        "value.mbt#Value::call",
         "interpreter/runtime/execution_policy.mbt#Interpreter::with_execution_policy",
         "docs/decisions/engine-execution-guardrail-contract.md#Public-operation scope"
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
-        "pkg.generated.mbti#Engine::call_json"
+        "pkg.generated.mbti#Value::call"
       ]
     },
     {
@@ -117,7 +117,7 @@
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
-        "pkg.generated.mbti#Engine::call_json"
+        "pkg.generated.mbti#Value::call"
       ]
     },
     {
@@ -173,7 +173,7 @@
         "interpreter/runtime/call.mbt#Interpreter::call_direct_eval_or_shadowed",
         "interpreter/runtime/call.mbt#Interpreter::eval_call",
         "interpreter/runtime/executor_activation.mbt#Interpreter::run_executor_function",
-        "agent_realm_test.mbt#hosted depth retains outer activation across host and releases siblings"
+        "agent_realm_test.mbt#define_function and CallContext bridge host callbacks and JS exceptions"
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
@@ -884,7 +884,7 @@
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
-        "pkg.generated.mbti#Engine::eval"
+        "pkg.generated.mbti#Realm::eval"
       ]
     }
   ]
