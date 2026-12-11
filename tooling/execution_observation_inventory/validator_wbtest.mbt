@@ -444,7 +444,7 @@ test "seeded queue accounting distinguishes implemented and tracked rows" {
   )
   assert_eq(microtask_status, "observed-exactly-once")
   assert_eq(
-    microtask_owner, "interpreter/runtime/promise_core.mbt#Interpreter::run_microtasks_observed",
+    microtask_owner, "interpreter/runtime/promise_core.mbt#Interpreter::drain_jobs_observed",
   )
   assert_true(microtask.get("tracking_issue") is None)
   assert_observed_queue_row(

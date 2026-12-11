@@ -131,7 +131,7 @@ test "issue 931 candidate propagates Symbol conversion TypeError" {
     error => error.to_string()
   }
   assert_true(result.contains("Cannot convert a Symbol value to a number"))
-  assert_eq(interp.host.microtask_queue.length(), 0)
+  assert_eq(interp.agent.job_queue.length(), 0)
 }
 
 ///|

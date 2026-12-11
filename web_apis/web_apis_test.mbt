@@ -45,7 +45,7 @@ test "web_apis installers selectively add console, timers, and queueMicrotask" {
     goal=@token.Script,
   )
   ignore(interp.run(prog.stmts))
-  interp.run_microtasks()
+  interp.drain_jobs()
   interp.run_timers()
   json_inspect(interp.host.output, content=["sync,micro,timer"])
 }

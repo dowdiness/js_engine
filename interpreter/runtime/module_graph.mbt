@@ -231,21 +231,7 @@ fn Interpreter::module_exports_for_source(
   source : String,
   loc : @token.Loc,
 ) -> Map[String, Value] raise Error {
-  match self.module_registry.get(source) {
-    Some(exports) => exports
-    None =>
-      match self.host.module_loader {
-        Some(ModuleLoader(load)) => {
-          let exports = load(source)
-          self.module_registry[source] = exports
-          exports
-        }
-        None =>
-          raise @errors.SyntaxError(
-            message="Cannot find module '\{source}' at line \{loc.line}, col \{loc.col}",
-          )
-      }
-  }
+  self.resolve_module_exports(source, loc)
 }
 
 ///|

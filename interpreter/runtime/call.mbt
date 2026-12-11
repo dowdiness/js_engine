@@ -460,6 +460,7 @@ fn Interpreter::perform_eval_unscoped(
   direct : Bool,
   caller_strict~ : Bool = false,
 ) -> Value raise Error {
+  self.ensure_can_compile_strings()
   // Parse the code — syntax errors propagate as SyntaxError
   let prog = @parser.parse(code, goal=@token.Script)
   let stmts = prog.stmts

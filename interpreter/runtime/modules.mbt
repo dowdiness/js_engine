@@ -9,23 +9,7 @@ fn Interpreter::exec_import(
   env : Environment,
   loc : @token.Loc,
 ) -> Signal raise Error {
-  // Look up module in registry; fall back to module_loader if provided
-  let module_exports = match self.module_registry.get(source) {
-    Some(exports) => exports
-    None =>
-      match self.host.module_loader {
-        Some(ModuleLoader(load)) => {
-          let exports = load(source)
-          // Cache the result so repeated imports of the same specifier are free
-          self.module_registry[source] = exports
-          exports
-        }
-        None =>
-          raise @errors.SyntaxError(
-            message="Cannot find module '\{source}' at line \{loc.line}, col \{loc.col}",
-          )
-      }
-  }
+  let module_exports = self.resolve_module_exports(source, loc)
   // import defaultExport from 'source'
   match default_import {
     Some(name) =>
@@ -98,21 +82,7 @@ fn Interpreter::exec_export_named(
     Some(src) => {
       // Re-export from another module. Keep any ModuleExportCell intact so
       // namespace objects observe live values while a cycle is evaluating.
-      let src_exports = match self.module_registry.get(src) {
-        Some(exports) => exports
-        None =>
-          match self.host.module_loader {
-            Some(ModuleLoader(load)) => {
-              let exports = load(src)
-              self.module_registry[src] = exports
-              exports
-            }
-            None =>
-              raise @errors.SyntaxError(
-                message="Cannot find module '\{src}' at line \{loc.line}, col \{loc.col}",
-              )
-          }
-      }
+      let src_exports = self.resolve_module_exports(src, loc)
       for spec in specifiers {
         let value = match
           module_export_map_get_public(src_exports, spec.local_name) {
@@ -142,21 +112,7 @@ fn Interpreter::exec_export_all(
   source : String,
   loc : @token.Loc,
 ) -> Signal raise Error {
-  let src_exports = match self.module_registry.get(source) {
-    Some(exports) => exports
-    None =>
-      match self.host.module_loader {
-        Some(ModuleLoader(load)) => {
-          let exports = load(source)
-          self.module_registry[source] = exports
-          exports
-        }
-        None =>
-          raise @errors.SyntaxError(
-            message="Cannot find module '\{source}' at line \{loc.line}, col \{loc.col}",
-          )
-      }
-  }
+  let src_exports = self.resolve_module_exports(source, loc)
   match ns_alias {
     Some(name) =>
       // export * as name from 'source' - create namespace object

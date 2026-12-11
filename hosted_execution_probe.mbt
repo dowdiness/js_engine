@@ -847,7 +847,7 @@ fn[T] HostedSession::complete_public_body(
   self.check_control()
   self.failure_phase = Phase::Checkpoint
   let checkpoint : Result[Unit, HostedError] = try {
-    match self.session.engine.interp.run_microtasks_observed() {
+    match self.session.engine.interp.drain_jobs_observed() {
       Ok(_) => Ok(())
       Err(failure) =>
         Err(

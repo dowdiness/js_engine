@@ -37,7 +37,7 @@ test "issue 991 candidate root cannot lend its plan to retained async work" {
     interp,
     @parser.parse(observer_source, goal=@token.Script).stmts,
   )
-  interp.run_microtasks()
+  interp.drain_jobs()
   let (state, state_evidence) = run_candidate_program_with_summary(
     interp,
     @parser.parse(

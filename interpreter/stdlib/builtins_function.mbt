@@ -435,6 +435,7 @@ fn setup_function_builtins(
             _ => interp.to_js_string(args[args.length() - 1])
           }
         }
+        interp.ensure_can_compile_strings()
         let parsed = @parser.parse_dynamic_function(params_str, body_str)
         let body = parsed.body
         let source_text = Some(

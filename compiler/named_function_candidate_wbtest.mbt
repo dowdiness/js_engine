@@ -148,8 +148,8 @@ test "named fallback preserves Promise callback self binding after another turn"
     interp,
     @parser.parse("var unrelated = 1;", goal=@token.Script).stmts,
   )
-  tree.run_microtasks()
-  interp.run_microtasks()
+  tree.drain_jobs()
+  interp.drain_jobs()
   assert_eq(tree.global.get("result").to_string(), "true")
   assert_eq(interp.global.get("result").to_string(), "true")
   let named = prepare_candidate_program(

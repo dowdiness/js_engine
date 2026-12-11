@@ -822,19 +822,18 @@ test "Task 7: exported names filters default and dedupes at each level in order"
 ///|
 test "Task 7: exported names reaches external sources in order and stops on error" {
   let loads : Array[String] = []
-  let interp = Interpreter::new(
-    module_loader=Some(
-      ModuleLoader(source => {
-        loads.push(source)
-        match source {
-          "first" =>
-            Map([("first-name", Number(1.0)), ("default", Number(2.0))])
-          "stop" => raise @errors.TypeError(message="stop")
-          _ => Map([("late", Number(3.0))])
-        }
-      }),
-    ),
-  )
+  let hooks : RuntimeHostHooks = {
+    ..RuntimeHostHooks::default(),
+    load_imported_module: Some(fn(_referrer, source) raise {
+      loads.push(source)
+      match source {
+        "first" => Map([("first-name", Number(1.0)), ("default", Number(2.0))])
+        "stop" => raise @errors.TypeError(message="stop")
+        _ => Map([("late", Number(3.0))])
+      }
+    }),
+  }
+  let interp = Interpreter::new(agent=AgentState::new(host_hooks=hooks))
   let root = module_test_record_at(
     "root",
     @parser.parse(

@@ -59,7 +59,7 @@ fn run_output_async(source : String) -> Array[String] raise Error {
   let interp = @interpreter.new_interpreter()
   let prog = @parser.parse(source, goal=@token.Script)
   let _ = interp.run(prog.stmts)
-  interp.run_microtasks()
+  interp.drain_jobs()
   interp.host.output
 }
 

@@ -11,7 +11,7 @@ pub using @runtime {type Value, type Interpreter, type Environment}
 /// This is the main entry point for creating a JavaScript interpreter.
 pub fn new_interpreter(
   annex_b~ : Bool = false,
-  module_loader~ : @runtime.ModuleLoader? = None,
+  agent~ : @runtime.AgentState = @runtime.AgentState::new(),
   console_enabled~ : Bool = true,
   console_output_sink~ : ((@runtime.ConsoleOutputKind, String) -> Unit raise Error)? = None,
   timers_enabled~ : Bool = true,
@@ -20,7 +20,7 @@ pub fn new_interpreter(
 ) -> @runtime.Interpreter {
   let interp = @runtime.Interpreter::new(
     annex_b~,
-    module_loader~,
+    agent~,
     console_output_sink~,
     setup_builtins=fn(env, output, realm_state, ab) {
       @stdlib.setup_builtins_with_realm_state(
@@ -35,7 +35,7 @@ pub fn new_interpreter(
         @stdlib.setup_harness_builtins(env, output, global_this)
       }
     },
-    stdlib_hooks=make_stdlib_hooks(),
+    stdlib_hooks=make_stdlib_hooks(agent),
   )
   @web_apis.install_all(
     interp,
@@ -49,7 +49,7 @@ pub fn new_interpreter(
 ///|
 /// Build the StdlibHooks struct that wires stdlib dispatch functions
 /// into the runtime property lookup system.
-fn make_stdlib_hooks() -> @runtime.StdlibHooks {
+fn make_stdlib_hooks(agent : @runtime.AgentState) -> @runtime.StdlibHooks {
   {
     get_string_method: fn(s, prop, realm_state, annex_b) {
       @stdlib.get_string_method(s, prop, realm_state, annex_b~)
@@ -81,6 +81,6 @@ fn make_stdlib_hooks() -> @runtime.StdlibHooks {
     typedarray_is_valid_index: fn(data, idx, realm_state) {
       @stdlib.typedarray_is_valid_index(data, idx, realm_state)
     },
-    create_realm: fn() { new_interpreter() },
+    create_realm: fn() { new_interpreter(agent~) },
   }
 }

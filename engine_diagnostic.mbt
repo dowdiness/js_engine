@@ -1318,13 +1318,13 @@ fn Engine::drain_microtasks_result(
   let observed = match policy {
     Some(policy) =>
       self.interp.with_execution_policy(policy, () => {
-        self.interp.run_microtasks_observed()
+        self.interp.drain_jobs_observed()
       }) catch {
         error =>
           return Err(self.microtask_checkpoint_failure_diagnostic(error, None))
       }
     None =>
-      self.interp.run_microtasks_observed() catch {
+      self.interp.drain_jobs_observed() catch {
         error =>
           return Err(self.microtask_checkpoint_failure_diagnostic(error, None))
       }
@@ -1497,7 +1497,7 @@ fn run_result(
         ),
       )
   }
-  let microtask_result = interp.run_microtasks_observed() catch {
+  let microtask_result = interp.drain_jobs_observed() catch {
     err =>
       return Err(
         run_operation_diagnostic(

@@ -254,10 +254,10 @@ test "issue 891 candidate forEach callback queueMicrotask drains exactly once" {
     @parser.parse(source, goal=@token.Script).stmts,
   )
   assert_eq(value.to_string(), "0")
-  assert_eq(interp.host.microtask_queue.length(), 1)
-  interp.run_microtasks()
+  assert_eq(interp.agent.job_queue.length(), 1)
+  interp.drain_jobs()
   assert_eq(interp.global.get("queued").to_string(), "1")
-  assert_eq(interp.host.microtask_queue.length(), 0)
+  assert_eq(interp.agent.job_queue.length(), 0)
   issue891_assert_evidence_for_wb(evidence)
 }
 

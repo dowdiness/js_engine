@@ -124,7 +124,7 @@ test "uncaught async delegation rejection releases generator execution state" {
     #|var generator = sample();
     #|generator.next().catch(error => console.log(error));
   let _ = interp.run(@parser.parse(source, goal=@token.Script).stmts)
-  interp.run_microtasks()
+  interp.drain_jobs()
   json_inspect(interp.host.output, content=["boom"])
   let owner = interp.generator_objects.get(0).unwrap()
   assert_true(owner.state is @runtime.Completed)
@@ -136,7 +136,7 @@ test "uncaught async delegation rejection releases generator execution state" {
       goal=@token.Script,
     ).stmts,
   )
-  interp.run_microtasks()
+  interp.drain_jobs()
   json_inspect(interp.host.output, content=["boom", "true"])
 }
 

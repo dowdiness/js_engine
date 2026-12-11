@@ -63,12 +63,6 @@ pub(all) struct TimerTask {
 }
 
 ///|
-/// Host-provided callback that resolves a module specifier to its exports.
-/// Called by exec_import when a specifier is not already in module_registry.
-/// Return a Map[String, Value] of exported names → values, or raise an error.
-pub(all) struct ModuleLoader((String) -> Map[String, Value] raise Error)
-
-///|
 /// Stable category of Realm-independent console output.
 pub(all) enum ConsoleOutputKind {
   Log
@@ -88,12 +82,10 @@ pub(all) enum ConsoleOutputKind {
 pub(all) struct HostEnv {
   output : Array[String] // console.log / print accumulator
   console_output_sink : ((ConsoleOutputKind, String) -> Unit raise Error)?
-  microtask_queue : Array[Microtask] // Promise microtask queue (WHATWG spec)
   timer_queue : @priority_queue.PriorityQueue[TimerTask] // setTimeout / setInterval task queue
   timer_id_counter : Ref[Int32] // Next timer ID (monotonically increasing)
   timer_insertion_counter : Ref[Int32] // Stable-sort tiebreaker for equal delays
   cancelled_timer_ids : Map[Int32, Bool] // IDs cancelled during an active callback
-  module_loader : ModuleLoader? // Optional host-provided module resolver
 }
 
 ///|
@@ -112,6 +104,7 @@ pub fn HostEnv::emit_console_output(
 
 ///|
 pub(all) struct Interpreter {
+  agent : AgentState // ECMA-262 Agent state (shared Job Queue and Host Hooks)
   host : HostEnv // Host environment (I/O, event loop, module loading)
   global : Environment
   global_this : Value
@@ -149,7 +142,7 @@ pub(all) struct Interpreter {
 ///|
 pub fn Interpreter::new(
   annex_b~ : Bool = false,
-  module_loader~ : ModuleLoader? = None,
+  agent~ : AgentState = AgentState::new(),
   console_output_sink~ : ((ConsoleOutputKind, String) -> Unit raise Error)? = None,
   setup_builtins~ : (Environment, Array[String], RealmState, Bool) -> Unit = fn(
     _,
@@ -182,14 +175,13 @@ pub fn Interpreter::new(
   let host : HostEnv = {
     output,
     console_output_sink,
-    microtask_queue: [],
     timer_queue: @priority_queue.PriorityQueue([]),
     timer_id_counter: { val: 1, },
     timer_insertion_counter: { val: 0, },
     cancelled_timer_ids: Map([]),
-    module_loader,
   }
   let interp : Interpreter = {
+    agent,
     host,
     global,
     global_this,

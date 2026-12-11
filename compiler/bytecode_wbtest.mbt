@@ -2357,7 +2357,7 @@ test "structured unsupported outcome precedes runtime mutation" {
     _ => fail("expected typed unsupported observation")
   }
   json_inspect(interp.host.output, content=[])
-  assert_eq(interp.host.microtask_queue.length(), 0)
+  assert_eq(interp.agent.job_queue.length(), 0)
   assert_eq(interp.host.timer_queue.length(), 0)
 }
 

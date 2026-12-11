@@ -202,7 +202,7 @@ fn pending_effects(interp : Interpreter) -> ExecutionEffects {
     host_output: interp.host.output.copy(),
     queues: {
       policy: LeavesQueuesPending,
-      microtasks: interp.host.microtask_queue.length(),
+      microtasks: interp.agent.job_queue.length(),
       timers: interp.host.timer_queue.length(),
     },
   }

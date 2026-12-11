@@ -12,7 +12,6 @@ using @runtime {
   type Environment,
   type HostEnv,
   type Interpreter,
-  type ModuleLoader,
   type PropDescriptor,
   type RealmState,
   type StdlibHooks,
@@ -101,16 +100,13 @@ fn make_startup_global_object() -> Value {
 
 ///|
 fn make_startup_host(output : Array[String]) -> HostEnv {
-  let module_loader : ModuleLoader? = None
   {
     output,
     console_output_sink: None,
-    microtask_queue: [],
     timer_queue: @priority_queue.PriorityQueue([]),
     timer_id_counter: { val: 1, },
     timer_insertion_counter: { val: 0, },
     cancelled_timer_ids: Map([]),
-    module_loader,
   }
 }
 
@@ -123,8 +119,10 @@ fn make_startup_interpreter_core() -> StartupInterpreterCore {
   let realm_state = RealmState()
   global.realm_state = Some(realm_state)
   let symbols = realm_state.symbols
+  let agent = @runtime.AgentState::new()
   let host = make_startup_host(output)
   let interp : Interpreter = {
+    agent,
     host,
     global,
     global_this,
