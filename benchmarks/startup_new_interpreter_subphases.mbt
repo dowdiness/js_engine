@@ -123,8 +123,10 @@ fn make_startup_interpreter_core() -> StartupInterpreterCore {
   let realm_state = RealmState()
   global.realm_state = Some(realm_state)
   let symbols = realm_state.symbols
+  let agent = @runtime.AgentState::new()
   let host = make_startup_host(output)
   let interp : Interpreter = {
+    agent,
     host,
     global,
     global_this,

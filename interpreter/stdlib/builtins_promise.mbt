@@ -280,9 +280,9 @@ pub fn setup_promise(
             _ => None
           }
 
-          // Mark as handled if onRejected is provided
+          // Mark as handled if onRejected is provided (§27.2.1.9)
           if on_rejected is Some(_) {
-            promise_data.is_handled = true
+            interp.mark_promise_handled(promise_data)
           }
 
           // Create reactions
@@ -313,7 +313,7 @@ pub fn setup_promise(
               )
             Rejected => {
               if on_rejected is Some(_) {
-                promise_data.is_handled = true
+                interp.mark_promise_handled(promise_data)
               }
               @runtime.enqueue_promise_reaction_job(
                 interp,

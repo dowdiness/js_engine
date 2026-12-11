@@ -112,6 +112,7 @@ pub fn HostEnv::emit_console_output(
 
 ///|
 pub(all) struct Interpreter {
+  agent : AgentState // ECMA-262 Agent state (shared Job Queue and Host Hooks)
   host : HostEnv // Host environment (I/O, event loop, module loading)
   global : Environment
   global_this : Value
@@ -149,6 +150,8 @@ pub(all) struct Interpreter {
 ///|
 pub fn Interpreter::new(
   annex_b~ : Bool = false,
+  agent~ : AgentState? = None,
+  host_hooks~ : RuntimeHostHooks = RuntimeHostHooks::default(),
   module_loader~ : ModuleLoader? = None,
   console_output_sink~ : ((ConsoleOutputKind, String) -> Unit raise Error)? = None,
   setup_builtins~ : (Environment, Array[String], RealmState, Bool) -> Unit = fn(
@@ -179,10 +182,14 @@ pub fn Interpreter::new(
   let realm_state = RealmState()
   global.realm_state = Some(realm_state)
   let symbols = realm_state.symbols
+  let agent_state = match agent {
+    Some(existing) => existing
+    None => AgentState::new(host_hooks~)
+  }
   let host : HostEnv = {
     output,
     console_output_sink,
-    microtask_queue: [],
+    microtask_queue: agent_state.job_queue,
     timer_queue: @priority_queue.PriorityQueue([]),
     timer_id_counter: { val: 1, },
     timer_insertion_counter: { val: 0, },
@@ -190,6 +197,7 @@ pub fn Interpreter::new(
     module_loader,
   }
   let interp : Interpreter = {
+    agent: agent_state,
     host,
     global,
     global_this,

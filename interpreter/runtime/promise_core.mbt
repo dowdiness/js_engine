@@ -174,6 +174,11 @@ pub fn reject_promise(
   promise_data.state = Rejected
   promise_data.result = reason
 
+  // §27.2.1.9 HostPromiseRejectionTracker(promise, "reject") when unhandled
+  if !promise_data.is_handled {
+    interp.agent.notify_promise_rejection(Promise(promise_data), Reject)
+  }
+
   // Trigger all reject reactions
   for reaction in promise_data.reject_reactions {
     enqueue_promise_reaction_job(interp, reaction, reason)

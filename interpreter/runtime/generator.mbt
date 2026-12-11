@@ -406,6 +406,7 @@ pub fn setup_generator_function_constructor(
           _ => interp.to_js_string(args[args.length() - 1])
         }
       }
+      interp.ensure_can_compile_strings()
       let params_str = param_parts.join(",")
       let parsed = @parser.parse_dynamic_function(
         params_str,

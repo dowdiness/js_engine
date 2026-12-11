@@ -1062,6 +1062,7 @@ pub fn setup_async_function_constructor(
             _ => to_js_string(last, interp=Some(interp))
           }
       }
+      interp.ensure_can_compile_strings()
       let params_str = param_parts.join(",")
       let parsed = @parser.parse_dynamic_function(
         params_str,
@@ -1341,6 +1342,7 @@ pub fn setup_async_generator_function_constructor(
             _ => to_js_string(last, interp=Some(interp))
           }
       }
+      interp.ensure_can_compile_strings()
       let params_str = param_parts.join(",")
       let parsed = @parser.parse_dynamic_function(
         params_str,

@@ -13,17 +13,25 @@ fn Interpreter::exec_import(
   let module_exports = match self.module_registry.get(source) {
     Some(exports) => exports
     None =>
-      match self.host.module_loader {
-        Some(ModuleLoader(load)) => {
-          let exports = load(source)
-          // Cache the result so repeated imports of the same specifier are free
+      match self.agent.host_hooks.load_imported_module {
+        Some(load) => {
+          let exports = load(None, source)
           self.module_registry[source] = exports
           exports
         }
         None =>
-          raise @errors.SyntaxError(
-            message="Cannot find module '\{source}' at line \{loc.line}, col \{loc.col}",
-          )
+          match self.host.module_loader {
+            Some(ModuleLoader(load)) => {
+              let exports = load(source)
+              // Cache the result so repeated imports of the same specifier are free
+              self.module_registry[source] = exports
+              exports
+            }
+            None =>
+              raise @errors.SyntaxError(
+                message="Cannot find module '\{source}' at line \{loc.line}, col \{loc.col}",
+              )
+          }
       }
   }
   // import defaultExport from 'source'
