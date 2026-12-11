@@ -258,7 +258,7 @@ fn main {
           Err(err) => raise err
         }
       } catch {
-        @lib.JavaScriptException(message) => {
+        @lib.EngineError({ kind: JavaScriptException, message, .. }) => {
           println(message)
           exit_with_error()
         }

@@ -21,10 +21,10 @@ fn assert_candidate_issue_974_limit(
   match result {
     Ok(_) => fail("expected " + label + " to exhaust the execution budget")
     Err(diagnostic) => {
-      inspect(diagnostic.kind(), content="execution-limit")
-      inspect(diagnostic.operation(), content="call-json")
-      inspect(diagnostic.phase(), content="execute")
-      assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
+      inspect(diagnostic.kind, content="execution-limit")
+      inspect(diagnostic.operation, content="call-json")
+      inspect(diagnostic.phase, content="execute")
+      assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
   }
 }
@@ -50,35 +50,38 @@ test "candidate residual String methods observe code-unit and output budget" {
   )
   let budget = candidate_issue_974_policy(1000L)
   assert_candidate_issue_974_limit(
-    engine.try_call_json("runConcat", [], policy=budget),
+    catch_engine_error(() => engine.call_json("runConcat", [], policy=budget)),
     "String.prototype.concat",
   )
   assert_candidate_issue_974_limit(
-    engine.try_call_json("runSlice", [], policy=budget),
+    catch_engine_error(() => engine.call_json("runSlice", [], policy=budget)),
     "String.prototype.slice",
   )
   assert_candidate_issue_974_limit(
-    engine.try_call_json("runUpper", [], policy=budget),
+    catch_engine_error(() => engine.call_json("runUpper", [], policy=budget)),
     "String.prototype.toUpperCase",
   )
   assert_candidate_issue_974_limit(
-    engine.try_call_json("runTrim", [], policy=budget),
+    catch_engine_error(() => engine.call_json("runTrim", [], policy=budget)),
     "String.prototype.trim",
   )
   assert_candidate_issue_974_limit(
-    engine.try_call_json("runSplit", [], policy=budget),
+    catch_engine_error(() => engine.call_json("runSplit", [], policy=budget)),
     "String.prototype.split",
   )
   assert_candidate_issue_974_limit(
-    engine.try_call_json("runReplaceAll", [], policy=budget),
+    catch_engine_error(() => {
+      engine.call_json("runReplaceAll", [], policy=budget)
+    }),
     "String.prototype.replaceAll",
   )
   assert_candidate_issue_974_limit(
-    engine.try_call_json("runPadStart", [], policy=budget),
+    catch_engine_error(() => engine.call_json("runPadStart", [], policy=budget)),
     "String.prototype.padStart",
   )
-  match engine.try_call_json("runSmall", [], policy=budget) {
+  match
+    catch_engine_error(() => engine.call_json("runSmall", [], policy=budget)) {
     Ok(value) => json_inspect(value, content=["hi", "AB", "00x"])
-    Err(diagnostic) => fail(diagnostic.message())
+    Err(diagnostic) => fail(diagnostic.message)
   }
 }

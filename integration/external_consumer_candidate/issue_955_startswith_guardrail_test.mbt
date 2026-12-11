@@ -25,7 +25,7 @@ fn expect_candidate_starts_with_result(
       } else {
         json_inspect(value, content=false)
       }
-    Err(diagnostic) => fail(diagnostic.message())
+    Err(diagnostic) => fail(diagnostic.message)
   }
 }
 
@@ -38,17 +38,19 @@ test "candidate String.startsWith observes the bounded execution budget" {
     "function startsWithLateMismatch() { return large.startsWith(needle); }",
   )
   match
-    engine.try_call_json(
-      "startsWithLateMismatch",
-      [],
-      policy=candidate_starts_with_guardrail_policy(1000L),
-    ) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "startsWithLateMismatch",
+        [],
+        policy=candidate_starts_with_guardrail_policy(1000L),
+      )
+    }) {
     Ok(_) => fail("expected candidate String.startsWith to exhaust the budget")
     Err(diagnostic) => {
-      inspect(diagnostic.kind(), content="execution-limit")
-      inspect(diagnostic.operation(), content="call-json")
-      inspect(diagnostic.phase(), content="execute")
-      assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
+      inspect(diagnostic.kind, content="execution-limit")
+      inspect(diagnostic.operation, content="call-json")
+      inspect(diagnostic.phase, content="execute")
+      assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
   }
 }
@@ -67,67 +69,83 @@ test "candidate String.startsWith preserves comparison boundaries and position c
     "function impossible() { return \"abc\".startsWith(\"abcd\"); }",
   )
   expect_candidate_starts_with_result(
-    engine.try_call_json(
-      "firstHit",
-      [],
-      policy=candidate_starts_with_guardrail_policy(1000L),
-    ),
+    catch_engine_error(() => {
+      engine.call_json(
+        "firstHit",
+        [],
+        policy=candidate_starts_with_guardrail_policy(1000L),
+      )
+    }),
     true,
   )
   expect_candidate_starts_with_result(
-    engine.try_call_json(
-      "fullMatch",
-      [],
-      policy=candidate_starts_with_guardrail_policy(1000L),
-    ),
+    catch_engine_error(() => {
+      engine.call_json(
+        "fullMatch",
+        [],
+        policy=candidate_starts_with_guardrail_policy(1000L),
+      )
+    }),
     true,
   )
   expect_candidate_starts_with_result(
-    engine.try_call_json(
-      "firstMismatch",
-      [],
-      policy=candidate_starts_with_guardrail_policy(1000L),
-    ),
+    catch_engine_error(() => {
+      engine.call_json(
+        "firstMismatch",
+        [],
+        policy=candidate_starts_with_guardrail_policy(1000L),
+      )
+    }),
     false,
   )
   expect_candidate_starts_with_result(
-    engine.try_call_json(
-      "offsetMatch",
-      [],
-      policy=candidate_starts_with_guardrail_policy(1000L),
-    ),
+    catch_engine_error(() => {
+      engine.call_json(
+        "offsetMatch",
+        [],
+        policy=candidate_starts_with_guardrail_policy(1000L),
+      )
+    }),
     true,
   )
   expect_candidate_starts_with_result(
-    engine.try_call_json(
-      "emptySearch",
-      [],
-      policy=candidate_starts_with_guardrail_policy(1000L),
-    ),
+    catch_engine_error(() => {
+      engine.call_json(
+        "emptySearch",
+        [],
+        policy=candidate_starts_with_guardrail_policy(1000L),
+      )
+    }),
     true,
   )
   expect_candidate_starts_with_result(
-    engine.try_call_json(
-      "negativePosition",
-      [],
-      policy=candidate_starts_with_guardrail_policy(1000L),
-    ),
+    catch_engine_error(() => {
+      engine.call_json(
+        "negativePosition",
+        [],
+        policy=candidate_starts_with_guardrail_policy(1000L),
+      )
+    }),
     true,
   )
   expect_candidate_starts_with_result(
-    engine.try_call_json(
-      "positiveClamp",
-      [],
-      policy=candidate_starts_with_guardrail_policy(1000L),
-    ),
+    catch_engine_error(() => {
+      engine.call_json(
+        "positiveClamp",
+        [],
+        policy=candidate_starts_with_guardrail_policy(1000L),
+      )
+    }),
     false,
   )
   expect_candidate_starts_with_result(
-    engine.try_call_json(
-      "impossible",
-      [],
-      policy=candidate_starts_with_guardrail_policy(1000L),
-    ),
+    catch_engine_error(() => {
+      engine.call_json(
+        "impossible",
+        [],
+        policy=candidate_starts_with_guardrail_policy(1000L),
+      )
+    }),
     false,
   )
 }
@@ -161,11 +179,13 @@ test "candidate String.startsWith preserves coercion and error precedence" {
     ),
   )
   expect_candidate_starts_with_result(
-    engine.try_call_json(
-      "startsWithWithCoercion",
-      [],
-      policy=candidate_starts_with_guardrail_policy(1000L),
-    ),
+    catch_engine_error(() => {
+      engine.call_json(
+        "startsWithWithCoercion",
+        [],
+        policy=candidate_starts_with_guardrail_policy(1000L),
+      )
+    }),
     true,
   )
   json_inspect(
@@ -186,11 +206,13 @@ test "candidate String.startsWith completes with sufficient budget" {
     "function startsWithLateMismatch() { return large.startsWith(needle); }",
   )
   expect_candidate_starts_with_result(
-    engine.try_call_json(
-      "startsWithLateMismatch",
-      [],
-      policy=candidate_starts_with_guardrail_policy(200000L),
-    ),
+    catch_engine_error(() => {
+      engine.call_json(
+        "startsWithLateMismatch",
+        [],
+        policy=candidate_starts_with_guardrail_policy(200000L),
+      )
+    }),
     false,
   )
 }
@@ -205,15 +227,17 @@ test "candidate String.startsWith remains reusable after exhaustion" {
     "function smallStartsWith() { return \"abc\".startsWith(\"bc\", 1); }",
   )
   match
-    engine.try_call_json(
-      "startsWithLateMismatch",
-      [],
-      policy=candidate_starts_with_guardrail_policy(1000L),
-    ) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "startsWithLateMismatch",
+        [],
+        policy=candidate_starts_with_guardrail_policy(1000L),
+      )
+    }) {
     Ok(_) => fail("large candidate String.startsWith unexpectedly completed")
     Err(diagnostic) => {
-      inspect(diagnostic.kind(), content="execution-limit")
-      assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
+      inspect(diagnostic.kind, content="execution-limit")
+      assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
   }
   json_inspect(engine.call_json("smallStartsWith", []), content=true)

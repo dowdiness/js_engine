@@ -25,7 +25,7 @@ fn expect_includes_result(
       } else {
         json_inspect(value, content=false)
       }
-    Err(diagnostic) => fail(diagnostic.message())
+    Err(diagnostic) => fail(diagnostic.message)
   }
 }
 
@@ -37,17 +37,19 @@ test "candidate String.includes observes the bounded execution budget" {
     "function includesMissing() { return large.includes(\"z\"); }",
   )
   match
-    engine.try_call_json(
-      "includesMissing",
-      [],
-      policy=includes_guardrail_policy(1000L),
-    ) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "includesMissing",
+        [],
+        policy=includes_guardrail_policy(1000L),
+      )
+    }) {
     Ok(_) => fail("expected String.includes to exhaust the execution budget")
     Err(diagnostic) => {
-      inspect(diagnostic.kind(), content="execution-limit")
-      inspect(diagnostic.operation(), content="call-json")
-      inspect(diagnostic.phase(), content="execute")
-      assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
+      inspect(diagnostic.kind, content="execution-limit")
+      inspect(diagnostic.operation, content="call-json")
+      inspect(diagnostic.phase, content="execute")
+      assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
   }
 }
@@ -81,11 +83,13 @@ test "candidate String.includes preserves coercion and error precedence" {
     ),
   )
   expect_includes_result(
-    engine.try_call_json(
-      "includesWithCoercion",
-      [],
-      policy=includes_guardrail_policy(1000L),
-    ),
+    catch_engine_error(() => {
+      engine.call_json(
+        "includesWithCoercion",
+        [],
+        policy=includes_guardrail_policy(1000L),
+      )
+    }),
     true,
   )
   json_inspect(
@@ -108,43 +112,49 @@ test "candidate String.includes preserves normal search boundaries" {
     "function longNeedle() { return \"abc\".includes(\"abcd\"); }",
   )
   expect_includes_result(
-    engine.try_call_json(
-      "firstHit",
-      [],
-      policy=includes_guardrail_policy(1000L),
-    ),
+    catch_engine_error(() => {
+      engine.call_json("firstHit", [], policy=includes_guardrail_policy(1000L))
+    }),
     true,
   )
   expect_includes_result(
-    engine.try_call_json(
-      "nearEndHit",
-      [],
-      policy=includes_guardrail_policy(1000L),
-    ),
+    catch_engine_error(() => {
+      engine.call_json(
+        "nearEndHit",
+        [],
+        policy=includes_guardrail_policy(1000L),
+      )
+    }),
     true,
   )
   expect_includes_result(
-    engine.try_call_json(
-      "emptySearch",
-      [],
-      policy=includes_guardrail_policy(1000L),
-    ),
+    catch_engine_error(() => {
+      engine.call_json(
+        "emptySearch",
+        [],
+        policy=includes_guardrail_policy(1000L),
+      )
+    }),
     true,
   )
   expect_includes_result(
-    engine.try_call_json(
-      "clampedPosition",
-      [],
-      policy=includes_guardrail_policy(1000L),
-    ),
+    catch_engine_error(() => {
+      engine.call_json(
+        "clampedPosition",
+        [],
+        policy=includes_guardrail_policy(1000L),
+      )
+    }),
     false,
   )
   expect_includes_result(
-    engine.try_call_json(
-      "longNeedle",
-      [],
-      policy=includes_guardrail_policy(1000L),
-    ),
+    catch_engine_error(() => {
+      engine.call_json(
+        "longNeedle",
+        [],
+        policy=includes_guardrail_policy(1000L),
+      )
+    }),
     false,
   )
 }
@@ -158,15 +168,17 @@ test "candidate String.includes observes a late long-needle mismatch" {
     "function lateMismatch() { return haystack.includes(needle); }",
   )
   match
-    engine.try_call_json(
-      "lateMismatch",
-      [],
-      policy=includes_guardrail_policy(1000L),
-    ) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "lateMismatch",
+        [],
+        policy=includes_guardrail_policy(1000L),
+      )
+    }) {
     Ok(_) => fail("late long-needle mismatch unexpectedly completed")
     Err(diagnostic) => {
-      inspect(diagnostic.kind(), content="execution-limit")
-      assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
+      inspect(diagnostic.kind, content="execution-limit")
+      assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
   }
 }
@@ -180,15 +192,17 @@ test "candidate String.includes remains reusable after exhaustion" {
     "function smallIncludes() { return \"abc\".includes(\"bc\"); }",
   )
   match
-    engine.try_call_json(
-      "includesMissing",
-      [],
-      policy=includes_guardrail_policy(1000L),
-    ) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "includesMissing",
+        [],
+        policy=includes_guardrail_policy(1000L),
+      )
+    }) {
     Ok(_) => fail("large String.includes unexpectedly completed")
     Err(diagnostic) => {
-      inspect(diagnostic.kind(), content="execution-limit")
-      assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
+      inspect(diagnostic.kind, content="execution-limit")
+      assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
   }
   json_inspect(engine.call_json("smallIncludes", []), content=true)

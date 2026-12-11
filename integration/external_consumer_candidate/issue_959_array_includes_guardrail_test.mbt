@@ -20,7 +20,7 @@ fn expect_candidate_array_result(
 ) -> Unit raise Error {
   match result {
     Ok(value) => json_inspect(value, content=expected)
-    Err(diagnostic) => fail(diagnostic.message())
+    Err(diagnostic) => fail(diagnostic.message)
   }
 }
 
@@ -32,17 +32,19 @@ test "candidate Array.includes observes sparse traversal budget" {
     "function missing() { return sparse.includes(1); }",
   )
   match
-    engine.try_call_json(
-      "missing",
-      [],
-      policy=candidate_array_includes_guardrail_policy(1000L),
-    ) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "missing",
+        [],
+        policy=candidate_array_includes_guardrail_policy(1000L),
+      )
+    }) {
     Ok(_) => fail("expected Array.includes to exhaust the execution budget")
     Err(diagnostic) => {
-      inspect(diagnostic.kind(), content="execution-limit")
-      inspect(diagnostic.operation(), content="call-json")
-      inspect(diagnostic.phase(), content="execute")
-      assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
+      inspect(diagnostic.kind, content="execution-limit")
+      inspect(diagnostic.operation, content="call-json")
+      inspect(diagnostic.phase, content="execute")
+      assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
   }
   json_inspect(engine.call_json("missing", []), content=false)
@@ -71,11 +73,13 @@ test "candidate Array.includes preserves SameValueZero and fromIndex semantics" 
     ),
   )
   expect_candidate_array_result(
-    engine.try_call_json(
-      "boundaries",
-      [],
-      policy=candidate_array_includes_guardrail_policy(1000L),
-    ),
+    catch_engine_error(() => {
+      engine.call_json(
+        "boundaries",
+        [],
+        policy=candidate_array_includes_guardrail_policy(1000L),
+      )
+    }),
     [true, true, true, true, false, true, true, true, false, true],
   )
 }
@@ -115,27 +119,33 @@ test "candidate Array.includes preserves generic getter and length semantics" {
     ),
   )
   expect_candidate_array_result(
-    engine.try_call_json(
-      "mutation",
-      [],
-      policy=candidate_array_includes_guardrail_policy(1000L),
-    ),
+    catch_engine_error(() => {
+      engine.call_json(
+        "mutation",
+        [],
+        policy=candidate_array_includes_guardrail_policy(1000L),
+      )
+    }),
     [true, 0],
   )
   expect_candidate_array_result(
-    engine.try_call_json(
-      "getterThrow",
-      [],
-      policy=candidate_array_includes_guardrail_policy(1000L),
-    ),
+    catch_engine_error(() => {
+      engine.call_json(
+        "getterThrow",
+        [],
+        policy=candidate_array_includes_guardrail_policy(1000L),
+      )
+    }),
     "a",
   )
   expect_candidate_array_result(
-    engine.try_call_json(
-      "lengthOnce",
-      [],
-      policy=candidate_array_includes_guardrail_policy(1000L),
-    ),
+    catch_engine_error(() => {
+      engine.call_json(
+        "lengthOnce",
+        [],
+        policy=candidate_array_includes_guardrail_policy(1000L),
+      )
+    }),
     [true, 1],
   )
 }

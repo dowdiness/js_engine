@@ -20,7 +20,7 @@ fn expect_default_array_result(
 ) -> Unit raise Error {
   match result {
     Ok(value) => json_inspect(value, content=expected)
-    Err(diagnostic) => fail(diagnostic.message())
+    Err(diagnostic) => fail(diagnostic.message)
   }
 }
 
@@ -32,16 +32,19 @@ test "default Array.includes observes sparse traversal budget" {
     "function missing() { return sparse.includes(1); }",
   )
   match
-    engine.try_call_json(
-      "missing",
-      [],
-      policy=default_array_includes_guardrail_policy(1000L)) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "missing",
+        [],
+        policy=default_array_includes_guardrail_policy(1000L),
+      )
+    }) {
     Ok(_) => fail("expected Array.includes to exhaust the execution budget")
     Err(diagnostic) => {
-      inspect(diagnostic.kind(), content="execution-limit")
-      inspect(diagnostic.operation(), content="call-json")
-      inspect(diagnostic.phase(), content="execute")
-      assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
+      inspect(diagnostic.kind, content="execution-limit")
+      inspect(diagnostic.operation, content="call-json")
+      inspect(diagnostic.phase, content="execute")
+      assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
   }
   json_inspect(engine.call_json("missing", []), content=false)
@@ -70,10 +73,13 @@ test "default Array.includes preserves SameValueZero and fromIndex semantics" {
     ),
   )
   expect_default_array_result(
-    engine.try_call_json(
-      "boundaries",
-      [],
-      policy=default_array_includes_guardrail_policy(1000L)),
+    catch_engine_error(() => {
+      engine.call_json(
+        "boundaries",
+        [],
+        policy=default_array_includes_guardrail_policy(1000L),
+      )
+    }),
     [true, true, true, true, false, true, true, true, false, true],
   )
 }
@@ -114,31 +120,43 @@ test "default Array.includes snapshots length and observes indexed effects" {
     ),
   )
   expect_default_array_result(
-    engine.try_call_json(
-      "mutation",
-      [],
-      policy=default_array_includes_guardrail_policy(1000L)),
+    catch_engine_error(() => {
+      engine.call_json(
+        "mutation",
+        [],
+        policy=default_array_includes_guardrail_policy(1000L),
+      )
+    }),
     [true, 0],
   )
   expect_default_array_result(
-    engine.try_call_json(
-      "getterThrow",
-      [],
-      policy=default_array_includes_guardrail_policy(1000L)),
+    catch_engine_error(() => {
+      engine.call_json(
+        "getterThrow",
+        [],
+        policy=default_array_includes_guardrail_policy(1000L),
+      )
+    }),
     "a",
   )
   expect_default_array_result(
-    engine.try_call_json(
-      "fromIndexThrow",
-      [],
-      policy=default_array_includes_guardrail_policy(1000L)),
+    catch_engine_error(() => {
+      engine.call_json(
+        "fromIndexThrow",
+        [],
+        policy=default_array_includes_guardrail_policy(1000L),
+      )
+    }),
     "position",
   )
   expect_default_array_result(
-    engine.try_call_json(
-      "lengthOnce",
-      [],
-      policy=default_array_includes_guardrail_policy(1000L)),
+    catch_engine_error(() => {
+      engine.call_json(
+        "lengthOnce",
+        [],
+        policy=default_array_includes_guardrail_policy(1000L),
+      )
+    }),
     [true, 1],
   )
 }

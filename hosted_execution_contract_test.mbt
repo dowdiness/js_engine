@@ -19,7 +19,7 @@ test "R5 self-extending Promise jobs terminate within the outer budget" {
         @runtime.execution_control_failure_code(cause),
         Some("execution-limit"),
       )
-      assert_eq(diagnostic.phase(), "checkpoint")
+      assert_eq(diagnostic.phase, @js_engine.Phase::Checkpoint)
       true
     }
     error => raise error
@@ -36,7 +36,7 @@ test "R5 self-extending Promise jobs terminate within the outer budget" {
   }
   assert_true(denied)
   assert_eq(entered.val, completed)
-  assert_eq(probe.state(), "faulted")
+  assert_eq(probe.state(), @js_engine.SessionState::Faulted)
 }
 
 ///|
@@ -56,7 +56,7 @@ test "R5 ordinary Promise rejection does not escape the checkpoint" {
     9.0,
   )
   json_inspect(events, content=[42])
-  assert_eq(probe.state(), "available")
+  assert_eq(probe.state(), @js_engine.SessionState::Available)
 }
 
 ///|
@@ -123,10 +123,10 @@ test "R5 exceptional callback authority expires and never revives" {
         args[0]
       })
       assert_eq(probe.eval("later(42)").as_number(), 42.0)
-      assert_eq(probe.state(), "available")
+      assert_eq(probe.state(), @js_engine.SessionState::Available)
       assert_eq(entered.val, 0)
     } else {
-      assert_eq(probe.state(), "faulted")
+      assert_eq(probe.state(), @js_engine.SessionState::Faulted)
     }
   }
 }
@@ -174,13 +174,13 @@ test "R5 every public admission rejects Running without guest effects" {
     }
     assert_eq(number.as_number(), 42.0)
     assert_eq(entered.val, 0)
-    assert_eq(probe.state(), "running")
+    assert_eq(probe.state(), @js_engine.SessionState::Running)
     args[0]
   })
   assert_eq(probe.eval("check(40) + 2").as_number(), 42.0)
   assert_eq(denied.val, 12)
   assert_eq(entered.val, 0)
-  assert_eq(probe.state(), "available")
+  assert_eq(probe.state(), @js_engine.SessionState::Available)
   assert_eq(function.call([number]).as_number(), 42.0)
   assert_eq(entered.val, 1)
 }
@@ -249,7 +249,7 @@ test "R5 interruption gates admission Host return and reentry" {
       json_inspect(events, content=["host"])
     }
     assert_eq(blocked.val, boundary == "reentry")
-    assert_eq(probe.state(), "faulted")
+    assert_eq(probe.state(), @js_engine.SessionState::Faulted)
   }
 }
 
@@ -280,7 +280,7 @@ test "R5 unobserved native progress is a noncatchable terminal" {
   }
   assert_true(stopped)
   assert_eq(entered.val, 0)
-  assert_eq(probe.state(), "faulted")
+  assert_eq(probe.state(), @js_engine.SessionState::Faulted)
 }
 
 ///|
@@ -330,8 +330,8 @@ test "R5 HostCall owner rejection precedes getter and callee effects" {
   assert_eq(probe.eval("checkOwners(42)").as_number(), 42.0)
   assert_eq(effects.val, 0)
   assert_eq(donor_effects.val, 0)
-  assert_eq(probe.state(), "available")
-  assert_eq(donor.state(), "available")
+  assert_eq(probe.state(), @js_engine.SessionState::Available)
+  assert_eq(donor.state(), @js_engine.SessionState::Available)
 }
 
 ///|
@@ -358,7 +358,7 @@ test "R5 normal body cannot succeed after checkpoint Host failure" {
   } catch {
     HostedError::HostFailed(cause, diagnostic, secondary) => {
       assert_true(physical_equal(cause, original))
-      assert_eq(diagnostic.phase(), "checkpoint")
+      assert_eq(diagnostic.phase, @js_engine.Phase::Checkpoint)
       assert_true(secondary is None)
       true
     }
@@ -376,7 +376,7 @@ test "R5 normal body cannot succeed after checkpoint Host failure" {
   }
   assert_true(denied)
   json_inspect(events, content=["body", "failed-job"])
-  assert_eq(probe.state(), "faulted")
+  assert_eq(probe.state(), @js_engine.SessionState::Faulted)
 }
 
 ///|

@@ -1,5 +1,6 @@
 import {
   "moonbitlang/core/debug",
+  "moonbitlang/core/json",
   "dowdiness/js_engine/parser",
   "dowdiness/js_engine/interpreter",
   "dowdiness/js_engine/interpreter/runtime",

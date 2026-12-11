@@ -22,10 +22,10 @@ fn assert_candidate_issue_751_depth_limit(
   match result {
     Ok(_) => fail("expected " + label + " to hit stack-depth-limit")
     Err(diagnostic) => {
-      inspect(diagnostic.kind(), content="stack-depth-limit")
-      inspect(diagnostic.operation(), content="call-json")
-      inspect(diagnostic.phase(), content="execute")
-      assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
+      inspect(diagnostic.kind, content="stack-depth-limit")
+      inspect(diagnostic.operation, content="call-json")
+      inspect(diagnostic.phase, content="execute")
+      assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
   }
 }
@@ -63,13 +63,18 @@ test "candidate general callable activations enforce stack-depth-limit without d
     ),
   )
   let depth2 = candidate_issue_751_policy(100000L, 2L)
-  match engine.try_call_json("extRecur", [Json::number(1.0)], policy=depth2) {
+  match
+    catch_engine_error(() => {
+      engine.call_json("extRecur", [Json::number(1.0)], policy=depth2)
+    }) {
     Ok(v) => json_inspect(v, content=0)
-    Err(d) => fail("extRecur(1) should succeed at depth 2: " + d.message())
+    Err(d) => fail("extRecur(1) should succeed at depth 2: " + d.message)
   }
   engine.eval("extReached = 0;")
   assert_candidate_issue_751_depth_limit(
-    engine.try_call_json("extRecur", [Json::number(2.0)], policy=depth2),
+    catch_engine_error(() => {
+      engine.call_json("extRecur", [Json::number(2.0)], policy=depth2)
+    }),
     "UserFuncExt recursion",
   )
   json_inspect(
@@ -78,100 +83,149 @@ test "candidate general callable activations enforce stack-depth-limit without d
   )
 
   assert_candidate_issue_751_depth_limit(
-    engine.try_call_json("arrowExt", [Json::number(2.0)], policy=depth2),
+    catch_engine_error(() => {
+      engine.call_json("arrowExt", [Json::number(2.0)], policy=depth2)
+    }),
     "ArrowFuncExt recursion",
   )
 
   let depth1 = candidate_issue_751_policy(100000L, 1L)
-  match engine.try_call_json("leaf", [Json::number(41.0)], policy=depth1) {
+  match
+    catch_engine_error(() => {
+      engine.call_json("leaf", [Json::number(41.0)], policy=depth1)
+    }) {
     Ok(v) => json_inspect(v, content=42)
-    Err(d) => fail("leaf should succeed at depth 1: " + d.message())
+    Err(d) => fail("leaf should succeed at depth 1: " + d.message)
   }
-  match engine.try_call_json("boundLeaf", [], policy=depth1) {
+  match
+    catch_engine_error(() => engine.call_json("boundLeaf", [], policy=depth1)) {
     Ok(v) => json_inspect(v, content=42)
-    Err(d) => fail("bound target should not double-count: " + d.message())
+    Err(d) => fail("bound target should not double-count: " + d.message)
   }
-  match engine.try_call_json("proxyLeaf", [Json::number(41.0)], policy=depth1) {
+  match
+    catch_engine_error(() => {
+      engine.call_json("proxyLeaf", [Json::number(41.0)], policy=depth1)
+    }) {
     Ok(v) => json_inspect(v, content=42)
     Err(d) =>
-      fail("untrapped proxy target should not double-count: " + d.message())
+      fail("untrapped proxy target should not double-count: " + d.message)
   }
-  match engine.try_call_json("callAsyncLeaf", [], policy=depth2) {
+  match
+    catch_engine_error(() => {
+      engine.call_json("callAsyncLeaf", [], policy=depth2)
+    }) {
     Ok(v) => json_inspect(v, content=42)
-    Err(d) => fail("callAsyncLeaf should fit in depth 2: " + d.message())
+    Err(d) => fail("callAsyncLeaf should fit in depth 2: " + d.message)
   }
 
   let depth2_fwd = candidate_issue_751_policy(100000L, 2L)
-  match engine.try_call_json("callBound", [], policy=depth2_fwd) {
+  match
+    catch_engine_error(() => {
+      engine.call_json("callBound", [], policy=depth2_fwd)
+    }) {
     Ok(v) => json_inspect(v, content=42)
-    Err(d) => fail("callBound should fit in depth 2: " + d.message())
+    Err(d) => fail("callBound should fit in depth 2: " + d.message)
   }
-  match engine.try_call_json("callForward", [], policy=depth2_fwd) {
+  match
+    catch_engine_error(() => {
+      engine.call_json("callForward", [], policy=depth2_fwd)
+    }) {
     Ok(v) => json_inspect(v, content=42)
-    Err(d) => fail("callForward should fit in depth 2: " + d.message())
+    Err(d) => fail("callForward should fit in depth 2: " + d.message)
   }
-  match engine.try_call_json("applyForward", [], policy=depth2_fwd) {
+  match
+    catch_engine_error(() => {
+      engine.call_json("applyForward", [], policy=depth2_fwd)
+    }) {
     Ok(v) => json_inspect(v, content=42)
-    Err(d) => fail("applyForward should fit in depth 2: " + d.message())
+    Err(d) => fail("applyForward should fit in depth 2: " + d.message)
   }
-  match engine.try_call_json("callProxyUntrapped", [], policy=depth2_fwd) {
+  match
+    catch_engine_error(() => {
+      engine.call_json("callProxyUntrapped", [], policy=depth2_fwd)
+    }) {
     Ok(v) => json_inspect(v, content=42)
-    Err(d) => fail("callProxyUntrapped should fit in depth 2: " + d.message())
+    Err(d) => fail("callProxyUntrapped should fit in depth 2: " + d.message)
   }
   assert_candidate_issue_751_depth_limit(
-    engine.try_call_json("reflectApplyForward", [], policy=depth2_fwd),
+    catch_engine_error(() => {
+      engine.call_json("reflectApplyForward", [], policy=depth2_fwd)
+    }),
     "Reflect.apply at depth 2",
   )
   assert_candidate_issue_751_depth_limit(
-    engine.try_call_json("callProxyTrapped", [], policy=depth2_fwd),
+    catch_engine_error(() => {
+      engine.call_json("callProxyTrapped", [], policy=depth2_fwd)
+    }),
     "Proxy apply trap at depth 2",
   )
   let depth3 = candidate_issue_751_policy(100000L, 3L)
-  match engine.try_call_json("reflectApplyForward", [], policy=depth3) {
+  match
+    catch_engine_error(() => {
+      engine.call_json("reflectApplyForward", [], policy=depth3)
+    }) {
     Ok(v) => json_inspect(v, content=42)
-    Err(d) => fail("reflectApplyForward should fit in depth 3: " + d.message())
+    Err(d) => fail("reflectApplyForward should fit in depth 3: " + d.message)
   }
-  match engine.try_call_json("callProxyTrapped", [], policy=depth3) {
+  match
+    catch_engine_error(() => {
+      engine.call_json("callProxyTrapped", [], policy=depth3)
+    }) {
     Ok(v) => json_inspect(v, content=42)
-    Err(d) => fail("callProxyTrapped should fit in depth 3: " + d.message())
+    Err(d) => fail("callProxyTrapped should fit in depth 3: " + d.message)
   }
 
   assert_candidate_issue_751_depth_limit(
-    engine.try_call_json("nativeId", [Json::number(-5.0)], policy=depth1),
+    catch_engine_error(() => {
+      engine.call_json("nativeId", [Json::number(-5.0)], policy=depth1)
+    }),
     "native builtin at depth 1",
   )
-  match engine.try_call_json("nativeId", [Json::number(-5.0)], policy=depth2) {
+  match
+    catch_engine_error(() => {
+      engine.call_json("nativeId", [Json::number(-5.0)], policy=depth2)
+    }) {
     Ok(v) => json_inspect(v, content=5)
-    Err(d) => fail("nativeId should fit in depth 2: " + d.message())
+    Err(d) => fail("nativeId should fit in depth 2: " + d.message)
   }
 
   assert_candidate_issue_751_depth_limit(
-    engine.try_call_json("callDynFn", [], policy=depth1),
+    catch_engine_error(() => engine.call_json("callDynFn", [], policy=depth1)),
     "ExecutorCallable at depth 1",
   )
-  match engine.try_call_json("callDynFn", [], policy=depth2) {
+  match
+    catch_engine_error(() => engine.call_json("callDynFn", [], policy=depth2)) {
     Ok(v) => json_inspect(v, content=42)
-    Err(d) => fail("callDynFn should fit in depth 2: " + d.message())
+    Err(d) => fail("callDynFn should fit in depth 2: " + d.message)
   }
 
   assert_candidate_issue_751_depth_limit(
-    engine.try_call_json("callDirectEval", [], policy=depth1),
+    catch_engine_error(() => {
+      engine.call_json("callDirectEval", [], policy=depth1)
+    }),
     "direct eval at depth 1",
   )
   assert_candidate_issue_751_depth_limit(
-    engine.try_call_json("callIndirectEval", [], policy=depth1),
+    catch_engine_error(() => {
+      engine.call_json("callIndirectEval", [], policy=depth1)
+    }),
     "indirect eval at depth 1",
   )
-  match engine.try_call_json("callIndirectEval", [], policy=depth2) {
+  match
+    catch_engine_error(() => {
+      engine.call_json("callIndirectEval", [], policy=depth2)
+    }) {
     Ok(v) => json_inspect(v, content=3)
-    Err(d) => fail("callIndirectEval should fit in depth 2: " + d.message())
+    Err(d) => fail("callIndirectEval should fit in depth 2: " + d.message)
   }
   assert_candidate_issue_751_depth_limit(
-    engine.try_call_json("callEvalRec", [Json::number(2.0)], policy=depth2),
+    catch_engine_error(() => {
+      engine.call_json("callEvalRec", [Json::number(2.0)], policy=depth2)
+    }),
     "recursive eval",
   )
   assert_candidate_issue_751_depth_limit(
-    engine.try_call_json("callMapDepth", [], policy=depth2),
+    catch_engine_error(() => engine.call_json("callMapDepth", [], policy=depth2)),
     "Array.prototype.map callback at depth 2",
   )
 }

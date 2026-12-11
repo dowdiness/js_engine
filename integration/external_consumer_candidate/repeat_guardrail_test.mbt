@@ -18,17 +18,19 @@ test "candidate String.repeat observes the bounded execution budget" {
   let engine = @js_engine.Engine()
   engine.eval("function repeatLength() { return \"x\".repeat(100000).length; }")
   match
-    engine.try_call_json(
-      "repeatLength",
-      [],
-      policy=repeat_guardrail_policy(1000L),
-    ) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "repeatLength",
+        [],
+        policy=repeat_guardrail_policy(1000L),
+      )
+    }) {
     Ok(_) => fail("expected String.repeat to exhaust the execution budget")
     Err(diagnostic) => {
-      inspect(diagnostic.kind(), content="execution-limit")
-      inspect(diagnostic.operation(), content="call-json")
-      inspect(diagnostic.phase(), content="execute")
-      assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
+      inspect(diagnostic.kind, content="execution-limit")
+      inspect(diagnostic.operation, content="call-json")
+      inspect(diagnostic.phase, content="execute")
+      assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
   }
 }
@@ -57,15 +59,17 @@ test "candidate String.repeat preserves coercion and error precedence" {
     ),
   )
   match
-    engine.try_call_json(
-      "repeatWithCoercion",
-      [],
-      policy=repeat_guardrail_policy(1000L),
-    ) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "repeatWithCoercion",
+        [],
+        policy=repeat_guardrail_policy(1000L),
+      )
+    }) {
     Ok(_) => fail("coercing String.repeat unexpectedly completed")
     Err(diagnostic) => {
-      inspect(diagnostic.kind(), content="execution-limit")
-      assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
+      inspect(diagnostic.kind, content="execution-limit")
+      assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
   }
   json_inspect(engine.call_json("readEvents", []), content="sn")
@@ -82,22 +86,18 @@ test "candidate String.repeat completes at zero and with sufficient budget" {
     "function smallRepeat() { return \"ab\".repeat(3); }",
   )
   match
-    engine.try_call_json(
-      "emptyRepeat",
-      [],
-      policy=repeat_guardrail_policy(1000L),
-    ) {
+    catch_engine_error(() => {
+      engine.call_json("emptyRepeat", [], policy=repeat_guardrail_policy(1000L))
+    }) {
     Ok(value) => json_inspect(value, content="")
-    Err(diagnostic) => fail(diagnostic.message())
+    Err(diagnostic) => fail(diagnostic.message)
   }
   match
-    engine.try_call_json(
-      "smallRepeat",
-      [],
-      policy=repeat_guardrail_policy(1000L),
-    ) {
+    catch_engine_error(() => {
+      engine.call_json("smallRepeat", [], policy=repeat_guardrail_policy(1000L))
+    }) {
     Ok(value) => json_inspect(value, content="ababab")
-    Err(diagnostic) => fail(diagnostic.message())
+    Err(diagnostic) => fail(diagnostic.message)
   }
 }
 
@@ -109,15 +109,13 @@ test "candidate String.repeat leaves the Engine reusable after exhaustion" {
     "function smallRepeat() { return \"ab\".repeat(3); }",
   )
   match
-    engine.try_call_json(
-      "largeRepeat",
-      [],
-      policy=repeat_guardrail_policy(1000L),
-    ) {
+    catch_engine_error(() => {
+      engine.call_json("largeRepeat", [], policy=repeat_guardrail_policy(1000L))
+    }) {
     Ok(_) => fail("large String.repeat unexpectedly completed")
     Err(diagnostic) => {
-      inspect(diagnostic.kind(), content="execution-limit")
-      assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
+      inspect(diagnostic.kind, content="execution-limit")
+      assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
   }
   json_inspect(engine.call_json("smallRepeat", []), content="ababab")

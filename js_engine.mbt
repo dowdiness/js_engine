@@ -8,27 +8,12 @@ pub using @runtime {
 }
 
 ///|
-pub fn run(
-  source : String,
-  annex_b~ : Bool = false,
-) -> (Array[String], String) raise Error {
-  let interp = @interpreter.new_interpreter(annex_b~)
-  let prog = @parser.parse(source, goal=@token.Script)
-  let result = interp.run(prog.stmts)
-  // Drain microtask queue after script execution
-  // This implements the event loop checkpoint per WHATWG spec
-  interp.run_microtasks()
-  // Process timer task queue with microtask checkpoints between each
-  interp.run_timers()
-  (interp.host.output, result.to_string())
-}
-
-///|
 /// Run JavaScript source through the opt-in closure-conversion prototype.
 ///
 /// The normal `run` facade remains the default interpreter path. This entry
 /// point parses once, compiles the supported script subset to executable
 /// closures, then runs it with the same event-loop drain behavior as `run`.
+#doc(hidden)
 pub fn run_compiled(
   source : String,
   annex_b~ : Bool = false,
@@ -45,6 +30,7 @@ pub fn run_compiled(
 ///|
 /// Run JavaScript source with event loop support
 /// This version allows the host to control microtask and timer execution timing
+#doc(hidden)
 pub fn run_with_event_loop(
   source : String,
   annex_b~ : Bool = false,
@@ -58,12 +44,14 @@ pub fn run_with_event_loop(
 
 ///|
 /// Check if there are pending microtasks in the queue
+#doc(hidden)
 pub fn has_pending_microtasks(interp : @interpreter.Interpreter) -> Bool {
   interp.host.microtask_queue.length() > 0
 }
 
 ///|
 /// Check if there are pending timers in the queue
+#doc(hidden)
 pub fn has_pending_timers(interp : @interpreter.Interpreter) -> Bool {
   interp.host.timer_queue.length() > 0
 }
@@ -71,6 +59,7 @@ pub fn has_pending_timers(interp : @interpreter.Interpreter) -> Bool {
 ///|
 /// Run a single microtask checkpoint
 /// Returns true if there are more microtasks to process
+#doc(hidden)
 pub fn drain_microtasks(interp : @interpreter.Interpreter) -> Bool raise Error {
   interp.run_microtasks()
   interp.host.microtask_queue.length() > 0
@@ -78,42 +67,10 @@ pub fn drain_microtasks(interp : @interpreter.Interpreter) -> Bool raise Error {
 
 ///|
 /// Run all pending timers with microtask draining between each
+#doc(hidden)
 pub fn run_timers(interp : @interpreter.Interpreter) -> Unit raise Error {
   interp.run_timers()
 }
-
-///|
-/// Stable errors raised by the stateful Engine facade.
-#derive(Debug)
-pub(all) suberror EngineError {
-  ParseError(String)
-  JavaScriptException(String)
-  MissingGlobal(String)
-  NotCallable(String)
-  JsonConversionError(String)
-  InternalError(String)
-}
-
-///|
-pub extend EngineError with @debug.Debug::{to_repr}
-
-///|
-pub impl Show for EngineError with fn output(self, logger) {
-  let (name, message) = match self {
-    ParseError(message) => ("ParseError", message)
-    JavaScriptException(message) => ("JavaScriptException", message)
-    MissingGlobal(message) => ("MissingGlobal", message)
-    NotCallable(message) => ("NotCallable", message)
-    JsonConversionError(message) => ("JsonConversionError", message)
-    InternalError(message) => ("InternalError", message)
-  }
-  logger.write_string(name)
-  logger.write_string(": ")
-  logger.write_string(message)
-}
-
-///|
-pub extend EngineError with Show::{output, to_string}
 
 ///|
 /// A persistent JavaScript realm for repeated evaluation and JSON calls.
@@ -140,32 +97,42 @@ fn Engine::with_console_output_sink(
 }
 
 ///|
-fn classify_engine_runtime_error(err : Error) -> EngineError {
-  match @errors.name_message_if_js_error(err) {
-    Some(("InternalError", message)) => InternalError(message)
-    Some((name, message)) => JavaScriptException(name + ": " + message)
-    None => InternalError(err.to_string())
-  }
+fn shell_engine_error(
+  kind : FailureKind,
+  message : String,
+  phase : Phase,
+) -> EngineError {
+  EngineError(
+    make_engine_diagnostic(
+      kind~,
+      message~,
+      operation=Operation::Eval,
+      phase~,
+      source_identity=None,
+      integrity=EngineIntegrity::Reusable,
+      retained_effects=RetainedEffects::MayRemain,
+      pending_jobs=PendingJobs::Unknown,
+    ),
+  )
 }
 
 ///|
-pub fn Engine::eval(self : Engine, source : String) -> Unit raise EngineError {
-  let candidate_mode = @engine_candidate_mode.candidate_mode_enabled()
-  let program = @parser.parse(source, goal=@token.Script) catch {
-    err => raise ParseError(err.to_string())
-  }
-  if candidate_mode {
-    ignore(@compiler.run_candidate_program(self.interp, program.stmts)) catch {
-      @runtime.JsException(value) =>
-        raise JavaScriptException(value.to_string())
-      err => raise classify_engine_runtime_error(err)
-    }
-  } else {
-    ignore(self.interp.run(program.stmts)) catch {
-      @runtime.JsException(value) =>
-        raise JavaScriptException(value.to_string())
-      err => raise classify_engine_runtime_error(err)
-    }
+fn classify_shell_runtime_error(err : Error) -> EngineError {
+  match @errors.name_message_if_js_error(err) {
+    Some(("InternalError", message)) =>
+      shell_engine_error(FailureKind::InternalError, message, Phase::Execute)
+    Some((name, message)) =>
+      shell_engine_error(
+        FailureKind::JavaScriptException,
+        name + ": " + message,
+        Phase::Execute,
+      )
+    None =>
+      shell_engine_error(
+        FailureKind::InternalError,
+        err.to_string(),
+        Phase::Execute,
+      )
   }
 }
 
@@ -185,62 +152,6 @@ fn Engine::eval_shell_loaded(self : Engine, source : String) -> Unit raise {
 }
 
 ///|
-fn Engine::get_global_export(
-  self : Engine,
-  name : String,
-) -> @runtime.Value raise EngineError {
-  let has_binding = self.interp.global.has(name) catch {
-    err => raise classify_engine_runtime_error(err)
-  }
-  if has_binding {
-    return self.interp.global.get(name) catch {
-      err => raise classify_engine_runtime_error(err)
-    }
-  }
-  let own_property = self.interp.get_own_property(
-    self.interp.global_this,
-    @runtime.String_(name),
-  ) catch {
-    @runtime.JsException(value) => raise JavaScriptException(value.to_string())
-    err => raise classify_engine_runtime_error(err)
-  }
-  guard own_property is Some(_) else { raise MissingGlobal(name) }
-  self.interp.get_property(self.interp.global_this, name, @token.Loc::default()) catch {
-    @runtime.JsException(value) => raise JavaScriptException(value.to_string())
-    err => raise classify_engine_runtime_error(err)
-  }
-}
-
-///|
-pub fn Engine::call_json(
-  self : Engine,
-  name : String,
-  args : Array[Json],
-) -> Json raise EngineError {
-  let callee = self.get_global_export(name)
-  guard @runtime.is_callable(callee) else { raise NotCallable(name) }
-  let runtime_args : Array[@runtime.Value] = []
-  for arg in args {
-    let converted = @runtime.json_to_realm_value(self.interp.realm_state, arg) catch {
-      @runtime.JsonBridgeFailure(message) => raise JsonConversionError(message)
-    }
-    runtime_args.push(converted)
-  }
-  let result = self.interp.call_value(
-    callee,
-    @runtime.Undefined,
-    runtime_args,
-    @token.Loc::default(),
-  ) catch {
-    @runtime.JsException(value) => raise JavaScriptException(value.to_string())
-    err => raise classify_engine_runtime_error(err)
-  }
-  @runtime.realm_value_to_json(self.interp.realm_state, result) catch {
-    @runtime.JsonBridgeFailure(message) => raise JsonConversionError(message)
-  }
-}
-
-///|
 pub fn Engine::take_output(self : Engine) -> Array[String] {
   let output = self.interp.host.output.copy()
   self.interp.host.output.clear()
@@ -255,23 +166,6 @@ pub fn Engine::has_pending_microtasks(self : Engine) -> Bool {
 ///|
 pub fn Engine::has_pending_timers(self : Engine) -> Bool {
   self.interp.host.timer_queue.length() > 0
-}
-
-///|
-pub fn Engine::drain_microtasks(self : Engine) -> Bool raise EngineError {
-  self.interp.run_microtasks() catch {
-    @runtime.JsException(value) => raise JavaScriptException(value.to_string())
-    err => raise classify_engine_runtime_error(err)
-  }
-  self.has_pending_microtasks()
-}
-
-///|
-pub fn Engine::run_timers(self : Engine) -> Unit raise EngineError {
-  self.interp.run_timers() catch {
-    @runtime.JsException(value) => raise JavaScriptException(value.to_string())
-    err => raise classify_engine_runtime_error(err)
-  }
 }
 
 ///|
@@ -456,16 +350,9 @@ fn Shell::run_in_child_realm(
           )
       }
       child_load_stack.push(loaded.name)
-      let evaluated : Result[Unit, Error] = Ok(
-        child.eval_shell_loaded(loaded.source),
-      ) catch {
-        err => Err(err)
-      }
-      ignore(child_load_stack.pop())
-      match evaluated {
-        Ok(_) => @runtime.Undefined
-        Err(err) => raise err
-      }
+      defer ignore(child_load_stack.pop())
+      child.eval_shell_loaded(loaded.source)
+      @runtime.Undefined
     },
   )
   child.install_shell_global("loadString", load_string)
@@ -558,19 +445,16 @@ fn Shell::load_referrer(self : Shell) -> String? {
 fn Shell::load(self : Shell, request : String) -> Unit raise EngineError {
   let referrer = self.load_referrer()
   let loaded = (self.load_script)(request, referrer) catch {
-    err => raise InternalError("cannot load '\{request}': \{err}")
+    err =>
+      raise shell_engine_error(
+        FailureKind::InternalError,
+        "cannot load '\{request}': \{err}",
+        Phase::Lookup,
+      )
   }
   self.load_stack.push(loaded.name)
-  let evaluated : Result[Unit, EngineError] = Ok(
-    self.engine.eval(loaded.source),
-  ) catch {
-    err => Err(err)
-  }
-  ignore(self.load_stack.pop())
-  match evaluated {
-    Ok(_) => ()
-    Err(err) => raise err
-  }
+  defer ignore(self.load_stack.pop())
+  self.engine.eval(loaded.source)
 }
 
 ///|
@@ -583,16 +467,8 @@ fn Shell::load_runtime(self : Shell, request : String) -> Unit raise {
       raise @errors.InternalError(message="cannot load '\{request}': \{err}")
   }
   self.load_stack.push(loaded.name)
-  let evaluated : Result[Unit, Error] = Ok(
-    self.engine.eval_shell_loaded(loaded.source),
-  ) catch {
-    err => Err(err)
-  }
-  ignore(self.load_stack.pop())
-  match evaluated {
-    Ok(_) => ()
-    Err(err) => raise err
-  }
+  defer ignore(self.load_stack.pop())
+  self.engine.eval_shell_loaded(loaded.source)
 }
 
 ///|
@@ -616,8 +492,13 @@ pub fn Shell::run_modules(
   modules : Array[(String, String)],
 ) -> Unit raise EngineError {
   ignore(self.engine.interp.run_modules(modules)) catch {
-    @runtime.JsException(value) => raise JavaScriptException(value.to_string())
-    err => raise classify_engine_runtime_error(err)
+    @runtime.JsException(value) =>
+      raise shell_engine_error(
+        FailureKind::JavaScriptException,
+        value.to_string(),
+        Phase::Execute,
+      )
+    err => raise classify_shell_runtime_error(err)
   }
 }
 
@@ -640,13 +521,23 @@ pub fn Shell::set_arguments(
     self.engine.interp.realm_state,
     arguments_json,
   ) catch {
-    @runtime.JsonBridgeFailure(message) => raise JsonConversionError(message)
+    @runtime.JsonBridgeFailure(message) =>
+      raise shell_engine_error(
+        FailureKind::JsonConversionError,
+        message,
+        Phase::Conversion,
+      )
   }
   let script_arguments = @runtime.json_to_realm_value(
     self.engine.interp.realm_state,
     script_args_json,
   ) catch {
-    @runtime.JsonBridgeFailure(message) => raise JsonConversionError(message)
+    @runtime.JsonBridgeFailure(message) =>
+      raise shell_engine_error(
+        FailureKind::JsonConversionError,
+        message,
+        Phase::Conversion,
+      )
   }
   self.engine.interp.global.def_builtin("arguments", arguments)
   self.engine.interp.global.def_builtin("scriptArgs", script_arguments)
@@ -658,7 +549,7 @@ pub fn Shell::set_arguments(
       @token.Loc::default(),
     ),
   ) catch {
-    err => raise classify_engine_runtime_error(err)
+    err => raise classify_shell_runtime_error(err)
   }
   ignore(
     self.engine.interp.set_property(
@@ -668,7 +559,7 @@ pub fn Shell::set_arguments(
       @token.Loc::default(),
     ),
   ) catch {
-    err => raise classify_engine_runtime_error(err)
+    err => raise classify_shell_runtime_error(err)
   }
 }
 

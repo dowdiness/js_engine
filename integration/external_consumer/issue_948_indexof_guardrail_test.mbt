@@ -21,16 +21,19 @@ test "default String.indexOf observes the bounded execution budget" {
     "function indexOfMissing() { return large.indexOf(\"z\"); }",
   )
   match
-    engine.try_call_json(
-      "indexOfMissing",
-      [],
-      policy=index_of_guardrail_policy(1000L)) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "indexOfMissing",
+        [],
+        policy=index_of_guardrail_policy(1000L),
+      )
+    }) {
     Ok(_) => fail("expected String.indexOf to exhaust the execution budget")
     Err(diagnostic) => {
-      inspect(diagnostic.kind(), content="execution-limit")
-      inspect(diagnostic.operation(), content="call-json")
-      inspect(diagnostic.phase(), content="execute")
-      assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
+      inspect(diagnostic.kind, content="execution-limit")
+      inspect(diagnostic.operation, content="call-json")
+      inspect(diagnostic.phase, content="execute")
+      assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
   }
 }
@@ -42,7 +45,7 @@ fn expect_index_of_result(
 ) -> Unit raise Error {
   match result {
     Ok(value) => json_inspect(value, content=Json::number(expected.to_double()))
-    Err(diagnostic) => fail(diagnostic.message())
+    Err(diagnostic) => fail(diagnostic.message)
   }
 }
 
@@ -61,54 +64,85 @@ test "default String.indexOf preserves search boundaries and UTF-16 positions" {
     "function utf16Position() { return \"😀x\".indexOf(\"x\"); }",
   )
   expect_index_of_result(
-    engine.try_call_json("firstHit", [], policy=index_of_guardrail_policy(1000L)),
+    catch_engine_error(() => {
+      engine.call_json("firstHit", [], policy=index_of_guardrail_policy(1000L))
+    }),
     0,
   )
   expect_index_of_result(
-    engine.try_call_json("nearEndHit", [], policy=index_of_guardrail_policy(1000L)),
+    catch_engine_error(() => {
+      engine.call_json(
+        "nearEndHit",
+        [],
+        policy=index_of_guardrail_policy(1000L),
+      )
+    }),
     1,
   )
   expect_index_of_result(
-    engine.try_call_json("miss", [], policy=index_of_guardrail_policy(1000L)),
+    catch_engine_error(() => {
+      engine.call_json("miss", [], policy=index_of_guardrail_policy(1000L))
+    }),
     -1,
   )
   expect_index_of_result(
-    engine.try_call_json(
-      "emptySearch",
-      [],
-      policy=index_of_guardrail_policy(1000L)),
+    catch_engine_error(() => {
+      engine.call_json(
+        "emptySearch",
+        [],
+        policy=index_of_guardrail_policy(1000L),
+      )
+    }),
     3,
   )
   expect_index_of_result(
-    engine.try_call_json("impossible", [], policy=index_of_guardrail_policy(1000L)),
+    catch_engine_error(() => {
+      engine.call_json(
+        "impossible",
+        [],
+        policy=index_of_guardrail_policy(1000L),
+      )
+    }),
     -1,
   )
   expect_index_of_result(
-    engine.try_call_json(
-      "clampedStart",
-      [],
-      policy=index_of_guardrail_policy(1000L)),
+    catch_engine_error(() => {
+      engine.call_json(
+        "clampedStart",
+        [],
+        policy=index_of_guardrail_policy(1000L),
+      )
+    }),
     -1,
   )
   expect_index_of_result(
-    engine.try_call_json(
-      "negativeStart",
-      [],
-      policy=index_of_guardrail_policy(1000L)),
+    catch_engine_error(() => {
+      engine.call_json(
+        "negativeStart",
+        [],
+        policy=index_of_guardrail_policy(1000L),
+      )
+    }),
     1,
   )
   expect_index_of_result(
-    engine.try_call_json(
-      "regexpSearch",
-      [],
-      policy=index_of_guardrail_policy(1000L)),
+    catch_engine_error(() => {
+      engine.call_json(
+        "regexpSearch",
+        [],
+        policy=index_of_guardrail_policy(1000L),
+      )
+    }),
     -1,
   )
   expect_index_of_result(
-    engine.try_call_json(
-      "utf16Position",
-      [],
-      policy=index_of_guardrail_policy(1000L)),
+    catch_engine_error(() => {
+      engine.call_json(
+        "utf16Position",
+        [],
+        policy=index_of_guardrail_policy(1000L),
+      )
+    }),
     2,
   )
 }
@@ -122,14 +156,17 @@ test "default String.indexOf interrupts long common-prefix comparisons" {
     "function lateMismatch() { return haystack.indexOf(needle); }",
   )
   match
-    engine.try_call_json(
-      "lateMismatch",
-      [],
-      policy=index_of_guardrail_policy(1000L)) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "lateMismatch",
+        [],
+        policy=index_of_guardrail_policy(1000L),
+      )
+    }) {
     Ok(_) => fail("long String.indexOf comparison unexpectedly completed")
     Err(diagnostic) => {
-      inspect(diagnostic.kind(), content="execution-limit")
-      assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
+      inspect(diagnostic.kind, content="execution-limit")
+      assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
   }
 }
@@ -142,10 +179,13 @@ test "default String.indexOf completes with sufficient budget" {
     "function indexOfMissing() { return large.indexOf(\"z\"); }",
   )
   expect_index_of_result(
-    engine.try_call_json(
-      "indexOfMissing",
-      [],
-      policy=index_of_guardrail_policy(200000L)),
+    catch_engine_error(() => {
+      engine.call_json(
+        "indexOfMissing",
+        [],
+        policy=index_of_guardrail_policy(200000L),
+      )
+    }),
     -1,
   )
 }
@@ -173,10 +213,13 @@ test "default String.indexOf preserves coercion order and RegExp conversion" {
     ),
   )
   expect_index_of_result(
-    engine.try_call_json(
-      "indexWithCoercion",
-      [],
-      policy=index_of_guardrail_policy(1000L)),
+    catch_engine_error(() => {
+      engine.call_json(
+        "indexWithCoercion",
+        [],
+        policy=index_of_guardrail_policy(1000L),
+      )
+    }),
     1,
   )
   json_inspect(engine.call_json("readEvents", []), content="thissearchposition")
@@ -192,14 +235,17 @@ test "default String.indexOf remains reusable after exhaustion" {
     "function smallIndexOf() { return \"abc\".indexOf(\"bc\"); }",
   )
   match
-    engine.try_call_json(
-      "indexOfMissing",
-      [],
-      policy=index_of_guardrail_policy(1000L)) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "indexOfMissing",
+        [],
+        policy=index_of_guardrail_policy(1000L),
+      )
+    }) {
     Ok(_) => fail("large String.indexOf unexpectedly completed")
     Err(diagnostic) => {
-      inspect(diagnostic.kind(), content="execution-limit")
-      assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
+      inspect(diagnostic.kind, content="execution-limit")
+      assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
   }
   json_inspect(engine.call_json("smallIndexOf", []), content=1)

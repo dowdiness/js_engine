@@ -34,7 +34,7 @@ test "R5 body nested calls and checkpoint retain one control instance" {
   )
   json_inspect(events, content=["body", "nested", "checkpoint"])
   assert_true(probe.session.engine.interp.hosted_execution_control is None)
-  assert_eq(probe.state(), "available")
+  assert_eq(probe.state(), SessionState::Available)
 }
 
 ///|
@@ -157,9 +157,9 @@ test "R5 nested receiver and callee realms restore on every unwind" {
             realm.get_func_proto(),
           ),
         )
-        assert_eq(probe.state(), "available")
+        assert_eq(probe.state(), SessionState::Available)
       } else {
-        assert_eq(probe.state(), "faulted")
+        assert_eq(probe.state(), SessionState::Faulted)
       }
     }
   }
@@ -178,7 +178,7 @@ test "R5 interruption at commit cannot publish a successful outcome" {
           interruption.request()
           42
         },
-        operation="commit-boundary",
+        operation=Operation::EvaluateHosted,
       ),
     )
     false
@@ -188,13 +188,13 @@ test "R5 interruption at commit cannot publish a successful outcome" {
         @runtime.execution_control_failure_code(cause),
         Some("interrupted"),
       )
-      assert_eq(diagnostic.phase(), "commit")
+      assert_eq(diagnostic.phase, Phase::Commit)
       true
     }
     error => raise error
   }
   assert_true(stopped)
-  assert_eq(probe.state(), "faulted")
+  assert_eq(probe.state(), SessionState::Faulted)
 }
 
 ///|

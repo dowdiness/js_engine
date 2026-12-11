@@ -21,10 +21,10 @@ fn assert_default_issue_755_limit(
   match result {
     Ok(_) => fail("expected " + label + " to exhaust the execution budget")
     Err(diagnostic) => {
-      inspect(diagnostic.kind(), content="execution-limit")
-      inspect(diagnostic.operation(), content="call-json")
-      inspect(diagnostic.phase(), content="execute")
-      assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
+      inspect(diagnostic.kind, content="execution-limit")
+      inspect(diagnostic.operation, content="call-json")
+      inspect(diagnostic.phase, content="execute")
+      assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
   }
 }
@@ -68,47 +68,68 @@ test "default iterator and array-like traversal observes execution budget" {
   )
   let budget = default_issue_755_policy(1000L)
   assert_default_issue_755_limit(
-    engine.try_call_json("runArraySpread", [], policy=budget),
+    catch_engine_error(() => {
+      engine.call_json("runArraySpread", [], policy=budget)
+    }),
     "array literal spread",
   )
   assert_default_issue_755_limit(
-    engine.try_call_json("runCallSpread", [], policy=budget),
+    catch_engine_error(() => {
+      engine.call_json("runCallSpread", [], policy=budget)
+    }),
     "call spread",
   )
   assert_default_issue_755_limit(
-    engine.try_call_json("runRestDestructure", [], policy=budget),
+    catch_engine_error(() => {
+      engine.call_json("runRestDestructure", [], policy=budget)
+    }),
     "array rest destructuring",
   )
   assert_default_issue_755_limit(
-    engine.try_call_json("runForOfEmpty", [], policy=budget),
+    catch_engine_error(() => {
+      engine.call_json("runForOfEmpty", [], policy=budget)
+    }),
     "empty for..of",
   )
   assert_default_issue_755_limit(
-    engine.try_call_json("runApplyDense", [], policy=budget),
+    catch_engine_error(() => {
+      engine.call_json("runApplyDense", [], policy=budget)
+    }),
     "Function.prototype.apply dense array",
   )
   assert_default_issue_755_limit(
-    engine.try_call_json("runApplyArrayLike", [], policy=budget),
+    catch_engine_error(() => {
+      engine.call_json("runApplyArrayLike", [], policy=budget)
+    }),
     "Function.prototype.apply array-like",
   )
   assert_default_issue_755_limit(
-    engine.try_call_json("runReflectApply", [], policy=budget),
+    catch_engine_error(() => {
+      engine.call_json("runReflectApply", [], policy=budget)
+    }),
     "Reflect.apply",
   )
   assert_default_issue_755_limit(
-    engine.try_call_json("runReflectConstruct", [], policy=budget),
+    catch_engine_error(() => {
+      engine.call_json("runReflectConstruct", [], policy=budget)
+    }),
     "Reflect.construct",
   )
   assert_default_issue_755_limit(
-    engine.try_call_json("runFromEntries", [], policy=budget),
+    catch_engine_error(() => {
+      engine.call_json("runFromEntries", [], policy=budget)
+    }),
     "Object.fromEntries",
   )
   assert_default_issue_755_limit(
-    engine.try_call_json("runGroupByNative", [], policy=budget),
+    catch_engine_error(() => {
+      engine.call_json("runGroupByNative", [], policy=budget)
+    }),
     "Object.groupBy",
   )
-  match engine.try_call_json("runSmall", [], policy=budget) {
+  match
+    catch_engine_error(() => engine.call_json("runSmall", [], policy=budget)) {
     Ok(value) => json_inspect(value, content=[2, 3, 1, 2, 2, 2, 30, 2])
-    Err(diagnostic) => fail(diagnostic.message())
+    Err(diagnostic) => fail(diagnostic.message)
   }
 }

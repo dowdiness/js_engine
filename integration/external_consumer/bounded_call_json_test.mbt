@@ -23,17 +23,15 @@ fn expect_call_guardrail(
   match result {
     Ok(_) => fail("expected bounded JSON call to reject")
     Err(diagnostic) => {
-      inspect(diagnostic.kind(), content=kind)
-      inspect(diagnostic.operation(), content="call-json")
-      inspect(diagnostic.phase(), content=phase)
+      inspect(diagnostic.kind, content=kind)
+      inspect(diagnostic.operation, content="call-json")
+      inspect(diagnostic.phase, content=phase)
+      assert_true(diagnostic.integrity is @js_engine.EngineIntegrity::Unknown)
       assert_true(
-        diagnostic.integrity() is @js_engine.EngineIntegrity::Unknown,
+        diagnostic.retained_effects is @js_engine.RetainedEffects::MayRemain,
       )
       assert_true(
-        diagnostic.retained_effects() is @js_engine.RetainedEffects::MayRemain,
-      )
-      assert_true(
-        match (diagnostic.pending_jobs(), pending) {
+        match (diagnostic.pending_jobs, pending) {
           (@js_engine.PendingJobs::None, @js_engine.PendingJobs::None) => true
           (@js_engine.PendingJobs::Present, @js_engine.PendingJobs::Present) =>
             true
@@ -51,13 +49,16 @@ fn expect_call_guardrail(
 test "external consumer can call the bounded JSON facade" {
   let engine = @js_engine.Engine()
   engine.eval("function add(left, right) { return left + right; }")
-  let result = engine.try_call_json(
-    "add",
-    [Json::number(20.0), Json::number(22.0)],
-    policy=bounded_call_policy(1000L, 10L, @js_engine.InterruptionHandle()))
+  let result = catch_engine_error(() => {
+    engine.call_json(
+      "add",
+      [Json::number(20.0), Json::number(22.0)],
+      policy=bounded_call_policy(1000L, 10L, @js_engine.InterruptionHandle()),
+    )
+  })
   match result {
     Ok(value) => json_inspect(value, content=42)
-    Err(diagnostic) => fail(diagnostic.message())
+    Err(diagnostic) => fail(diagnostic.message)
   }
 }
 
@@ -76,12 +77,15 @@ test "bounded JSON call resolves an own globalThis getter" {
     ),
   )
   match
-    engine.try_call_json(
-      "target",
-      [],
-      policy=bounded_call_policy(1000L, 10L, @js_engine.InterruptionHandle())) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "target",
+        [],
+        policy=bounded_call_policy(1000L, 10L, @js_engine.InterruptionHandle()),
+      )
+    }) {
     Ok(value) => json_inspect(value, content=42)
-    Err(diagnostic) => fail(diagnostic.message())
+    Err(diagnostic) => fail(diagnostic.message)
   }
   json_inspect(engine.call_json("readEvents", []), content=["getter", "target"])
 }
@@ -100,10 +104,13 @@ test "zero bounded JSON budget rejects a lookup getter before its first effect" 
   )
   ignore(
     expect_call_guardrail(
-      engine.try_call_json(
-        "target",
-        [],
-        policy=bounded_call_policy(0L, 10L, @js_engine.InterruptionHandle())),
+      catch_engine_error(() => {
+        engine.call_json(
+          "target",
+          [],
+          policy=bounded_call_policy(0L, 10L, @js_engine.InterruptionHandle()),
+        )
+      }),
       "execution-limit",
       "lookup",
       @js_engine.PendingJobs::None,
@@ -124,10 +131,13 @@ test "zero bounded JSON budget rejects the target before its first effect" {
   )
   ignore(
     expect_call_guardrail(
-      engine.try_call_json(
-        "target",
-        [],
-        policy=bounded_call_policy(0L, 10L, @js_engine.InterruptionHandle())),
+      catch_engine_error(() => {
+        engine.call_json(
+          "target",
+          [],
+          policy=bounded_call_policy(0L, 10L, @js_engine.InterruptionHandle()),
+        )
+      }),
       "execution-limit",
       "execute",
       @js_engine.PendingJobs::None,
@@ -152,10 +162,13 @@ test "pre-requested interruption wins before a lookup getter" {
   interruption.request()
   ignore(
     expect_call_guardrail(
-      engine.try_call_json(
-        "target",
-        [],
-        policy=bounded_call_policy(0L, 0L, interruption)),
+      catch_engine_error(() => {
+        engine.call_json(
+          "target",
+          [],
+          policy=bounded_call_policy(0L, 0L, interruption),
+        )
+      }),
       "interrupted",
       "lookup",
       @js_engine.PendingJobs::None,
@@ -176,11 +189,13 @@ test "bounded JSON call retains target mutation before later budget failure" {
   )
   ignore(
     expect_call_guardrail(
-      engine.try_call_json(
-        "target",
-        [],
-        policy=// Three steps retain the scalar effect before later work, without Array work.
-        bounded_call_policy(3L, 10L, @js_engine.InterruptionHandle())),
+      catch_engine_error(() => {
+        engine.call_json(
+          "target",
+          [], // Three steps retain the scalar effect before later work, without Array work.
+          policy=bounded_call_policy(3L, 10L, @js_engine.InterruptionHandle()),
+        )
+      }),
       "execution-limit",
       "execute",
       @js_engine.PendingJobs::None,
@@ -206,11 +221,13 @@ test "one bounded call budget continues from getter into target" {
   )
   ignore(
     expect_call_guardrail(
-      engine.try_call_json(
-        "target",
-        [],
-        policy=// Five steps retain the getter effect before target work, without Array work.
-        bounded_call_policy(5L, 10L, @js_engine.InterruptionHandle())),
+      catch_engine_error(() => {
+        engine.call_json(
+          "target",
+          [], // Five steps retain the getter effect before target work, without Array work.
+          policy=bounded_call_policy(5L, 10L, @js_engine.InterruptionHandle()),
+        )
+      }),
       "execution-limit",
       "execute",
       @js_engine.PendingJobs::None,
@@ -282,13 +299,13 @@ fn assert_call_diagnostic(
   match result {
     Ok(_) => fail("expected bounded JSON call diagnostic")
     Err(diagnostic) => {
-      inspect(diagnostic.kind(), content=kind)
-      inspect(diagnostic.operation(), content="call-json")
-      inspect(diagnostic.phase(), content=phase)
-      assert_true(same_integrity(diagnostic.integrity(), integrity))
-      assert_true(same_effects(diagnostic.retained_effects(), effects))
-      assert_true(same_pending(diagnostic.pending_jobs(), pending))
-      assert_true(diagnostic.source_name() == source)
+      inspect(diagnostic.kind, content=kind)
+      inspect(diagnostic.operation, content="call-json")
+      inspect(diagnostic.phase, content=phase)
+      assert_true(same_integrity(diagnostic.integrity, integrity))
+      assert_true(same_effects(diagnostic.retained_effects, effects))
+      assert_true(same_pending(diagnostic.pending_jobs, pending))
+      assert_true(diagnostic.source_name == source)
     }
   }
 }
@@ -297,28 +314,33 @@ fn assert_call_diagnostic(
 test "bounded JSON call preserves failure taxonomy and source identity" {
   let engine = @js_engine.Engine()
   assert_true(
-    engine.try_eval(
-      (
-        #|let answer = 42;
-        #|Object.defineProperty(globalThis, "throwingLookup", {
-        #|  get() { throw new Error("lookup failed"); }
-        #|});
-        #|function throwTarget() { throw new Error("target failed"); }
-        #|function identity(value) { return value; }
-        #|function undefinedResult() { return undefined; }
-      ),
-      source_name="loaded.js",
-    )
+    catch_engine_error(() => {
+      engine.eval(
+        (
+          #|let answer = 42;
+          #|Object.defineProperty(globalThis, "throwingLookup", {
+          #|  get() { throw new Error("lookup failed"); }
+          #|});
+          #|function throwTarget() { throw new Error("target failed"); }
+          #|function identity(value) { return value; }
+          #|function undefinedResult() { return undefined; }
+        ),
+        source_name="loaded.js",
+      )
+    })
     is Ok(_),
   )
   let reusable = @js_engine.EngineIntegrity::Reusable
   let may_remain = @js_engine.RetainedEffects::MayRemain
   let none = @js_engine.PendingJobs::None
   assert_call_diagnostic(
-    engine.try_call_json(
-      "absent",
-      [],
-      policy=bounded_call_policy(1000L, 10L, @js_engine.InterruptionHandle())),
+    catch_engine_error(() => {
+      engine.call_json(
+        "absent",
+        [],
+        policy=bounded_call_policy(1000L, 10L, @js_engine.InterruptionHandle()),
+      )
+    }),
     "missing-global",
     "lookup",
     reusable,
@@ -327,10 +349,13 @@ test "bounded JSON call preserves failure taxonomy and source identity" {
     None,
   )
   assert_call_diagnostic(
-    engine.try_call_json(
-      "answer",
-      [],
-      policy=bounded_call_policy(1000L, 10L, @js_engine.InterruptionHandle())),
+    catch_engine_error(() => {
+      engine.call_json(
+        "answer",
+        [],
+        policy=bounded_call_policy(1000L, 10L, @js_engine.InterruptionHandle()),
+      )
+    }),
     "not-callable",
     "lookup",
     reusable,
@@ -339,10 +364,13 @@ test "bounded JSON call preserves failure taxonomy and source identity" {
     None,
   )
   assert_call_diagnostic(
-    engine.try_call_json(
-      "throwingLookup",
-      [],
-      policy=bounded_call_policy(1000L, 10L, @js_engine.InterruptionHandle())),
+    catch_engine_error(() => {
+      engine.call_json(
+        "throwingLookup",
+        [],
+        policy=bounded_call_policy(1000L, 10L, @js_engine.InterruptionHandle()),
+      )
+    }),
     "javascript-exception",
     "lookup",
     reusable,
@@ -351,10 +379,13 @@ test "bounded JSON call preserves failure taxonomy and source identity" {
     Some("loaded.js"),
   )
   assert_call_diagnostic(
-    engine.try_call_json(
-      "identity",
-      [Json::number(1.0 / 0.0)],
-      policy=bounded_call_policy(1000L, 10L, @js_engine.InterruptionHandle())),
+    catch_engine_error(() => {
+      engine.call_json(
+        "identity",
+        [Json::number(1.0 / 0.0)],
+        policy=bounded_call_policy(1000L, 10L, @js_engine.InterruptionHandle()),
+      )
+    }),
     "json-conversion-error",
     "argument-conversion",
     reusable,
@@ -363,10 +394,13 @@ test "bounded JSON call preserves failure taxonomy and source identity" {
     None,
   )
   assert_call_diagnostic(
-    engine.try_call_json(
-      "throwTarget",
-      [],
-      policy=bounded_call_policy(1000L, 10L, @js_engine.InterruptionHandle())),
+    catch_engine_error(() => {
+      engine.call_json(
+        "throwTarget",
+        [],
+        policy=bounded_call_policy(1000L, 10L, @js_engine.InterruptionHandle()),
+      )
+    }),
     "javascript-exception",
     "execute",
     reusable,
@@ -375,10 +409,13 @@ test "bounded JSON call preserves failure taxonomy and source identity" {
     Some("loaded.js"),
   )
   assert_call_diagnostic(
-    engine.try_call_json(
-      "undefinedResult",
-      [],
-      policy=bounded_call_policy(1000L, 10L, @js_engine.InterruptionHandle())),
+    catch_engine_error(() => {
+      engine.call_json(
+        "undefinedResult",
+        [],
+        policy=bounded_call_policy(1000L, 10L, @js_engine.InterruptionHandle()),
+      )
+    }),
     "json-conversion-error",
     "result-conversion",
     reusable,
@@ -392,23 +429,28 @@ test "bounded JSON call preserves failure taxonomy and source identity" {
 test "bounded JSON call reports stack-depth guardrail parity" {
   let engine = @js_engine.Engine()
   assert_true(
-    engine.try_eval(
-      "function recurse(n) { if (n === 0) return 0; return 1 + recurse(n - 1); }",
-      source_name="recurse.js",
-    )
+    catch_engine_error(() => {
+      engine.eval(
+        "function recurse(n) { if (n === 0) return 0; return 1 + recurse(n - 1); }",
+        source_name="recurse.js",
+      )
+    })
     is Ok(_),
   )
   let diagnostic = expect_call_guardrail(
-    engine.try_call_json(
-      "recurse",
-      [Json::number(256.0)],
-      policy=bounded_call_policy(100000L, 1L, @js_engine.InterruptionHandle())),
+    catch_engine_error(() => {
+      engine.call_json(
+        "recurse",
+        [Json::number(256.0)],
+        policy=bounded_call_policy(100000L, 1L, @js_engine.InterruptionHandle()),
+      )
+    }),
     "stack-depth-limit",
     "execute",
     @js_engine.PendingJobs::None,
   )
-  inspect(diagnostic.message(), content="Maximum call stack size exceeded")
-  assert_true(diagnostic.source_name() == Some("recurse.js"))
+  inspect(diagnostic.message, content="Maximum call stack size exceeded")
+  assert_true(diagnostic.source_name == Some("recurse.js"))
 }
 
 ///|
@@ -433,10 +475,12 @@ const LEGACY_WRAPPER_RECURSIVE_ISLAND_SOURCE =
 fn legacy_wrapper_recursive_island_engine() -> @js_engine.Engine raise Error {
   let engine = @js_engine.Engine()
   assert_true(
-    engine.try_eval(
-      LEGACY_WRAPPER_RECURSIVE_ISLAND_SOURCE,
-      source_name="legacy-island.js",
-    )
+    catch_engine_error(() => {
+      engine.eval(
+        LEGACY_WRAPPER_RECURSIVE_ISLAND_SOURCE,
+        source_name="legacy-island.js",
+      )
+    })
     is Ok(_),
   )
   engine
@@ -446,15 +490,18 @@ fn legacy_wrapper_recursive_island_engine() -> @js_engine.Engine raise Error {
 test "legacy wrapper preserves one pre-call effect at child depth guardrail" {
   let engine = legacy_wrapper_recursive_island_engine()
   let diagnostic = expect_call_guardrail(
-    engine.try_call_json(
-      "legacyEntry",
-      [Json::number(256.0)],
-      policy=bounded_call_policy(100000L, 1L, @js_engine.InterruptionHandle())),
+    catch_engine_error(() => {
+      engine.call_json(
+        "legacyEntry",
+        [Json::number(256.0)],
+        policy=bounded_call_policy(100000L, 1L, @js_engine.InterruptionHandle()),
+      )
+    }),
     "stack-depth-limit",
     "execute",
     @js_engine.PendingJobs::None,
   )
-  assert_true(diagnostic.source_name() == Some("legacy-island.js"))
+  assert_true(diagnostic.source_name == Some("legacy-island.js"))
   json_inspect(engine.call_json("readEntries", []), content=1)
 }
 
@@ -462,10 +509,13 @@ test "legacy wrapper preserves one pre-call effect at child depth guardrail" {
 test "legacy wrapper rejects before body at depth zero" {
   let engine = legacy_wrapper_recursive_island_engine()
   let _diagnostic = expect_call_guardrail(
-    engine.try_call_json(
-      "legacyLeaf",
-      [Json::number(1.0)],
-      policy=bounded_call_policy(100000L, 0L, @js_engine.InterruptionHandle())),
+    catch_engine_error(() => {
+      engine.call_json(
+        "legacyLeaf",
+        [Json::number(1.0)],
+        policy=bounded_call_policy(100000L, 0L, @js_engine.InterruptionHandle()),
+      )
+    }),
     "stack-depth-limit",
     "execute",
     @js_engine.PendingJobs::None,
@@ -477,12 +527,19 @@ test "legacy wrapper rejects before body at depth zero" {
 test "legacy wrapper calls admitted recursion at depth 4096 without host recursion" {
   let engine = legacy_wrapper_recursive_island_engine()
   match
-    engine.try_call_json(
-      "legacyEntry",
-      [Json::number(4096.0)],
-      policy=bounded_call_policy(1000000L, 5000L, @js_engine.InterruptionHandle())) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "legacyEntry",
+        [Json::number(4096.0)],
+        policy=bounded_call_policy(
+          1000000L,
+          5000L,
+          @js_engine.InterruptionHandle(),
+        ),
+      )
+    }) {
     Ok(value) => json_inspect(value, content=4096)
-    Err(diagnostic) => fail(diagnostic.message())
+    Err(diagnostic) => fail(diagnostic.message)
   }
   json_inspect(engine.call_json("readEntries", []), content=1)
 }
@@ -492,10 +549,13 @@ test "direct JSON conversion remains outside the bounded execution budget" {
   let engine = @js_engine.Engine()
   engine.eval("function identity(value) { return value; }")
   assert_call_diagnostic(
-    engine.try_call_json(
-      "identity",
-      [Json::number(1.0 / 0.0)],
-      policy=bounded_call_policy(0L, 0L, @js_engine.InterruptionHandle())),
+    catch_engine_error(() => {
+      engine.call_json(
+        "identity",
+        [Json::number(1.0 / 0.0)],
+        policy=bounded_call_policy(0L, 0L, @js_engine.InterruptionHandle()),
+      )
+    }),
     "json-conversion-error",
     "argument-conversion",
     @js_engine.EngineIntegrity::Reusable,
@@ -517,12 +577,15 @@ test "direct JSON bridge does not invoke mutable global JSON hooks" {
     ),
   )
   match
-    engine.try_call_json(
-      "identity",
-      [Json::object({ "value": Json::string("direct") })],
-      policy=bounded_call_policy(1000L, 10L, @js_engine.InterruptionHandle())) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "identity",
+        [Json::object({ "value": Json::string("direct") })],
+        policy=bounded_call_policy(1000L, 10L, @js_engine.InterruptionHandle()),
+      )
+    }) {
     Ok(value) => json_inspect(value, content={ "value": "direct" })
-    Err(diagnostic) => fail(diagnostic.message())
+    Err(diagnostic) => fail(diagnostic.message)
   }
   json_inspect(engine.call_json("readJsonCalls", []), content=0)
 }
@@ -531,22 +594,24 @@ test "direct JSON bridge does not invoke mutable global JSON hooks" {
 test "bounded JSON guardrail retains source identity from prior eval diagnostic" {
   let engine = @js_engine.Engine()
   assert_true(
-    engine.try_eval(
-      "function target() { return 42; }",
-      source_name="target.js",
-    )
+    catch_engine_error(() => {
+      engine.eval("function target() { return 42; }", source_name="target.js")
+    })
     is Ok(_),
   )
   let diagnostic = expect_call_guardrail(
-    engine.try_call_json(
-      "target",
-      [],
-      policy=bounded_call_policy(0L, 10L, @js_engine.InterruptionHandle())),
+    catch_engine_error(() => {
+      engine.call_json(
+        "target",
+        [],
+        policy=bounded_call_policy(0L, 10L, @js_engine.InterruptionHandle()),
+      )
+    }),
     "execution-limit",
     "execute",
     @js_engine.PendingJobs::None,
   )
-  assert_true(diagnostic.source_name() == Some("target.js"))
+  assert_true(diagnostic.source_name == Some("target.js"))
 }
 
 ///|
@@ -554,10 +619,13 @@ test "bounded call guardrail diagnostics snapshot pending jobs after unwind" {
   let engine = @js_engine.Engine()
   engine.eval("queueMicrotask(() => {}); function target() { return 42; }")
   let diagnostic = expect_call_guardrail(
-    engine.try_call_json(
-      "target",
-      [],
-      policy=bounded_call_policy(0L, 10L, @js_engine.InterruptionHandle())),
+    catch_engine_error(() => {
+      engine.call_json(
+        "target",
+        [],
+        policy=bounded_call_policy(0L, 10L, @js_engine.InterruptionHandle()),
+      )
+    }),
     "execution-limit",
     "execute",
     @js_engine.PendingJobs::Present,

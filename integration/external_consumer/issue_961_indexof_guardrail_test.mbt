@@ -21,16 +21,19 @@ test "default Array.indexOf observes sparse traversal budget" {
     "function missing() { return sparse.indexOf(1); }",
   )
   match
-    engine.try_call_json(
-      "missing",
-      [],
-      policy=index_of_observation_guardrail_policy(1000L)) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "missing",
+        [],
+        policy=index_of_observation_guardrail_policy(1000L),
+      )
+    }) {
     Ok(_) => fail("expected Array.indexOf to exhaust the execution budget")
     Err(diagnostic) => {
-      inspect(diagnostic.kind(), content="execution-limit")
-      inspect(diagnostic.operation(), content="call-json")
-      inspect(diagnostic.phase(), content="execute")
-      assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
+      inspect(diagnostic.kind, content="execution-limit")
+      inspect(diagnostic.operation, content="call-json")
+      inspect(diagnostic.phase, content="execute")
+      assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
   }
 }
@@ -42,7 +45,7 @@ fn expect_default_array_index_result_961(
 ) -> Unit raise Error {
   match result {
     Ok(value) => json_inspect(value, content=expected)
-    Err(diagnostic) => fail(diagnostic.message())
+    Err(diagnostic) => fail(diagnostic.message)
   }
 }
 
@@ -67,10 +70,13 @@ test "default Array.indexOf preserves strict equality and fromIndex" {
     ),
   )
   expect_default_array_index_result_961(
-    engine.try_call_json(
-      "boundaries",
-      [],
-      policy=index_of_observation_guardrail_policy(1000L)),
+    catch_engine_error(() => {
+      engine.call_json(
+        "boundaries",
+        [],
+        policy=index_of_observation_guardrail_policy(1000L),
+      )
+    }),
     [1, -1, 0, -1, -1, 0, 0, -1, 0],
   )
 }
@@ -130,31 +136,43 @@ test "default Array.indexOf preserves generic inherited and proxy semantics" {
     ),
   )
   expect_default_array_index_result_961(
-    engine.try_call_json(
-      "inheritedIndex",
-      [],
-      policy=index_of_observation_guardrail_policy(1000L)),
+    catch_engine_error(() => {
+      engine.call_json(
+        "inheritedIndex",
+        [],
+        policy=index_of_observation_guardrail_policy(1000L),
+      )
+    }),
     0,
   )
   expect_default_array_index_result_961(
-    engine.try_call_json(
-      "proxyIndex",
-      [],
-      policy=index_of_observation_guardrail_policy(1000L)),
+    catch_engine_error(() => {
+      engine.call_json(
+        "proxyIndex",
+        [],
+        policy=index_of_observation_guardrail_policy(1000L),
+      )
+    }),
     [1, "get:length|has:0|has:1|get:1"],
   )
   expect_default_array_index_result_961(
-    engine.try_call_json(
-      "throwingHas",
-      [],
-      policy=index_of_observation_guardrail_policy(1000L)),
+    catch_engine_error(() => {
+      engine.call_json(
+        "throwingHas",
+        [],
+        policy=index_of_observation_guardrail_policy(1000L),
+      )
+    }),
     "get:length|has:0",
   )
   expect_default_array_index_result_961(
-    engine.try_call_json(
-      "getterAbrupt",
-      [],
-      policy=index_of_observation_guardrail_policy(1000L)),
+    catch_engine_error(() => {
+      engine.call_json(
+        "getterAbrupt",
+        [],
+        policy=index_of_observation_guardrail_policy(1000L),
+      )
+    }),
     "get:0",
   )
 }
@@ -179,17 +197,23 @@ test "default Array.indexOf snapshots length and preserves mutation" {
     ),
   )
   expect_default_array_index_result_961(
-    engine.try_call_json(
-      "mutation",
-      [],
-      policy=index_of_observation_guardrail_policy(1000L)),
+    catch_engine_error(() => {
+      engine.call_json(
+        "mutation",
+        [],
+        policy=index_of_observation_guardrail_policy(1000L),
+      )
+    }),
     [1, 0],
   )
   expect_default_array_index_result_961(
-    engine.try_call_json(
-      "emptyLengthSkipsFromIndex",
-      [],
-      policy=index_of_observation_guardrail_policy(1000L)),
+    catch_engine_error(() => {
+      engine.call_json(
+        "emptyLengthSkipsFromIndex",
+        [],
+        policy=index_of_observation_guardrail_policy(1000L),
+      )
+    }),
     [-1, 0],
   )
 }
@@ -203,14 +227,17 @@ test "default Array.indexOf reuses the Engine after budget exhaustion" {
     "function small() { return [1, 2, 3].indexOf(2); }",
   )
   match
-    engine.try_call_json(
-      "missing",
-      [],
-      policy=index_of_observation_guardrail_policy(1000L)) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "missing",
+        [],
+        policy=index_of_observation_guardrail_policy(1000L),
+      )
+    }) {
     Ok(_) => fail("expected Array.indexOf to exhaust the execution budget")
     Err(diagnostic) => {
-      inspect(diagnostic.kind(), content="execution-limit")
-      assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
+      inspect(diagnostic.kind, content="execution-limit")
+      assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
   }
   json_inspect(engine.call_json("small", []), content=1)

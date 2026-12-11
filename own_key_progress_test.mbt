@@ -15,13 +15,15 @@ test "own-key materialization respects the bounded call budget" {
     Ok(policy) => policy
     Err(_) => fail("expected a valid bounded policy")
   }
-  match engine.try_call_json("enumerate", [], policy~) {
-    Ok(result) =>
-      fail("own-key materialization completed: " + result.stringify())
-    Err(diagnostic) => {
-      assert_eq(diagnostic.kind(), "execution-limit")
-      assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
+  try {
+    let result = engine.call_json("enumerate", [], policy~)
+    fail("own-key materialization completed: " + result.stringify())
+  } catch {
+    @js_engine.EngineError(diagnostic) => {
+      assert_eq(diagnostic.kind, @js_engine.FailureKind::ExecutionLimit)
+      assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
+    err => raise err
   }
 }
 
@@ -139,29 +141,37 @@ test "public own-key consumers expose bounded progress across prepared sources" 
   let outcomes : Array[String] = []
   for case in cases {
     let (label, function_name) = case
-    let outcome = match
-      engine.try_call_json(function_name, [], policy=own_key_consumer_policy()) {
-      Ok(value) => label + "=completed:" + value.stringify()
-      Err(diagnostic) => {
-        let pending = if diagnostic.pending_jobs()
-          is @js_engine.PendingJobs::None {
+    let outcome = try {
+      let value = engine.call_json(
+        function_name,
+        [],
+        policy=own_key_consumer_policy(),
+      )
+      label + "=completed:" + value.stringify()
+    } catch {
+      @js_engine.EngineError(diagnostic) => {
+        let pending = if diagnostic.pending_jobs is @js_engine.PendingJobs::None {
           "none"
         } else {
           "present"
         }
-        label + "=" + diagnostic.kind() + ":" + pending
+        label + "=" + diagnostic.kind.to_string() + ":" + pending
       }
+      err => raise err
     }
     outcomes.push(outcome)
   }
-  let reuse = match
-    engine.try_call_json(
+  let reuse = try {
+    let value = engine.call_json(
       "afterOwnKeyLimit",
       [],
       policy=own_key_consumer_policy(),
-    ) {
-    Ok(value) => "reuse=" + value.stringify()
-    Err(diagnostic) => "reuse-error=" + diagnostic.kind()
+    )
+    "reuse=" + value.stringify()
+  } catch {
+    @js_engine.EngineError(diagnostic) =>
+      "reuse-error=" + diagnostic.kind.to_string()
+    err => raise err
   }
   outcomes.push(reuse)
   let expected = cases.map(case => case.0 + "=execution-limit:none")
@@ -177,22 +187,24 @@ test "Object.assign charges each source argument before conversion" {
   for _ in 0..<5000 {
     args.push(Json::null())
   }
-  match
-    engine.try_call_json("assignNative", args, policy=own_key_consumer_policy()) {
-    Ok(value) =>
-      fail("Object.assign source traversal completed: " + value.stringify())
-    Err(diagnostic) => {
-      assert_eq(diagnostic.kind(), "execution-limit")
-      assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
-    }
-  }
-  match
-    engine.try_call_json(
+  try {
+    let value = engine.call_json(
       "assignNative",
-      [Json::object({}), Json::null()],
+      args,
       policy=own_key_consumer_policy(),
-    ) {
-    Ok(value) => json_inspect(value, content={})
-    Err(diagnostic) => fail(diagnostic.message())
+    )
+    fail("Object.assign source traversal completed: " + value.stringify())
+  } catch {
+    @js_engine.EngineError(diagnostic) => {
+      assert_eq(diagnostic.kind, @js_engine.FailureKind::ExecutionLimit)
+      assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
+    }
+    err => raise err
   }
+  let value = engine.call_json(
+    "assignNative",
+    [Json::object({}), Json::null()],
+    policy=own_key_consumer_policy(),
+  )
+  json_inspect(value, content={})
 }

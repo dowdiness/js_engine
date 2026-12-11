@@ -20,7 +20,7 @@ fn expect_candidate_array_index_result_961(
 ) -> Unit raise Error {
   match result {
     Ok(value) => json_inspect(value, content=expected)
-    Err(diagnostic) => fail(diagnostic.message())
+    Err(diagnostic) => fail(diagnostic.message)
   }
 }
 
@@ -32,17 +32,19 @@ test "candidate Array.indexOf observes sparse traversal budget" {
     "function missing() { return sparse.indexOf(1); }",
   )
   match
-    engine.try_call_json(
-      "missing",
-      [],
-      policy=candidate_index_of_observation_guardrail_policy_961(1000L),
-    ) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "missing",
+        [],
+        policy=candidate_index_of_observation_guardrail_policy_961(1000L),
+      )
+    }) {
     Ok(_) => fail("expected candidate Array.indexOf to exhaust the budget")
     Err(diagnostic) => {
-      inspect(diagnostic.kind(), content="execution-limit")
-      inspect(diagnostic.operation(), content="call-json")
-      inspect(diagnostic.phase(), content="execute")
-      assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
+      inspect(diagnostic.kind, content="execution-limit")
+      inspect(diagnostic.operation, content="call-json")
+      inspect(diagnostic.phase, content="execute")
+      assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
   }
   json_inspect(engine.call_json("missing", []), content=-1)
@@ -69,11 +71,13 @@ test "candidate Array.indexOf preserves strict equality and fromIndex" {
     ),
   )
   expect_candidate_array_index_result_961(
-    engine.try_call_json(
-      "boundaries",
-      [],
-      policy=candidate_index_of_observation_guardrail_policy_961(1000L),
-    ),
+    catch_engine_error(() => {
+      engine.call_json(
+        "boundaries",
+        [],
+        policy=candidate_index_of_observation_guardrail_policy_961(1000L),
+      )
+    }),
     [1, -1, 0, -1, -1, 0, 0, -1, 0],
   )
 }
@@ -118,27 +122,33 @@ test "candidate Array.indexOf preserves generic inherited and proxy semantics" {
     ),
   )
   expect_candidate_array_index_result_961(
-    engine.try_call_json(
-      "inheritedIndex",
-      [],
-      policy=candidate_index_of_observation_guardrail_policy_961(1000L),
-    ),
+    catch_engine_error(() => {
+      engine.call_json(
+        "inheritedIndex",
+        [],
+        policy=candidate_index_of_observation_guardrail_policy_961(1000L),
+      )
+    }),
     0,
   )
   expect_candidate_array_index_result_961(
-    engine.try_call_json(
-      "proxyIndex",
-      [],
-      policy=candidate_index_of_observation_guardrail_policy_961(1000L),
-    ),
+    catch_engine_error(() => {
+      engine.call_json(
+        "proxyIndex",
+        [],
+        policy=candidate_index_of_observation_guardrail_policy_961(1000L),
+      )
+    }),
     [1, "get:length|has:0|has:1|get:1"],
   )
   expect_candidate_array_index_result_961(
-    engine.try_call_json(
-      "getterAbrupt",
-      [],
-      policy=candidate_index_of_observation_guardrail_policy_961(1000L),
-    ),
+    catch_engine_error(() => {
+      engine.call_json(
+        "getterAbrupt",
+        [],
+        policy=candidate_index_of_observation_guardrail_policy_961(1000L),
+      )
+    }),
     "get:0",
   )
 }
@@ -152,15 +162,17 @@ test "candidate Array.indexOf reuses the Engine after budget exhaustion" {
     "function small() { return [1, 2, 3].indexOf(2); }",
   )
   match
-    engine.try_call_json(
-      "missing",
-      [],
-      policy=candidate_index_of_observation_guardrail_policy_961(1000L),
-    ) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "missing",
+        [],
+        policy=candidate_index_of_observation_guardrail_policy_961(1000L),
+      )
+    }) {
     Ok(_) => fail("expected candidate Array.indexOf to exhaust the budget")
     Err(diagnostic) => {
-      inspect(diagnostic.kind(), content="execution-limit")
-      assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
+      inspect(diagnostic.kind, content="execution-limit")
+      assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
   }
   json_inspect(engine.call_json("small", []), content=1)

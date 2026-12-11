@@ -51,7 +51,7 @@ test "R4 numeric Host adapters reject before user code with catchable TypeError 
   assert_eq(probe.global("valid").get("2").as_number(), 42.0)
   assert_eq(probe.global("caught").as_number(), 9.0)
   assert_eq(probe.global("coercions").as_number(), 0.0)
-  assert_eq(probe.state(), "available")
+  assert_eq(probe.state(), @js_engine.SessionState::Available)
 }
 
 ///|
@@ -80,7 +80,7 @@ test "R4 uncaught typed mismatch retains a real TypeError and leaves Available" 
   let is_type_error = probe.eval("(e) => e instanceof TypeError")
   assert_true(is_type_error.call([value]).as_bool())
   assert_eq(entered.val, 0)
-  assert_eq(probe.state(), "available")
+  assert_eq(probe.state(), @js_engine.SessionState::Available)
 }
 
 ///|
@@ -119,7 +119,7 @@ test "R4 user function errors remain original noncatchable Host Failures" {
   }
   assert_true(faulted)
   assert_eq(guest_cleanup.val, 0)
-  assert_eq(probe.state(), "faulted")
+  assert_eq(probe.state(), @js_engine.SessionState::Faulted)
 }
 
 ///|
@@ -149,7 +149,7 @@ test "R4 retained numeric closure preserves identity and rejects implicit Runnin
     args[0]
   })
   assert_eq(probe.eval("busySaved(7)").as_number(), 7.0)
-  assert_eq(probe.state(), "available")
+  assert_eq(probe.state(), @js_engine.SessionState::Available)
   assert_eq(saved(40), 41.0)
   assert_eq(entered.val, 2)
 }
@@ -173,7 +173,7 @@ test "R4 retained numeric result mismatch does not coerce or fault" {
   }
   assert_true(rejected)
   assert_eq(probe.global("coercions").as_number(), 0.0)
-  assert_eq(probe.state(), "available")
+  assert_eq(probe.state(), @js_engine.SessionState::Available)
 }
 
 ///|
@@ -212,7 +212,7 @@ test "R4 exposed Host adapter validates owner and live authority before user cod
   }
   assert_true(expired)
   assert_eq(entered.val, 0)
-  assert_eq(probe.state(), "available")
+  assert_eq(probe.state(), @js_engine.SessionState::Available)
 }
 
 ///|
@@ -234,5 +234,5 @@ test "R4 mapped TypeError keeps intrinsic identity after guest constructor rebin
     #|intrinsic;
   assert_true(probe.eval(source).as_bool())
   assert_eq(entered.val, 0)
-  assert_eq(probe.state(), "available")
+  assert_eq(probe.state(), @js_engine.SessionState::Available)
 }

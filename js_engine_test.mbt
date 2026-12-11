@@ -42,7 +42,8 @@ fn run_outcome(src : String) -> String {
     let (_, result) = @js_engine.run(src)
     "value:" + result
   } catch {
-    @runtime.JsException(value) => "throw:" + value.to_string()
+    @js_engine.EngineError({ kind: JavaScriptException, message, .. }) =>
+      "throw:" + message
     err => "error:" + err.to_string()
   }
 }

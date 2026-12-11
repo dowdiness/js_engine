@@ -35,7 +35,7 @@ test "hosted terminal remains terminal after host catches it" {
     Some(_) => fail("expected Terminated")
     None => fail("interruption was swallowed")
   }
-  assert_eq(probe.state(), "faulted")
+  assert_eq(probe.state(), @js_engine.SessionState::Faulted)
   assert_eq(probe.effect_count(), 0)
 }
 
@@ -54,7 +54,7 @@ test "hosted nested JavaScript shares finite execution budget" {
     Some(_) => fail("expected nested terminal")
     None => fail("nested recursive execution returned")
   }
-  assert_eq(probe.state(), "faulted")
+  assert_eq(probe.state(), @js_engine.SessionState::Faulted)
 }
 
 ///|
@@ -87,7 +87,7 @@ test "ancestor host call is rejected before nested getter" {
     None => fail("ancestor token unexpectedly authorized getter")
   }
   assert_eq(probe.effect_count(), 0)
-  assert_eq(probe.state(), "faulted")
+  assert_eq(probe.state(), @js_engine.SessionState::Faulted)
 }
 
 ///|
@@ -112,15 +112,15 @@ test "body guest throw remains primary over checkpoint guest throw" {
         secondary_diagnostic~,
       ),
     ) => {
-      assert_eq(primary_diagnostic.phase(), "body")
-      assert_eq(secondary_diagnostic.phase(), "checkpoint")
+      assert_eq(primary_diagnostic.phase, @js_engine.Phase::Body)
+      assert_eq(secondary_diagnostic.phase, @js_engine.Phase::Checkpoint)
       assert_eq(primary.get("kind").as_string(), "body")
       assert_eq(secondary.get("kind").as_string(), "job")
     }
     Some(_) => fail("expected dual guest throw")
     None => fail("guest throw unexpectedly returned")
   }
-  assert_eq(probe.state(), "available")
+  assert_eq(probe.state(), @js_engine.SessionState::Available)
 }
 
 ///|
@@ -187,7 +187,7 @@ test "hosted configured depth terminates nested calls independently of steps" {
     error => raise error
   }
   assert_true(stopped, msg="nested guest calls bypassed configured depth")
-  assert_eq(probe.state(), "faulted")
+  assert_eq(probe.state(), @js_engine.SessionState::Faulted)
   let rejected = try {
     ignore(probe.eval("42"))
     false
@@ -234,12 +234,12 @@ test "hosted depth retains outer activation across host and releases siblings" {
     assert_eq(outer.call([]).as_number(), 42.0)
     assert_eq(outer.call([]).as_number(), 42.0)
     assert_eq(allowed.effect_count(), 2)
-    assert_eq(allowed.state(), "available")
+    assert_eq(allowed.state(), @js_engine.SessionState::Available)
     let limited = HostedSession(hosted_policy(100000L, 1L))
     limited.define_function("invoke", (call, args) => call.call(args[0], []))
     let outer = limited.eval(source)
     expect_hosted_depth_failure(() => ignore(outer.call([])))
-    assert_eq(limited.state(), "faulted")
+    assert_eq(limited.state(), @js_engine.SessionState::Faulted)
   }
 }
 
@@ -253,7 +253,7 @@ test "hosted guest throw releases depth and restores parent authority" {
     } catch {
       HostedError::Thrown(value, diagnostic) => {
         assert_eq(value.as_number(), 7.0)
-        assert_eq(diagnostic.phase(), "nested")
+        assert_eq(diagnostic.phase, @js_engine.Phase::Nested)
         true
       }
       error => raise error
@@ -267,7 +267,7 @@ test "hosted guest throw releases depth and restores parent authority" {
   )
   assert_eq(outer.call([]).as_number(), 42.0)
   assert_eq(probe.effect_count(), 1)
-  assert_eq(probe.state(), "available")
+  assert_eq(probe.state(), @js_engine.SessionState::Available)
 }
 
 ///|
@@ -279,7 +279,7 @@ test "hosted recursion hits configured depth before backend stack exhaustion" {
     let probe = HostedSession(hosted_policy(100000L, 16L))
     probe.define_function("invoke", (call, args) => call.call(args[0], []))
     expect_hosted_depth_failure(() => ignore(probe.eval(source)))
-    assert_eq(probe.state(), "faulted")
+    assert_eq(probe.state(), @js_engine.SessionState::Faulted)
   }
 }
 
@@ -322,7 +322,7 @@ test "host caught depth termination stays primary and blocks further effects" {
   )
   expect_hosted_depth_failure(() => ignore(outer.call([])))
   assert_eq(probe.effect_count(), 0)
-  assert_eq(probe.state(), "faulted")
+  assert_eq(probe.state(), @js_engine.SessionState::Faulted)
 }
 
 ///|
@@ -349,7 +349,7 @@ test "R1 foreign property arguments reject before getters or pending jobs" {
       }
       assert_true(rejected, msg=source)
       events.push("rejected")
-      assert_eq(probe.state(), "running")
+      assert_eq(probe.state(), @js_engine.SessionState::Running)
       call.record_effect()
       call.call_method(args[0], "method", [args[1]])
     })
@@ -365,7 +365,7 @@ test "R1 foreign property arguments reject before getters or pending jobs" {
     assert_eq(probe.eval(script).as_number(), 42.0)
     json_inspect(events, content=["rejected", "getter", "callee", "job"])
     assert_eq(probe.effect_count(), 1)
-    assert_eq(probe.state(), "available")
+    assert_eq(probe.state(), @js_engine.SessionState::Available)
   }
 }
 
@@ -396,8 +396,8 @@ test "R1 foreign property receiver rejects without entering its getter" {
   assert_eq(probe.eval("invoke(42)").as_number(), 42.0)
   assert_eq(getter_calls.val, 0)
   assert_eq(probe.effect_count(), 1)
-  assert_eq(probe.state(), "available")
-  assert_eq(donor.state(), "available")
+  assert_eq(probe.state(), @js_engine.SessionState::Available)
+  assert_eq(donor.state(), @js_engine.SessionState::Available)
 }
 
 ///|
@@ -443,7 +443,14 @@ test "R1 pure extraction rejects closed and faulted retained primitives" {
         },
       )
     }
-    assert_eq(probe.state(), if close { "closed" } else { "faulted" })
+    assert_eq(
+      probe.state(),
+      if close {
+        @js_engine.SessionState::Closed
+      } else {
+        @js_engine.SessionState::Faulted
+      },
+    )
     assert_eq(jobs.val, 0)
   }
   json_inspect(outcomes, content=[
@@ -466,7 +473,7 @@ test "R1 live pure extraction and conversion rejection preserve pending jobs" {
     args[0]
   })
   probe.define_function("inspectValues", (_call, args) => {
-    assert_eq(probe.state(), "running")
+    assert_eq(probe.state(), @js_engine.SessionState::Running)
     assert_eq(number.as_number(), 42.0)
     assert_true(boolean.as_bool())
     assert_eq(string.as_string(), "retained")
@@ -488,7 +495,7 @@ test "R1 live pure extraction and conversion rejection preserve pending jobs" {
     })
     json_inspect(outcomes, content=["number", "bool", "string"])
     json_inspect(events, content=[])
-    assert_eq(probe.state(), "running")
+    assert_eq(probe.state(), @js_engine.SessionState::Running)
     number
   })
   let script =
@@ -499,7 +506,7 @@ test "R1 live pure extraction and conversion rejection preserve pending jobs" {
     #|});
   assert_eq(probe.eval(script).as_number(), 42.0)
   json_inspect(events, content=["job"])
-  assert_eq(probe.state(), "available")
+  assert_eq(probe.state(), @js_engine.SessionState::Available)
 }
 
 ///|
@@ -534,7 +541,7 @@ test "R1 public property call rejects arguments replaced by its getter" {
     msg="getter passed a closed foreign value to the callee",
   )
   json_inspect(events, content=["getter"])
-  assert_eq(probe.state(), "available")
+  assert_eq(probe.state(), @js_engine.SessionState::Available)
   assert_eq(probe.eval("42").as_number(), 42.0)
 }
 
@@ -543,16 +550,16 @@ test "hosted evaluate counts function depth without counting script roots" {
   for source in ["(function f() { return 42; })()", "(() => 42)()"] {
     let probe = HostedSession(hosted_policy(100000L, 1L))
     assert_eq(probe.eval(source).as_number(), 42.0)
-    assert_eq(probe.state(), "available")
+    assert_eq(probe.state(), @js_engine.SessionState::Available)
     let limited = HostedSession(hosted_policy(100000L, 0L))
     expect_hosted_depth_failure(() => ignore(limited.eval(source)))
-    assert_eq(limited.state(), "faulted")
+    assert_eq(limited.state(), @js_engine.SessionState::Faulted)
   }
   let root_only = HostedSession(hosted_policy(100000L, 0L))
   let function = root_only.eval("(function f() { return 42; })")
-  assert_eq(root_only.state(), "available")
+  assert_eq(root_only.state(), @js_engine.SessionState::Available)
   expect_hosted_depth_failure(() => ignore(function.call([])))
-  assert_eq(root_only.state(), "faulted")
+  assert_eq(root_only.state(), @js_engine.SessionState::Faulted)
 }
 
 ///|
@@ -561,14 +568,14 @@ test "hosted synchronous generators consume depth on call and resume" {
     source in ["(function*(){ yield 1 })()", "(function*(x = 1){ yield x })()"] {
     let limited = HostedSession(hosted_policy(100000L, 0L))
     expect_hosted_depth_failure(() => ignore(limited.eval(source)))
-    assert_eq(limited.state(), "faulted")
+    assert_eq(limited.state(), @js_engine.SessionState::Faulted)
   }
   let limited = HostedSession(hosted_policy(100000L, 1L))
   ignore(limited.eval("var g = (function*(){ yield 42 })();"))
   expect_hosted_depth_failure(() => {
     ignore(limited.eval("(function outer(){ return g.next(); })()"))
   })
-  assert_eq(limited.state(), "faulted")
+  assert_eq(limited.state(), @js_engine.SessionState::Faulted)
 }
 
 ///|
@@ -590,7 +597,7 @@ test "hosted synchronous generator depth releases on yield and guest unwind" {
     .as_number(),
     42.0,
   )
-  assert_eq(probe.state(), "available")
+  assert_eq(probe.state(), @js_engine.SessionState::Available)
   for depth in [1L, 2L] {
     let delegated = HostedSession(hosted_policy(100000L, depth))
     // Precreate both instances: only delegated body resumption can exceed depth.
@@ -601,11 +608,11 @@ test "hosted synchronous generator depth releases on yield and guest unwind" {
     )
     if depth == 1L {
       expect_hosted_depth_failure(() => ignore(delegated.eval("outer.next()")))
-      assert_eq(delegated.state(), "faulted")
+      assert_eq(delegated.state(), @js_engine.SessionState::Faulted)
     } else {
       assert_eq(delegated.eval("outer.next().value").as_number(), 1.0)
       assert_eq(delegated.eval("outer.next().value").as_number(), 42.0)
-      assert_eq(delegated.state(), "available")
+      assert_eq(delegated.state(), @js_engine.SessionState::Available)
     }
   }
 }
@@ -617,7 +624,7 @@ test "R2 public guest operations checkpoint normal and guest throw outcomes" {
       let probe = HostedSession(hosted_policy(100000L, 64L))
       let events : Array[String] = []
       probe.define_function("mark", (call, args) => {
-        assert_eq(probe.state(), "running")
+        assert_eq(probe.state(), @js_engine.SessionState::Running)
         call.record_effect()
         events.push(args[0].as_string())
         args[0]
@@ -647,7 +654,7 @@ test "R2 public guest operations checkpoint normal and guest throw outcomes" {
         "normal"
       } catch {
         HostedError::Thrown(value, diagnostic) => {
-          assert_eq(diagnostic.phase(), "body")
+          assert_eq(diagnostic.phase, @js_engine.Phase::Body)
           assert_eq(value.as_number(), 7.0)
           "guest"
         }
@@ -656,7 +663,7 @@ test "R2 public guest operations checkpoint normal and guest throw outcomes" {
       assert_eq(outcome, if throws { "guest" } else { "normal" })
       json_inspect(events, content=["body", "job-1", "job-2", "job-3"])
       assert_eq(probe.effect_count(), 4)
-      assert_eq(probe.state(), "available")
+      assert_eq(probe.state(), @js_engine.SessionState::Available)
     }
   }
 }
@@ -691,7 +698,7 @@ test "R2 public completion preserves throws and retains unselected jobs" {
         "accepted"
       } catch {
         HostedError::Thrown(value, diagnostic) => {
-          assert_eq(diagnostic.phase(), "checkpoint")
+          assert_eq(diagnostic.phase, @js_engine.Phase::Checkpoint)
           assert_eq(value.as_number(), 42.0)
           "checkpoint"
         }
@@ -701,8 +708,8 @@ test "R2 public completion preserves throws and retains unselected jobs" {
           primary_diagnostic~,
           secondary_diagnostic~,
         ) => {
-          assert_eq(primary_diagnostic.phase(), "body")
-          assert_eq(secondary_diagnostic.phase(), "checkpoint")
+          assert_eq(primary_diagnostic.phase, @js_engine.Phase::Body)
+          assert_eq(secondary_diagnostic.phase, @js_engine.Phase::Checkpoint)
           assert_eq(primary.as_number(), 7.0)
           assert_eq(secondary.as_number(), 42.0)
           "both"
@@ -711,7 +718,7 @@ test "R2 public completion preserves throws and retains unselected jobs" {
       }
       assert_eq(outcome, if body_throws { "both" } else { "checkpoint" })
       json_inspect(events, content=["body", "failing"])
-      assert_eq(probe.state(), "available")
+      assert_eq(probe.state(), @js_engine.SessionState::Available)
       assert_eq(probe.eval("1").as_number(), 1.0)
       json_inspect(events, content=["body", "failing", "retained"])
     }
@@ -753,7 +760,7 @@ test "R2 nested returns never recursively checkpoint including checkpoint Host c
     "new-job",
   ])
   assert_eq(probe.effect_count(), 1)
-  assert_eq(probe.state(), "available")
+  assert_eq(probe.state(), @js_engine.SessionState::Available)
 }
 
 ///|
@@ -804,7 +811,7 @@ test "R2 retained jobs wait through pure inspection parse failure and rejection"
   }
   assert_true(rejected)
   json_inspect(events, content=[])
-  assert_eq(probe.state(), "available")
+  assert_eq(probe.state(), @js_engine.SessionState::Available)
   assert_eq(target.get("x").as_number(), 42.0)
   json_inspect(events, content=["getter", "retained"])
 }
@@ -853,7 +860,7 @@ test "R2 terminal body skips checkpoint and terminal checkpoint overrides guest 
       } else {
         json_inspect(events, content=["body", "checkpoint"])
       }
-      assert_eq(probe.state(), "faulted")
+      assert_eq(probe.state(), @js_engine.SessionState::Faulted)
     }
   }
 }
@@ -870,12 +877,12 @@ test "R3 Busy close uses the facade category without cancelling the active turn"
       HostedError::SessionBusy => true
       _ => false
     }
-    assert_eq(probe.state(), "running")
+    assert_eq(probe.state(), @js_engine.SessionState::Running)
     args[0]
   })
   assert_eq(probe.eval("closeBusy(40) + 2").as_number(), 42.0)
   assert_true(busy.val, msg="Session Busy escaped the Hosted facade category")
-  assert_eq(probe.state(), "available")
+  assert_eq(probe.state(), @js_engine.SessionState::Available)
   probe.close()
   let closed = try {
     probe.close()
@@ -885,7 +892,7 @@ test "R3 Busy close uses the facade category without cancelling the active turn"
     _ => false
   }
   assert_true(closed)
-  assert_eq(probe.state(), "closed")
+  assert_eq(probe.state(), @js_engine.SessionState::Closed)
 }
 
 ///|
@@ -898,17 +905,17 @@ test "R3 parse diagnostics retain source positions independently of later failur
     HostedError::ParseFailed(diagnostic) => diagnostic
     error => raise error
   }
-  assert_eq(first.kind(), "parse-error")
-  assert_eq(first.operation(), "evaluate")
-  assert_eq(first.phase(), "parse")
-  assert_true(first.integrity() is @js_engine.EngineIntegrity::Reusable)
-  assert_true(first.retained_effects() is @js_engine.RetainedEffects::None)
-  guard first.location() is Some(location) else {
+  assert_eq(first.kind, @js_engine.FailureKind::ParseError)
+  assert_eq(first.operation, @js_engine.Operation::EvaluateHosted)
+  assert_eq(first.phase, @js_engine.Phase::Parse)
+  assert_true(first.integrity is @js_engine.EngineIntegrity::Reusable)
+  assert_true(first.retained_effects is @js_engine.RetainedEffects::None)
+  guard first.location is Some(location) else {
     fail("expected parser source location")
   }
-  assert_eq(location.start().line(), 2)
-  assert_eq(location.start().column(), 5)
-  assert_eq(location.start().offset(), 5)
+  assert_eq(location.start.line, 2)
+  assert_eq(location.start.column, 5)
+  assert_eq(location.start.offset, 5)
   let second = try {
     ignore(probe.eval("\n\nvar ="))
     fail("expected second parse failure")
@@ -916,14 +923,14 @@ test "R3 parse diagnostics retain source positions independently of later failur
     HostedError::ParseFailed(diagnostic) => diagnostic
     error => raise error
   }
-  guard second.location() is Some(later) else {
+  guard second.location is Some(later) else {
     fail("expected second parser source location")
   }
-  assert_eq(later.start().line(), 3)
-  assert_eq(later.start().offset(), 6)
-  assert_eq(location.start().line(), 2)
-  assert_eq(location.start().offset(), 5)
-  assert_eq(probe.state(), "available")
+  assert_eq(later.start.line, 3)
+  assert_eq(later.start.offset, 6)
+  assert_eq(location.start.line, 2)
+  assert_eq(location.start.offset, 5)
+  assert_eq(probe.state(), @js_engine.SessionState::Available)
 }
 
 ///|
@@ -962,7 +969,7 @@ test "R3 Host diagnostic capture never invokes a formatter that executes guest g
   } catch {
     HostedError::HostFailed(cause, diagnostic, _) => {
       assert_true(physical_equal(cause, original))
-      assert_true(diagnostic.integrity() is @js_engine.EngineIntegrity::Discard)
+      assert_true(diagnostic.integrity is @js_engine.EngineIntegrity::Discard)
       true
     }
     error => raise error
@@ -970,8 +977,8 @@ test "R3 Host diagnostic capture never invokes a formatter that executes guest g
   assert_true(failed)
   assert_eq(formatted.val, 0)
   assert_eq(getters.val, 0)
-  assert_eq(probe.state(), "faulted")
-  assert_eq(donor.state(), "available")
+  assert_eq(probe.state(), @js_engine.SessionState::Faulted)
+  assert_eq(donor.state(), @js_engine.SessionState::Available)
 }
 
 ///|
@@ -986,8 +993,8 @@ test "R3 guest diagnostic capture does not read thrown Proxy properties" {
     None
   } catch {
     HostedError::Thrown(value, diagnostic) => {
-      assert_eq(diagnostic.phase(), "body")
-      assert_eq(diagnostic.kind(), "javascript-exception")
+      assert_eq(diagnostic.phase, @js_engine.Phase::Body)
+      assert_eq(diagnostic.kind, @js_engine.FailureKind::JavaScriptException)
       Some(value)
     }
     error => raise error
@@ -1005,7 +1012,7 @@ test "R3 guest diagnostic capture does not read thrown Proxy properties" {
     .as_bool(),
   )
   assert_eq(probe.eval("reads").as_number(), 0.0)
-  assert_eq(probe.state(), "available")
+  assert_eq(probe.state(), @js_engine.SessionState::Available)
 }
 
 ///|
@@ -1024,13 +1031,13 @@ test "R3 checkpoint Host failure retains earlier guest failure as safe secondary
   } catch {
     HostedError::HostFailed(cause, diagnostic, secondary) => {
       assert_true(physical_equal(cause, original))
-      assert_eq(diagnostic.phase(), "checkpoint")
-      assert_eq(diagnostic.operation(), "evaluate")
+      assert_eq(diagnostic.phase, @js_engine.Phase::Checkpoint)
+      assert_eq(diagnostic.operation, @js_engine.Operation::EvaluateHosted)
       match secondary {
         Some([prior]) => {
-          assert_eq(prior.kind(), "javascript-exception")
-          assert_eq(prior.phase(), "body")
-          assert_eq(prior.operation(), "evaluate")
+          assert_eq(prior.kind, @js_engine.FailureKind::JavaScriptException)
+          assert_eq(prior.phase, @js_engine.Phase::Body)
+          assert_eq(prior.operation, @js_engine.Operation::EvaluateHosted)
         }
         _ =>
           fail("expected only the earlier guest failure as safe secondary data")
@@ -1041,7 +1048,7 @@ test "R3 checkpoint Host failure retains earlier guest failure as safe secondary
   }
   assert_true(failed)
   assert_eq(formatted.val, 0)
-  assert_eq(probe.state(), "faulted")
+  assert_eq(probe.state(), @js_engine.SessionState::Faulted)
 }
 
 ///|
@@ -1060,11 +1067,11 @@ test "R3 checkpoint control termination retains an earlier guest diagnostic" {
         @runtime.execution_control_failure_code(cause),
         Some("execution-limit"),
       )
-      assert_eq(diagnostic.phase(), "checkpoint")
+      assert_eq(diagnostic.phase, @js_engine.Phase::Checkpoint)
       match secondary {
         Some([prior]) => {
-          assert_eq(prior.kind(), "javascript-exception")
-          assert_eq(prior.phase(), "body")
+          assert_eq(prior.kind, @js_engine.FailureKind::JavaScriptException)
+          assert_eq(prior.phase, @js_engine.Phase::Body)
         }
         _ =>
           fail(
@@ -1076,7 +1083,7 @@ test "R3 checkpoint control termination retains an earlier guest diagnostic" {
     error => raise error
   }
   assert_true(failed)
-  assert_eq(probe.state(), "faulted")
+  assert_eq(probe.state(), @js_engine.SessionState::Faulted)
 }
 
 ///|
@@ -1099,7 +1106,7 @@ test "R3 Faulted cleanup closes without reopening admission or dispatching jobs"
     error => raise error
   }
   assert_true(faulted)
-  assert_eq(probe.state(), "faulted")
+  assert_eq(probe.state(), @js_engine.SessionState::Faulted)
   let denied = try {
     ignore(probe.eval("42"))
     false
@@ -1109,7 +1116,7 @@ test "R3 Faulted cleanup closes without reopening admission or dispatching jobs"
   }
   assert_true(denied)
   probe.close()
-  assert_eq(probe.state(), "closed")
+  assert_eq(probe.state(), @js_engine.SessionState::Closed)
   let closed = try {
     ignore(probe.eval("42"))
     false
@@ -1146,7 +1153,7 @@ test "R3 malformed source cannot bypass unavailable admission" {
       error => raise error
     }
     assert_true(busy)
-    assert_eq(probe.state(), "running")
+    assert_eq(probe.state(), @js_engine.SessionState::Running)
     assert_eq(jobs.val, 0)
     args[0]
   })
@@ -1155,7 +1162,7 @@ test "R3 malformed source cannot bypass unavailable admission" {
     7.0,
   )
   assert_eq(jobs.val, 1)
-  assert_eq(probe.state(), "available")
+  assert_eq(probe.state(), @js_engine.SessionState::Available)
   probe.close()
   let closed = try {
     ignore(probe.eval("var ="))
@@ -1165,7 +1172,7 @@ test "R3 malformed source cannot bypass unavailable admission" {
     error => raise error
   }
   assert_true(closed)
-  assert_eq(probe.state(), "closed")
+  assert_eq(probe.state(), @js_engine.SessionState::Closed)
   let faulted = HostedSession(hosted_policy(100000L, 64L))
   faulted.define_function("explode", (_call, _args) => {
     fail("unmapped Host failure")
@@ -1186,5 +1193,5 @@ test "R3 malformed source cannot bypass unavailable admission" {
     error => raise error
   }
   assert_true(denied)
-  assert_eq(faulted.state(), "faulted")
+  assert_eq(faulted.state(), @js_engine.SessionState::Faulted)
 }

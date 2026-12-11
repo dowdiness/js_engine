@@ -55,31 +55,29 @@ Realm and accepts only one Hosted Turn at a time.
 
 ```moonbit
 let output : Array[String] = []
-let environment = @js_engine.Host(console=true)
-let session = environment.open_session(
-  handlers=@js_engine.HostHandlers(
-    on_console=Some(event => output.push(event.text())),
-  ),
+let host = @js_engine.Host(
+  console=@js_engine.ConsoleMode::Capture(event => output.push(event.text)),
 )
-session.evaluate(
-  #|let count = 0;
-  #|function next() { return ++count; }
-  #|Promise.resolve().then(() => console.log("ready"));
-)
+let result : Int = host.with_session(session => {
+  session.eval(
+    #|let count = 0;
+    #|function next() { return ++count; }
+    #|Promise.resolve().then(() => console.log("ready"));
+  )
+  session.call("next", [])
+})
 json_inspect(output, content=["ready"])
-json_inspect(session.call_json("next", []), content=1)
-session.close()
+assert_eq(result, 1)
 ```
 
-The selected capabilities are fixed when the environment is constructed.
-Supplying a binding for an absent capability, or omitting a required binding,
-raises `SessionConfigError`. The current capability surfaces are:
+Capabilities are configured directly on `Host` so invalid capability/handler
+combinations are unrepresentable and `Host::open_session()` is infallible:
 
-| Selection | Required Session binding | JavaScript surface |
+| `Host` option | Meaning | JavaScript surface |
 |---|---|---|
-| `console=true` | optional `on_console` | ordinary `console` global with `assert`, `debug`, `error`, `info`, `log`, and `warn` |
-| `scripts=true` | `load_script` | `load(request)` |
-| `timers=true` | `on_timer` | `setTimeout` and `clearTimeout` |
+| `console=ConsoleMode::Disabled` (default) / `Discard` / `Capture(handler)` | Controls whether `console` is installed and how output is delivered | ordinary `console` global with `assert`, `debug`, `error`, `info`, `log`, and `warn` |
+| `load_script=resolver` | Installs `load(request)` backed by `resolver` | `load(request)` |
+| `on_timer=scheduler` | Installs one-shot timers backed by `scheduler` | `setTimeout` and `clearTimeout` |
 
 Console output is delivered as rendered text with a distinct `Log`, `Debug`,
 `Info`, `Warn`, or `Error` kind. An Execution Session does not retain the
@@ -101,7 +99,7 @@ Turn, and performs the required Promise-job checkpoint. Timer tasks never run
 as part of the checkpoint that ends the scheduling turn. Closing or faulting a
 Session invalidates all of its outstanding tokens.
 
-`evaluate`, `call_json`, and `run_timer` report
+`eval`, `call_json`, `call`, and `run_timer` report
 `SessionError`. Parse, JavaScript, and data-copy failures retain the
 full `Diagnostic`. A reusable diagnostic returns the Session to its
 available state; discard, unknown, Host Failure, and Promise-job checkpoint
@@ -118,10 +116,10 @@ or experimental execution paths and are not used by this guide.
 
 | Classification | Root entry points |
 |---|---|
-| **Stable embedding** | `run`; `EngineError`; `Engine`, `Engine::Engine`, `Engine::eval`, `Engine::call_json`, `Engine::define_global_json`, `Engine::take_output`, `Engine::has_pending_microtasks`, `Engine::has_pending_timers`, `Engine::drain_microtasks`, `Engine::run_timers`; `Host`, `HostHandlers`, `Session`, `SessionError`, `SessionConfigError`; `ConsoleOutputKind`, `ConsoleOutput`, `ScriptRequest`, `ScriptSource`, `ScheduledTimer`, `TimerTask` |
+| **Stable embedding** | `run`; `EngineError(Diagnostic)`; `Engine`, `Engine::Engine`, `Engine::eval`, `Engine::call`, `Engine::call_json`, `Engine::define_global`, `Engine::define_global_json`, `Engine::take_output`, `Engine::has_pending_microtasks`, `Engine::has_pending_timers`, `Engine::drain_microtasks`, `Engine::run_timers`; `Host`, `ConsoleMode`, `Host::open_session`, `Host::with_session`, `Session`, `SessionError`; `ConsoleOutputKind`, `ConsoleOutput`, `ScriptRequest`, `ScriptSource`, `ScheduledTimer`, `TimerTask` |
 | **Stable shell** | `LoadedScript`; `Shell`, `Shell::Shell`, `Shell::eval`, `Shell::run_file`, `Shell::run_modules`, `Shell::set_arguments`, `Shell::take_output`, `Shell::drain_jobs` |
-| **Stable diagnostics** | `try_run`; `Engine::try_eval`, `Engine::try_call_json`, `Engine::try_drain_microtasks`, `Engine::try_run_timers`; `Diagnostic` and its accessors; `EngineIntegrity`, `RetainedEffects`, `PendingJobs`; `SourceLocation`, `SourcePosition` |
-| **Staged Stage 4 availability** | `Engine::try_eval`, `Engine::try_call_json`, `Engine::try_drain_microtasks`, `Engine::try_run_timers`, `ExecutionPolicy`, `ExecutionPolicyError`, `InterruptionHandle` |
+| **Stable diagnostics** | `Diagnostic` (readonly fields); `FailureKind`, `Operation`, `Phase`, `SessionState`, `EngineIntegrity`, `RetainedEffects`, `PendingJobs`; `SourceLocation`, `SourcePosition` |
+| **Staged Stage 4 availability** | optional `policy?` parameter on `Engine::eval`, `Engine::call`, `Engine::call_json`, `Engine::drain_microtasks`, `Engine::run_timers`; `ExecutionPolicy`, `ExecutionPolicyError`, `InterruptionHandle` |
 | **Compatibility** | `run_module`, `run_modules` |
 | **Advanced/internal** | `run_compiled`, `run_with_event_loop`, `has_pending_microtasks`, `has_pending_timers`, `drain_microtasks`, `run_timers` |
 
@@ -132,25 +130,24 @@ advanced/internal because they accept or return a raw `Interpreter`.
 
 ## Staged Stage 4 bounded operations
 
-`Engine::try_eval`, `Engine::try_call_json`,
-`Engine::try_drain_microtasks`, and
-`Engine::try_run_timers` are staged Stage 4 availability slices.
+Passing `policy~` to `Engine::eval`, `Engine::call_json` / `Engine::call`,
+`Engine::drain_microtasks`, and `Engine::run_timers` enables staged Stage 4
+availability guardrails.
 They install one fresh operation-scoped policy around the currently observed
 runtime paths and return structured guardrail diagnostics. They do
 **not** claim complete execution accounting, protection from every native or
 host loop, rollback, or process isolation. Hosts must discard an Engine after
 an `Unknown` or `Discard` guardrail failure.
 
-`Engine::try_call_json` keeps one policy across global lookup, lookup
+`Engine::call_json(..., policy~)` keeps one policy across global lookup, lookup
 getters, direct host-JSON argument copying, target execution, and direct result
 copying. Direct JSON copying remains outside execution accounting and does not
 consult mutable `JSON`, invoke `toJSON`, getters, or Proxy traps. Guardrail
 failures report operation `call-json`, phase `lookup` or `execute`, integrity
 `unknown`, retained effects `may-remain`, and the actual pending-job snapshot
-made after control unwinds. Existing `call_json`, `try_call_json`, and
-`EngineError` behavior is unchanged.
+made after control unwinds. All operations raise `EngineError(Diagnostic)` with structured fields.
 
-`Engine::try_drain_microtasks` resets one policy at checkpoint
+`Engine::drain_microtasks(policy~)` resets one policy at checkpoint
 entry and shares it across the complete FIFO drain, including jobs appended by
 earlier jobs. Empty detection is free. A dispatch limit or interruption is
 observed before selection; completed jobs remain consumed, while the rejected
@@ -196,10 +193,7 @@ let policy = Json::object({
   "adminRole": Json::string("admin"),
   "readAction": Json::string("read"),
 })
-match engine.define_global_json("hostPolicy", policy) {
-  Ok(_) => ()
-  Err(diagnostic) => fail(diagnostic.message())
-}
+engine.define_global_json("hostPolicy", policy)
 engine.eval(
   #|function allow(request) {
   #|  return request.role === hostPolicy.adminRole ||

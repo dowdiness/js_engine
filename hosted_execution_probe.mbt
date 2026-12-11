@@ -9,8 +9,8 @@ pub struct HostedSession {
   priv mut effects : Int32
   priv mut terminal_cause : Error?
   // Failure-only retention for the admitted turn, not execution-control state.
-  priv mut operation : String
-  priv mut failure_phase : String
+  priv mut operation : Operation
+  priv mut failure_phase : Phase
   priv mut last_guest_failure : (Error, Diagnostic)?
   priv mut terminal_diagnostic : Diagnostic?
   priv mut completion_failure : HostedError?
@@ -80,24 +80,8 @@ pub(all) suberror HostedError {
 ///|
 pub fn HostedSession::HostedSession(
   policy : @runtime.ExecutionPolicy,
-) -> HostedSession raise HostedError {
-  let session = Host().open_session() catch {
-    error =>
-      raise HostFailed(
-        error,
-        make_engine_diagnostic(
-          kind="host-failure",
-          message="Hosted session creation failed",
-          operation="create",
-          phase="admission",
-          source_identity=None,
-          integrity=EngineIntegrity::NotApplicable,
-          retained_effects=RetainedEffects::None,
-          pending_jobs=PendingJobs::Unknown,
-        ),
-        None,
-      )
-  }
+) -> HostedSession {
+  let session = Host().open_session()
   {
     session,
     policy,
@@ -105,8 +89,8 @@ pub fn HostedSession::HostedSession(
     current_frame: None,
     effects: 0,
     terminal_cause: None,
-    operation: "",
-    failure_phase: "admission",
+    operation: Operation::CreateSession,
+    failure_phase: Phase::Admission,
     last_guest_failure: None,
     terminal_diagnostic: None,
     completion_failure: None,
@@ -339,18 +323,22 @@ fn HostedSession::inner_get(
 fn[T] HostedSession::public_turn(
   self : HostedSession,
   action : () -> T raise Error,
-  operation~ : String,
+  operation~ : Operation,
   checkpoint~ : Bool = false,
 ) -> T raise HostedError {
   self.require_available()
   self.operation = operation
-  self.failure_phase = "admission"
+  self.failure_phase = Phase::Admission
   self.session.state = Running
   let result : Result[T, Error] = Ok(
     self.session.engine.interp.with_hosted_execution_policy(self.policy, () => {
-      self.failure_phase = if checkpoint { "body" } else { "inspection" }
+      self.failure_phase = if checkpoint {
+        Phase::Body
+      } else {
+        Phase::Inspection
+      }
       errdefer {
-        self.failure_phase = "commit"
+        self.failure_phase = Phase::Commit
       }
       let value = if checkpoint {
         self.complete_public_body(action)
@@ -363,7 +351,7 @@ fn[T] HostedSession::public_turn(
           }
         }
       }
-      self.failure_phase = "commit"
+      self.failure_phase = Phase::Commit
       value
     }),
   ) catch {
@@ -402,8 +390,8 @@ fn[T] HostedSession::public_turn(
       Err(failure)
     }
   }
-  self.operation = ""
-  self.failure_phase = "admission"
+  self.operation = Operation::CreateSession
+  self.failure_phase = Phase::Admission
   self.last_guest_failure = None
   self.terminal_diagnostic = None
   self.completion_failure = None
@@ -435,21 +423,21 @@ fn same_hosted_terminal_report(error : Error, terminal : Error) -> Bool {
 }
 
 ///|
-fn HostedSession::nested_failure_phase(self : HostedSession) -> String {
+fn HostedSession::nested_failure_phase(self : HostedSession) -> Phase {
   match self.failure_phase {
-    "checkpoint" | "checkpoint-nested" => "checkpoint-nested"
-    _ => "nested"
+    Phase::Checkpoint | Phase::CheckpointNested => Phase::CheckpointNested
+    _ => Phase::Nested
   }
 }
 
 ///|
 fn HostedSession::runtime_diagnostic(
   self : HostedSession,
-  kind : String,
+  kind : FailureKind,
   message : String,
   source_identity : String?,
   integrity : EngineIntegrity,
-  phase~ : String = self.failure_phase,
+  phase~ : Phase = self.failure_phase,
 ) -> Diagnostic {
   make_engine_diagnostic(
     kind~,
@@ -458,7 +446,7 @@ fn HostedSession::runtime_diagnostic(
     phase~,
     source_identity~,
     integrity~,
-    retained_effects=if phase == "admission" || phase == "inspection" {
+    retained_effects=if phase == Phase::Admission || phase == Phase::Inspection {
       RetainedEffects::None
     } else {
       RetainedEffects::MayRemain
@@ -472,7 +460,7 @@ fn HostedSession::guest_diagnostic(
   self : HostedSession,
   error : Error,
   source_identity : String?,
-  phase~ : String = self.failure_phase,
+  phase~ : Phase = self.failure_phase,
 ) -> Diagnostic {
   match self.last_guest_failure {
     Some((original, diagnostic)) if physical_equal(original, error) =>
@@ -488,7 +476,7 @@ fn HostedSession::guest_diagnostic(
           }
       }
       self.runtime_diagnostic(
-        "javascript-exception",
+        FailureKind::JavaScriptException,
         message,
         source_identity,
         EngineIntegrity::Reusable,
@@ -505,19 +493,19 @@ fn enrich_hosted_failure_source(
   diagnostic : Diagnostic,
   source_identity : String?,
 ) -> Diagnostic {
-  guard diagnostic.source_name() is None && source_identity is Some(_) else {
+  guard diagnostic.source_name is None && source_identity is Some(_) else {
     return diagnostic
   }
   make_engine_diagnostic(
-    kind=diagnostic.kind(),
-    message=diagnostic.message(),
-    operation=diagnostic.operation(),
-    phase=diagnostic.phase(),
+    kind=diagnostic.kind,
+    message=diagnostic.message,
+    operation=diagnostic.operation,
+    phase=diagnostic.phase,
     source_identity~,
-    location=diagnostic.location(),
-    integrity=diagnostic.integrity(),
-    retained_effects=diagnostic.retained_effects(),
-    pending_jobs=diagnostic.pending_jobs(),
+    location=diagnostic.location,
+    integrity=diagnostic.integrity,
+    retained_effects=diagnostic.retained_effects,
+    pending_jobs=diagnostic.pending_jobs,
   )
 }
 
@@ -560,7 +548,7 @@ fn HostedSession::remember_secondary_error(
       } else {
         self.push_secondary(
           self.runtime_diagnostic(
-            "host-failure",
+            FailureKind::HostFailure,
             "Host callback failed",
             source_identity,
             EngineIntegrity::Discard,
@@ -625,7 +613,7 @@ fn HostedSession::terminal_failure(
 ) -> HostedError {
   let diagnostic = match self.terminal_diagnostic {
     Some(diagnostic) =>
-      if diagnostic.source_name() is None && source_identity is Some(_) {
+      if diagnostic.source_name is None && source_identity is Some(_) {
         let enriched = enrich_hosted_failure_source(diagnostic, source_identity)
         self.terminal_diagnostic = Some(enriched)
         enriched
@@ -636,16 +624,16 @@ fn HostedSession::terminal_failure(
       let diagnostic = match cause {
         HostedCallbackFailure(_) =>
           self.runtime_diagnostic(
-            "host-failure",
+            FailureKind::HostFailure,
             "Host callback failed",
             source_identity,
             EngineIntegrity::Discard,
           )
         _ =>
           self.runtime_diagnostic(
-            @runtime.execution_control_failure_code(cause).unwrap_or(
-              "execution-termination",
-            ),
+            @runtime.execution_control_failure_code(cause)
+            .map(failure_kind_from_control_code)
+            .unwrap_or(FailureKind::ExecutionTermination),
             "Hosted execution terminated",
             source_identity,
             EngineIntegrity::Discard,
@@ -764,7 +752,7 @@ fn HostedSession::classify_failure(
 ///|
 fn HostedSession::check_control(
   self : HostedSession,
-  phase~ : String = self.failure_phase,
+  phase~ : Phase = self.failure_phase,
 ) -> Unit raise HostedError {
   self.session.engine.interp.check_hosted_execution() catch {
     error => {
@@ -780,7 +768,7 @@ fn HostedSession::check_control(
 ///|
 fn[T] HostedSession::observed_guest_action(
   self : HostedSession,
-  phase : String,
+  phase : Phase,
   action : () -> T raise Error,
   snapshot~ : Bool = true,
 ) -> T raise HostedError {
@@ -848,7 +836,7 @@ fn[T] HostedSession::complete_public_body(
   action : () -> T raise Error,
 ) -> T raise HostedError {
   let primary : Result[T, HostedError] = Ok(
-    self.observed_guest_action("body", action, snapshot=false),
+    self.observed_guest_action(Phase::Body, action, snapshot=false),
   ) catch {
     Thrown(_, _) as failure => {
       self.completion_failure = Some(failure)
@@ -857,7 +845,7 @@ fn[T] HostedSession::complete_public_body(
     error => raise error
   }
   self.check_control()
-  self.failure_phase = "checkpoint"
+  self.failure_phase = Phase::Checkpoint
   let checkpoint : Result[Unit, HostedError] = try {
     match self.session.engine.interp.run_microtasks_observed() {
       Ok(_) => Ok(())
@@ -873,7 +861,7 @@ fn[T] HostedSession::complete_public_body(
   } catch {
     error => Err(self.classify_failure(error, None, snapshot=false))
   }
-  self.failure_phase = "body"
+  self.failure_phase = Phase::Body
   match (primary, checkpoint) {
     (Ok(value), Ok(_)) => value
     (Err(failure), Ok(_)) => raise failure
@@ -908,7 +896,7 @@ pub fn HostedSession::global(
       let value = self.session.engine.get_global_export_for_diagnostic(name)
       HostedValue::HostedValue(self, value)
     },
-    operation="global",
+    operation=Operation::LookupGlobal,
   )
 }
 
@@ -923,10 +911,10 @@ pub fn HostedSession::eval(
     Err(failure) =>
       raise ParseFailed(
         make_engine_diagnostic(
-          kind="parse-error",
+          kind=FailureKind::ParseError,
           message=failure.message(),
-          operation="evaluate",
-          phase="parse",
+          operation=Operation::EvaluateHosted,
+          phase=Phase::Parse,
           source_identity=None,
           location=parse_failure_location(failure),
           integrity=EngineIntegrity::Reusable,
@@ -947,7 +935,7 @@ pub fn HostedSession::eval(
       }
       HostedValue::HostedValue(self, value)
     },
-    operation="evaluate",
+    operation=Operation::EvaluateHosted,
     checkpoint=true,
   )
 }
@@ -967,13 +955,8 @@ pub fn HostedSession::effect_count(self : HostedSession) -> Int32 {
 }
 
 ///|
-pub fn HostedSession::state(self : HostedSession) -> String {
-  match self.session.state {
-    Available => "available"
-    Running => "running"
-    Closed => "closed"
-    Faulted => "faulted"
-  }
+pub fn HostedSession::state(self : HostedSession) -> SessionState {
+  self.session.state
 }
 
 ///|
@@ -989,10 +972,10 @@ pub fn HostedSession::close(self : HostedSession) -> Unit raise HostedError {
       raise HostFailed(
         error,
         make_engine_diagnostic(
-          kind="host-failure",
+          kind=FailureKind::HostFailure,
           message="Unexpected Session close failure",
-          operation="close",
-          phase="admission",
+          operation=Operation::CloseSession,
+          phase=Phase::Admission,
           source_identity=None,
           integrity=EngineIntegrity::Discard,
           retained_effects=RetainedEffects::None,
@@ -1037,6 +1020,7 @@ pub fn HostedValue::as_string(self : HostedValue) -> String raise HostedError {
 }
 
 ///|
+#alias("_[_]")
 pub fn HostedValue::get(
   self : HostedValue,
   name : String,
@@ -1050,7 +1034,7 @@ pub fn HostedValue::get(
       )
       HostedValue::HostedValue(self.owner, value)
     },
-    operation="get",
+    operation=Operation::GetProperty,
     checkpoint=true,
   )
 }
@@ -1073,7 +1057,7 @@ pub fn HostedValue::call(
       )
       HostedValue::HostedValue(self.owner, value)
     },
-    operation="call",
+    operation=Operation::CallValue,
     checkpoint=true,
   )
 }
@@ -1106,7 +1090,7 @@ pub fn HostedValue::call_method(
       )
       HostedValue::HostedValue(self.owner, value)
     },
-    operation="call-property",
+    operation=Operation::CallMethod,
     checkpoint=true,
   )
 }
@@ -1192,7 +1176,7 @@ fn CallbackContext::guest_failure(
   Thrown(
     value,
     owner.runtime_diagnostic(
-      "javascript-exception",
+      FailureKind::JavaScriptException,
       message,
       None,
       EngineIntegrity::Reusable,

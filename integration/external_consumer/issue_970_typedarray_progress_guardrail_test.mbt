@@ -21,10 +21,10 @@ fn assert_default_issue_970_limit(
   match result {
     Ok(_) => fail("expected " + label + " to exhaust the execution budget")
     Err(diagnostic) => {
-      inspect(diagnostic.kind(), content="execution-limit")
-      inspect(diagnostic.operation(), content="call-json")
-      inspect(diagnostic.phase(), content="execute")
-      assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
+      inspect(diagnostic.kind, content="execution-limit")
+      inspect(diagnostic.operation, content="call-json")
+      inspect(diagnostic.phase, content="execute")
+      assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
   }
 }
@@ -50,31 +50,34 @@ test "default TypedArray methods observe logical element budget" {
   )
   let budget = default_issue_970_policy(1000L)
   assert_default_issue_970_limit(
-    engine.try_call_json("runIncludes", [], policy=budget),
+    catch_engine_error(() => engine.call_json("runIncludes", [], policy=budget)),
     "TypedArray.prototype.includes",
   )
   assert_default_issue_970_limit(
-    engine.try_call_json("runFill", [], policy=budget),
+    catch_engine_error(() => engine.call_json("runFill", [], policy=budget)),
     "TypedArray.prototype.fill",
   )
   assert_default_issue_970_limit(
-    engine.try_call_json("runSlice", [], policy=budget),
+    catch_engine_error(() => engine.call_json("runSlice", [], policy=budget)),
     "TypedArray.prototype.slice",
   )
   assert_default_issue_970_limit(
-    engine.try_call_json("runReverse", [], policy=budget),
+    catch_engine_error(() => engine.call_json("runReverse", [], policy=budget)),
     "TypedArray.prototype.reverse",
   )
   assert_default_issue_970_limit(
-    engine.try_call_json("runMapNative", [], policy=budget),
+    catch_engine_error(() => engine.call_json("runMapNative", [], policy=budget)),
     "TypedArray.prototype.map",
   )
   assert_default_issue_970_limit(
-    engine.try_call_json("runFromArrayLike", [], policy=budget),
+    catch_engine_error(() => {
+      engine.call_json("runFromArrayLike", [], policy=budget)
+    }),
     "TypedArray.from array-like",
   )
-  match engine.try_call_json("runSmall", [], policy=budget) {
+  match
+    catch_engine_error(() => engine.call_json("runSmall", [], policy=budget)) {
     Ok(value) => json_inspect(value, content=[true, "3,2,1", "1,9,3"])
-    Err(diagnostic) => fail(diagnostic.message())
+    Err(diagnostic) => fail(diagnostic.message)
   }
 }

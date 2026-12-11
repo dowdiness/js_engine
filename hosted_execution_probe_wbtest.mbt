@@ -36,7 +36,7 @@ test "configured hosted depth bypasses guest catch finally and checkpoint" {
     error => raise error
   }
   assert_true(stopped)
-  assert_eq(probe.state(), "faulted")
+  assert_eq(probe.state(), SessionState::Faulted)
   // Public inspection is rejected after terminal. Read only the retained plain
   // data object's own slots; do not execute getters or another guest turn.
   guard marker.value is @runtime.Object(data) else {
@@ -73,12 +73,12 @@ test "unexpected host failure stops guest catch finally and checkpoint immediate
     error => raise error
   }
   assert_true(failed)
-  assert_eq(probe.state(), "faulted")
+  assert_eq(probe.state(), SessionState::Faulted)
   assert_no_host_failure_guest_effects(marker)
 }
 
 ///|
-fn host_failure_probe() -> HostedSession raise {
+fn host_failure_probe() -> HostedSession {
   HostedSession(
     @runtime.ExecutionPolicy::new(100000L, 64L, @runtime.InterruptionHandle()).unwrap(),
   )
@@ -117,7 +117,7 @@ test "foreign host return terminates but handled foreign argument stays availabl
     probe.eval("var calls = 0; validate(() => { calls++; }); calls").as_number(),
     0.0,
   )
-  assert_eq(probe.state(), "available")
+  assert_eq(probe.state(), SessionState::Available)
   probe.define_function("foreignReturn", (_call, _args) => foreign)
   let failed = try {
     ignore(probe.eval("foreignReturn()"))
@@ -127,7 +127,7 @@ test "foreign host return terminates but handled foreign argument stays availabl
     error => raise error
   }
   assert_true(failed)
-  assert_eq(probe.state(), "faulted")
+  assert_eq(probe.state(), SessionState::Faulted)
   assert_eq(donor.eval("6 * 7").as_number(), 42.0)
 }
 
@@ -186,7 +186,7 @@ test "host catching nested failure cannot resume guest execution or clear termin
   assert_true(blocked.val)
   assert_true(reentry_blocked.val)
   assert_eq(probe.effect_count(), 0)
-  assert_eq(probe.state(), "faulted")
+  assert_eq(probe.state(), SessionState::Faulted)
   assert_no_host_failure_guest_effects(marker)
   let rejected = try {
     ignore(probe.eval("42"))
@@ -210,9 +210,9 @@ test "host cleanup failure cannot replace earlier control termination" {
     false
   } catch {
     Terminated(ExpectedNumber, diagnostic, secondary) => {
-      assert_eq(diagnostic.phase(), "body")
+      assert_eq(diagnostic.phase, Phase::Body)
       match secondary {
-        Some([cleanup]) => assert_eq(cleanup.kind(), "host-failure")
+        Some([cleanup]) => assert_eq(cleanup.kind, FailureKind::HostFailure)
         _ => fail("expected the cleanup failure as secondary data")
       }
       true
@@ -220,7 +220,7 @@ test "host cleanup failure cannot replace earlier control termination" {
     error => raise error
   }
   assert_true(stopped)
-  assert_eq(probe.state(), "faulted")
+  assert_eq(probe.state(), SessionState::Faulted)
 }
 
 ///|
@@ -245,7 +245,7 @@ test "nested host failure stays primary over later host cleanup failure" {
     HostFailed(cause, _, secondary) => {
       assert_true(physical_equal(cause, original))
       match secondary {
-        Some([cleanup]) => assert_eq(cleanup.kind(), "host-failure")
+        Some([cleanup]) => assert_eq(cleanup.kind, FailureKind::HostFailure)
         _ => fail("expected the cleanup failure as secondary data")
       }
       true
@@ -254,7 +254,7 @@ test "nested host failure stays primary over later host cleanup failure" {
   }
   assert_true(caught.val)
   assert_true(failed)
-  assert_eq(probe.state(), "faulted")
+  assert_eq(probe.state(), SessionState::Faulted)
 }
 
 ///|
@@ -272,14 +272,14 @@ test "intentional and rethrown guest values retain identity and availability" {
     #|try { rethrow(() => { throw token; }); } catch (e) { nested = e === token; }
     #|direct && nested;
   assert_true(probe.eval(source).as_bool())
-  assert_eq(probe.state(), "available")
+  assert_eq(probe.state(), SessionState::Available)
   let token = probe.global("token")
   let same = try {
     ignore(probe.eval("rethrow(() => { throw token; })"))
     false
   } catch {
     Thrown(thrown, diagnostic) => {
-      assert_eq(diagnostic.phase(), "nested")
+      assert_eq(diagnostic.phase, Phase::Nested)
       @runtime.strict_equal(thrown.value, token.value)
     }
     error => raise error
@@ -302,13 +302,13 @@ test "R3 nested guest provenance survives suspended declarations and dynamic sco
       false
     } catch {
       Thrown(thrown, diagnostic) => {
-        assert_eq(diagnostic.phase(), "nested")
+        assert_eq(diagnostic.phase, Phase::Nested)
         @runtime.strict_equal(thrown.value, token.value)
       }
       error => raise error
     }
     assert_true(same)
-    assert_eq(probe.state(), "available")
+    assert_eq(probe.state(), SessionState::Available)
     assert_eq(probe.eval("token.secret").as_number(), 42.0)
   }
 }
@@ -329,10 +329,16 @@ fn tagged_hosted_function(
 
 ///|
 test "R3 guest phases retain trusted function origins through nested and checkpoint execution" {
-  for phase in ["body", "nested", "checkpoint", "checkpoint-nested"] {
+  for
+    phase in [
+      Phase::Body,
+      Phase::Nested,
+      Phase::Checkpoint,
+      Phase::CheckpointNested,
+    ] {
     let probe = host_failure_probe()
     let token = probe.eval("var token = {}; token")
-    let origin = "origin-" + phase + ".js"
+    let origin = "origin-" + phase.to_string() + ".js"
     let callee = tagged_hosted_function(
       probe, origin, "(function() { throw token; })",
     )
@@ -343,22 +349,22 @@ test "R3 guest phases retain trusted function origins through nested and checkpo
     probe.define_function("job", (_call, _args) => job)
     let same = try {
       match phase {
-        "body" => ignore(callee.call([]))
-        "nested" => ignore(outer.call([callee]))
-        "checkpoint" => ignore(probe.eval("queueMicrotask(saved())"))
+        Phase::Body => ignore(callee.call([]))
+        Phase::Nested => ignore(outer.call([callee]))
+        Phase::Checkpoint => ignore(probe.eval("queueMicrotask(saved())"))
         _ => ignore(probe.eval("queueMicrotask(job())"))
       }
       false
     } catch {
       Thrown(thrown, diagnostic) => {
-        assert_eq(diagnostic.phase(), phase)
-        assert_eq(diagnostic.source_name(), Some(origin))
+        assert_eq(diagnostic.phase, phase)
+        assert_eq(diagnostic.source_name, Some(origin))
         assert_eq(
-          diagnostic.operation(),
-          if phase == "body" || phase == "nested" {
-            "call"
+          diagnostic.operation,
+          if phase == Phase::Body || phase == Phase::Nested {
+            Operation::CallValue
           } else {
-            "evaluate"
+            Operation::EvaluateHosted
           },
         )
         @runtime.strict_equal(thrown.value, token.value)
@@ -366,7 +372,7 @@ test "R3 guest phases retain trusted function origins through nested and checkpo
       error => raise error
     }
     assert_true(same)
-    assert_eq(probe.state(), "available")
+    assert_eq(probe.state(), SessionState::Available)
     assert_eq(probe.eval("42").as_number(), 42.0)
   }
 }
@@ -403,10 +409,10 @@ test "R3 a fresh throw of the same value does not inherit a caught nested origin
   }
   let current = current.unwrap()
   let retained = saved.val.unwrap()
-  assert_eq(current.phase(), "body")
-  assert_eq(current.source_name(), Some("outer-B.js"))
-  assert_eq(retained.phase(), "nested")
-  assert_eq(retained.source_name(), Some("inner-A.js"))
+  assert_eq(current.phase, Phase::Body)
+  assert_eq(current.source_name, Some("outer-B.js"))
+  assert_eq(retained.phase, Phase::Nested)
+  assert_eq(retained.source_name, Some("inner-A.js"))
   let later = tagged_hosted_function(
     probe, "later-C.js", "(function() { throw 7; })",
   )
@@ -416,15 +422,15 @@ test "R3 a fresh throw of the same value does not inherit a caught nested origin
   } catch {
     Thrown(value, diagnostic) => {
       assert_eq(value.as_number(), 7.0)
-      assert_eq(diagnostic.source_name(), Some("later-C.js"))
+      assert_eq(diagnostic.source_name, Some("later-C.js"))
       true
     }
     error => raise error
   }
   assert_true(caught)
-  assert_eq(current.source_name(), Some("outer-B.js"))
-  assert_eq(retained.source_name(), Some("inner-A.js"))
-  assert_eq(probe.state(), "available")
+  assert_eq(current.source_name, Some("outer-B.js"))
+  assert_eq(retained.source_name, Some("inner-A.js"))
+  assert_eq(probe.state(), SessionState::Available)
 }
 
 ///|
@@ -443,14 +449,14 @@ test "R3 intentional Host throw gains trusted source without replacing its neste
     false
   } catch {
     Thrown(thrown, diagnostic) => {
-      assert_eq(diagnostic.phase(), "nested")
-      assert_eq(diagnostic.source_name(), Some("intentional.js"))
+      assert_eq(diagnostic.phase, Phase::Nested)
+      assert_eq(diagnostic.source_name, Some("intentional.js"))
       @runtime.strict_equal(thrown.value, token.value)
     }
     error => raise error
   }
   assert_true(same)
-  assert_eq(probe.state(), "available")
+  assert_eq(probe.state(), SessionState::Available)
 }
 
 ///|
@@ -481,10 +487,10 @@ test "R3 terminal origin and retained nested snapshot survive later cleanup info
   } catch {
     Terminated(cause, diagnostic, secondary) => {
       assert_true(physical_equal(cause, primary))
-      assert_eq(diagnostic.phase(), "nested")
-      assert_eq(diagnostic.source_name(), Some("terminal-inner.js"))
+      assert_eq(diagnostic.phase, Phase::Nested)
+      assert_eq(diagnostic.source_name, Some("terminal-inner.js"))
       match secondary {
-        Some([cleanup]) => assert_eq(cleanup.kind(), "host-failure")
+        Some([cleanup]) => assert_eq(cleanup.kind, FailureKind::HostFailure)
         _ => fail("expected later cleanup as safe secondary data")
       }
       true
@@ -495,9 +501,9 @@ test "R3 terminal origin and retained nested snapshot survive later cleanup info
   match retained.val {
     Some(Terminated(cause, diagnostic, None)) => {
       assert_true(physical_equal(cause, primary))
-      assert_eq(diagnostic.source_name(), Some("terminal-inner.js"))
+      assert_eq(diagnostic.source_name, Some("terminal-inner.js"))
     }
     _ => fail("the retained nested error changed after cleanup")
   }
-  assert_eq(probe.state(), "faulted")
+  assert_eq(probe.state(), SessionState::Faulted)
 }

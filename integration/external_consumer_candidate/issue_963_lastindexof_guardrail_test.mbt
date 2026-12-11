@@ -20,7 +20,7 @@ fn expect_candidate_array_last_index_of_result_963(
 ) -> Unit raise Error {
   match result {
     Ok(value) => json_inspect(value, content=expected)
-    Err(diagnostic) => fail(diagnostic.message())
+    Err(diagnostic) => fail(diagnostic.message)
   }
 }
 
@@ -32,17 +32,19 @@ test "candidate Array.lastIndexOf observes sparse reverse traversal budget" {
     "function missing() { return sparse.lastIndexOf(1); }",
   )
   match
-    engine.try_call_json(
-      "missing",
-      [],
-      policy=candidate_array_last_index_of_guardrail_policy_963(1000L),
-    ) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "missing",
+        [],
+        policy=candidate_array_last_index_of_guardrail_policy_963(1000L),
+      )
+    }) {
     Ok(_) => fail("expected candidate Array.lastIndexOf to exhaust the budget")
     Err(diagnostic) => {
-      inspect(diagnostic.kind(), content="execution-limit")
-      inspect(diagnostic.operation(), content="call-json")
-      inspect(diagnostic.phase(), content="execute")
-      assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
+      inspect(diagnostic.kind, content="execution-limit")
+      inspect(diagnostic.operation, content="call-json")
+      inspect(diagnostic.phase, content="execute")
+      assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
   }
   json_inspect(engine.call_json("missing", []), content=-1)
@@ -70,11 +72,13 @@ test "candidate Array.lastIndexOf preserves strict equality and fromIndex" {
     ),
   )
   expect_candidate_array_last_index_of_result_963(
-    engine.try_call_json(
-      "boundaries",
-      [],
-      policy=candidate_array_last_index_of_guardrail_policy_963(1000L),
-    ),
+    catch_engine_error(() => {
+      engine.call_json(
+        "boundaries",
+        [],
+        policy=candidate_array_last_index_of_guardrail_policy_963(1000L),
+      )
+    }),
     [2, 0, 0, 2, -1, 0, 2, -1, 0, -1],
   )
 }
@@ -101,11 +105,13 @@ test "candidate Array.lastIndexOf preserves generic proxy order" {
     ),
   )
   expect_candidate_array_last_index_of_result_963(
-    engine.try_call_json(
-      "proxyIndex",
-      [],
-      policy=candidate_array_last_index_of_guardrail_policy_963(1000L),
-    ),
+    catch_engine_error(() => {
+      engine.call_json(
+        "proxyIndex",
+        [],
+        policy=candidate_array_last_index_of_guardrail_policy_963(1000L),
+      )
+    }),
     [1, "has:1|get:1"],
   )
 }
@@ -119,15 +125,17 @@ test "candidate Array.lastIndexOf reuses the Engine after budget exhaustion" {
     "function small() { return [1, 2, 1].lastIndexOf(1); }",
   )
   match
-    engine.try_call_json(
-      "missing",
-      [],
-      policy=candidate_array_last_index_of_guardrail_policy_963(1000L),
-    ) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "missing",
+        [],
+        policy=candidate_array_last_index_of_guardrail_policy_963(1000L),
+      )
+    }) {
     Ok(_) => fail("expected candidate Array.lastIndexOf to exhaust the budget")
     Err(diagnostic) => {
-      inspect(diagnostic.kind(), content="execution-limit")
-      assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
+      inspect(diagnostic.kind, content="execution-limit")
+      assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
   }
   json_inspect(engine.call_json("small", []), content=2)

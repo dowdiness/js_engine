@@ -2,11 +2,11 @@
 pub using @runtime {type ConsoleOutputKind}
 
 ///|
-/// Realm-independent Console Output delivered to an application-owned Output
-/// Sink. Runtime Values never cross this boundary.
+/// Realm-independent console output delivered to an application handler.
+/// Readonly outside this package: fields can be read and pattern-matched directly.
 pub struct ConsoleOutput {
-  priv kind_ : ConsoleOutputKind
-  priv text_ : String
+  kind : ConsoleOutputKind
+  text : String
 }
 
 ///|
@@ -14,25 +14,15 @@ fn ConsoleOutput::ConsoleOutput(
   kind~ : ConsoleOutputKind,
   text~ : String,
 ) -> ConsoleOutput {
-  { kind_: kind, text_: text, }
+  { kind, text, }
 }
 
 ///|
-pub fn ConsoleOutput::kind(self : ConsoleOutput) -> ConsoleOutputKind {
-  self.kind_
-}
-
-///|
-pub fn ConsoleOutput::text(self : ConsoleOutput) -> String {
-  self.text_
-}
-
-///|
-/// Application-defined request for a Script Resource. The request and
+/// Application-defined request for a script resource. The specifier and
 /// referrer are opaque names; the engine does not apply path or URL rules.
 pub struct ScriptRequest {
-  priv specifier_ : String
-  priv referrer_ : String?
+  specifier : String
+  referrer : String?
 }
 
 ///|
@@ -40,24 +30,14 @@ fn ScriptRequest::ScriptRequest(
   specifier~ : String,
   referrer~ : String?,
 ) -> ScriptRequest {
-  { specifier_: specifier, referrer_: referrer, }
+  { specifier, referrer, }
 }
 
 ///|
-pub fn ScriptRequest::specifier(self : ScriptRequest) -> String {
-  self.specifier_
-}
-
-///|
-pub fn ScriptRequest::referrer(self : ScriptRequest) -> String? {
-  self.referrer_
-}
-
-///|
-/// JavaScript source resolved by an application under an opaque identity.
+/// JavaScript source resolved by an application under an opaque name.
 pub struct ScriptSource {
-  priv name_ : String
-  priv source_ : String
+  name : String
+  source : String
 }
 
 ///|
@@ -65,17 +45,7 @@ pub fn ScriptSource::ScriptSource(
   name~ : String,
   source~ : String,
 ) -> ScriptSource {
-  { name_: name, source_: source, }
-}
-
-///|
-pub fn ScriptSource::name(self : ScriptSource) -> String {
-  self.name_
-}
-
-///|
-pub fn ScriptSource::source(self : ScriptSource) -> String {
-  self.source_
+  { name, source, }
 }
 
 ///|
@@ -96,8 +66,8 @@ fn TimerTask::TimerTask(
 ///|
 /// A timer request delivered to an application-owned scheduler.
 pub struct ScheduledTimer {
-  priv delay_milliseconds_ : Int32
-  priv task_ : TimerTask
+  delay_ms : Int32
+  task : TimerTask
 }
 
 ///|
@@ -105,89 +75,43 @@ fn ScheduledTimer::ScheduledTimer(
   delay_ms~ : Int32,
   task~ : TimerTask,
 ) -> ScheduledTimer {
-  { delay_milliseconds_: delay_ms, task_: task, }
-}
-
-///|
-pub fn ScheduledTimer::delay_ms(self : ScheduledTimer) -> Int32 {
-  self.delay_milliseconds_
-}
-
-///|
-pub fn ScheduledTimer::task(self : ScheduledTimer) -> TimerTask {
-  self.task_
+  { delay_ms, task, }
 }
 
 ///|
 const MAX_SCHEDULED_TURN_ID : Int32 = 0x7FFFFFFF
 
 ///|
-/// Reusable application-owned configuration for creating independent
-/// Execution Sessions.
+/// How a `Host` handles JavaScript `console.*` output.
+pub(all) enum ConsoleMode {
+  Disabled
+  Discard
+  Capture((ConsoleOutput) -> Unit raise)
+}
+
+///|
+/// Reusable application-owned configuration for opening independent `Session`s.
+/// Providing a handler enables its capability; omitting it keeps the capability
+/// disabled, making invalid capability/handler combinations impossible.
 pub struct Host {
   priv annex_b : Bool
-  priv console : Bool
-  priv scripts : Bool
-  priv timers : Bool
+  priv console : ConsoleMode
+  priv load_script : ((ScriptRequest) -> ScriptSource? raise)?
+  priv on_timer : ((ScheduledTimer) -> Unit raise)?
 }
 
 ///|
 pub fn Host::Host(
   annex_b~ : Bool = false,
-  console~ : Bool = false,
-  scripts~ : Bool = false,
-  timers~ : Bool = false,
+  console~ : ConsoleMode = Disabled,
+  load_script? : (ScriptRequest) -> ScriptSource? raise,
+  on_timer? : (ScheduledTimer) -> Unit raise,
 ) -> Host {
-  { annex_b, console, scripts, timers, }
+  { annex_b, console, load_script, on_timer, }
 }
 
 ///|
-/// Application services bound while creating one Execution Session.
-pub struct HostHandlers {
-  priv on_console : ((ConsoleOutput) -> Unit raise Error)?
-  priv load_script : ((ScriptRequest) -> ScriptSource? raise Error)?
-  priv on_timer : ((ScheduledTimer) -> Unit raise Error)?
-}
-
-///|
-pub fn HostHandlers::HostHandlers(
-  on_console~ : ((ConsoleOutput) -> Unit raise Error)? = None,
-  load_script~ : ((ScriptRequest) -> ScriptSource? raise Error)? = None,
-  on_timer~ : ((ScheduledTimer) -> Unit raise Error)? = None,
-) -> HostHandlers {
-  { on_console, load_script, on_timer, }
-}
-
-///|
-/// Invalid combinations of a fixed Host Capability Set and Session Bindings.
-#derive(Debug)
-pub(all) suberror SessionConfigError {
-  UnexpectedHandler(String)
-  MissingHandler(String)
-}
-
-///|
-pub extend SessionConfigError with @debug.Debug::{to_repr}
-
-///|
-pub impl Show for SessionConfigError with fn output(self, logger) {
-  match self {
-    UnexpectedHandler(capability) => {
-      logger.write_string("UnexpectedHandler: ")
-      logger.write_string(capability)
-    }
-    MissingHandler(capability) => {
-      logger.write_string("MissingHandler: ")
-      logger.write_string(capability)
-    }
-  }
-}
-
-///|
-pub extend SessionConfigError with Show::{output, to_string}
-
-///|
-/// Errors reported by an Execution Session at its application boundary.
+/// Errors reported by a `Session` at its application boundary.
 pub(all) suberror SessionError {
   ExecutionFailed(Diagnostic)
   HostError(capability~ : String, detail~ : String)
@@ -200,13 +124,9 @@ pub(all) suberror SessionError {
 ///|
 pub impl Show for SessionError with fn output(self, logger) {
   match self {
-    ExecutionFailed(diagnostic) => {
-      logger.write_string(diagnostic.kind())
-      logger.write_string(": ")
-      logger.write_string(diagnostic.message())
-    }
+    ExecutionFailed(diagnostic) => diagnostic.output(logger)
     HostError(capability~, detail~) => {
-      logger.write_string("HostFailed(")
+      logger.write_string("HostError(")
       logger.write_string(capability)
       logger.write_string("): ")
       logger.write_string(detail)
@@ -259,12 +179,14 @@ priv struct SessionHostBinding {
 
 ///|
 fn SessionHostBinding::SessionHostBinding(
-  bindings : HostHandlers,
+  on_console : ((ConsoleOutput) -> Unit raise Error)?,
+  load_script : ((ScriptRequest) -> ScriptSource? raise Error)?,
+  on_timer : ((ScheduledTimer) -> Unit raise Error)?,
 ) -> SessionHostBinding {
   {
-    on_console: bindings.on_console,
-    load_script: bindings.load_script,
-    on_timer: bindings.on_timer,
+    on_console,
+    load_script,
+    on_timer,
     load_stack: [],
     scheduled_callbacks: Map([]),
     next_scheduled_turn_id: 1,
@@ -480,9 +402,9 @@ fn Engine::install_script_resource_loader(
           return @runtime.Undefined
         }
       }
-      host_binding.load_stack.push(resource.name())
+      host_binding.load_stack.push(resource.name)
       let evaluated : Result[Unit, Error] = Ok(
-        self.eval_host_loaded_script(resource.source(), resource.name()),
+        self.eval_host_loaded_script(resource.source, resource.name),
       ) catch {
         error => Err(error)
       }
@@ -599,8 +521,8 @@ fn Engine::run_scheduled_callback_diagnostic(
       Err(
         runtime_engine_diagnostic(
           failure.cause(),
-          operation="scheduled-turn",
-          phase="callback",
+          operation=Operation::RunTimer,
+          phase=Phase::Callback,
           source_identity=failure.source_identity(),
           javascript_integrity=EngineIntegrity::Reusable,
           javascript_effects=RetainedEffects::MayRemain,
@@ -612,28 +534,19 @@ fn Engine::run_scheduled_callback_diagnostic(
 }
 
 ///|
-/// Create a new Execution Session with an independent Hosted Realm.
-pub fn Host::open_session(
-  self : Host,
-  handlers~ : HostHandlers = HostHandlers(),
-) -> Session raise SessionConfigError {
-  guard self.console || handlers.on_console is None else {
-    raise UnexpectedHandler("Console")
+/// Open a new `Session` with an independent JavaScript realm.
+pub fn Host::open_session(self : Host) -> Session {
+  let (console_enabled, on_console) = match self.console {
+    Disabled => (false, Option::None)
+    Discard => (true, Option::None)
+    Capture(handler) => (true, Some(handler))
   }
-  guard self.scripts || handlers.load_script is None else {
-    raise UnexpectedHandler("Script Resources")
-  }
-  guard !self.scripts || handlers.load_script is Some(_) else {
-    raise MissingHandler("Script Resources")
-  }
-  guard self.timers || handlers.on_timer is None else {
-    raise UnexpectedHandler("Timers")
-  }
-  guard !self.timers || handlers.on_timer is Some(_) else {
-    raise MissingHandler("Timers")
-  }
-  let host_binding = SessionHostBinding(handlers)
-  let on_console = if self.console {
+  let host_binding = SessionHostBinding(
+    on_console,
+    self.load_script,
+    self.on_timer,
+  )
+  let console_sink = if console_enabled {
     Some(fn(kind, text) raise {
       host_binding.emit_console_output(ConsoleOutput(kind~, text~))
     })
@@ -642,24 +555,27 @@ pub fn Host::open_session(
   }
   let engine = Engine::for_host_environment(
     self.annex_b,
-    self.console,
-    on_console,
+    console_enabled,
+    console_sink,
   )
-  if self.scripts {
+  if self.load_script is Some(_) {
     engine.install_script_resource_loader(host_binding)
   }
-  if self.timers {
+  if self.on_timer is Some(_) {
     engine.install_timer_scheduler(host_binding)
   }
   Session(engine, host_binding)
 }
 
 ///|
-priv enum SessionState {
-  Available
-  Running
-  Closed
-  Faulted
+/// Open a `Session`, pass it to `body`, and automatically close it on exit.
+pub fn[T] Host::with_session(
+  self : Host,
+  body : (Session) -> T raise,
+) -> T raise {
+  let session = self.open_session()
+  defer (session.close() catch { _ => () })
+  body(session)
 }
 
 ///|
@@ -680,7 +596,7 @@ fn[T] execution_session_should_checkpoint(
 ) -> Bool {
   match result {
     Ok(_) => true
-    Err(diagnostic) => diagnostic.integrity() is EngineIntegrity::Reusable
+    Err(diagnostic) => diagnostic.integrity is EngineIntegrity::Reusable
   }
 }
 
@@ -743,7 +659,7 @@ fn[T] Session::finish_turn(
         }
         Err(diagnostic) => {
           self.state = execution_session_state_after_integrity(
-            diagnostic.integrity(),
+            diagnostic.integrity,
           )
           if self.state is Faulted {
             self.host_binding.invalidate_scheduled_turns()
@@ -769,7 +685,7 @@ fn[T] Session::complete_running_turn(
   }
   let should_checkpoint = execution_session_should_checkpoint(result)
   guard should_checkpoint else { return self.finish_turn(result) }
-  let completed = match self.engine.try_drain_microtasks() {
+  let completed = match self.engine.drain_microtasks_result() {
     Ok(_) => result
     Err(diagnostic) => Err(diagnostic)
   }
@@ -807,7 +723,7 @@ pub fn Session::eval(
   self : Session,
   source : String,
 ) -> Unit raise SessionError {
-  self.run_hosted_turn(() => self.engine.try_eval(source))
+  self.run_hosted_turn(() => self.engine.eval_result(source))
 }
 
 ///|
@@ -818,5 +734,32 @@ pub fn Session::call_json(
   name : String,
   arguments : Array[Json],
 ) -> Json raise SessionError {
-  self.run_hosted_turn(() => self.engine.try_call_json(name, arguments))
+  self.run_hosted_turn(() => self.engine.call_json_result(name, arguments))
+}
+
+///|
+/// Call a global JavaScript function with typed MoonBit arguments (`&ToJson`)
+/// and decode its return value via `@json.FromJson`.
+pub fn[R : @json.FromJson] Session::call(
+  self : Session,
+  name : String,
+  args : Array[&ToJson],
+) -> R raise SessionError {
+  let json_args = args.map(arg => arg.to_json())
+  let result_json = self.call_json(name, json_args)
+  @json.from_json(result_json) catch {
+    err =>
+      raise ExecutionFailed(
+        make_engine_diagnostic(
+          kind=FailureKind::JsonConversionError,
+          message=err.to_string(),
+          operation=Operation::CallJson,
+          phase=Phase::ResultConversion,
+          source_identity=None,
+          integrity=EngineIntegrity::Reusable,
+          retained_effects=RetainedEffects::MayRemain,
+          pending_jobs=self.engine.pending_jobs_snapshot(),
+        ),
+      )
+  }
 }

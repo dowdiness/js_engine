@@ -70,9 +70,9 @@ test "README stateful rule engine" {
 
 `Engine` keeps one global realm alive across calls. Its strict JSON boundary copies plain data directly: it does not consult a mutable global `JSON`, call getters or `toJSON`, or execute Proxy traps. Promise results and non-JSON values are rejected. This API is intended for trusted application scripts, not as a security sandbox. See [`example/rule_engine/`](example/rule_engine/) for the runnable example.
 
-For application-owned Host Capabilities and lifecycle checks, use
-`Host` to select the immutable capability set, bind concrete
-services with `HostHandlers`, and execute through an `Session`.
+For application-owned Host Capabilities and lifecycle checks, configure
+`Host` directly with `ConsoleMode`, `load_script`, and `on_timer`, then
+execute through a `Session` (or scoped `Host::with_session`).
 This higher-level path automatically completes the Promise-job checkpoint for
 each Hosted Turn. Console output, Script Resources, and application-scheduled
 one-shot timers cross purpose-specific typed boundaries without exposing
@@ -95,13 +95,16 @@ test "README one-shot facade" {
 The public entry points are defined in [`js_engine.mbt`](js_engine.mbt) and
 classified in the stable guide:
 
-- **Stable embedding:** `run`; `Engine`, `EngineError`, and its explicit-queue
-  methods; plus `Host`, `HostHandlers`, `Session`, and
-  their typed Host Capability contracts listed in the guide.
-- **Staged Stage 4 availability:** `Engine::try_eval`,
-  `Engine::try_call_json`, `Engine::try_drain_microtasks`,
-  `Engine::try_run_timers`, `ExecutionPolicy`,
-  `ExecutionPolicyError`, and `InterruptionHandle`.
+- **Stable embedding:** `run`; `Engine`, `EngineError(Diagnostic)`, typed
+  `Engine::call` / `Engine::define_global` (`&ToJson` / `FromJson`), explicit-queue
+  methods (`drain_microtasks`, `run_timers`), and structured diagnostics
+  (`Diagnostic`, `FailureKind`, `Operation`, `Phase`, `SessionState`); plus
+  `Host`, `ConsoleMode`, `Session`, `Host::with_session`, and their typed Host
+  Capability contracts listed in the guide.
+- **Staged Stage 4 availability:** optional `policy?` parameter on
+  `Engine::eval`, `Engine::call_json`, `Engine::call`,
+  `Engine::drain_microtasks`, and `Engine::run_timers`, together with
+  `ExecutionPolicy`, `ExecutionPolicyError`, and `InterruptionHandle`.
 - **Compatibility:** `run_module` / `run_modules`; their export maps expose
   raw runtime values.
 - **Advanced/internal:** `run_compiled` and the module-level event-loop APIs

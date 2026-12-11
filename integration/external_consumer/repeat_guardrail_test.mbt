@@ -18,16 +18,19 @@ test "default String.repeat observes the bounded execution budget" {
   let engine = @js_engine.Engine()
   engine.eval("function repeatLength() { return \"x\".repeat(100000).length; }")
   match
-    engine.try_call_json(
-      "repeatLength",
-      [],
-      policy=repeat_default_guardrail_policy(1000L)) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "repeatLength",
+        [],
+        policy=repeat_default_guardrail_policy(1000L),
+      )
+    }) {
     Ok(_) => fail("expected String.repeat to exhaust the execution budget")
     Err(diagnostic) => {
-      inspect(diagnostic.kind(), content="execution-limit")
-      inspect(diagnostic.operation(), content="call-json")
-      inspect(diagnostic.phase(), content="execute")
-      assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
+      inspect(diagnostic.kind, content="execution-limit")
+      inspect(diagnostic.operation, content="call-json")
+      inspect(diagnostic.phase, content="execute")
+      assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
   }
 }
@@ -56,14 +59,17 @@ test "default String.repeat preserves coercion and error precedence" {
     ),
   )
   match
-    engine.try_call_json(
-      "repeatWithCoercion",
-      [],
-      policy=repeat_default_guardrail_policy(1000L)) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "repeatWithCoercion",
+        [],
+        policy=repeat_default_guardrail_policy(1000L),
+      )
+    }) {
     Ok(_) => fail("coercing String.repeat unexpectedly completed")
     Err(diagnostic) => {
-      inspect(diagnostic.kind(), content="execution-limit")
-      assert_true(diagnostic.pending_jobs() is @js_engine.PendingJobs::None)
+      inspect(diagnostic.kind, content="execution-limit")
+      assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
   }
   json_inspect(engine.call_json("readEvents", []), content="sn")
@@ -80,19 +86,25 @@ test "default String.repeat preserves normal completion" {
     "function smallRepeat() { return \"ab\".repeat(3); }",
   )
   match
-    engine.try_call_json(
-      "emptyRepeat",
-      [],
-      policy=repeat_default_guardrail_policy(1000L)) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "emptyRepeat",
+        [],
+        policy=repeat_default_guardrail_policy(1000L),
+      )
+    }) {
     Ok(value) => json_inspect(value, content="")
-    Err(diagnostic) => fail(diagnostic.message())
+    Err(diagnostic) => fail(diagnostic.message)
   }
   match
-    engine.try_call_json(
-      "smallRepeat",
-      [],
-      policy=repeat_default_guardrail_policy(1000L)) {
+    catch_engine_error(() => {
+      engine.call_json(
+        "smallRepeat",
+        [],
+        policy=repeat_default_guardrail_policy(1000L),
+      )
+    }) {
     Ok(value) => json_inspect(value, content="ababab")
-    Err(diagnostic) => fail(diagnostic.message())
+    Err(diagnostic) => fail(diagnostic.message)
   }
 }
