@@ -126,14 +126,14 @@ pub fn bench_startup_event_loop_drain_empty() -> BenchResult raise {
       "bench correctness check failed\n  source:   STARTUP_TINY_SRC event loop drain\n  expected: 2\n  got:      \{got}",
     )
   }
-  interp.run_microtasks()
+  interp.drain_jobs()
   interp.run_timers()
   run_bench(
     "startup/phase/event_loop_drain_empty",
     Component,
     { warmup: 5, iterations: 50, group_size: 50000, },
     fn() raise {
-      interp.run_microtasks()
+      interp.drain_jobs()
       interp.run_timers()
     },
     stage=Startup,

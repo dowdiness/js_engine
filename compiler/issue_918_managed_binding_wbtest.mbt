@@ -226,10 +226,10 @@ test "issue 918 binding guest entry preserves queue state" {
     interp, source,
   )
   assert_eq(value.to_string(), "7")
-  assert_eq(interp.host.microtask_queue.length(), 1)
-  interp.run_microtasks()
+  assert_eq(interp.agent.job_queue.length(), 1)
+  interp.drain_jobs()
   assert_eq(interp.global.get("queued").to_string(), "1")
-  assert_eq(interp.host.microtask_queue.length(), 0)
+  assert_eq(interp.agent.job_queue.length(), 0)
   assert_true(evidence.val.summary.fallback_violations == 0)
   assert_true(evidence.val.summary.replay_violations == 0)
   assert_true(evidence.val.summary.active_activations == 0)

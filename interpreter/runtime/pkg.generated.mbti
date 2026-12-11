@@ -1131,12 +1131,10 @@ pub(all) struct GeneratorObject {
 pub(all) struct HostEnv {
   output : Array[String]
   console_output_sink : ((ConsoleOutputKind, String) -> Unit raise)?
-  microtask_queue : Array[Microtask]
   timer_queue : @priority_queue.PriorityQueue[TimerTask]
   timer_id_counter : @ref.Ref[Int32]
   timer_insertion_counter : @ref.Ref[Int32]
   cancelled_timer_ids : Map[Int32, Bool]
-  module_loader : ModuleLoader?
 }
 pub fn HostEnv::emit_console_output(Self, ConsoleOutputKind, String) -> Unit raise
 
@@ -1243,7 +1241,7 @@ pub fn Interpreter::iterator_result_value(Self, Value, @token.Loc) -> Value rais
 pub fn Interpreter::iterator_step_result(Self, Value, Value, @token.Loc) -> Value? raise
 pub fn Interpreter::iterator_step_value(Self, Value, Value, @token.Loc) -> Value? raise
 pub fn Interpreter::mark_promise_handled(Self, PromiseData) -> Unit
-pub fn Interpreter::new(annex_b? : Bool, agent? : AgentState?, host_hooks? : RuntimeHostHooks, module_loader? : ModuleLoader?, console_output_sink? : ((ConsoleOutputKind, String) -> Unit raise)?, setup_builtins? : (Environment, Array[String], RealmState, Bool) -> Unit, setup_harness? : (Environment, Array[String], Value) -> Unit, stdlib_hooks? : StdlibHooks) -> Self
+pub fn Interpreter::new(annex_b? : Bool, agent? : AgentState, console_output_sink? : ((ConsoleOutputKind, String) -> Unit raise)?, setup_builtins? : (Environment, Array[String], RealmState, Bool) -> Unit, setup_harness? : (Environment, Array[String], Value) -> Unit, stdlib_hooks? : StdlibHooks) -> Self
 pub fn Interpreter::observe_execution_step(Self) -> Unit raise
 pub fn Interpreter::ordinary_define_own_property(Self, Value, Value, PartialDescriptor, @token.Loc) -> Bool raise
 pub fn Interpreter::own_property_keys(Self, Value) -> Array[Value] raise
@@ -1257,8 +1255,6 @@ pub fn Interpreter::run_bounded(Self, Array[@ast.Stmt], ExecutionPolicy) -> Valu
 pub fn Interpreter::run_compiled_script(Self, Array[@ast.Stmt], (ExecContext, Environment) -> Value raise) -> Value raise
 pub fn Interpreter::run_executor_activation_coordinator(Self, &ExecutorActivationFrame) -> ExecutorActivationStep raise
 pub fn[T] Interpreter::run_materialized_function(Self, FunctionMaterializer?, () -> T raise) -> T raise
-pub fn Interpreter::run_microtasks(Self) -> Unit raise
-pub fn Interpreter::run_microtasks_observed(Self) -> Result[Unit, MicrotaskRunFailure] raise
 pub fn Interpreter::run_module(Self, Array[@ast.Stmt]) -> Map[String, Value] raise
 pub fn Interpreter::run_modules(Self, Array[(String, String)]) -> Map[String, Value] raise
 pub fn Interpreter::run_prepared_compiled_script(Self, CompiledScriptPreparation, (ExecContext, Environment) -> Value raise) -> Value raise
@@ -1311,8 +1307,6 @@ pub struct MicrotaskRunFailure {
 }
 pub fn MicrotaskRunFailure::cause(Self) -> Error
 pub fn MicrotaskRunFailure::source_identity(Self) -> String?
-
-pub(all) struct ModuleLoader((String) -> Map[String, Value] raise)
 
 pub struct NumericUpdatePlan {
   // private fields

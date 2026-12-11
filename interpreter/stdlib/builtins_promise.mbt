@@ -280,10 +280,8 @@ pub fn setup_promise(
             _ => None
           }
 
-          // Mark as handled if onRejected is provided (§27.2.1.9)
-          if on_rejected is Some(_) {
-            interp.mark_promise_handled(promise_data)
-          }
+          // §27.2.5.4.1 PerformPromiseThen step 13: mark parent promise handled
+          interp.mark_promise_handled(promise_data)
 
           // Create reactions
           let fulfill_reaction : PromiseReaction = {
@@ -311,16 +309,12 @@ pub fn setup_promise(
                 fulfill_reaction,
                 promise_data.result,
               )
-            Rejected => {
-              if on_rejected is Some(_) {
-                interp.mark_promise_handled(promise_data)
-              }
+            Rejected =>
               @runtime.enqueue_promise_reaction_job(
                 interp,
                 reject_reaction,
                 promise_data.result,
               )
-            }
           }
           result_promise
         }

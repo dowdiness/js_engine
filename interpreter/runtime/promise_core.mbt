@@ -35,7 +35,7 @@ pub fn Interpreter::enqueue_microtask(
   callback : Value,
   args : Array[Value],
 ) -> Unit {
-  microtask_policy_enqueue(self.host.microtask_queue, { callback, args, })
+  microtask_policy_enqueue(self.agent.job_queue, { callback, args, })
 }
 
 ///|
@@ -67,11 +67,11 @@ pub fn MicrotaskRunFailure::source_identity(
 
 ///|
 /// Run all pending microtasks while retaining callback provenance on failure.
-pub fn Interpreter::run_microtasks_observed(
+pub fn Interpreter::drain_jobs_observed(
   self : Interpreter,
 ) -> Result[Unit, MicrotaskRunFailure] raise Error {
   with_cleared_active_callee_realm(self.realm_state, fn() raise {
-    let policy = MicrotaskQueuePolicy(self.host.microtask_queue)
+    let policy = MicrotaskQueuePolicy(self.agent.job_queue)
     while true {
       match policy.readiness() {
         MicrotaskQueueEmpty => break
@@ -122,8 +122,8 @@ pub fn Interpreter::run_microtasks_observed(
 /// Run all pending microtasks until the queue is empty.
 /// This is called after each task (script execution) completes.
 /// Implements the microtask checkpoint from WHATWG Event Loop spec.
-pub fn Interpreter::run_microtasks(self : Interpreter) -> Unit raise Error {
-  match self.run_microtasks_observed() {
+pub fn Interpreter::drain_jobs(self : Interpreter) -> Unit raise Error {
+  match self.drain_jobs_observed() {
     Ok(_) => ()
     Err(failure) => raise failure.cause()
   }
@@ -338,7 +338,7 @@ pub fn Interpreter::run_timers_observed(
       }
       policy = policy.callback_succeeded()
       // Microtask checkpoint after each task (per WHATWG event loop spec)
-      let microtask_result = self.run_microtasks_observed() catch {
+      let microtask_result = self.drain_jobs_observed() catch {
         e => {
           let _ = policy.checkpoint_failed()
           return Err(

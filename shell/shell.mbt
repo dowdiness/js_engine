@@ -457,8 +457,8 @@ pub fn Shell::take_output(self : Shell) -> Array[String] {
 
 ///|
 pub fn Shell::drain_jobs(self : Shell) -> Unit raise ShellError {
-  while self.interp.host.microtask_queue.length() > 0 {
-    self.interp.run_microtasks() catch {
+  while self.interp.agent.job_queue.length() > 0 {
+    self.interp.drain_jobs() catch {
       err => raise classify_runtime_error(err)
     }
   }

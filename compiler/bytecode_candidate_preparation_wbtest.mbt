@@ -1977,9 +1977,9 @@ test "issue 924 candidate subtraction keeps queue and route evidence reusable" {
     interp.global.get("events").to_string(),
     "left:number;left:number;right:number;",
   )
-  assert_eq(interp.host.microtask_queue.length(), 1)
-  interp.run_microtasks()
-  assert_eq(interp.host.microtask_queue.length(), 0)
+  assert_eq(interp.agent.job_queue.length(), 1)
+  interp.drain_jobs()
+  assert_eq(interp.agent.job_queue.length(), 0)
   assert_eq(
     interp.global.get("events").to_string(),
     "left:number;left:number;right:number;micro;",
@@ -2047,9 +2047,9 @@ test "issue 925 candidate less-than-or-equal keeps queue and route evidence reus
     interp.global.get("events").to_string(),
     "left:number;left:number;right:number;",
   )
-  assert_eq(interp.host.microtask_queue.length(), 1)
-  interp.run_microtasks()
-  assert_eq(interp.host.microtask_queue.length(), 0)
+  assert_eq(interp.agent.job_queue.length(), 1)
+  interp.drain_jobs()
+  assert_eq(interp.agent.job_queue.length(), 0)
   assert_eq(
     interp.global.get("events").to_string(),
     "left:number;left:number;right:number;micro;",

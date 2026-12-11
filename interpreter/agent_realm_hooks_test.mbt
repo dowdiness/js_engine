@@ -1,8 +1,8 @@
 ///|
 test "two Realms in one Agent isolate globals while sharing one Job Queue" {
   let agent = @runtime.AgentState::new()
-  let realm_a = @interpreter.new_interpreter(agent=Some(agent))
-  let realm_b = @interpreter.new_interpreter(agent=Some(agent))
+  let realm_a = @interpreter.new_interpreter(agent~)
+  let realm_b = @interpreter.new_interpreter(agent~)
   let events : Array[String] = []
   let make_record = fn(tag : String) {
     @runtime.make_native_func(name="record", fn(args) {
@@ -52,7 +52,9 @@ test "HostPromiseRejectionTracker observes unhandled reject and late handle" {
       ops.push(op.to_string())
     }),
   }
-  let interp = @interpreter.new_interpreter(host_hooks=hooks)
+  let interp = @interpreter.new_interpreter(
+    agent=@runtime.AgentState::new(host_hooks=hooks),
+  )
 
   // Unhandled rejection fires "reject", then late .catch fires "handle"
   let prog1 = @parser.parse(
@@ -97,7 +99,9 @@ test "HostEnsureCanCompileStrings blocks eval and dynamic Function constructors"
       raise @errors.EvalError(message="CSP blocked dynamic code compilation")
     }),
   }
-  let interp = @interpreter.new_interpreter(host_hooks=hooks)
+  let interp = @interpreter.new_interpreter(
+    agent=@runtime.AgentState::new(host_hooks=hooks),
+  )
   let prog = @parser.parse(
     (
       #|const results = [];
@@ -142,7 +146,9 @@ test "HostLoadImportedModule dynamically resolves and caches module exports" {
       }
     }),
   }
-  let interp = @interpreter.new_interpreter(host_hooks=hooks)
+  let interp = @interpreter.new_interpreter(
+    agent=@runtime.AgentState::new(host_hooks=hooks),
+  )
   let mod_prog = @parser.parse(
     (
       #|import { answer } from "math";

@@ -13,8 +13,8 @@ test "issue 892 candidate queues a typed Promise reaction executor" {
     @parser.parse(source, goal=@token.Script).stmts,
   )
   assert_true(evidence.val.summary.bytecode_starts > 0)
-  assert_eq(interp.host.microtask_queue.length(), 1)
-  let task = interp.host.microtask_queue[0]
+  assert_eq(interp.agent.job_queue.length(), 1)
+  let task = interp.agent.job_queue[0]
   match task.callback {
     @runtime.Object({ callable: Some(@runtime.ExecutorCallable(_)), .. }) => ()
     _ => fail("Promise reaction queue entry must be an executor callable")
@@ -32,7 +32,7 @@ fn issue892_candidate_run_and_drain_for_wb(
     interp,
     @parser.parse(source, goal=@token.Script).stmts,
   )
-  interp.run_microtasks()
+  interp.drain_jobs()
   (interp, evidence)
 }
 
@@ -68,14 +68,14 @@ test "issue 892 candidate thenable jobs run after the current script" {
     #|log = log + "s";
   let (interp, evidence) = issue892_candidate_run_without_drain_for_wb(source)
   assert_eq(issue892_global_string_for_wb(interp, "log"), "s")
-  assert_eq(interp.host.microtask_queue.length(), 1)
-  let task = interp.host.microtask_queue[0]
+  assert_eq(interp.agent.job_queue.length(), 1)
+  let task = interp.agent.job_queue[0]
   match task.callback {
     @runtime.Object({ callable: Some(@runtime.ExecutorCallable(_)), .. }) => ()
     _ => fail("thenable job must be a private executor callable")
   }
   assert_eq(task.args.length(), 0)
-  interp.run_microtasks()
+  interp.drain_jobs()
   assert_eq(issue892_global_string_for_wb(interp, "log"), "st")
   assert_true(evidence.val.summary.bytecode_starts > 0)
   assert_eq(evidence.val.summary.fallback_violations, 0)
@@ -92,8 +92,8 @@ test "issue 892 candidate thenable job preserves sibling FIFO" {
     #|Promise.resolve().then(function() { log = log + "s"; });
   let (interp, evidence) = issue892_candidate_run_without_drain_for_wb(source)
   assert_eq(issue892_global_string_for_wb(interp, "log"), "")
-  assert_eq(interp.host.microtask_queue.length(), 2)
-  interp.run_microtasks()
+  assert_eq(interp.agent.job_queue.length(), 2)
+  interp.drain_jobs()
   assert_eq(issue892_global_string_for_wb(interp, "log"), "tsr")
   assert_true(evidence.val.summary.bytecode_starts > 1)
   assert_eq(evidence.val.summary.fallback_violations, 0)
@@ -323,7 +323,7 @@ test "issue 892 candidate custom resolve failure consumes only the selected job"
     #|queueMicrotask(function() { events.push("suffix"); });
   let (interp, evidence) = issue892_candidate_run_without_drain_for_wb(source)
   let failure = try {
-    interp.run_microtasks()
+    interp.drain_jobs()
     "no failure"
   } catch {
     @runtime.JsException(_) => "guest"
@@ -337,8 +337,8 @@ test "issue 892 candidate custom resolve failure consumes only the selected job"
       ])
     value => fail("expected event array, got " + value.to_string())
   }
-  assert_eq(interp.host.microtask_queue.length(), 1)
-  interp.run_microtasks()
+  assert_eq(interp.agent.job_queue.length(), 1)
+  interp.drain_jobs()
   match interp.global.get("events") {
     @runtime.Array(events) =>
       assert_eq(events.elements.map(value => value.to_string()), [
@@ -371,7 +371,7 @@ test "issue 892 candidate custom reject failure remains a guest throw" {
     #|queueMicrotask(function() { events.push("suffix"); });
   let (interp, evidence) = issue892_candidate_run_without_drain_for_wb(source)
   let failure = try {
-    interp.run_microtasks()
+    interp.drain_jobs()
     "no failure"
   } catch {
     @runtime.JsException(_) => "guest"
@@ -385,8 +385,8 @@ test "issue 892 candidate custom reject failure remains a guest throw" {
       ])
     value => fail("expected custom reject effects, got " + value.to_string())
   }
-  assert_eq(interp.host.microtask_queue.length(), 1)
-  interp.run_microtasks()
+  assert_eq(interp.agent.job_queue.length(), 1)
+  interp.drain_jobs()
   match interp.global.get("events") {
     @runtime.Array(events) =>
       assert_eq(events.elements.map(value => value.to_string()), [
@@ -414,7 +414,7 @@ test "issue 892 candidate handler throw retains mutation and dependent enqueue" 
       ])
     value => fail("expected retained handler effects, got " + value.to_string())
   }
-  assert_eq(interp.host.microtask_queue.length(), 0)
+  assert_eq(interp.agent.job_queue.length(), 0)
   assert_true(evidence.val.summary.bytecode_starts > 1)
   assert_eq(evidence.val.summary.fallback_violations, 0)
   assert_eq(evidence.val.summary.replay_violations, 0)

@@ -111,21 +111,6 @@ pub fn Interpreter::has_pending_jobs(self : Interpreter) -> Bool {
 }
 
 ///|
-/// Drain all pending jobs in this Realm's Agent Job Queue (§9.5).
-pub fn Interpreter::drain_jobs(self : Interpreter) -> Unit raise Error {
-  self.run_microtasks()
-}
-
-///|
-/// Drain pending jobs in this Realm's Agent Job Queue while returning structured
-/// failure attribution.
-pub fn Interpreter::drain_jobs_observed(
-  self : Interpreter,
-) -> Result[Unit, MicrotaskRunFailure] raise Error {
-  self.run_microtasks_observed()
-}
-
-///|
 /// Invoke ECMA-262 §19.2.1.1.1 HostEnsureCanCompileStrings before dynamic
 /// string compilation (`eval`, `Function`, etc.).
 pub fn Interpreter::ensure_can_compile_strings(
@@ -146,5 +131,31 @@ pub fn Interpreter::mark_promise_handled(
     if promise_data.state is Rejected {
       self.agent.notify_promise_rejection(Promise(promise_data), Handle)
     }
+  }
+}
+
+///|
+/// Resolve a module specifier via the Realm's module registry or the Agent's
+/// ECMA-262 §16.2.1.8 HostLoadImportedModule hook, caching loaded exports.
+fn Interpreter::resolve_module_exports(
+  self : Interpreter,
+  specifier : String,
+  loc : @token.Loc,
+  referrer~ : String? = None,
+) -> Map[String, Value] raise Error {
+  match self.module_registry.get(specifier) {
+    Some(exports) => exports
+    None =>
+      match self.agent.host_hooks.load_imported_module {
+        Some(load) => {
+          let exports = load(referrer, specifier)
+          self.module_registry[specifier] = exports
+          exports
+        }
+        None =>
+          raise @errors.SyntaxError(
+            message="Cannot find module '\{specifier}' at line \{loc.line}, col \{loc.col}",
+          )
+      }
   }
 }

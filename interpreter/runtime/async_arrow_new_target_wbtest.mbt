@@ -40,7 +40,7 @@ fn async_arrow_new_target_run_pending_output(
   try {
     let _ = interp.run(@parser.parse(source, goal=@token.Script).stmts)
     fulfill_promise(interp, pending_data, Number(42.0))
-    interp.run_microtasks()
+    interp.drain_jobs()
     interp.host.output
   } catch {
     JsException(value) =>

@@ -27,7 +27,7 @@ pub fn Engine::take_output(self : Engine) -> Array[String] {
 
 ///|
 pub fn Engine::has_pending_microtasks(self : Engine) -> Bool {
-  self.interp.host.microtask_queue.length() > 0
+  self.interp.agent.job_queue.length() > 0
 }
 
 ///|
@@ -45,7 +45,7 @@ pub fn run_module(
   let interp = @interpreter.new_interpreter(annex_b~)
   let prog = @parser.parse(source, goal=@token.Module)
   let exports = interp.run_module(prog.stmts)
-  interp.run_microtasks()
+  interp.drain_jobs()
   interp.run_timers()
   (interp.host.output, exports)
 }
@@ -61,7 +61,7 @@ pub fn run_modules(
 ) -> (Array[String], Map[String, @interpreter.Value]) raise Error {
   let interp = @interpreter.new_interpreter(annex_b~)
   let last_exports = interp.run_modules(modules)
-  interp.run_microtasks()
+  interp.drain_jobs()
   interp.run_timers()
   (interp.host.output, last_exports)
 }

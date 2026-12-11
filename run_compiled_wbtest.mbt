@@ -12,7 +12,7 @@ fn run_compiled(
   let prog = @parser.parse(source, goal=@token.Script)
   let compiled = @compiler.compile_script_to_closure(prog.stmts)
   let result = compiled(interp)
-  interp.run_microtasks()
+  interp.drain_jobs()
   interp.run_timers()
   (interp.host.output, result.to_string())
 }

@@ -13,9 +13,9 @@ test "issue 892 settlement clears completed reaction records" {
   fulfill_promise(interp, promise_data, Number(1.0))
   assert_eq(promise_data.fulfill_reactions.length(), 0)
   assert_eq(promise_data.reject_reactions.length(), 0)
-  assert_eq(interp.host.microtask_queue.length(), 1)
-  interp.run_microtasks()
-  assert_eq(interp.host.microtask_queue.length(), 0)
+  assert_eq(interp.agent.job_queue.length(), 1)
+  interp.drain_jobs()
+  assert_eq(interp.agent.job_queue.length(), 0)
   ignore(noop)
 }
 
@@ -46,17 +46,17 @@ test "issue 892 runtime activation failure consumes selected reaction and retain
   )
   interp.enqueue_microtask(suffix, [])
   let observed = try {
-    interp.run_microtasks()
+    interp.drain_jobs()
     "normal"
   } catch {
     ExecutionControlError(ExecutionLimit) => "execution-control"
     error => "unexpected:" + error.to_string()
   }
   assert_eq(observed, "execution-control")
-  assert_eq(interp.host.microtask_queue.length(), 1)
-  interp.run_microtasks()
+  assert_eq(interp.agent.job_queue.length(), 1)
+  interp.drain_jobs()
   assert_eq(events, ["suffix"])
-  assert_eq(interp.host.microtask_queue.length(), 0)
+  assert_eq(interp.agent.job_queue.length(), 0)
 }
 
 ///|
@@ -89,15 +89,15 @@ test "issue 892 preselection failure retains the full Promise suffix" {
     interruption=ExecutionInterruptionRequest(),
   )
   let observed = interp.with_execution_control(control, () => {
-    interp.run_microtasks()
+    interp.drain_jobs()
     "normal"
   }) catch {
     ExecutionControlError(ExecutionLimit) => "execution-control"
     error => "unexpected:" + error.to_string()
   }
   assert_eq(observed, "execution-control")
-  assert_eq(interp.host.microtask_queue.length(), 2)
-  interp.run_microtasks()
+  assert_eq(interp.agent.job_queue.length(), 2)
+  interp.drain_jobs()
   assert_eq(events, ["reaction", "suffix"])
-  assert_eq(interp.host.microtask_queue.length(), 0)
+  assert_eq(interp.agent.job_queue.length(), 0)
 }
