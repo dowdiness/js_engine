@@ -78,8 +78,8 @@
     },
     {
       "package": "dowdiness/js_engine/web_apis",
-      "category": "stable_public",
-      "reason": "optional WHATWG Web Platform APIs separated from pure ECMA-262 runtime and stdlib"
+      "category": "internal_api",
+      "reason": "transitional internal WHATWG Web API package until Phase 3 exposes a Realm-based public API"
     }
   ],
   "symbol_overrides": [
