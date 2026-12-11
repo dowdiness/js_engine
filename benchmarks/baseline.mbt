@@ -74,7 +74,7 @@ const COMPILED_BARE_BODY_LOOP_SRC : String =
 ///|
 fn keep_run_result(b : @bench.T, src : String) -> Unit {
   try {
-    let (_, v) = @lib.run(src)
+    let (_, v) = bench_run(src)
     b.keep(v)
   } catch {
     _ => abort("run raised")
@@ -338,6 +338,6 @@ fn bench_arithmetic_loop() -> BenchResult raise {
     "exec/arithmetic_loop",
     Component,
     { warmup: 2, iterations: 8, group_size: 1, },
-    fn() raise { let _ = @lib.run(BASELINE_ARITHMETIC_LOOP_SRC) },
+    fn() raise { let _ = bench_run(BASELINE_ARITHMETIC_LOOP_SRC) },
   )
 }

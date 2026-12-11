@@ -1,17 +1,15 @@
 import {
+  "dowdiness/js_engine/errors",
   "dowdiness/js_engine/interpreter/runtime",
   "dowdiness/js_engine/interpreter/stdlib",
-  "dowdiness/js_engine/web_apis",
 }
 
 import {
-  "dowdiness/js_engine/errors",
   "dowdiness/js_engine/parser",
   "dowdiness/js_engine/token",
 } for "test"
 
 import {
-  "dowdiness/js_engine/errors",
   "dowdiness/js_engine/parser",
   "dowdiness/js_engine/token",
 } for "wbtest"

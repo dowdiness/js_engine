@@ -37,56 +37,68 @@ const LATEX_READINESS_HARNESS =
   #|}
 
 ///|
-fn run_diago_source(
-  engine : @js_engine.Engine,
-  source : String,
-) -> Unit raise @js_engine.EngineError {
-  engine.eval(source)
-  ignore(engine.drain_microtasks())
-  engine.run_timers()
+priv struct DiagoRuntime {
+  realm : @js_engine.Realm
+  timers : @web_apis.Timers
 }
 
 ///|
-fn load_mathjax() -> @js_engine.Engine raise @js_engine.EngineError {
-  let engine = @js_engine.Engine()
-  run_diago_source(engine, LATEX_POLYFILLS_PRELUDE)
-  run_diago_source(engine, latex_polyfills_source)
-  run_diago_source(engine, LATEX_POLYFILLS_EPILOGUE)
-  run_diago_source(engine, LATEX_BUNDLE_PRELUDE)
-  run_diago_source(engine, latex_mathjax_source)
-  run_diago_source(engine, latex_setup_source)
-  run_diago_source(engine, LATEX_READINESS_HARNESS)
-  engine
+fn new_diago_runtime() -> DiagoRuntime raise @js_engine.EngineError {
+  let agent = @js_engine.Agent()
+  let realm = agent.create_realm()
+  let (_, timers) = @web_apis.install_all(realm)
+  { realm, timers, }
+}
+
+///|
+fn run_diago_source(
+  rt : DiagoRuntime,
+  source : String,
+) -> Unit raise @js_engine.EngineError {
+  ignore(rt.realm.eval(source))
+  ignore(rt.realm.agent().drain_jobs())
+  rt.timers.run_all()
+}
+
+///|
+fn load_mathjax() -> DiagoRuntime raise @js_engine.EngineError {
+  let rt = new_diago_runtime()
+  run_diago_source(rt, LATEX_POLYFILLS_PRELUDE)
+  run_diago_source(rt, latex_polyfills_source)
+  run_diago_source(rt, LATEX_POLYFILLS_EPILOGUE)
+  run_diago_source(rt, LATEX_BUNDLE_PRELUDE)
+  run_diago_source(rt, latex_mathjax_source)
+  run_diago_source(rt, latex_setup_source)
+  run_diago_source(rt, LATEX_READINESS_HARNESS)
+  rt
 }
 
 ///|
 fn render_mathjax(
-  engine : @js_engine.Engine,
+  rt : DiagoRuntime,
   source : String,
 ) -> Json raise @js_engine.EngineError {
-  let result = engine.call_json("__diagoReadinessRender", [Json::string(source)])
-  ignore(engine.drain_microtasks())
-  engine.run_timers()
+  let result = rt.realm["__diagoReadinessRender"].call([source]).to_json()
+  ignore(rt.realm.agent().drain_jobs())
+  rt.timers.run_all()
   result
 }
 
 ///|
 fn render_complex_mathjax(
-  engine : @js_engine.Engine,
+  rt : DiagoRuntime,
   source : String,
 ) -> Json raise @js_engine.EngineError {
-  let result = engine.call_json("__diagoReadinessComplex", [
-    Json::string(source),
-  ])
-  ignore(engine.drain_microtasks())
-  engine.run_timers()
+  let result = rt.realm["__diagoReadinessComplex"].call([source]).to_json()
+  ignore(rt.realm.agent().drain_jobs())
+  rt.timers.run_all()
   result
 }
 
 ///|
 test "diago readiness: MathJax renders and measures x^2" {
-  let engine = load_mathjax()
-  json_inspect(render_mathjax(engine, "x^2"), content={
+  let rt = load_mathjax()
+  json_inspect(render_mathjax(rt, "x^2"), content={
     "has_math": true,
     "width": 19,
     "height": 17,
@@ -95,8 +107,8 @@ test "diago readiness: MathJax renders and measures x^2" {
 
 ///|
 fn expect_complex_mathjax(source : String) -> Unit raise Error {
-  let engine = load_mathjax()
-  json_inspect(render_complex_mathjax(engine, source), content={
+  let rt = load_mathjax()
+  json_inspect(render_complex_mathjax(rt, source), content={
     "has_math": true,
     "positive_finite_dimensions": true,
   })

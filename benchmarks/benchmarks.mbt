@@ -1,3 +1,14 @@
+///|
+fn bench_run(source : String) -> (Array[String], String) raise @lib.EngineError {
+  let agent = @lib.Agent()
+  let realm = agent.create_realm()
+  let (console, timers) = @web_apis.install_all(realm)
+  let result = realm.eval(source)
+  ignore(agent.drain_jobs())
+  timers.run_all()
+  (console.take_output(), result.to_display_string())
+}
+
 // =============================================================================
 // Native MoonBit benchmark suite — @bench.T test blocks
 //
@@ -44,7 +55,7 @@
 ///|
 fn expect(name : String, src : String, want : String) -> Unit {
   try {
-    let (_, got) = @lib.run(src)
+    let (_, got) = bench_run(src)
     if got != want {
       abort(
         "[\{name}] bench correctness check failed\n  expected: \{want}\n  got:      \{got}",
@@ -65,7 +76,7 @@ fn expect(name : String, src : String, want : String) -> Unit {
 ///|
 /// Tiny-program startup cost.
 ///
-/// What it measures: @lib.run("1 + 1"), where cost is dominated by
+/// What it measures: bench_run("1 + 1"), where cost is dominated by
 ///                   Interpreter construction and setup_builtins().
 /// What it answers:  Did built-in installation regress startup again?
 /// What it excludes: Node process startup; use the release cmd/main loop from
@@ -77,7 +88,7 @@ test "startup/tiny_program" (b : @bench.T) {
   expect("startup/tiny_program", STARTUP_TINY_SRC, "2")
   b.bench(fn() {
     try {
-      let (_, v) = @lib.run(STARTUP_TINY_SRC)
+      let (_, v) = bench_run(STARTUP_TINY_SRC)
       b.keep(v)
     } catch {
       _ => abort("run raised")
@@ -238,7 +249,7 @@ test "exec/fibonacci_30" (b : @bench.T) {
   // This is acceptable for an explicit regression benchmark run.
   b.bench(fn() {
     try {
-      let (_, v) = @lib.run(FIBONACCI_SRC)
+      let (_, v) = bench_run(FIBONACCI_SRC)
       b.keep(v)
     } catch {
       _ => abort("run raised")
@@ -263,7 +274,7 @@ test "exec/property_chain" (b : @bench.T) {
   expect("exec/property_chain", PROPERTY_CHAIN_SRC, "420000")
   b.bench(fn() {
     try {
-      let (_, v) = @lib.run(PROPERTY_CHAIN_SRC)
+      let (_, v) = bench_run(PROPERTY_CHAIN_SRC)
       b.keep(v)
     } catch {
       _ => abort("run raised")
@@ -290,7 +301,7 @@ test "exec/array_map_filter" (b : @bench.T) {
   expect("exec/array_map_filter", ARRAY_MAP_FILTER_SRC, "334")
   b.bench(fn() {
     try {
-      let (_, v) = @lib.run(ARRAY_MAP_FILTER_SRC)
+      let (_, v) = bench_run(ARRAY_MAP_FILTER_SRC)
       b.keep(v)
     } catch {
       _ => abort("run raised")
@@ -312,7 +323,7 @@ test "exec/closure_factory" (b : @bench.T) {
   expect("exec/closure_factory", CLOSURE_FACTORY_SRC, "500500")
   b.bench(fn() {
     try {
-      let (_, v) = @lib.run(CLOSURE_FACTORY_SRC)
+      let (_, v) = bench_run(CLOSURE_FACTORY_SRC)
       b.keep(v)
     } catch {
       _ => abort("run raised")
@@ -333,7 +344,7 @@ test "exec/object_construction" (b : @bench.T) {
   expect("exec/object_construction", OBJECT_CONSTRUCTION_SRC, "1000")
   b.bench(fn() {
     try {
-      let (_, v) = @lib.run(OBJECT_CONSTRUCTION_SRC)
+      let (_, v) = bench_run(OBJECT_CONSTRUCTION_SRC)
       b.keep(v)
     } catch {
       _ => abort("run raised")
@@ -355,7 +366,7 @@ test "exec/string_ops" (b : @bench.T) {
   expect("exec/string_ops", STRING_OPS_SRC, "600")
   b.bench(fn() {
     try {
-      let (_, v) = @lib.run(STRING_OPS_SRC)
+      let (_, v) = bench_run(STRING_OPS_SRC)
       b.keep(v)
     } catch {
       _ => abort("run raised")
@@ -376,7 +387,7 @@ test "exec: component comparison" (b : @bench.T) {
   expect("exec/string_ops", STRING_OPS_SRC, "600")
   b.bench(name="array_map_filter", fn() {
     try {
-      let (_, v) = @lib.run(ARRAY_MAP_FILTER_SRC)
+      let (_, v) = bench_run(ARRAY_MAP_FILTER_SRC)
       b.keep(v)
     } catch {
       _ => abort("run raised")
@@ -384,7 +395,7 @@ test "exec: component comparison" (b : @bench.T) {
   })
   b.bench(name="closure_factory", fn() {
     try {
-      let (_, v) = @lib.run(CLOSURE_FACTORY_SRC)
+      let (_, v) = bench_run(CLOSURE_FACTORY_SRC)
       b.keep(v)
     } catch {
       _ => abort("run raised")
@@ -392,7 +403,7 @@ test "exec: component comparison" (b : @bench.T) {
   })
   b.bench(name="object_construction", fn() {
     try {
-      let (_, v) = @lib.run(OBJECT_CONSTRUCTION_SRC)
+      let (_, v) = bench_run(OBJECT_CONSTRUCTION_SRC)
       b.keep(v)
     } catch {
       _ => abort("run raised")
@@ -400,7 +411,7 @@ test "exec: component comparison" (b : @bench.T) {
   })
   b.bench(name="string_ops", fn() {
     try {
-      let (_, v) = @lib.run(STRING_OPS_SRC)
+      let (_, v) = bench_run(STRING_OPS_SRC)
       b.keep(v)
     } catch {
       _ => abort("run raised")
@@ -534,7 +545,7 @@ test "pipeline/parse_heavy" (b : @bench.T) {
 ///   benchmark — no quadratic behavior expected.
 /// What it excludes: interpreter construction, parse time.
 test "event_loop/microtask_drain_200" (b : @bench.T) {
-  let (output, _) = @lib.run(MICROTASK_DRAIN_200_SRC) catch {
+  let (output, _) = bench_run(MICROTASK_DRAIN_200_SRC) catch {
     e => abort("[event_loop/microtask_drain_200] pre-check raised: \{e}")
   }
   let got = if output.length() > 0 { output[0] } else { "<no output>" }
@@ -544,7 +555,7 @@ test "event_loop/microtask_drain_200" (b : @bench.T) {
     )
   }
   b.bench(fn() {
-    let _ = @lib.run(MICROTASK_DRAIN_200_SRC) catch {
+    let _ = bench_run(MICROTASK_DRAIN_200_SRC) catch {
       _ => abort("event_loop/microtask_drain_200: raised in bench loop")
     }
   })
@@ -562,7 +573,7 @@ test "event_loop/microtask_drain_200" (b : @bench.T) {
 ///   Baseline after the #329 migration: ~2.0 ms at n=200 (vs ~4.2 ms before).
 /// What it excludes: setInterval re-enqueue paths, microtask overhead.
 test "event_loop/timer_drain_200" (b : @bench.T) {
-  let (output, _) = @lib.run(TIMER_DRAIN_200_SRC) catch {
+  let (output, _) = bench_run(TIMER_DRAIN_200_SRC) catch {
     e => abort("[event_loop/timer_drain_200] pre-check raised: \{e}")
   }
   let got = if output.length() > 0 { output[0] } else { "<no output>" }
@@ -572,7 +583,7 @@ test "event_loop/timer_drain_200" (b : @bench.T) {
     )
   }
   b.bench(fn() {
-    let _ = @lib.run(TIMER_DRAIN_200_SRC) catch {
+    let _ = bench_run(TIMER_DRAIN_200_SRC) catch {
       _ => abort("event_loop/timer_drain_200: raised in bench loop")
     }
   })

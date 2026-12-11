@@ -22,7 +22,7 @@ fn assert_default_issue_968_limit(
     Ok(_) => fail("expected " + label + " to exhaust the execution budget")
     Err(diagnostic) => {
       inspect(diagnostic.kind, content="execution-limit")
-      inspect(diagnostic.operation, content="call-json")
+      inspect(diagnostic.operation, content="call")
       inspect(diagnostic.phase, content="execute")
       assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
@@ -31,7 +31,7 @@ fn assert_default_issue_968_limit(
 
 ///|
 test "default residual Array methods observe logical index budget" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     (
       #|var sparse = Array(50000);

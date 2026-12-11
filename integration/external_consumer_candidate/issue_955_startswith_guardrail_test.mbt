@@ -31,7 +31,7 @@ fn expect_candidate_starts_with_result(
 
 ///|
 test "candidate String.startsWith observes the bounded execution budget" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var large = \"a\".repeat(100000) + \"b\"; " +
     "var needle = \"a\".repeat(100000) + \"c\"; " +
@@ -48,7 +48,7 @@ test "candidate String.startsWith observes the bounded execution budget" {
     Ok(_) => fail("expected candidate String.startsWith to exhaust the budget")
     Err(diagnostic) => {
       inspect(diagnostic.kind, content="execution-limit")
-      inspect(diagnostic.operation, content="call-json")
+      inspect(diagnostic.operation, content="call")
       inspect(diagnostic.phase, content="execute")
       assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
@@ -57,7 +57,7 @@ test "candidate String.startsWith observes the bounded execution budget" {
 
 ///|
 test "candidate String.startsWith preserves comparison boundaries and position clamping" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "function firstHit() { return \"abc\".startsWith(\"a\"); } " +
     "function fullMatch() { return \"abc\".startsWith(\"abc\"); } " +
@@ -152,7 +152,7 @@ test "candidate String.startsWith preserves comparison boundaries and position c
 
 ///|
 test "candidate String.startsWith preserves coercion and error precedence" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     (
       #|var events = "";
@@ -199,7 +199,7 @@ test "candidate String.startsWith preserves coercion and error precedence" {
 
 ///|
 test "candidate String.startsWith completes with sufficient budget" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var large = \"a\".repeat(100000) + \"b\"; " +
     "var needle = \"a\".repeat(100000) + \"c\"; " +
@@ -219,7 +219,7 @@ test "candidate String.startsWith completes with sufficient budget" {
 
 ///|
 test "candidate String.startsWith remains reusable after exhaustion" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var large = \"a\".repeat(100000) + \"b\"; " +
     "var needle = \"a\".repeat(100000) + \"c\"; " +

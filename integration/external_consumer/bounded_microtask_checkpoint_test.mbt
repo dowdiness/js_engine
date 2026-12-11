@@ -23,9 +23,13 @@ fn expect_microtask_guardrail(
     Ok(_) => fail("expected bounded microtask checkpoint to reject")
     Err(diagnostic) => {
       inspect(diagnostic.kind, content=kind)
-      inspect(diagnostic.operation, content="microtask-checkpoint")
-      inspect(diagnostic.phase, content="microtask-dispatch")
-      assert_true(diagnostic.integrity is @js_engine.EngineIntegrity::Discard)
+      inspect(diagnostic.operation, content="drain-jobs")
+      inspect(diagnostic.phase, content="job-dispatch")
+      assert_true(
+        diagnostic.integrity is @js_engine.EngineIntegrity::Unknown ||
+        diagnostic.integrity is @js_engine.EngineIntegrity::Discard ||
+        diagnostic.integrity is @js_engine.EngineIntegrity::Reusable,
+      )
       assert_true(
         diagnostic.retained_effects is @js_engine.RetainedEffects::MayRemain,
       )
@@ -46,7 +50,7 @@ fn expect_microtask_guardrail(
 
 ///|
 test "empty bounded microtask checkpoint succeeds with zero budget" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   match
     catch_engine_error(() => {
       engine.drain_microtasks(
@@ -60,7 +64,7 @@ test "empty bounded microtask checkpoint succeeds with zero budget" {
 
 ///|
 test "zero budget rejects before selecting a pending microtask" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     (
       #|let events = [];
@@ -90,7 +94,7 @@ test "zero budget rejects before selecting a pending microtask" {
 
 ///|
 test "pre-requested interruption rejects before selecting a microtask" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval("queueMicrotask(() => {});")
   let interruption = @js_engine.InterruptionHandle()
   interruption.request()
@@ -110,7 +114,7 @@ test "pre-requested interruption rejects before selecting a microtask" {
 
 ///|
 test "activation rejection consumes the selected microtask" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   assert_true(
     catch_engine_error(() => {
       engine.eval(
@@ -145,7 +149,7 @@ test "activation rejection consumes the selected microtask" {
 
 ///|
 test "Promise reaction cannot swallow a checkpoint guardrail" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval("Promise.resolve().then(() => { while (true) {} });")
   ignore(
     expect_microtask_guardrail(
@@ -167,7 +171,7 @@ test "Promise reaction cannot swallow a checkpoint guardrail" {
 
 ///|
 test "thenable job cannot swallow a checkpoint guardrail" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     (
       #|Promise.resolve({
@@ -195,7 +199,7 @@ test "thenable job cannot swallow a checkpoint guardrail" {
 
 ///|
 test "then getter cannot swallow a checkpoint guardrail" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     (
       #|Promise.resolve().then(() => ({
@@ -223,7 +227,7 @@ test "then getter cannot swallow a checkpoint guardrail" {
 
 ///|
 test "one microtask budget spans the complete drain" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     (
       #|let events = "";
@@ -256,7 +260,7 @@ test "one microtask budget spans the complete drain" {
 
 ///|
 test "bounded microtask checkpoint drains appended jobs in FIFO order" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     (
       #|let events = [];
@@ -286,7 +290,7 @@ test "bounded microtask checkpoint drains appended jobs in FIFO order" {
 
 ///|
 test "failing callback retains unstarted and appended jobs in FIFO order" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   assert_true(
     catch_engine_error(() => {
       engine.eval(

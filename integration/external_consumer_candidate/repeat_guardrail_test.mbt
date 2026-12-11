@@ -15,7 +15,7 @@ fn repeat_guardrail_policy(
 
 ///|
 test "candidate String.repeat observes the bounded execution budget" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval("function repeatLength() { return \"x\".repeat(100000).length; }")
   match
     catch_engine_error(() => {
@@ -28,7 +28,7 @@ test "candidate String.repeat observes the bounded execution budget" {
     Ok(_) => fail("expected String.repeat to exhaust the execution budget")
     Err(diagnostic) => {
       inspect(diagnostic.kind, content="execution-limit")
-      inspect(diagnostic.operation, content="call-json")
+      inspect(diagnostic.operation, content="call")
       inspect(diagnostic.phase, content="execute")
       assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
@@ -37,7 +37,7 @@ test "candidate String.repeat observes the bounded execution budget" {
 
 ///|
 test "candidate String.repeat preserves coercion and error precedence" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     (
       #|var events = "";
@@ -80,7 +80,7 @@ test "candidate String.repeat preserves coercion and error precedence" {
 
 ///|
 test "candidate String.repeat completes at zero and with sufficient budget" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "function emptyRepeat() { return \"x\".repeat(0); } " +
     "function smallRepeat() { return \"ab\".repeat(3); }",
@@ -103,7 +103,7 @@ test "candidate String.repeat completes at zero and with sufficient budget" {
 
 ///|
 test "candidate String.repeat leaves the Engine reusable after exhaustion" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "function largeRepeat() { return \"x\".repeat(100000); } " +
     "function smallRepeat() { return \"ab\".repeat(3); }",

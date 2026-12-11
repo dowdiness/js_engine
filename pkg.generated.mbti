@@ -8,74 +8,62 @@ import {
 }
 
 // Values
-pub fn run(String, source_name? : String, annex_b? : Bool) -> (Array[String], String) raise EngineError
-
-pub fn run_module(String, annex_b? : Bool) -> (Array[String], Map[String, @runtime.Value]) raise
-
-pub fn run_modules(Array[(String, String)], annex_b? : Bool) -> (Array[String], Map[String, @runtime.Value]) raise
 
 // Errors
-#derive(Eq, @debug.Debug)
-pub suberror EngineError {
-  EngineError(Diagnostic)
+pub(all) suberror EngineError {
+  ParseFailed(Diagnostic)
+  Thrown(Value, Diagnostic)
+  Terminated(Error, Diagnostic)
+  HostFailed(Error, Diagnostic)
+  InvalidState(AgentState, Diagnostic)
+  ConversionFailed(Diagnostic)
+  GlobalConflict(Diagnostic)
+  TypeMismatch(expected~ : String, actual~ : ValueKind)
+  ForeignValue
+  ExpiredCallback
 }
-pub fn EngineError::diagnostic(Self) -> Diagnostic
-pub fn EngineError::equal(Self, Self) -> Bool
-pub fn EngineError::not_equal(Self, Self) -> Bool
+pub fn EngineError::diagnostic(Self) -> Diagnostic?
 pub fn EngineError::output(Self, &Logger) -> Unit
-pub fn EngineError::to_repr(Self) -> @debug.Repr
 pub fn EngineError::to_string(Self) -> String
 pub impl Show for EngineError
 
-pub(all) suberror HostedError {
-  ParseFailed(Diagnostic)
-  Thrown(HostedValue, Diagnostic)
-  ThrownWithSecondary(primary~ : HostedValue, secondary~ : HostedValue, primary_diagnostic~ : Diagnostic, secondary_diagnostic~ : Diagnostic)
-  Terminated(Error, Diagnostic, Array[Diagnostic]?)
-  HostFailed(Error, Diagnostic, Array[Diagnostic]?)
-  ForeignValue
-  ExpiredCallback
-  SessionBusy
-  SessionClosed
-  SessionFaulted
-  ExpectedNumber
-  ExpectedBool
-  ExpectedString
-}
-
-pub(all) suberror SessionError {
-  ExecutionFailed(Diagnostic)
-  HostError(capability~ : String, detail~ : String)
-  Busy
-  Closed
-  Faulted
-  TimerUnavailable
-}
-pub fn SessionError::output(Self, &Logger) -> Unit
-pub fn SessionError::to_string(Self) -> String
-pub impl Show for SessionError
-
 // Types and methods
-pub struct CallbackContext {
+pub struct Agent {
   // private fields
 }
-pub fn CallbackContext::call(Self, HostedValue, Array[HostedValue]) -> HostedValue raise HostedError
-pub fn CallbackContext::call_method(Self, HostedValue, String, Array[HostedValue]) -> HostedValue raise HostedError
-pub fn CallbackContext::get(Self, HostedValue, String) -> HostedValue raise HostedError
-pub fn CallbackContext::record_effect(Self) -> Unit raise HostedError
-pub fn CallbackContext::terminate(Self, Error) -> Unit raise HostedError
-pub fn CallbackContext::throw_value(Self, HostedValue) -> Unit raise HostedError
+pub fn Agent::Agent(hooks? : &HostHooks, policy? : @runtime.ExecutionPolicy, annex_b? : Bool) -> Self
+pub fn Agent::close(Self) -> Unit raise EngineError
+pub fn Agent::create_realm(Self) -> Realm raise EngineError
+pub fn Agent::drain_jobs(Self, policy? : @runtime.ExecutionPolicy) -> Bool raise EngineError
+pub fn Agent::has_pending_jobs(Self) -> Bool
+pub fn Agent::state(Self) -> AgentState
+pub fn Agent::terminal_cause(Self) -> Error?
 
-pub(all) enum ConsoleMode {
-  Disabled
-  Discard
-  Capture((ConsoleOutput) -> Unit raise)
+#derive(Eq, @debug.Debug)
+pub(all) enum AgentState {
+  Available
+  Running
+  Closed
+  Faulted
 }
+pub fn AgentState::equal(Self, Self) -> Bool
+pub fn AgentState::not_equal(Self, Self) -> Bool
+pub fn AgentState::output(Self, &Logger) -> Unit
+pub fn AgentState::to_repr(Self) -> @debug.Repr
+pub fn AgentState::to_string(Self) -> String
+pub impl Show for AgentState
 
-pub struct ConsoleOutput {
-  kind : @runtime.ConsoleOutputKind
-  text : String
+pub struct CallContext {
+  // private fields
 }
+pub fn CallContext::call(Self, Value, Array[&IntoValue], this? : Value) -> Value raise EngineError
+pub fn CallContext::call_method(Self, Value, String, Array[&IntoValue]) -> Value raise EngineError
+pub fn CallContext::construct(Self, Value, Array[&IntoValue]) -> Value raise EngineError
+pub fn CallContext::get(Self, Value, String) -> Value raise EngineError
+pub fn CallContext::realm(Self) -> Realm raise EngineError
+pub fn CallContext::set(Self, Value, String, Value) -> Unit raise EngineError
+pub fn CallContext::terminate(Self, Error) -> Unit raise EngineError
+pub fn CallContext::throw_value(Self, Value) -> Unit raise EngineError
 
 #derive(Eq, @debug.Debug)
 pub struct Diagnostic {
@@ -96,27 +84,11 @@ pub fn Diagnostic::to_repr(Self) -> @debug.Repr
 pub fn Diagnostic::to_string(Self) -> String
 pub impl Show for Diagnostic
 
-pub struct Engine {
-  // private fields
-}
-pub fn Engine::Engine(annex_b? : Bool) -> Self
-pub fn[R : @json.FromJson] Engine::call(Self, String, Array[&@json.ToJson], policy? : @runtime.ExecutionPolicy) -> R raise EngineError
-pub fn Engine::call_json(Self, String, Array[@json.Json], policy? : @runtime.ExecutionPolicy) -> @json.Json raise EngineError
-pub fn[T : @json.ToJson] Engine::define_global(Self, String, T) -> Unit raise EngineError
-pub fn Engine::define_global_json(Self, String, @json.Json) -> Unit raise EngineError
-pub fn Engine::drain_microtasks(Self, policy? : @runtime.ExecutionPolicy) -> Bool raise EngineError
-pub fn Engine::eval(Self, String, source_name? : String, policy? : @runtime.ExecutionPolicy) -> Unit raise EngineError
-pub fn Engine::has_pending_microtasks(Self) -> Bool
-pub fn Engine::has_pending_timers(Self) -> Bool
-pub fn Engine::run_timers(Self, policy? : @runtime.ExecutionPolicy) -> Unit raise EngineError
-pub fn Engine::take_output(Self) -> Array[String]
-
 #derive(Eq, @debug.Debug)
 pub(all) enum EngineIntegrity {
   Reusable
   Discard
   Unknown
-  NotApplicable
 }
 pub fn EngineIntegrity::equal(Self, Self) -> Bool
 pub fn EngineIntegrity::not_equal(Self, Self) -> Bool
@@ -132,12 +104,12 @@ pub(all) enum FailureKind {
   ExecutionLimit
   StackDepthLimit
   Interrupted
-  MissingGlobal
   NotCallable
-  JsonConversionError
+  TypeError
   GlobalConflict
   HostFailure
   ExecutionTermination
+  InvalidState
   InternalError
 }
 pub fn FailureKind::equal(Self, Self) -> Bool
@@ -147,55 +119,32 @@ pub fn FailureKind::to_repr(Self) -> @debug.Repr
 pub fn FailureKind::to_string(Self) -> String
 pub impl Show for FailureKind
 
-pub struct Host {
+pub struct Module {
   // private fields
 }
-pub fn Host::Host(annex_b? : Bool, console? : ConsoleMode, load_script? : (ScriptRequest) -> ScriptSource? raise, on_timer? : (ScheduledTimer) -> Unit raise) -> Self
-pub fn Host::open_session(Self) -> Session
-pub fn[T] Host::with_session(Self, (Session) -> T raise) -> T raise
 
-pub struct HostedSession {
-  // private fields
+pub struct ModuleSource {
+  specifier : String
+  source : String
 }
-pub fn HostedSession::HostedSession(@runtime.ExecutionPolicy) -> Self
-pub fn HostedSession::bool(Self, Bool) -> HostedValue raise HostedError
-pub fn HostedSession::close(Self) -> Unit raise HostedError
-pub fn HostedSession::define_function(Self, String, (CallbackContext, Array[HostedValue]) -> HostedValue raise) -> Unit raise HostedError
-pub fn HostedSession::effect_count(Self) -> Int32
-pub fn HostedSession::eval(Self, String) -> HostedValue raise HostedError
-pub fn HostedSession::global(Self, String) -> HostedValue raise HostedError
-pub fn HostedSession::number(Self, Double) -> HostedValue raise HostedError
-pub fn HostedSession::state(Self) -> SessionState
-pub fn HostedSession::string(Self, String) -> HostedValue raise HostedError
-pub fn HostedSession::terminal_cause(Self) -> Error?
-
-pub struct HostedValue {
-  // private fields
-}
-pub fn HostedValue::as_bool(Self) -> Bool raise HostedError
-pub fn HostedValue::as_number(Self) -> Double raise HostedError
-pub fn HostedValue::as_string(Self) -> String raise HostedError
-pub fn HostedValue::call(Self, Array[Self]) -> Self raise HostedError
-pub fn HostedValue::call_method(Self, String, Array[Self]) -> Self raise HostedError
-#alias("_[_]")
-pub fn HostedValue::get(Self, String) -> Self raise HostedError
+pub fn ModuleSource::ModuleSource(specifier~ : String, source~ : String) -> Self
 
 #derive(Eq, @debug.Debug)
 pub(all) enum Operation {
-  Run
-  Eval
-  CallJson
+  CreateRealm
+  CloseAgent
+  ParseScript
+  EvaluateScript
+  ParseModule
+  EvaluateModule
+  DrainJobs
   DefineGlobal
-  DrainMicrotasks
-  RunTimers
-  RunTimer
-  CreateSession
-  CloseSession
-  LookupGlobal
+  DefineFunction
   GetProperty
-  CallValue
-  CallMethod
-  EvaluateHosted
+  SetProperty
+  Call
+  Construct
+  Convert
 }
 pub fn Operation::equal(Self, Self) -> Bool
 pub fn Operation::not_equal(Self, Self) -> Bool
@@ -221,25 +170,12 @@ pub impl Show for PendingJobs
 pub(all) enum Phase {
   Admission
   Parse
-  Lookup
   Define
+  Lookup
   Conversion
-  ArgumentConversion
-  ResultConversion
   Execute
   Callback
-  Checkpoint
-  MicrotaskDispatch
-  TimerDispatch
-  TimerQueueDispatch
-  TimerCallback
-  IntervalCallback
-  TimerMicrotaskCheckpoint
-  Body
-  Inspection
-  Commit
-  Nested
-  CheckpointNested
+  JobDispatch
 }
 pub fn Phase::equal(Self, Self) -> Bool
 pub fn Phase::not_equal(Self, Self) -> Bool
@@ -247,6 +183,31 @@ pub fn Phase::output(Self, &Logger) -> Unit
 pub fn Phase::to_repr(Self) -> @debug.Repr
 pub fn Phase::to_string(Self) -> String
 pub impl Show for Phase
+
+pub struct Realm {
+  // private fields
+}
+pub fn Realm::agent(Self) -> Agent
+pub fn Realm::check_budget(Self) -> Unit raise EngineError
+pub fn Realm::create_function(Self, name? : String, (CallContext, Array[Value]) -> Value raise) -> Value raise EngineError
+pub fn Realm::create_object(Self) -> Value raise EngineError
+pub fn Realm::define_function(Self, String, (CallContext, Array[Value]) -> Value raise) -> Unit raise EngineError
+pub fn[T : IntoValue] Realm::define_global(Self, String, T) -> Unit raise EngineError
+pub fn Realm::enqueue_job(Self, Value, args? : Array[&IntoValue]) -> Unit raise EngineError
+pub fn Realm::eval(Self, String, name? : String, policy? : @runtime.ExecutionPolicy) -> Value raise EngineError
+pub fn Realm::evaluate_module(Self, Module, policy? : @runtime.ExecutionPolicy) -> Value raise EngineError
+pub fn Realm::evaluate_script(Self, Script, policy? : @runtime.ExecutionPolicy) -> Value raise EngineError
+#alias("_[_]")
+pub fn Realm::get(Self, String) -> Value raise EngineError
+pub fn Realm::global_this(Self) -> Value
+pub fn Realm::module_namespace(Self, Module) -> Value raise EngineError
+pub fn Realm::null(Self) -> Value
+pub fn Realm::parse_module(Self, String, specifier~ : String) -> Module raise EngineError
+pub fn Realm::parse_script(Self, String, name? : String) -> Script raise EngineError
+#alias("_[_]=_")
+pub fn Realm::set(Self, String, Value) -> Unit raise EngineError
+pub fn Realm::undefined(Self) -> Value
+pub fn[T] Realm::with_policy(Self, @runtime.ExecutionPolicy, () -> T raise EngineError) -> T raise EngineError
 
 #derive(Eq, @debug.Debug)
 pub(all) enum RetainedEffects {
@@ -261,44 +222,9 @@ pub fn RetainedEffects::to_repr(Self) -> @debug.Repr
 pub fn RetainedEffects::to_string(Self) -> String
 pub impl Show for RetainedEffects
 
-pub struct ScheduledTimer {
-  delay_ms : Int32
-  task : TimerTask
-}
-
-pub struct ScriptRequest {
-  specifier : String
-  referrer : String?
-}
-
-pub struct ScriptSource {
-  name : String
-  source : String
-}
-pub fn ScriptSource::ScriptSource(name~ : String, source~ : String) -> Self
-
-pub struct Session {
+pub struct Script {
   // private fields
 }
-pub fn[R : @json.FromJson] Session::call(Self, String, Array[&@json.ToJson]) -> R raise SessionError
-pub fn Session::call_json(Self, String, Array[@json.Json]) -> @json.Json raise SessionError
-pub fn Session::close(Self) -> Unit raise SessionError
-pub fn Session::eval(Self, String) -> Unit raise SessionError
-pub fn Session::run_timer(Self, TimerTask) -> Unit raise SessionError
-
-#derive(Eq, @debug.Debug)
-pub(all) enum SessionState {
-  Available
-  Running
-  Closed
-  Faulted
-}
-pub fn SessionState::equal(Self, Self) -> Bool
-pub fn SessionState::not_equal(Self, Self) -> Bool
-pub fn SessionState::output(Self, &Logger) -> Unit
-pub fn SessionState::to_repr(Self) -> @debug.Repr
-pub fn SessionState::to_string(Self) -> String
-pub impl Show for SessionState
 
 #derive(Eq, @debug.Debug)
 pub struct SourceLocation {
@@ -319,17 +245,91 @@ pub fn SourcePosition::equal(Self, Self) -> Bool
 pub fn SourcePosition::not_equal(Self, Self) -> Bool
 pub fn SourcePosition::to_repr(Self) -> @debug.Repr
 
-pub struct TimerTask {
+pub struct Value {
   // private fields
 }
+pub fn Value::as_bool(Self) -> Bool raise EngineError
+pub fn Value::as_int(Self) -> Int32 raise EngineError
+pub fn Value::as_number(Self) -> Double raise EngineError
+pub fn Value::as_string(Self) -> String raise EngineError
+pub fn Value::call(Self, Array[&IntoValue], this? : Self, policy? : @runtime.ExecutionPolicy) -> Self raise EngineError
+pub fn[R : FromValue] Value::call_as(Self, Array[&IntoValue], this? : Self, policy? : @runtime.ExecutionPolicy) -> R raise EngineError
+pub fn Value::call_method(Self, String, Array[&IntoValue], policy? : @runtime.ExecutionPolicy) -> Self raise EngineError
+pub fn Value::construct(Self, Array[&IntoValue], policy? : @runtime.ExecutionPolicy) -> Self raise EngineError
+#alias("_[_]")
+pub fn Value::get(Self, String) -> Self raise EngineError
+pub fn Value::is_null(Self) -> Bool
+pub fn Value::is_truthy(Self) -> Bool
+pub fn Value::is_undefined(Self) -> Bool
+pub fn Value::kind(Self) -> ValueKind
+pub fn Value::output(Self, &Logger) -> Unit
+pub fn Value::own_keys(Self) -> Array[String] raise EngineError
+pub fn Value::realm(Self) -> Realm
+pub fn Value::same_value(Self, Self) -> Bool
+#alias("_[_]=_")
+pub fn Value::set(Self, String, Self) -> Unit raise EngineError
+pub fn Value::strict_equal(Self, Self) -> Bool
+pub fn Value::to_array(Self) -> Array[Self] raise EngineError
+pub fn Value::to_display_string(Self) -> String
+pub fn Value::to_json(Self) -> @json.Json raise EngineError
+pub fn Value::to_string(Self) -> String
+pub impl FromValue for Value
+pub impl IntoValue for Value
+pub impl Show for Value
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ValueKind {
+  Undefined
+  Null
+  Boolean
+  Number
+  String
+  Symbol
+  Object
+  Function
+}
+pub fn ValueKind::equal(Self, Self) -> Bool
+pub fn ValueKind::not_equal(Self, Self) -> Bool
+pub fn ValueKind::output(Self, &Logger) -> Unit
+pub fn ValueKind::to_repr(Self) -> @debug.Repr
+pub fn ValueKind::to_string(Self) -> String
+pub impl Show for ValueKind
 
 // Type aliases
-pub using @runtime {type ConsoleOutputKind}
-
 pub using @runtime {type ExecutionPolicy}
 
 pub using @runtime {type ExecutionPolicyError}
 
 pub using @runtime {type InterruptionHandle}
 
+pub using @runtime {type RejectionOperation}
+
 // Traits
+pub(open) trait FromValue {
+  fn from_value(Value) -> Self raise EngineError
+}
+pub impl FromValue for Bool
+pub impl FromValue for Int32
+pub impl FromValue for Int64
+pub impl FromValue for Double
+pub impl FromValue for String
+pub impl[T : FromValue] FromValue for Array[T]
+pub impl FromValue for @json.Json
+
+pub(open) trait HostHooks {
+  fn load_imported_module(Self, String?, String) -> ModuleSource raise = _
+  fn promise_rejection_tracker(Self, Value, @runtime.RejectionOperation) -> Unit = _
+  fn ensure_can_compile_strings(Self, Realm) -> Unit raise = _
+}
+
+pub(open) trait IntoValue {
+  fn into_value(Self, Realm) -> Value raise EngineError
+}
+pub impl IntoValue for Bool
+pub impl IntoValue for Int32
+pub impl IntoValue for Int64
+pub impl IntoValue for Double
+pub impl IntoValue for String
+pub impl[T : IntoValue] IntoValue for Array[T]
+pub impl[T : IntoValue] IntoValue for Map[String, T]
+pub impl IntoValue for @json.Json

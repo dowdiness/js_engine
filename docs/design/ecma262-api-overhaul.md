@@ -43,7 +43,6 @@ pub fn Realm::evaluate_script(self : Realm, script : Script, policy? : Execution
 pub fn Realm::eval(self : Realm, source : String, name? : String, policy? : ExecutionPolicy) -> Value raise EngineError
 
 pub fn Realm::parse_module(self : Realm, source : String, specifier~ : String) -> Module raise EngineError
-pub fn Realm::link_module(self : Realm, mod : Module) -> Unit raise EngineError
 pub fn Realm::evaluate_module(self : Realm, mod : Module, policy? : ExecutionPolicy) -> Value raise EngineError
 pub fn Realm::module_namespace(self : Realm, mod : Module) -> Value raise EngineError
 
@@ -70,7 +69,6 @@ pub(all) enum ValueKind {
   Null
   Boolean
   Number
-  BigInt
   String
   Symbol
   Object

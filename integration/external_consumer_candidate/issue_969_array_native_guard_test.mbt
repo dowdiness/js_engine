@@ -15,7 +15,7 @@ fn candidate_array_complex_guardrail_policy_969(
 
 ///|
 fn expect_candidate_array_complex_guard_969(
-  engine : @js_engine.Engine,
+  engine : TestHost,
   function_name : String,
 ) -> Unit raise Error {
   match
@@ -29,7 +29,7 @@ fn expect_candidate_array_complex_guard_969(
     Ok(_) => fail("expected candidate Array native work to fail closed")
     Err(diagnostic) => {
       inspect(diagnostic.kind, content="execution-limit")
-      inspect(diagnostic.operation, content="call-json")
+      inspect(diagnostic.operation, content="call")
       inspect(diagnostic.phase, content="execute")
       assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
@@ -38,7 +38,7 @@ fn expect_candidate_array_complex_guard_969(
 
 ///|
 test "candidate Array complex guards reject before native work" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     (
       #|var sparse = Array(100000);
@@ -65,7 +65,7 @@ test "candidate Array complex guards reject before native work" {
 
 ///|
 test "candidate Array complex consumers preserve unbounded results" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     (
       #|function results() {

@@ -26,7 +26,7 @@ fn expect_candidate_last_index_of_result(
 
 ///|
 test "candidate String.lastIndexOf observes the bounded execution budget" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var large = \"x\".repeat(100000); " +
     "function lastIndexOfMissing() { return large.lastIndexOf(\"z\"); }",
@@ -42,7 +42,7 @@ test "candidate String.lastIndexOf observes the bounded execution budget" {
     Ok(_) => fail("expected candidate String.lastIndexOf to exhaust the budget")
     Err(diagnostic) => {
       inspect(diagnostic.kind, content="execution-limit")
-      inspect(diagnostic.operation, content="call-json")
+      inspect(diagnostic.operation, content="call")
       inspect(diagnostic.phase, content="execute")
       assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
@@ -51,7 +51,7 @@ test "candidate String.lastIndexOf observes the bounded execution budget" {
 
 ///|
 test "candidate String.lastIndexOf preserves boundaries and UTF-16 positions" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "function firstHit() { return \"abc\".lastIndexOf(\"a\"); } " +
     "function nearEndHit() { return \"abcabc\".lastIndexOf(\"bc\"); } " +
@@ -146,7 +146,7 @@ test "candidate String.lastIndexOf preserves boundaries and UTF-16 positions" {
 
 ///|
 test "candidate String.lastIndexOf interrupts long common-prefix comparisons" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var haystack = \"a\".repeat(2000) + \"b\"; " +
     "var needle = \"a\".repeat(2000) + \"c\"; " +
@@ -170,7 +170,7 @@ test "candidate String.lastIndexOf interrupts long common-prefix comparisons" {
 
 ///|
 test "candidate String.lastIndexOf preserves coercion order and reuse" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     (
       #|var events = "";
@@ -217,7 +217,7 @@ test "candidate String.lastIndexOf preserves coercion order and reuse" {
 
 ///|
 test "candidate String.lastIndexOf remains reusable after exhaustion" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var large = \"x\".repeat(100000); " +
     "function largeLastIndexOf() { return large.lastIndexOf(\"z\"); } " +

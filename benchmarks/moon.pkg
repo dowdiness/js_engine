@@ -1,6 +1,7 @@
 import {
   "dowdiness/js_engine/ast",
   "dowdiness/js_engine" @lib,
+  "dowdiness/js_engine/web_apis",
   "dowdiness/js_engine/compiler",
   "dowdiness/js_engine/internal/benchmark_workloads",
   "dowdiness/js_engine/interpreter",

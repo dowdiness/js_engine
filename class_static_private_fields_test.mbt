@@ -9,7 +9,7 @@ test "static private field basic read via class name and this" {
     #|  static getByThis() { return this.#x; }
     #|}
     #|console.log(C.getByClass() + ":" + C.getByThis());
-  let (output, _) = @js_engine.run(src)
+  let (output, _) = test_run_output(src)
   json_inspect(output, content=["42:42"])
 }
 
@@ -22,7 +22,7 @@ test "static private field uninitialized defaults to undefined" {
     #|  static hasX(o) { return #x in o; }
     #|}
     #|console.log((C.getX() === undefined) + ":" + C.hasX(C));
-  let (output, _) = @js_engine.run(src)
+  let (output, _) = test_run_output(src)
   json_inspect(output, content=["true:true"])
 }
 
@@ -37,7 +37,7 @@ test "static private field initializer binds this to class constructor" {
     #|  static read() { return this.#x + ":" + this.#y + ":" + this.#self; }
     #|}
     #|console.log(C.read());
-  let (output, _) = @js_engine.run(src)
+  let (output, _) = test_run_output(src)
   json_inspect(output, content=["20:25:true"])
 }
 
@@ -54,7 +54,7 @@ test "static private fields execute in source order with public fields and stati
     #|  static summary() { return log.join(",") + "|" + this.#x + ":" + this.#y + ":" + this.b; }
     #|}
     #|console.log(C.summary());
-  let (output, _) = @js_engine.run(src)
+  let (output, _) = test_run_output(src)
   json_inspect(output, content=["a,#x,block:2,#y,b|12:24:24"])
 }
 
@@ -75,7 +75,7 @@ test "static private field not present before its initializer finishes" {
     #|  }
     #|}
     #|console.log(out.join(","));
-  let (output, _) = @js_engine.run(src)
+  let (output, _) = test_run_output(src)
   json_inspect(output, content=[
     "self:true,before_in:false,before_read:true,during_in:false,after_in:true,after_read:7",
   ])
@@ -100,7 +100,7 @@ test "static private field mutation operators" {
     #|  }
     #|}
     #|console.log(C.test());
-  let (output, _) = @js_engine.run(src)
+  let (output, _) = test_run_output(src)
   json_inspect(output, content=["1,3,13,26,5,99,99,7"])
 }
 
@@ -116,7 +116,7 @@ test "static private field access from constructor and instance methods" {
     #|const a = new Counter();
     #|const b = new Counter();
     #|console.log(a.getCount() + ":" + b.getCount() + ":" + a.tryInstanceRead());
-  let (output, _) = @js_engine.run(src)
+  let (output, _) = test_run_output(src)
   json_inspect(output, content=["2:2:true"])
 }
 
@@ -143,7 +143,7 @@ test "static private field throws TypeError on subclass and unrelated receivers"
     #|  throwsTypeError(() => Base.getThisX.call(42)),
     #|  Sub.getBaseX() === 10
     #|].join(","));
-  let (output, _) = @js_engine.run(src)
+  let (output, _) = test_run_output(src)
   json_inspect(output, content=["true,true,true,true,true,true,true,true"])
 }
 
@@ -180,7 +180,7 @@ test "static private field ergonomic brand checks isolate static and instance me
     #|  throwsTypeError(() => C.hasSX(null)),
     #|  throwsTypeError(() => C.hasSX(123))
     #|].join(","));
-  let (output, _) = @js_engine.run(src)
+  let (output, _) = test_run_output(src)
   json_inspect(output, content=[
     "true,false,false,false,false,true,false,true,true,true,true,true,true",
   ])
@@ -201,7 +201,7 @@ test "static private field same name in base and subclass stay distinct" {
     #|let crossErr = false;
     #|try { Sub.getThis.call(Base); } catch (e) { crossErr = e instanceof TypeError; }
     #|console.log(Base.getBase() + ":" + Sub.getBase() + ":" + Sub.getSub() + ":" + Sub.getThis() + ":" + crossErr);
-  let (output, _) = @js_engine.run(src)
+  let (output, _) = test_run_output(src)
   json_inspect(output, content=["base:base:sub:sub:true"])
 }
 
@@ -214,7 +214,7 @@ test "static private field holding callable function and optional call" {
     #|  static run(x) { return C.#fn(x) + ":" + C.#fn?.(x + 1) + ":" + C.#nil?.(x); }
     #|}
     #|console.log(C.run(4));
-  let (output, _) = @js_engine.run(src)
+  let (output, _) = test_run_output(src)
   json_inspect(output, content=["12:15:undefined"])
 }
 
@@ -227,7 +227,7 @@ test "anonymous class expression and super access in static private field" {
     #|  static getX() { return this.#x; }
     #|};
     #|console.log(Anon.getX());
-  let (output, _) = @js_engine.run(src)
+  let (output, _) = test_run_output(src)
   json_inspect(output, content=["20"])
 }
 
@@ -240,7 +240,7 @@ test "static private field works on non-extensible class and allows #prototype" 
     #|  static getProtoPrivate() { return C.#prototype; }
     #|}
     #|console.log(C.getProtoPrivate() + ":" + (typeof C.prototype));
-  let (output, _) = @js_engine.run(src)
+  let (output, _) = test_run_output(src)
   json_inspect(output, content=["123:object"])
 }
 
@@ -258,7 +258,7 @@ test "throwing static private field initializer stops later static elements" {
     #|  }
     #|} catch (e) { events += ":" + e; }
     #|console.log(events);
-  let (output, _) = @js_engine.run(src)
+  let (output, _) = test_run_output(src)
   json_inspect(output, content=["aboom:err"])
 }
 
@@ -288,7 +288,7 @@ test "nested class reads outer static and instance private members without shado
     #|console.log(Outer.Inner.read());
     #|console.log(Outer.Inner.readInst(o));
     #|console.log(i.readAll(o));
-  let (output, _) = @js_engine.run(src)
+  let (output, _) = test_run_output(src)
   json_inspect(output, content=["1:2:true:false", "10:20:true:true", "34"])
 }
 
@@ -311,7 +311,7 @@ test "nested class shadows same-named outer private field" {
     #|try { Outer.Inner.readOuterX(); } catch (e) { out.push(e instanceof TypeError); }
     #|try { Outer.Inner.readOuterY(new Outer()); } catch (e) { out.push(e instanceof TypeError); }
     #|console.log(out.join(","));
-  let (output, _) = @js_engine.run(src)
+  let (output, _) = test_run_output(src)
   json_inspect(output, content=["2:200,false,true,true"])
 }
 
@@ -324,15 +324,15 @@ test "duplicate private names in class body throw SyntaxError" {
   ]
   for code in cases {
     let threw = try {
-      let _ = @js_engine.run(code)
+      let _ = test_run_output(code)
       false
     } catch {
       _ => true
     }
     assert_true(threw)
   }
-  let _ = @js_engine.run("class C { get #x() {} set #x(v) {} }")
-  let _ = @js_engine.run("class D { static get #x() {} static set #x(v) {} }")
+  let _ = test_run_output("class C { get #x() {} set #x(v) {} }")
+  let _ = test_run_output("class D { static get #x() {} static set #x(v) {} }")
 }
 
 ///|
@@ -355,7 +355,7 @@ test "optional chaining on static private fields" {
     #|];
     #|try { C.test({}, { cls: C }); } catch (e) { out.push("bad:" + (e instanceof TypeError)); }
     #|console.log(out.join("|"));
-  let (output, _) = @js_engine.run(src)
+  let (output, _) = test_run_output(src)
   json_inspect(output, content=[
     "42:42:11|undefined:undefined:undefined|undefined:42:undefined|bad:true",
   ])

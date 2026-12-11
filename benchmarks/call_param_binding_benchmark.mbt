@@ -108,7 +108,7 @@ test "call/param_binding_5params" (b : @bench.T) {
 ///|
 /// End-to-end JS call benchmark: 5-param bytecode function called 100K times.
 ///
-/// What it measures: full @lib.run() cost including interpreter startup,
+/// What it measures: full bench_run() cost including interpreter startup,
 ///   JS compilation, and 100K bytecode function calls each paying the
 ///   double-binding cost.
 /// What it answers: is the per-call double-binding cost measurable at 100K
@@ -119,7 +119,7 @@ test "call/param_binding_5params" (b : @bench.T) {
 /// Expected result: "499995"
 test "call/e2e_5param_100k" (b : @bench.T) {
   try {
-    let (_, got) = @lib.run(CALL_5PARAM_100K_SRC)
+    let (_, got) = bench_run(CALL_5PARAM_100K_SRC)
     if got != "499995" {
       abort("[call/e2e_5param_100k] expected \"499995\", got \"\{got}\"")
     }
@@ -128,7 +128,7 @@ test "call/e2e_5param_100k" (b : @bench.T) {
   }
   b.bench(fn() {
     try {
-      let (_, v) = @lib.run(CALL_5PARAM_100K_SRC)
+      let (_, v) = bench_run(CALL_5PARAM_100K_SRC)
       b.keep(v)
     } catch {
       _ => abort("run raised")

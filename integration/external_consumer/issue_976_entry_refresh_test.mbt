@@ -13,7 +13,7 @@ fn issue_976_policy() -> @js_engine.ExecutionPolicy raise Error {
 
 ///|
 test "JSON.parse stops bounded execution before native parsing" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var issue976JsonText = '\"' + 'a'.repeat(100000) + '\"'; " +
     "function issue976ParseLarge() { return JSON.parse(issue976JsonText).length; }",
@@ -32,7 +32,7 @@ test "JSON.parse stops bounded execution before native parsing" {
 
 ///|
 test "JSON.stringify stops bounded execution before native escaping" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var issue976StringValue = 'a'.repeat(100000); " +
     "function issue976StringifyLarge() { " +
@@ -52,7 +52,7 @@ test "JSON.stringify stops bounded execution before native escaping" {
 
 ///|
 test "JSON.parse coerces input before the execution-control boundary" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var issue976ParseEvents = ''; " +
     "var issue976PrebuiltParseText = '\"' + 'a'.repeat(100000) + '\"'; " +
@@ -79,7 +79,7 @@ test "JSON.parse coerces input before the execution-control boundary" {
 
 ///|
 test "JSON.stringify runs root protocol before the execution-control boundary" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var issue976StringifyEvents = ''; " +
     "var issue976PrebuiltStringValue = 'a'.repeat(100000); " +
@@ -113,7 +113,7 @@ test "JSON.stringify runs root protocol before the execution-control boundary" {
 
 ///|
 test "JSON.stringify preserves revoked Proxy IsArray error precedence" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var issue976ProxyEvents = ''; " +
     "var issue976ProxyRecord = Proxy.revocable([], { get(t, k) { " +
@@ -142,7 +142,7 @@ test "JSON.stringify preserves revoked Proxy IsArray error precedence" {
 
 ///|
 test "JSON.stringify treats callable Proxy as undefined without native progress" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var issue976CallableProxy = new Proxy(function() {}, {}); " +
     "function issue976StringifyCallableProxy() { " +
@@ -158,25 +158,45 @@ test "JSON.stringify treats callable Proxy as undefined without native progress"
     }) {
     Ok(_) => fail("callable Proxy must not enter native JSON progress")
     Err(diagnostic) => {
-      inspect(diagnostic.kind, content="json-conversion-error")
-      inspect(diagnostic.phase, content="result-conversion")
+      inspect(diagnostic.kind, content="type-error")
+      inspect(diagnostic.phase, content="conversion")
     }
   }
   let unbounded_kind = try {
     let _ = engine.call_json("issue976StringifyCallableProxy", [])
     "completed"
   } catch {
-    @js_engine.EngineError(
-      { kind: @js_engine.FailureKind::JsonConversionError, .. },
-    ) => "json-conversion-error"
+    @js_engine.EngineError::TypeMismatch(..)
+    | @js_engine.EngineError::ParseFailed(
+      { kind: @js_engine.FailureKind::TypeError, .. },
+    )
+    | @js_engine.EngineError::Thrown(
+      _,
+      { kind: @js_engine.FailureKind::TypeError, .. },
+    )
+    | @js_engine.EngineError::Terminated(
+      _,
+      { kind: @js_engine.FailureKind::TypeError, .. },
+    )
+    | @js_engine.EngineError::HostFailed(
+      _,
+      { kind: @js_engine.FailureKind::TypeError, .. },
+    )
+    | @js_engine.EngineError::InvalidState(
+      _,
+      { kind: @js_engine.FailureKind::TypeError, .. },
+    )
+    | @js_engine.EngineError::ConversionFailed(
+      { kind: @js_engine.FailureKind::TypeError, .. },
+    ) => "type-error"
     _ => "other-error"
   }
-  inspect(unbounded_kind, content="json-conversion-error")
+  inspect(unbounded_kind, content="type-error")
 }
 
 ///|
 test "JSON.stringify observes boxed String ToPrimitive before native escaping" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var issue976BoxEvents = ''; " +
     "var issue976BoxReplacement = 'a'.repeat(100000); " +
@@ -240,7 +260,7 @@ test "JSON.stringify observes boxed String ToPrimitive before native escaping" {
 
 ///|
 test "JSON.stringify replacer list stops before first element Get" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var issue976ListEvents = ''; " +
     "var issue976ListTarget = ['x']; " +
@@ -269,7 +289,7 @@ test "JSON.stringify replacer list stops before first element Get" {
 
 ///|
 test "JSON.stringify trivial primitive remains bounded without native-progress control" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "function issue976StringifyNumber() { return JSON.stringify(1); }",
   )
@@ -284,7 +304,7 @@ test "JSON.stringify trivial primitive remains bounded without native-progress c
 
 ///|
 test "JSON.parse conversion throws before the execution-control boundary" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var issue976BadParseInput = { toString() { throw new Error('input'); } }; " +
     "function issue976ParseConversionThrows() { " +
@@ -305,7 +325,7 @@ test "JSON.parse conversion throws before the execution-control boundary" {
 
 ///|
 test "JSON.parse rejection leaves the Engine reusable" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var issue976ReusableParseText = 'a'.repeat(100000); " +
     "function issue976ParseReusableLarge() { " +
@@ -328,7 +348,7 @@ test "JSON.parse rejection leaves the Engine reusable" {
 
 ///|
 test "JSON.stringify root container stops bounded execution before traversal" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var issue976LargeJsonArray = Array(100000); " +
     "function issue976StringifyContainer() { " +
@@ -352,7 +372,7 @@ test "JSON.stringify root container stops bounded execution before traversal" {
 
 ///|
 test "JSON.stringify empty replacer list keeps its fast path" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var issue976EmptyListEvents = ''; " +
     "var issue976EmptyListRoot = { toJSON() { " +

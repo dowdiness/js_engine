@@ -26,7 +26,7 @@ fn expect_array_last_index_of_result_963(
 
 ///|
 test "default Array.lastIndexOf observes sparse reverse traversal budget" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var sparse = Array(100000); " +
     "function missing() { return sparse.lastIndexOf(1); }",
@@ -42,7 +42,7 @@ test "default Array.lastIndexOf observes sparse reverse traversal budget" {
     Ok(_) => fail("expected Array.lastIndexOf to exhaust the execution budget")
     Err(diagnostic) => {
       inspect(diagnostic.kind, content="execution-limit")
-      inspect(diagnostic.operation, content="call-json")
+      inspect(diagnostic.operation, content="call")
       inspect(diagnostic.phase, content="execute")
       assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
@@ -52,7 +52,7 @@ test "default Array.lastIndexOf observes sparse reverse traversal budget" {
 
 ///|
 test "default Array.lastIndexOf preserves strict equality and fromIndex" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     (
       #|function boundaries() {
@@ -85,7 +85,7 @@ test "default Array.lastIndexOf preserves strict equality and fromIndex" {
 
 ///|
 test "default Array.lastIndexOf preserves inherited, proxy, and abrupt semantics" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     (
       #|var proto = { 0: "found" };
@@ -159,7 +159,7 @@ test "default Array.lastIndexOf preserves inherited, proxy, and abrupt semantics
 
 ///|
 test "default Array.lastIndexOf snapshots length and preserves mutation" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     (
       #|var later = { length: 2, 0: 0, 1: 0 };
@@ -200,7 +200,7 @@ test "default Array.lastIndexOf snapshots length and preserves mutation" {
 
 ///|
 test "default Array.lastIndexOf reuses the Engine after budget exhaustion" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var sparse = Array(100000); " +
     "function missing() { return sparse.lastIndexOf(1); } " +

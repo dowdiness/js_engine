@@ -1,6 +1,6 @@
 ///|
 fn run_value(source : String) -> String raise Error {
-  let (output, value) = @js_engine.run(source)
+  let (output, value) = test_run(source)
   guard output.length() == 0 else {
     fail("stack-safety source produced unexpected output")
   }
@@ -9,7 +9,7 @@ fn run_value(source : String) -> String raise Error {
 
 ///|
 fn run_failure_message(source : String) -> String raise Error {
-  match catch_engine_error(() => @js_engine.run(source)) {
+  match catch_engine_error(() => test_run(source)) {
     Ok(_) => fail("expected the source to fail")
     Err(diagnostic) => diagnostic.message
   }
@@ -559,7 +559,7 @@ test "stack safety public facade: bounded production dispatcher stress" {
 // the bounded-evaluation policy types were not public; it now exercises the
 // landed API directly instead of duplicating the bounded-eval-only coverage.
 test "stack safety public facade: bounded eval owns logical-depth exhaustion" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   let policy = match
     @js_engine.ExecutionPolicy::new(
       100000L,
@@ -583,7 +583,7 @@ test "stack safety public facade: bounded eval owns logical-depth exhaustion" {
       inspect(diagnostic.kind, content="stack-depth-limit")
       assert_true(diagnostic.message.length() > 0)
       inspect(diagnostic.message, content="Maximum call stack size exceeded")
-      inspect(diagnostic.operation, content="eval")
+      inspect(diagnostic.operation, content="evaluate-script")
       inspect(diagnostic.phase, content="execute")
       assert_true(diagnostic.source_name == Some("stack-safety-direct.js"))
       assert_true(

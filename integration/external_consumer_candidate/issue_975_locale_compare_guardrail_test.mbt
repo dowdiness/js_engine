@@ -15,7 +15,7 @@ fn candidate_locale_compare_guardrail_policy(
 
 ///|
 test "candidate String.localeCompare fails closed before opaque comparison" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var localeLeft = 'a'.repeat(2000) + 'b'; " +
     "var localeRight = 'a'.repeat(2000) + 'c'; " +
@@ -32,7 +32,7 @@ test "candidate String.localeCompare fails closed before opaque comparison" {
     Ok(_) => fail("candidate localeCompare must fail closed")
     Err(diagnostic) => {
       inspect(diagnostic.kind, content="execution-limit")
-      inspect(diagnostic.operation, content="call-json")
+      inspect(diagnostic.operation, content="call")
       inspect(diagnostic.phase, content="execute")
       assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
@@ -41,7 +41,7 @@ test "candidate String.localeCompare fails closed before opaque comparison" {
 
 ///|
 test "candidate String.localeCompare preserves unbounded ordering" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "function compareLocaleValues() { return [" +
     "'a'.localeCompare('b'), " +
@@ -54,7 +54,7 @@ test "candidate String.localeCompare preserves unbounded ordering" {
 
 ///|
 test "candidate String.localeCompare preserves coercion order" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var events = ''; " +
     "var receiver = { toString() { events += 'r'; return 'a'; } }; " +
@@ -79,7 +79,7 @@ test "candidate String.localeCompare preserves coercion order" {
 
 ///|
 test "candidate String.localeCompare leaves the Engine reusable" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var localeLeft = 'a'.repeat(2000) + 'b'; " +
     "var localeRight = 'a'.repeat(2000) + 'c'; " +
@@ -105,7 +105,7 @@ test "candidate String.localeCompare leaves the Engine reusable" {
 
 ///|
 test "candidate String.normalize rejects unobserved native progress" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "function normalizeValue() { return ('a'.repeat(2000) + '\\u0301').normalize(); }",
   )

@@ -22,7 +22,7 @@ fn assert_candidate_issue_755_limit(
     Ok(_) => fail("expected " + label + " to exhaust the execution budget")
     Err(diagnostic) => {
       inspect(diagnostic.kind, content="execution-limit")
-      inspect(diagnostic.operation, content="call-json")
+      inspect(diagnostic.operation, content="call")
       inspect(diagnostic.phase, content="execute")
       assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
@@ -31,7 +31,7 @@ fn assert_candidate_issue_755_limit(
 
 ///|
 test "candidate iterator and array-like traversal observes execution budget" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     (
       #|var big = Array(5000).fill(1);

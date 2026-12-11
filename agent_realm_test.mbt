@@ -1,0 +1,206 @@
+///|
+test "Agent and Realm evaluate scripts, share Job Queue, and isolate globals" {
+  let agent = @js_engine.Agent()
+  let realm_a = agent.create_realm()
+  let realm_b = agent.create_realm()
+  ignore(realm_a.eval("globalThis.tag = 'A';"))
+  ignore(realm_b.eval("globalThis.tag = 'B';"))
+  assert_eq(realm_a["tag"].as_string(), "A")
+  assert_eq(realm_b["tag"].as_string(), "B")
+
+  // Cross-realm Promise jobs share one Agent Job Queue
+  ignore(
+    realm_a.eval(
+      "const order = []; globalThis.order = order; Promise.resolve().then(() => order.push('A1'));",
+    ),
+  )
+  ignore(
+    realm_b.eval(
+      "const order = []; globalThis.order = order; Promise.resolve().then(() => order.push('B1'));",
+    ),
+  )
+  assert_true(agent.has_pending_jobs())
+  assert_false(agent.drain_jobs())
+  assert_false(agent.has_pending_jobs())
+  json_inspect(realm_a["order"].to_json(), content=["A1"])
+  json_inspect(realm_b["order"].to_json(), content=["B1"])
+}
+
+///|
+test "Script parse and evaluate lifecycle is reusable" {
+  let agent = @js_engine.Agent()
+  let realm = agent.create_realm()
+  ignore(realm.eval("let count = 0;"))
+  let script = realm.parse_script("count += 1; count", name="inc.js")
+  assert_eq(realm.evaluate_script(script).as_int(), 1)
+  assert_eq(realm.evaluate_script(script).as_int(), 2)
+  assert_eq(realm.evaluate_script(script).as_int(), 3)
+}
+
+///|
+test "Module parse, link, evaluate, and namespace via HostHooks" {
+  let ns = test_run_modules([
+    ("./math.js", "export function add(a, b) { return a + b; }"),
+    (
+      "./main.js", "import { add } from './math.js'; export const sum = add(19, 23);",
+    ),
+  ])
+  assert_eq(ns["sum"].as_int(), 42)
+}
+
+///|
+test "IntoValue, FromValue, call, call_as, call_method, and construct" {
+  let agent = @js_engine.Agent()
+  let realm = agent.create_realm()
+  ignore(
+    realm.eval(
+      (
+        #|function multiply(a, b) { return a * b; }
+        #|var box = { factor: 3, scale(x) { return this.factor * x; } };
+        #|var Point = class Point { constructor(x, y) { this.x = x; this.y = y; } };
+      ),
+    ),
+  )
+  let product : Int32 = realm["multiply"].call_as([6, 7])
+  assert_eq(product, 42)
+  let scaled = realm["box"].call_method("scale", [14])
+  assert_eq(scaled.as_int(), 42)
+  let pt = realm["Point"].construct([3, 4])
+  assert_eq(pt["x"].as_int(), 3)
+  assert_eq(pt["y"].as_int(), 4)
+  json_inspect(pt.own_keys(), content=["x", "y"])
+}
+
+///|
+test "define_function and CallContext bridge host callbacks and JS exceptions" {
+  let agent = @js_engine.Agent()
+  let realm = agent.create_realm()
+  realm.define_function("hostAdd", fn(ctx, args) raise {
+    let a = args[0].as_int()
+    let b = args[1].as_int()
+    @js_engine.IntoValue::into_value(a + b, ctx.realm())
+  })
+  assert_eq(realm.eval("hostAdd(20, 22)").as_int(), 42)
+
+  // Throwing a JS value from a host callback is catchable by JS try/catch
+  realm.define_function("hostThrow", fn(ctx, args) raise {
+    ctx.throw_value(args[0])
+    ctx.realm().undefined()
+  })
+  assert_eq(
+    realm.eval("try { hostThrow('boom'); 'none' } catch (e) { e }").as_string(),
+    "boom",
+  )
+}
+
+///|
+test "ForeignValue rejected when mixing Values across Agents" {
+  let agent_a = @js_engine.Agent()
+  let realm_a = agent_a.create_realm()
+  let agent_b = @js_engine.Agent()
+  let realm_b = agent_b.create_realm()
+  let obj_b = realm_b.create_object()
+  let result : Result[Unit, @js_engine.EngineError] = try {
+    realm_a["foreign"] = obj_b
+    Ok(())
+  } catch {
+    err => Err(err)
+  }
+  assert_true(result is Err(@js_engine.EngineError::ForeignValue))
+}
+
+///|
+test "Agent close transitions to Closed and rejects subsequent operations" {
+  let agent = @js_engine.Agent()
+  let realm = agent.create_realm()
+  assert_eq(agent.state(), @js_engine.AgentState::Available)
+  agent.close()
+  assert_eq(agent.state(), @js_engine.AgentState::Closed)
+  let res : Result[@js_engine.Value, @js_engine.EngineError] = Ok(
+    realm.eval("1 + 1"),
+  ) catch {
+    err => Err(err)
+  }
+  assert_true(res is Err(@js_engine.EngineError::InvalidState(Closed, _)))
+}
+
+///|
+test "ExecutionPolicy enforces step budget and interruption" {
+  let interruption = @js_engine.InterruptionHandle()
+  let policy = match @js_engine.ExecutionPolicy::new(200L, 100L, interruption) {
+    Ok(p) => p
+    Err(_) => fail("valid policy")
+  }
+  let agent = @js_engine.Agent()
+  let realm = agent.create_realm()
+  let res : Result[@js_engine.Value, @js_engine.EngineError] = Ok(
+    realm.eval("while (true) {}", policy~),
+  ) catch {
+    err => Err(err)
+  }
+  match res {
+    Err(@js_engine.EngineError::Terminated(_, diag)) =>
+      assert_eq(diag.kind, @js_engine.FailureKind::ExecutionLimit)
+    _ => fail("expected Terminated(ExecutionLimit)")
+  }
+}
+
+///|
+priv struct PolicyRejectHooks {
+  rejections : Array[@js_engine.RejectionOperation]
+  block_eval : Bool
+}
+
+///|
+impl @js_engine.HostHooks for PolicyRejectHooks with fn promise_rejection_tracker(
+  self,
+  _promise,
+  operation,
+) {
+  self.rejections.push(operation)
+}
+
+///|
+impl @js_engine.HostHooks for PolicyRejectHooks with fn ensure_can_compile_strings(
+  self,
+  _realm,
+) raise {
+  if self.block_eval {
+    fail("CSP blocks dynamic code generation")
+  }
+}
+
+///|
+test "HostHooks promise_rejection_tracker and ensure_can_compile_strings fire" {
+  let hooks : PolicyRejectHooks = { rejections: [], block_eval: true, }
+  let agent = @js_engine.Agent(hooks~)
+  let realm = agent.create_realm()
+  ignore(realm.eval("Promise.reject(new Error('unhandled'));"))
+  ignore(agent.drain_jobs())
+  assert_true(hooks.rejections.length() >= 1)
+  assert_true(hooks.rejections[0] == @js_engine.RejectionOperation::Reject)
+
+  let blocked = realm.eval(
+    "try { eval('1+1'); 'allowed' } catch (e) { e.name }",
+  )
+  assert_eq(blocked.as_string(), "EvalError")
+}
+
+///|
+test "define_global reports GlobalConflict and to_json reports ConversionFailed" {
+  let agent = @js_engine.Agent()
+  let realm = agent.create_realm()
+  realm.define_global("CONFIG", 1)
+  let conflict : Result[Unit, @js_engine.EngineError] = Ok(
+    realm.define_global("CONFIG", 2),
+  ) catch {
+    e => Err(e)
+  }
+  assert_true(conflict is Err(@js_engine.EngineError::GlobalConflict(_)))
+
+  let fn_val = realm.eval("() => 1")
+  let conv : Result[Json, @js_engine.EngineError] = Ok(fn_val.to_json()) catch {
+    e => Err(e)
+  }
+  assert_true(conv is Err(@js_engine.EngineError::ConversionFailed(_)))
+}

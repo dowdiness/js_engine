@@ -1,0 +1,778 @@
+///|
+/// An Agent/Realm-bound opaque JavaScript value handle (ECMA-262 §6.1).
+pub struct Value {
+  priv realm : Realm
+  priv raw : @runtime.Value
+}
+
+///|
+/// ECMAScript language type classification for a `Value`.
+#derive(Eq, Debug)
+pub(all) enum ValueKind {
+  Undefined
+  Null
+  Boolean
+  Number
+  String
+  Symbol
+  Object
+  Function
+}
+
+///|
+pub extend ValueKind with Eq::{equal, not_equal}
+
+///|
+pub extend ValueKind with @debug.Debug::{to_repr}
+
+///|
+pub impl Show for ValueKind with fn output(self, logger) {
+  let code = match self {
+    Undefined => "undefined"
+    Null => "null"
+    Boolean => "boolean"
+    Number => "number"
+    String => "string"
+    Symbol => "symbol"
+    Object => "object"
+    Function => "function"
+  }
+  logger.write_string(code)
+}
+
+///|
+pub extend ValueKind with Show::{output, to_string}
+
+///|
+/// Convert a MoonBit value into a Realm-bound JavaScript `Value`.
+pub(open) trait IntoValue {
+  fn into_value(Self, Realm) -> Value raise EngineError
+}
+
+///|
+/// Extract a MoonBit value from a JavaScript `Value`.
+pub(open) trait FromValue {
+  fn from_value(Value) -> Self raise EngineError
+}
+
+///|
+pub impl IntoValue for Value with fn into_value(self, realm) raise EngineError {
+  realm.agent.require_same_agent(self)
+  self
+}
+
+///|
+pub impl IntoValue for Bool with fn into_value(self, realm) raise EngineError {
+  realm.agent.require_live(Operation::Convert)
+  { realm, raw: @runtime.Bool(self), }
+}
+
+///|
+pub impl IntoValue for Int32 with fn into_value(self, realm) raise EngineError {
+  realm.agent.require_live(Operation::Convert)
+  { realm, raw: @runtime.Number(self.to_double()), }
+}
+
+///|
+pub impl IntoValue for Int64 with fn into_value(self, realm) raise EngineError {
+  realm.agent.require_live(Operation::Convert)
+  { realm, raw: @runtime.Number(self.to_double()), }
+}
+
+///|
+pub impl IntoValue for Double with fn into_value(self, realm) raise EngineError {
+  realm.agent.require_live(Operation::Convert)
+  { realm, raw: @runtime.Number(self), }
+}
+
+///|
+pub impl IntoValue for String with fn into_value(self, realm) raise EngineError {
+  realm.agent.require_live(Operation::Convert)
+  { realm, raw: @runtime.String_(self), }
+}
+
+///|
+pub impl IntoValue for Json with fn into_value(self, realm) raise EngineError {
+  realm.agent.require_live(Operation::Convert)
+  let raw = @runtime.json_to_realm_value(realm.interp.realm_state, self) catch {
+    @runtime.JsonBridgeFailure(message) =>
+      raise ConversionFailed(
+        make_diagnostic(
+          kind=FailureKind::TypeError,
+          message~,
+          operation=Operation::Convert,
+          phase=Phase::Conversion,
+          integrity=EngineIntegrity::Reusable,
+          retained_effects=RetainedEffects::None,
+          pending_jobs=realm.agent.pending_jobs_snapshot(),
+        ),
+      )
+  }
+  { realm, raw, }
+}
+
+///|
+pub impl[T : IntoValue] IntoValue for Array[T] with fn into_value(self, realm) raise EngineError {
+  realm.agent.require_live(Operation::Convert)
+  let elements : Array[@runtime.Value] = []
+  for item in self {
+    let val = item.into_value(realm)
+    realm.agent.require_same_agent(val)
+    elements.push(val.raw)
+  }
+  let proto = match realm.interp.global.bindings.get("[[ArrayPrototype]]") {
+    Some(binding) => binding.value
+    None => @runtime.Null
+  }
+  { realm, raw: @runtime.make_array_with_prototype(elements, proto), }
+}
+
+///|
+pub impl[T : IntoValue] IntoValue for Map[String, T] with fn into_value(
+  self,
+  realm,
+) raise EngineError {
+  let obj = realm.create_object()
+  for k, v in self {
+    let val = v.into_value(realm)
+    obj.set(k, val)
+  }
+  obj
+}
+
+///|
+pub impl FromValue for Value with fn from_value(value) raise EngineError {
+  value
+}
+
+///|
+pub impl FromValue for Bool with fn from_value(value) raise EngineError {
+  value.as_bool()
+}
+
+///|
+pub impl FromValue for Int32 with fn from_value(value) raise EngineError {
+  value.as_int()
+}
+
+///|
+pub impl FromValue for Int64 with fn from_value(value) raise EngineError {
+  value.as_number().to_int64()
+}
+
+///|
+pub impl FromValue for Double with fn from_value(value) raise EngineError {
+  value.as_number()
+}
+
+///|
+pub impl FromValue for String with fn from_value(value) raise EngineError {
+  value.as_string()
+}
+
+///|
+pub impl FromValue for Json with fn from_value(value) raise EngineError {
+  value.to_json()
+}
+
+///|
+pub impl[T : FromValue] FromValue for Array[T] with fn from_value(value) raise EngineError {
+  let items = value.to_array()
+  let out : Array[T] = []
+  for item in items {
+    out.push(FromValue::from_value(item))
+  }
+  out
+}
+
+///|
+/// Return the `Realm` associated with this `Value`.
+pub fn Value::realm(self : Value) -> Realm {
+  self.realm
+}
+
+///|
+/// Return the ECMAScript language type of this `Value`.
+pub fn Value::kind(self : Value) -> ValueKind {
+  match self.raw {
+    @runtime.Undefined => ValueKind::Undefined
+    @runtime.Null => ValueKind::Null
+    @runtime.Bool(_) => ValueKind::Boolean
+    @runtime.Number(_) => ValueKind::Number
+    @runtime.String_(_) => ValueKind::String
+    @runtime.Symbol(_) => ValueKind::Symbol
+    @runtime.Object(data) =>
+      match data.callable {
+        Some(_) => ValueKind::Function
+        None => ValueKind::Object
+      }
+    @runtime.Proxy(data) =>
+      if @runtime.is_callable(@runtime.Proxy(data)) {
+        ValueKind::Function
+      } else {
+        ValueKind::Object
+      }
+    @runtime.Array(_)
+    | @runtime.Map(_)
+    | @runtime.Set(_)
+    | @runtime.Promise(_) => ValueKind::Object
+  }
+}
+
+///|
+pub fn Value::is_undefined(self : Value) -> Bool {
+  self.raw is @runtime.Undefined
+}
+
+///|
+pub fn Value::is_null(self : Value) -> Bool {
+  self.raw is @runtime.Null
+}
+
+///|
+/// Return ECMAScript `ToBoolean(self)` without invoking JS code.
+pub fn Value::is_truthy(self : Value) -> Bool {
+  @runtime.is_truthy(self.raw)
+}
+
+///|
+pub fn Value::as_bool(self : Value) -> Bool raise EngineError {
+  self.realm.agent.require_live(Operation::Convert)
+  match self.raw {
+    @runtime.Bool(b) => b
+    _ => raise TypeMismatch(expected="boolean", actual=self.kind())
+  }
+}
+
+///|
+pub fn Value::as_number(self : Value) -> Double raise EngineError {
+  self.realm.agent.require_live(Operation::Convert)
+  match self.raw {
+    @runtime.Number(n) => n
+    _ => raise TypeMismatch(expected="number", actual=self.kind())
+  }
+}
+
+///|
+pub fn Value::as_int(self : Value) -> Int32 raise EngineError {
+  self.as_number().to_int()
+}
+
+///|
+pub fn Value::as_string(self : Value) -> String raise EngineError {
+  self.realm.agent.require_live(Operation::Convert)
+  match self.raw {
+    @runtime.String_(s) => s
+    _ => raise TypeMismatch(expected="string", actual=self.kind())
+  }
+}
+
+///|
+/// Convert this JavaScript `Value` into a MoonBit `Json` value.
+pub fn Value::to_json(self : Value) -> Json raise EngineError {
+  self.realm.agent.require_live(Operation::Convert)
+  @runtime.realm_value_to_json(self.realm.interp.realm_state, self.raw) catch {
+    @runtime.JsonBridgeFailure(message) =>
+      raise ConversionFailed(
+        make_diagnostic(
+          kind=FailureKind::TypeError,
+          message~,
+          operation=Operation::Convert,
+          phase=Phase::Conversion,
+          integrity=EngineIntegrity::Reusable,
+          retained_effects=RetainedEffects::None,
+          pending_jobs=self.realm.agent.pending_jobs_snapshot(),
+        ),
+      )
+  }
+}
+
+///|
+/// Format this `Value` using the engine's display representation.
+pub fn Value::to_display_string(self : Value) -> String {
+  self.raw.to_string()
+}
+
+///|
+pub impl Show for Value with fn output(self, logger) {
+  logger.write_string(self.raw.to_string())
+}
+
+///|
+pub extend Value with Show::{output, to_string}
+
+///|
+/// ECMAScript Strict Equality Comparison (`===`, §7.2.15).
+pub fn Value::strict_equal(self : Value, other : Value) -> Bool {
+  @runtime.strict_equal(self.raw, other.raw)
+}
+
+///|
+/// ECMAScript `SameValue` (§7.2.10): `NaN` equals `NaN`, `+0` != `-0`.
+pub fn Value::same_value(self : Value, other : Value) -> Bool {
+  match (self.raw, other.raw) {
+    (@runtime.Number(a), @runtime.Number(b)) =>
+      if a.is_nan() && b.is_nan() {
+        true
+      } else if a == 0.0 && b == 0.0 {
+        1.0 / a == 1.0 / b
+      } else {
+        a == b
+      }
+    _ => @runtime.strict_equal(self.raw, other.raw)
+  }
+}
+
+///|
+fn host_loc() -> @token.Loc {
+  @token.Loc::default()
+}
+
+///|
+/// Read a property from this `Value` (`value["prop"]`).
+#alias("_[_]")
+pub fn Value::get(self : Value, key : String) -> Value raise EngineError {
+  self.realm.agent.require_live(Operation::GetProperty)
+  if self.realm.agent.lifecycle == AgentState::Running {
+    let raw = self.realm.interp.get_property(self.raw, key, host_loc()) catch {
+      err =>
+        raise self.realm.agent.classify_error(
+          self.realm,
+          err,
+          operation=Operation::GetProperty,
+          phase=Phase::Lookup,
+          source_name=None,
+        )
+    }
+    return { realm: self.realm, raw, }
+  }
+  let raw = self.realm.run_agent_turn(
+    operation=Operation::GetProperty,
+    phase=Phase::Lookup,
+    source_name=None,
+    policy=self.realm.agent.effective_policy(None),
+    fn() raise { self.realm.interp.get_property(self.raw, key, host_loc()) },
+  )
+  { realm: self.realm, raw, }
+}
+
+///|
+/// Set a property on this `Value` (`value["prop"] = v`).
+#alias("_[_]=_")
+pub fn Value::set(
+  self : Value,
+  key : String,
+  value : Value,
+) -> Unit raise EngineError {
+  self.realm.agent.require_same_agent(value)
+  self.realm.agent.require_live(Operation::SetProperty)
+  if self.realm.agent.lifecycle == AgentState::Running {
+    ignore(
+      self.realm.interp.set_property(
+        self.raw,
+        key,
+        value.raw,
+        host_loc(),
+        strict=true,
+      ) catch {
+        err =>
+          raise self.realm.agent.classify_error(
+            self.realm,
+            err,
+            operation=Operation::SetProperty,
+            phase=Phase::Execute,
+            source_name=None,
+          )
+      },
+    )
+    return
+  }
+  self.realm.run_agent_turn(
+    operation=Operation::SetProperty,
+    phase=Phase::Execute,
+    source_name=None,
+    policy=self.realm.agent.effective_policy(None),
+    fn() raise {
+      ignore(
+        self.realm.interp.set_property(
+          self.raw,
+          key,
+          value.raw,
+          host_loc(),
+          strict=true,
+        ),
+      )
+    },
+  )
+}
+
+///|
+/// Return the own string/symbol property keys of this `Value`.
+pub fn Value::own_keys(self : Value) -> Array[String] raise EngineError {
+  self.realm.agent.require_live(Operation::GetProperty)
+  let raw_keys = if self.realm.agent.lifecycle == AgentState::Running {
+    self.realm.interp.own_property_keys(self.raw) catch {
+      err =>
+        raise self.realm.agent.classify_error(
+          self.realm,
+          err,
+          operation=Operation::GetProperty,
+          phase=Phase::Lookup,
+          source_name=None,
+        )
+    }
+  } else {
+    self.realm.run_agent_turn(
+      operation=Operation::GetProperty,
+      phase=Phase::Lookup,
+      source_name=None,
+      policy=self.realm.agent.effective_policy(None),
+      fn() raise { self.realm.interp.own_property_keys(self.raw) },
+    )
+  }
+  raw_keys.map(k => k.to_string())
+}
+
+///|
+/// Convert an Array or array-like `Value` into a MoonBit `Array[Value]`.
+pub fn Value::to_array(self : Value) -> Array[Value] raise EngineError {
+  self.realm.agent.require_live(Operation::Convert)
+  let raw_items = if self.realm.agent.lifecycle == AgentState::Running {
+    self.realm.interp.create_list_from_array_like(self.raw) catch {
+      err =>
+        raise self.realm.agent.classify_error(
+          self.realm,
+          err,
+          operation=Operation::Convert,
+          phase=Phase::Conversion,
+          source_name=None,
+        )
+    }
+  } else {
+    self.realm.run_agent_turn(
+      operation=Operation::Convert,
+      phase=Phase::Conversion,
+      source_name=None,
+      policy=self.realm.agent.effective_policy(None),
+      fn() raise { self.realm.interp.create_list_from_array_like(self.raw) },
+    )
+  }
+  raw_items.map(raw => Value::{ realm: self.realm, raw, })
+}
+
+///|
+fn convert_call_args(
+  realm : Realm,
+  args : Array[&IntoValue],
+) -> Array[@runtime.Value] raise EngineError {
+  let raw_args : Array[@runtime.Value] = []
+  for arg in args {
+    let val = arg.into_value(realm)
+    realm.agent.require_same_agent(val)
+    raw_args.push(val.raw)
+  }
+  raw_args
+}
+
+///|
+/// Call this `Value` as a JavaScript function.
+pub fn Value::call(
+  self : Value,
+  args : Array[&IntoValue],
+  this? : Value,
+  policy? : ExecutionPolicy,
+) -> Value raise EngineError {
+  self.realm.agent.require_available(Operation::Call)
+  let this_raw = match this {
+    Some(t) => {
+      self.realm.agent.require_same_agent(t)
+      t.raw
+    }
+    None => @runtime.Undefined
+  }
+  let raw_args = convert_call_args(self.realm, args)
+  let eff_policy = self.realm.agent.effective_policy(policy)
+  let raw = self.realm.run_agent_turn(
+    operation=Operation::Call,
+    phase=Phase::Execute,
+    source_name=None,
+    policy=eff_policy,
+    fn() raise {
+      self.realm.interp.call_value(self.raw, this_raw, raw_args, host_loc())
+    },
+  )
+  { realm: self.realm, raw, }
+}
+
+///|
+/// Call this `Value` as a JavaScript function and decode the result via `FromValue`.
+pub fn[R : FromValue] Value::call_as(
+  self : Value,
+  args : Array[&IntoValue],
+  this? : Value,
+  policy? : ExecutionPolicy,
+) -> R raise EngineError {
+  let result = self.call(args, this?, policy?)
+  FromValue::from_value(result)
+}
+
+///|
+/// Look up `name` on `self` and invoke it with `self` as `this`.
+pub fn Value::call_method(
+  self : Value,
+  name : String,
+  args : Array[&IntoValue],
+  policy? : ExecutionPolicy,
+) -> Value raise EngineError {
+  self.realm.agent.require_available(Operation::Call)
+  let raw_args = convert_call_args(self.realm, args)
+  let eff_policy = self.realm.agent.effective_policy(policy)
+  let raw = self.realm.run_agent_turn(
+    operation=Operation::Call,
+    phase=Phase::Execute,
+    source_name=None,
+    policy=eff_policy,
+    fn() raise {
+      let callee = self.realm.interp.get_property(self.raw, name, host_loc())
+      self.realm.interp.call_value(callee, self.raw, raw_args, host_loc())
+    },
+  )
+  { realm: self.realm, raw, }
+}
+
+///|
+/// Invoke this `Value` as a constructor (`new self(...args)`).
+pub fn Value::construct(
+  self : Value,
+  args : Array[&IntoValue],
+  policy? : ExecutionPolicy,
+) -> Value raise EngineError {
+  self.realm.agent.require_available(Operation::Construct)
+  let raw_args = convert_call_args(self.realm, args)
+  let eff_policy = self.realm.agent.effective_policy(policy)
+  let raw = self.realm.run_agent_turn(
+    operation=Operation::Construct,
+    phase=Phase::Execute,
+    source_name=None,
+    policy=eff_policy,
+    fn() raise {
+      self.realm.interp.construct_value(self.raw, raw_args, host_loc())
+    },
+  )
+  { realm: self.realm, raw, }
+}
+
+///|
+priv struct CallbackFrame {
+  realm : Realm
+  id : Int32
+  mut active : Bool
+}
+
+///|
+/// Re-entrant execution context passed to host functions defined via
+/// `Realm::define_function` or `Realm::create_function`.
+pub struct CallContext {
+  priv frame : CallbackFrame
+}
+
+///|
+fn CallContext::require_active(
+  self : CallContext,
+  operation : Operation,
+) -> Realm raise EngineError {
+  let realm = self.frame.realm
+  let matches_current = match realm.agent.current_frame {
+    Some(id) => id == self.frame.id
+    None => false
+  }
+  guard self.frame.active && matches_current else { raise ExpiredCallback }
+  realm.agent.require_live(operation)
+  realm
+}
+
+///|
+/// Return the `Realm` for the active host callback.
+pub fn CallContext::realm(self : CallContext) -> Realm raise EngineError {
+  self.require_active(Operation::Call)
+}
+
+///|
+/// Read a property on `target` inside an active host callback.
+pub fn CallContext::get(
+  self : CallContext,
+  target : Value,
+  key : String,
+) -> Value raise EngineError {
+  let realm = self.require_active(Operation::GetProperty)
+  realm.agent.require_same_agent(target)
+  let raw = realm.interp.get_property(target.raw, key, host_loc()) catch {
+    err =>
+      raise realm.agent.classify_error(
+        realm,
+        err,
+        operation=Operation::GetProperty,
+        phase=Phase::Callback,
+        source_name=None,
+      )
+  }
+  { realm, raw, }
+}
+
+///|
+/// Set a property on `target` inside an active host callback.
+pub fn CallContext::set(
+  self : CallContext,
+  target : Value,
+  key : String,
+  value : Value,
+) -> Unit raise EngineError {
+  let realm = self.require_active(Operation::SetProperty)
+  realm.agent.require_same_agent(target)
+  realm.agent.require_same_agent(value)
+  ignore(
+    realm.interp.set_property(
+      target.raw,
+      key,
+      value.raw,
+      host_loc(),
+      strict=true,
+    ) catch {
+      err =>
+        raise realm.agent.classify_error(
+          realm,
+          err,
+          operation=Operation::SetProperty,
+          phase=Phase::Callback,
+          source_name=None,
+        )
+    },
+  )
+}
+
+///|
+/// Re-entrantly call a JavaScript function inside an active host callback.
+pub fn CallContext::call(
+  self : CallContext,
+  callee : Value,
+  args : Array[&IntoValue],
+  this? : Value,
+) -> Value raise EngineError {
+  let realm = self.require_active(Operation::Call)
+  realm.agent.require_same_agent(callee)
+  let this_raw = match this {
+    Some(t) => {
+      realm.agent.require_same_agent(t)
+      t.raw
+    }
+    None => @runtime.Undefined
+  }
+  let raw_args = convert_call_args(realm, args)
+  let raw = realm.interp.call_value(callee.raw, this_raw, raw_args, host_loc()) catch {
+    err =>
+      raise realm.agent.classify_error(
+        realm,
+        err,
+        operation=Operation::Call,
+        phase=Phase::Callback,
+        source_name=None,
+      )
+  }
+  { realm, raw, }
+}
+
+///|
+/// Re-entrantly invoke a method on `target` inside an active host callback.
+pub fn CallContext::call_method(
+  self : CallContext,
+  target : Value,
+  name : String,
+  args : Array[&IntoValue],
+) -> Value raise EngineError {
+  let realm = self.require_active(Operation::Call)
+  realm.agent.require_same_agent(target)
+  let raw_args = convert_call_args(realm, args)
+  let raw = try {
+    let callee = realm.interp.get_property(target.raw, name, host_loc())
+    realm.interp.call_value(callee, target.raw, raw_args, host_loc())
+  } catch {
+    err =>
+      raise realm.agent.classify_error(
+        realm,
+        err,
+        operation=Operation::Call,
+        phase=Phase::Callback,
+        source_name=None,
+      )
+  }
+  { realm, raw, }
+}
+
+///|
+/// Re-entrantly invoke a JavaScript constructor (`new callee(...args)`) inside
+/// an active host callback.
+pub fn CallContext::construct(
+  self : CallContext,
+  callee : Value,
+  args : Array[&IntoValue],
+) -> Value raise EngineError {
+  let realm = self.require_active(Operation::Construct)
+  realm.agent.require_same_agent(callee)
+  let raw_args = convert_call_args(realm, args)
+  let raw = realm.interp.construct_value(callee.raw, raw_args, host_loc()) catch {
+    err =>
+      raise realm.agent.classify_error(
+        realm,
+        err,
+        operation=Operation::Construct,
+        phase=Phase::Callback,
+        source_name=None,
+      )
+  }
+  { realm, raw, }
+}
+
+///|
+/// Throw a JavaScript exception value from an active host callback.
+pub fn CallContext::throw_value(
+  self : CallContext,
+  value : Value,
+) -> Unit raise EngineError {
+  let realm = self.require_active(Operation::Call)
+  realm.agent.require_same_agent(value)
+  let diag = make_diagnostic(
+    kind=FailureKind::JavaScriptException,
+    message=format_thrown_value(value.raw),
+    operation=Operation::Call,
+    phase=Phase::Callback,
+    integrity=EngineIntegrity::Reusable,
+    retained_effects=RetainedEffects::MayRemain,
+    pending_jobs=realm.agent.pending_jobs_snapshot(),
+  )
+  raise Thrown(value, diag)
+}
+
+///|
+/// Terminate execution permanently with a host-supplied cause from an active
+/// host callback (transitions the Agent to `Faulted`).
+pub fn CallContext::terminate(
+  self : CallContext,
+  cause : Error,
+) -> Unit raise EngineError {
+  let realm = self.require_active(Operation::Call)
+  realm.interp.terminate_hosted_execution(cause) catch {
+    _ => ()
+  }
+  realm.agent.lifecycle = AgentState::Faulted
+  realm.agent.terminal_cause = Some(cause)
+  let diag = make_diagnostic(
+    kind=FailureKind::ExecutionTermination,
+    message=cause.to_string(),
+    operation=Operation::Call,
+    phase=Phase::Callback,
+    integrity=EngineIntegrity::Discard,
+    retained_effects=RetainedEffects::MayRemain,
+    pending_jobs=realm.agent.pending_jobs_snapshot(),
+  )
+  raise Terminated(cause, diag)
+}

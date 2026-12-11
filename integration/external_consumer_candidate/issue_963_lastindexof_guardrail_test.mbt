@@ -26,7 +26,7 @@ fn expect_candidate_array_last_index_of_result_963(
 
 ///|
 test "candidate Array.lastIndexOf observes sparse reverse traversal budget" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var sparse = Array(100000); " +
     "function missing() { return sparse.lastIndexOf(1); }",
@@ -42,7 +42,7 @@ test "candidate Array.lastIndexOf observes sparse reverse traversal budget" {
     Ok(_) => fail("expected candidate Array.lastIndexOf to exhaust the budget")
     Err(diagnostic) => {
       inspect(diagnostic.kind, content="execution-limit")
-      inspect(diagnostic.operation, content="call-json")
+      inspect(diagnostic.operation, content="call")
       inspect(diagnostic.phase, content="execute")
       assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
@@ -52,7 +52,7 @@ test "candidate Array.lastIndexOf observes sparse reverse traversal budget" {
 
 ///|
 test "candidate Array.lastIndexOf preserves strict equality and fromIndex" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     (
       #|function boundaries() {
@@ -85,7 +85,7 @@ test "candidate Array.lastIndexOf preserves strict equality and fromIndex" {
 
 ///|
 test "candidate Array.lastIndexOf preserves generic proxy order" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     (
       #|var events = [];
@@ -118,7 +118,7 @@ test "candidate Array.lastIndexOf preserves generic proxy order" {
 
 ///|
 test "candidate Array.lastIndexOf reuses the Engine after budget exhaustion" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var sparse = Array(100000); " +
     "function missing() { return sparse.lastIndexOf(1); } " +

@@ -13,7 +13,7 @@ fn issue_976_candidate_policy() -> @js_engine.ExecutionPolicy raise Error {
 
 ///|
 test "candidate JSON.parse stops bounded execution before native parsing" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var issue976CandidateJsonText = '\"' + 'a'.repeat(100000) + '\"'; " +
     "function issue976CandidateParseLarge() { " +
@@ -37,7 +37,7 @@ test "candidate JSON.parse stops bounded execution before native parsing" {
 
 ///|
 test "candidate JSON.stringify stops bounded execution before native escaping" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var issue976CandidateStringValue = 'a'.repeat(100000); " +
     "function issue976CandidateStringifyLarge() { " +
@@ -61,7 +61,7 @@ test "candidate JSON.stringify stops bounded execution before native escaping" {
 
 ///|
 test "candidate JSON.stringify preserves root protocol ordering before execution control" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var issue976CandidateEvents = ''; " +
     "var issue976CandidateStringValue = 'a'.repeat(100000); " +
@@ -92,7 +92,7 @@ test "candidate JSON.stringify preserves root protocol ordering before execution
 
 ///|
 test "candidate JSON.stringify preserves revoked Proxy IsArray error precedence" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var issue976CandidateProxyEvents = ''; " +
     "var issue976CandidateProxyRecord = Proxy.revocable([], { get(t, k) { " +
@@ -127,7 +127,7 @@ test "candidate JSON.stringify preserves revoked Proxy IsArray error precedence"
 
 ///|
 test "candidate JSON.stringify treats callable Proxy as undefined without native progress" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var issue976CandidateCallableProxy = new Proxy(function() {}, {}); " +
     "function issue976CandidateStringifyCallableProxy() { " +
@@ -144,25 +144,45 @@ test "candidate JSON.stringify treats callable Proxy as undefined without native
     Ok(_) =>
       fail("candidate callable Proxy must not enter native JSON progress")
     Err(diagnostic) => {
-      inspect(diagnostic.kind, content="json-conversion-error")
-      inspect(diagnostic.phase, content="result-conversion")
+      inspect(diagnostic.kind, content="type-error")
+      inspect(diagnostic.phase, content="conversion")
     }
   }
   let unbounded_kind = try {
     let _ = engine.call_json("issue976CandidateStringifyCallableProxy", [])
     "completed"
   } catch {
-    @js_engine.EngineError(
-      { kind: @js_engine.FailureKind::JsonConversionError, .. },
-    ) => "json-conversion-error"
+    @js_engine.EngineError::TypeMismatch(..)
+    | @js_engine.EngineError::ParseFailed(
+      { kind: @js_engine.FailureKind::TypeError, .. },
+    )
+    | @js_engine.EngineError::Thrown(
+      _,
+      { kind: @js_engine.FailureKind::TypeError, .. },
+    )
+    | @js_engine.EngineError::Terminated(
+      _,
+      { kind: @js_engine.FailureKind::TypeError, .. },
+    )
+    | @js_engine.EngineError::HostFailed(
+      _,
+      { kind: @js_engine.FailureKind::TypeError, .. },
+    )
+    | @js_engine.EngineError::InvalidState(
+      _,
+      { kind: @js_engine.FailureKind::TypeError, .. },
+    )
+    | @js_engine.EngineError::ConversionFailed(
+      { kind: @js_engine.FailureKind::TypeError, .. },
+    ) => "type-error"
     _ => "other-error"
   }
-  inspect(unbounded_kind, content="json-conversion-error")
+  inspect(unbounded_kind, content="type-error")
 }
 
 ///|
 test "candidate JSON.stringify observes boxed String ToPrimitive before native escaping" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var issue976CandidateBoxEvents = ''; " +
     "var issue976CandidateBoxReplacement = 'a'.repeat(100000); " +
@@ -242,7 +262,7 @@ test "candidate JSON.stringify observes boxed String ToPrimitive before native e
 
 ///|
 test "candidate JSON.stringify trivial primitive remains bounded" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "function issue976CandidateStringifyNumber() { return JSON.stringify(1); }",
   )
@@ -261,7 +281,7 @@ test "candidate JSON.stringify trivial primitive remains bounded" {
 
 ///|
 test "candidate JSON.parse execution-control stop leaves the Engine reusable" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var issue976CandidateReusableText = '\"' + 'a'.repeat(100000) + '\"'; " +
     "function issue976CandidateParseReusableLarge() { " +
@@ -287,7 +307,7 @@ test "candidate JSON.parse execution-control stop leaves the Engine reusable" {
 
 ///|
 test "candidate JSON.stringify replacer list stops after length and before first Get" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var issue976CandidateListEvents = ''; " +
     "var issue976CandidateListTarget = ['x']; " +
@@ -320,7 +340,7 @@ test "candidate JSON.stringify replacer list stops after length and before first
 
 ///|
 test "candidate JSON.parse conversion throws before execution control" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var issue976CandidateBadParseInput = { " +
     "toString() { throw new Error('input'); } }; " +

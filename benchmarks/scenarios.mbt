@@ -42,7 +42,7 @@
 /// Not timed: the interpreter startup and parse cost here is intentionally
 /// not representative; that cost is already covered by the pipeline benchmarks.
 pub fn verify(src : String, expected : String) -> Unit raise {
-  let (_, got) = @lib.run(src)
+  let (_, got) = bench_run(src)
   if got != expected {
     abort(
       "bench correctness check failed\n  source:   (see workloads.mbt)\n  expected: \{expected}\n  got:      \{got}",
@@ -61,7 +61,7 @@ pub fn bench_startup_tiny() -> BenchResult raise {
     "startup/tiny_program",
     Regression,
     { warmup: 5, iterations: 50, group_size: 50, },
-    fn() raise { let _ = @lib.run(STARTUP_TINY_SRC) },
+    fn() raise { let _ = bench_run(STARTUP_TINY_SRC) },
     stage=Startup,
   )
 }
@@ -189,7 +189,7 @@ pub fn bench_fibonacci() -> BenchResult raise {
     "exec/fibonacci_30",
     Regression,
     { warmup: 2, iterations: 5, group_size: 1, },
-    fn() raise { let _ = @lib.run(FIBONACCI_SRC) },
+    fn() raise { let _ = bench_run(FIBONACCI_SRC) },
   )
 }
 
@@ -200,7 +200,7 @@ pub fn bench_property_chain() -> BenchResult raise {
     "exec/property_chain",
     Regression,
     { warmup: 2, iterations: 8, group_size: 1, },
-    fn() raise { let _ = @lib.run(PROPERTY_CHAIN_SRC) },
+    fn() raise { let _ = bench_run(PROPERTY_CHAIN_SRC) },
   )
 }
 
@@ -211,7 +211,7 @@ fn bench_regexp_retained_matcher() -> BenchResult raise {
     "regexp/retained_matcher",
     Component,
     { warmup: 3, iterations: 20, group_size: 1, },
-    fn() raise { let _ = @lib.run(REGEXP_RETAINED_MATCHER_SRC) },
+    fn() raise { let _ = bench_run(REGEXP_RETAINED_MATCHER_SRC) },
     stage=Execution,
   )
 }
@@ -223,7 +223,7 @@ pub fn bench_array_map_filter() -> BenchResult raise {
     "exec/array_map_filter",
     Component,
     { warmup: 2, iterations: 10, group_size: 1, },
-    fn() raise { let _ = @lib.run(ARRAY_MAP_FILTER_SRC) },
+    fn() raise { let _ = bench_run(ARRAY_MAP_FILTER_SRC) },
   )
 }
 
@@ -234,7 +234,7 @@ pub fn bench_closure_factory() -> BenchResult raise {
     "exec/closure_factory",
     Component,
     { warmup: 3, iterations: 20, group_size: 3, },
-    fn() raise { let _ = @lib.run(CLOSURE_FACTORY_SRC) },
+    fn() raise { let _ = bench_run(CLOSURE_FACTORY_SRC) },
   )
 }
 
@@ -429,7 +429,7 @@ pub fn bench_for_of() -> BenchResult raise {
     "exec/for_of",
     Component,
     { warmup: 3, iterations: 20, group_size: 3, },
-    fn() raise { let _ = @lib.run(FOR_OF_SRC) },
+    fn() raise { let _ = bench_run(FOR_OF_SRC) },
   )
 }
 
@@ -440,7 +440,7 @@ pub fn bench_object_construction() -> BenchResult raise {
     "exec/object_construction",
     Component,
     { warmup: 3, iterations: 20, group_size: 3, },
-    fn() raise { let _ = @lib.run(OBJECT_CONSTRUCTION_SRC) },
+    fn() raise { let _ = bench_run(OBJECT_CONSTRUCTION_SRC) },
   )
 }
 
@@ -451,7 +451,7 @@ pub fn bench_string_ops() -> BenchResult raise {
     "exec/string_ops",
     Component,
     { warmup: 3, iterations: 20, group_size: 5, },
-    fn() raise { let _ = @lib.run(STRING_OPS_SRC) },
+    fn() raise { let _ = bench_run(STRING_OPS_SRC) },
   )
 }
 

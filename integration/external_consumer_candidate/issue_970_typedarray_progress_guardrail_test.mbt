@@ -22,7 +22,7 @@ fn assert_candidate_issue_970_limit(
     Ok(_) => fail("expected " + label + " to exhaust the execution budget")
     Err(diagnostic) => {
       inspect(diagnostic.kind, content="execution-limit")
-      inspect(diagnostic.operation, content="call-json")
+      inspect(diagnostic.operation, content="call")
       inspect(diagnostic.phase, content="execute")
       assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
@@ -31,7 +31,7 @@ fn assert_candidate_issue_970_limit(
 
 ///|
 test "candidate TypedArray methods observe logical element budget" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     (
       #|var ta = new Int32Array(10000);

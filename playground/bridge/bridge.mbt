@@ -5,10 +5,39 @@ const PROTOCOL_VERSION = 1
 #export_name("playground_run")
 pub fn playground_run(source : String, source_id : String) -> String {
   let response = try {
-    let (output, result) = @js_engine.run(source, source_name=source_id)
-    completed_response(output, result)
+    let agent = @js_engine.Agent()
+    let realm = agent.create_realm()
+    let (console, timers) = @web_apis.install_all(realm)
+    let result = realm.eval(source, name=source_id)
+    ignore(agent.drain_jobs())
+    timers.run_all()
+    completed_response(console.take_output(), result.to_display_string())
   } catch {
-    @js_engine.EngineError(diagnostic) => failed_response(diagnostic)
+    err =>
+      match err.diagnostic() {
+        Some(diagnostic) => failed_response(diagnostic)
+        None =>
+          Json::object({
+            "protocolVersion": Json::number(
+              PROTOCOL_VERSION.to_double(),
+              repr=PROTOCOL_VERSION.to_string(),
+            ),
+            "kind": Json::string("failed"),
+            "output": Json::array([]),
+            "partialOutputAvailable": Json::boolean(false),
+            "diagnostic": Json::object({
+              "failureKind": Json::string("internal-error"),
+              "message": Json::string(err.to_string()),
+              "operation": Json::string("evaluate-script"),
+              "phase": Json::string("execute"),
+              "sourceId": Json::string(source_id),
+              "location": Json::null(),
+              "engineIntegrity": Json::string("discard"),
+              "retainedEffects": Json::string("may-remain"),
+              "pendingJobs": Json::string("unknown"),
+            }),
+          })
+      }
   }
   response.stringify()
 }

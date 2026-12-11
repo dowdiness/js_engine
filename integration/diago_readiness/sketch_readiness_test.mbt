@@ -21,24 +21,22 @@ const SKETCH_READINESS_HARNESS =
   #|}
 
 ///|
-fn load_roughjs() -> @js_engine.Engine raise @js_engine.EngineError {
-  let engine = @js_engine.Engine()
-  run_diago_source(engine, sketch_runtime_source)
-  run_diago_source(engine, sketch_setup_source)
-  run_diago_source(engine, SKETCH_READINESS_HARNESS)
-  engine
+fn load_roughjs() -> DiagoRuntime raise @js_engine.EngineError {
+  let rt = new_diago_runtime()
+  run_diago_source(rt, sketch_runtime_source)
+  run_diago_source(rt, sketch_setup_source)
+  run_diago_source(rt, SKETCH_READINESS_HARNESS)
+  rt
 }
 
 ///|
 test "diago readiness: Rough.js rectangle produces multiple paths" {
-  let engine = load_roughjs()
-  let result = engine.call_json("__diagoReadinessRectangle", [
-    Json::number(100.0),
-    Json::number(60.0),
-    Json::number(2.0),
-  ])
-  ignore(engine.drain_microtasks())
-  engine.run_timers()
+  let rt = load_roughjs()
+  let result = rt.realm["__diagoReadinessRectangle"]
+    .call([100.0, 60.0, 2.0])
+    .to_json()
+  ignore(rt.realm.agent().drain_jobs())
+  rt.timers.run_all()
   json_inspect(result, content={
     "multiple_paths": true,
     "all_paths_nonempty": true,

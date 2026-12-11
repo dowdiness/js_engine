@@ -15,7 +15,7 @@ fn starts_with_guardrail_policy(
 
 ///|
 test "RED: default String.startsWith search must reach execution limit" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var large = \"a\".repeat(100000) + \"b\"; " +
     "var needle = \"a\".repeat(100000) + \"c\"; " +
@@ -52,7 +52,7 @@ fn expect_starts_with_result(
 
 ///|
 test "default String.startsWith preserves comparison boundaries and position clamping" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "function firstHit() { return \"abc\".startsWith(\"a\"); } " +
     "function fullMatch() { return \"abc\".startsWith(\"abc\"); } " +
@@ -147,7 +147,7 @@ test "default String.startsWith preserves comparison boundaries and position cla
 
 ///|
 test "default String.startsWith preserves coercion and error precedence" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     (
       #|var events = "";
@@ -194,7 +194,7 @@ test "default String.startsWith preserves coercion and error precedence" {
 
 ///|
 test "default String.startsWith completes with sufficient budget" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var large = \"a\".repeat(100000) + \"b\"; " +
     "var needle = \"a\".repeat(100000) + \"c\"; " +
@@ -214,7 +214,7 @@ test "default String.startsWith completes with sufficient budget" {
 
 ///|
 test "default String.startsWith remains reusable after exhaustion" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var large = \"a\".repeat(100000) + \"b\"; " +
     "var needle = \"a\".repeat(100000) + \"c\"; " +

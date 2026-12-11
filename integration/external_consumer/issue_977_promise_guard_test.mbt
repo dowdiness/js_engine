@@ -15,7 +15,7 @@ fn promise_guardrail_policy_977(
 
 ///|
 test "default Promise.all fails closed before first iterator step" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var issue977LargeIterable = new Array(100000); " +
     "var issue977NextCalls = 0; " +
@@ -47,7 +47,7 @@ test "default Promise.all fails closed before first iterator step" {
 
 ///|
 test "default Promise combinators fail closed before native iteration" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var issue977LargeArray = new Array(100000); " +
     "function issue977AllLarge() { return Promise.all(issue977LargeArray); } " +
@@ -79,7 +79,7 @@ test "default Promise combinators fail closed before native iteration" {
 
 ///|
 test "default Promise combinators do not close iterator-step abrupt completion" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var issue977OrdinaryNextCalls = 0; " +
     "var issue977OrdinaryCloseCalls = 0; " +
@@ -107,7 +107,7 @@ test "default Promise combinators do not close iterator-step abrupt completion" 
 
 ///|
 test "default Promise combinators close each acquired iterator once" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var issue977GuardNextCalls = 0; " +
     "var issue977GuardCloseCalls = 0; " +
@@ -144,7 +144,7 @@ test "default Promise combinators close each acquired iterator once" {
 
 ///|
 test "default Promise combinators reject iterator abrupt completion without close" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var issue977AbruptNextCalls = 0; " +
     "var issue977AbruptCloseCalls = 0; " +
@@ -184,7 +184,7 @@ test "default Promise combinators reject iterator abrupt completion without clos
 
 ///|
 test "default Promise.all runs capability and iterator prelude before guard" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var issue977PreludeEvents = ''; " +
     "function issue977PreludeConstructor(executor) { " +
@@ -229,7 +229,7 @@ test "default Promise.all runs capability and iterator prelude before guard" {
 
 ///|
 test "default Promise combinators preserve pre-iterator errors without close" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var issue977PreIteratorEvents = []; " +
     "var issue977ResolveIteratorGets = 0; " +
@@ -267,7 +267,7 @@ test "default Promise combinators preserve pre-iterator errors without close" {
 
 ///|
 test "default Promise guard preserves control failure when IteratorClose throws" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var issue977CloseThrowEvents = ''; " +
     "var issue977CloseThrowSource = { [Symbol.iterator]() { return { " +
@@ -293,7 +293,7 @@ test "default Promise guard preserves control failure when IteratorClose throws"
 
 ///|
 test "default Promise combinators close on PromiseResolve and then abrupt completion" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var issue977ResolveThenEvents = []; " +
     "var issue977ResolveThenNextCalls = 0; " +
@@ -352,7 +352,7 @@ test "default Promise combinators close on PromiseResolve and then abrupt comple
 
 ///|
 test "default Promise combinators preserve unbounded settlement behavior" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var issue977NormalEvents = []; " +
     "function issue977NormalAll() { Promise.all([1, 2]).then(v => " +

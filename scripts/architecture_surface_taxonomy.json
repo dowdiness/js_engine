@@ -85,66 +85,6 @@
   "symbol_overrides": [
     {
       "package": "dowdiness/js_engine",
-      "symbol": "CallbackContext",
-      "category": "experimental_public",
-      "reason": "hosted value-handle execution surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "CallbackContext::call",
-      "category": "experimental_public",
-      "reason": "hosted value-handle execution surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "CallbackContext::call_method",
-      "category": "experimental_public",
-      "reason": "hosted value-handle execution surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "CallbackContext::get",
-      "category": "experimental_public",
-      "reason": "hosted value-handle execution surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "CallbackContext::record_effect",
-      "category": "experimental_public",
-      "reason": "hosted value-handle execution surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "CallbackContext::terminate",
-      "category": "experimental_public",
-      "reason": "hosted value-handle execution surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "CallbackContext::throw_value",
-      "category": "experimental_public",
-      "reason": "hosted value-handle execution surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "ConsoleMode",
-      "category": "stable_embedding",
-      "reason": "documented root embedding API surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "ConsoleOutput",
-      "category": "stable_embedding",
-      "reason": "documented root embedding API surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "ConsoleOutputKind",
-      "category": "stable_embedding",
-      "reason": "documented root embedding API surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
       "symbol": "Diagnostic",
       "category": "stable_embedding",
       "reason": "documented root embedding API surface"
@@ -181,78 +121,6 @@
     },
     {
       "package": "dowdiness/js_engine",
-      "symbol": "Engine",
-      "category": "stable_embedding",
-      "reason": "documented root embedding API surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "Engine::Engine",
-      "category": "stable_embedding",
-      "reason": "documented root embedding API surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "Engine::call",
-      "category": "stable_embedding",
-      "reason": "documented root embedding API surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "Engine::call_json",
-      "category": "stable_embedding",
-      "reason": "documented root embedding API surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "Engine::define_global",
-      "category": "stable_embedding",
-      "reason": "documented root embedding API surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "Engine::define_global_json",
-      "category": "stable_embedding",
-      "reason": "documented root embedding API surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "Engine::drain_microtasks",
-      "category": "stable_embedding",
-      "reason": "documented root embedding API surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "Engine::eval",
-      "category": "stable_embedding",
-      "reason": "documented root embedding API surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "Engine::has_pending_microtasks",
-      "category": "stable_embedding",
-      "reason": "documented root embedding API surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "Engine::has_pending_timers",
-      "category": "stable_embedding",
-      "reason": "documented root embedding API surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "Engine::run_timers",
-      "category": "stable_embedding",
-      "reason": "documented root embedding API surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "Engine::take_output",
-      "category": "stable_embedding",
-      "reason": "documented root embedding API surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
       "symbol": "EngineError",
       "category": "stable_embedding",
       "reason": "documented root embedding API surface"
@@ -265,25 +133,7 @@
     },
     {
       "package": "dowdiness/js_engine",
-      "symbol": "EngineError::equal",
-      "category": "stable_embedding",
-      "reason": "documented root embedding API surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "EngineError::not_equal",
-      "category": "stable_embedding",
-      "reason": "documented root embedding API surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
       "symbol": "EngineError::output",
-      "category": "stable_embedding",
-      "reason": "documented root embedding API surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "EngineError::to_repr",
       "category": "stable_embedding",
       "reason": "documented root embedding API surface"
     },
@@ -376,150 +226,6 @@
       "symbol": "FailureKind::to_string",
       "category": "stable_embedding",
       "reason": "documented root embedding API surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "Host",
-      "category": "stable_embedding",
-      "reason": "documented root embedding API surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "Host::Host",
-      "category": "stable_embedding",
-      "reason": "documented root embedding API surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "Host::open_session",
-      "category": "stable_embedding",
-      "reason": "documented root embedding API surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "Host::with_session",
-      "category": "stable_embedding",
-      "reason": "documented root embedding API surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "HostedError",
-      "category": "experimental_public",
-      "reason": "hosted value-handle execution surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "HostedSession",
-      "category": "experimental_public",
-      "reason": "hosted value-handle execution surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "HostedSession::HostedSession",
-      "category": "experimental_public",
-      "reason": "hosted value-handle execution surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "HostedSession::bool",
-      "category": "experimental_public",
-      "reason": "hosted value-handle execution surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "HostedSession::close",
-      "category": "experimental_public",
-      "reason": "hosted value-handle execution surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "HostedSession::define_function",
-      "category": "experimental_public",
-      "reason": "hosted value-handle execution surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "HostedSession::effect_count",
-      "category": "experimental_public",
-      "reason": "hosted value-handle execution surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "HostedSession::eval",
-      "category": "experimental_public",
-      "reason": "hosted value-handle execution surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "HostedSession::global",
-      "category": "experimental_public",
-      "reason": "hosted value-handle execution surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "HostedSession::number",
-      "category": "experimental_public",
-      "reason": "hosted value-handle execution surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "HostedSession::state",
-      "category": "experimental_public",
-      "reason": "hosted value-handle execution surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "HostedSession::string",
-      "category": "experimental_public",
-      "reason": "hosted value-handle execution surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "HostedSession::terminal_cause",
-      "category": "experimental_public",
-      "reason": "hosted value-handle execution surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "HostedValue",
-      "category": "experimental_public",
-      "reason": "hosted value-handle execution surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "HostedValue::as_bool",
-      "category": "experimental_public",
-      "reason": "hosted value-handle execution surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "HostedValue::as_number",
-      "category": "experimental_public",
-      "reason": "hosted value-handle execution surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "HostedValue::as_string",
-      "category": "experimental_public",
-      "reason": "hosted value-handle execution surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "HostedValue::call",
-      "category": "experimental_public",
-      "reason": "hosted value-handle execution surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "HostedValue::call_method",
-      "category": "experimental_public",
-      "reason": "hosted value-handle execution surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "HostedValue::get",
-      "category": "experimental_public",
-      "reason": "hosted value-handle execution surface"
     },
     {
       "package": "dowdiness/js_engine",
@@ -673,120 +379,6 @@
     },
     {
       "package": "dowdiness/js_engine",
-      "symbol": "ScheduledTimer",
-      "category": "stable_embedding",
-      "reason": "documented root embedding API surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "ScriptRequest",
-      "category": "stable_embedding",
-      "reason": "documented root embedding API surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "ScriptSource",
-      "category": "stable_embedding",
-      "reason": "documented root embedding API surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "ScriptSource::ScriptSource",
-      "category": "stable_embedding",
-      "reason": "documented root embedding API surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "Session",
-      "category": "stable_embedding",
-      "reason": "documented root embedding API surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "Session::call",
-      "category": "stable_embedding",
-      "reason": "documented root embedding API surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "Session::call_json",
-      "category": "stable_embedding",
-      "reason": "documented root embedding API surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "Session::close",
-      "category": "stable_embedding",
-      "reason": "documented root embedding API surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "Session::eval",
-      "category": "stable_embedding",
-      "reason": "documented root embedding API surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "Session::run_timer",
-      "category": "stable_embedding",
-      "reason": "documented root embedding API surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "SessionError",
-      "category": "stable_embedding",
-      "reason": "documented root embedding API surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "SessionError::output",
-      "category": "stable_embedding",
-      "reason": "documented root embedding API surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "SessionError::to_string",
-      "category": "stable_embedding",
-      "reason": "documented root embedding API surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "SessionState",
-      "category": "stable_embedding",
-      "reason": "documented root embedding API surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "SessionState::equal",
-      "category": "stable_embedding",
-      "reason": "documented root embedding API surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "SessionState::not_equal",
-      "category": "stable_embedding",
-      "reason": "documented root embedding API surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "SessionState::output",
-      "category": "stable_embedding",
-      "reason": "documented root embedding API surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "SessionState::to_repr",
-      "category": "stable_embedding",
-      "reason": "documented root embedding API surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "SessionState::to_string",
-      "category": "stable_embedding",
-      "reason": "documented root embedding API surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
       "symbol": "SourceLocation",
       "category": "stable_embedding",
       "reason": "documented root embedding API surface"
@@ -834,30 +426,6 @@
       "reason": "documented root embedding API surface"
     },
     {
-      "package": "dowdiness/js_engine",
-      "symbol": "TimerTask",
-      "category": "stable_embedding",
-      "reason": "documented root embedding API surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "run",
-      "category": "stable_embedding",
-      "reason": "documented root embedding API surface"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "run_module",
-      "category": "compatibility_public",
-      "reason": "compatibility module execution entry point returning raw runtime values"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "run_modules",
-      "category": "compatibility_public",
-      "reason": "compatibility module execution entry point returning raw runtime values"
-    },
-    {
       "package": "dowdiness/js_engine/interpreter/runtime",
       "symbol": "ExecutionPolicy::new",
       "category": "stable_embedding",
@@ -892,6 +460,492 @@
       "symbol": "InterruptionHandle::request",
       "category": "stable_embedding",
       "reason": "monotonic interruption request available through the stable facade re-export"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Agent",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Agent::Agent",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Agent::close",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Agent::create_realm",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Agent::drain_jobs",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Agent::has_pending_jobs",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Agent::state",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Agent::terminal_cause",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "AgentState",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "AgentState::equal",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "AgentState::not_equal",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "AgentState::output",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "AgentState::to_repr",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "AgentState::to_string",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "CallContext",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "CallContext::call",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "CallContext::call_method",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "CallContext::get",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "CallContext::realm",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "CallContext::set",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "CallContext::terminate",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "CallContext::throw_value",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Module",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "ModuleSource",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "ModuleSource::ModuleSource",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Realm",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Realm::agent",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Realm::check_budget",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Realm::create_function",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Realm::create_object",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Realm::define_function",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Realm::define_global",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Realm::enqueue_job",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Realm::eval",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Realm::evaluate_module",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Realm::evaluate_script",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Realm::get",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Realm::global_this",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "CallContext::construct",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Realm::module_namespace",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Realm::null",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Realm::parse_module",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Realm::parse_script",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Realm::set",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Realm::undefined",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Realm::with_policy",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Script",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Value",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Value::as_bool",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Value::as_int",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Value::as_number",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Value::as_string",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Value::call",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Value::call_as",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Value::call_method",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Value::construct",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Value::get",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Value::is_null",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Value::is_truthy",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Value::is_undefined",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Value::kind",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Value::output",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Value::own_keys",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Value::realm",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Value::same_value",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Value::set",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Value::strict_equal",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Value::to_array",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Value::to_display_string",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Value::to_json",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Value::to_string",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "ValueKind",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "ValueKind::equal",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "ValueKind::not_equal",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "ValueKind::output",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "ValueKind::to_repr",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "ValueKind::to_string",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "RejectionOperation",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "FromValue",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "HostHooks",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "IntoValue",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
     }
   ]
 }

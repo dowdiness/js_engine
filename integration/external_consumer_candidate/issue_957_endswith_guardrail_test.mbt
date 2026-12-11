@@ -31,7 +31,7 @@ fn expect_candidate_ends_with_result(
 
 ///|
 test "candidate String.endsWith observes the bounded execution budget" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var large = \"a\".repeat(100000) + \"b\"; " +
     "var needle = \"a\".repeat(100000) + \"c\"; " +
@@ -48,7 +48,7 @@ test "candidate String.endsWith observes the bounded execution budget" {
     Ok(_) => fail("expected candidate String.endsWith to exhaust the budget")
     Err(diagnostic) => {
       inspect(diagnostic.kind, content="execution-limit")
-      inspect(diagnostic.operation, content="call-json")
+      inspect(diagnostic.operation, content="call")
       inspect(diagnostic.phase, content="execute")
       assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
@@ -57,7 +57,7 @@ test "candidate String.endsWith observes the bounded execution budget" {
 
 ///|
 test "candidate String.endsWith preserves comparison boundaries" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "function firstHit() { return \"abc\".endsWith(\"c\"); } " +
     "function fullMatch() { return \"abc\".endsWith(\"abc\"); } " +
@@ -141,7 +141,7 @@ test "candidate String.endsWith preserves comparison boundaries" {
 
 ///|
 test "candidate String.endsWith completes with sufficient budget" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var large = \"a\".repeat(100000) + \"b\"; " +
     "var needle = \"a\".repeat(100000) + \"c\"; " +
@@ -161,7 +161,7 @@ test "candidate String.endsWith completes with sufficient budget" {
 
 ///|
 test "candidate String.endsWith remains reusable after exhaustion" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var large = \"a\".repeat(100000) + \"b\"; " +
     "var needle = \"a\".repeat(100000) + \"c\"; " +

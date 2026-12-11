@@ -1,39 +1,37 @@
 ///|
 test "runtime: hashbang at index 0 in script, eval, and module" {
-  let (_, res) = @js_engine.run("#!/usr/bin/env node\n1 + 2")
+  let (_, res) = test_run_output("#!/usr/bin/env node\n1 + 2")
   inspect(res, content="3")
-  let (_, eval_res) = @js_engine.run("eval('#!comment\\n40 + 2')")
+  let (_, eval_res) = test_run_output("eval('#!comment\\n40 + 2')")
   inspect(eval_res, content="42")
-  let (_, exports) = @js_engine.run_module(
+  let exports = test_run_module(
     "#!/usr/bin/env node\nexport const answer = 42;",
   )
-  json_inspect(exports.get("answer").map(v => v.to_string()), content=["42"])
-  let (_, multi_exports) = @js_engine.run_modules([
+  inspect(exports["answer"].to_display_string(), content="42")
+  let multi_exports = test_run_modules([
     ("./dep.js", "#!/usr/bin/env node\nexport const base = 40;"),
     (
       "./main.js", "#!/usr/bin/env node\nimport { base } from './dep.js';\nexport const total = base + 2;",
     ),
   ])
-  json_inspect(multi_exports.get("total").map(v => v.to_string()), content=[
-    "42",
-  ])
+  inspect(multi_exports["total"].to_display_string(), content="42")
 }
 
 ///|
 test "runtime: non-initial hashbang and Function body hashbang throw SyntaxError" {
-  let (_, r1) = @js_engine.run(
+  let (_, r1) = test_run_output(
     "try { eval(' #!comment\\n1'); 'ok' } catch (e) { e.name }",
   )
   inspect(r1, content="SyntaxError")
-  let (_, r2) = @js_engine.run(
+  let (_, r2) = test_run_output(
     "try { eval('\\uFEFF#!comment\\n1'); 'ok' } catch (e) { e.name }",
   )
   inspect(r2, content="SyntaxError")
-  let (_, r3) = @js_engine.run(
+  let (_, r3) = test_run_output(
     "try { eval('\\n#!comment\\n1'); 'ok' } catch (e) { e.name }",
   )
   inspect(r3, content="SyntaxError")
-  let (_, r4) = @js_engine.run(
+  let (_, r4) = test_run_output(
     "try { new Function('#!comment\\nreturn 1;'); 'ok' } catch (e) { e.name }",
   )
   inspect(r4, content="SyntaxError")
@@ -49,27 +47,27 @@ test "runtime: Annex B HTML comments in script" {
     #|var b = a /*
     #|*/ --> HTML close comment after multi-line comment with newline
     #|b
-  let (_, res) = @js_engine.run(src)
+  let (_, res) = test_run_output(src)
   inspect(res, content="5")
   // Template literal expression with --> on its own line
-  let (_, tmpl) = @js_engine.run("`${\n--> comment\n7}`")
+  let (_, tmpl) = test_run_output("`${\n--> comment\n7}`")
   inspect(tmpl, content="7")
   // Hashbang followed by HTML close comment
-  let (_, combo) = @js_engine.run("#!shebang\n--> comment\n99")
+  let (_, combo) = test_run_output("#!shebang\n--> comment\n99")
   inspect(combo, content="99")
 }
 
 ///|
 test "runtime: a --> b is decrement + greater-than, not an HTML comment" {
-  let (_, r1) = @js_engine.run("var a = 5; var cmp = a --> 0; cmp + ':' + a")
+  let (_, r1) = test_run_output("var a = 5; var cmp = a --> 0; cmp + ':' + a")
   inspect(r1, content="true:4")
   // Single-line /* */ with NO newline between a and --> keeps --> as operators
-  let (_, r2) = @js_engine.run(
+  let (_, r2) = test_run_output(
     "var a = 5; var cmp = a /* */ --> 0; cmp + ':' + a",
   )
   inspect(r2, content="true:4")
   // Multi-line /* \n */ WITH newline turns --> into an HTML close comment
-  let (_, r3) = @js_engine.run("var a = 5; a /*\n*/ --> 0")
+  let (_, r3) = test_run_output("var a = 5; a /*\n*/ --> 0")
   inspect(r3, content="5")
 }
 
@@ -79,15 +77,13 @@ test "runtime: HTML comments are rejected in Module goal" {
     src in [
       "<!-- comment\nexport const x = 1;", "--> comment\nexport const x = 1;", "/*\n*/ --> comment\nexport const x = 1;",
     ] {
-    let single : Result[_, Error] = Ok(@js_engine.run_module(src)) catch {
+    let single : Result[_, Error] = Ok(test_run_module(src)) catch {
       err => Err(err)
     }
     guard single is Err(_) else {
       fail("expected run_module to reject HTML comment: " + src)
     }
-    let multi : Result[_, Error] = Ok(
-      @js_engine.run_modules([("./main.js", src)]),
-    ) catch {
+    let multi : Result[_, Error] = Ok(test_run_modules([("./main.js", src)])) catch {
       err => Err(err)
     }
     guard multi is Err(_) else {
@@ -98,17 +94,17 @@ test "runtime: HTML comments are rejected in Module goal" {
 
 ///|
 test "runtime: Function/AsyncFunction/GeneratorFunction reject hashbang and allow HTML comments" {
-  let (_, ok) = @js_engine.run("new Function('<!-- comment\\nreturn 42;')()")
+  let (_, ok) = test_run_output("new Function('<!-- comment\\nreturn 42;')()")
   inspect(ok, content="42")
-  let (_, af) = @js_engine.run(
+  let (_, af) = test_run_output(
     "var AF = Object.getPrototypeOf(async function(){}).constructor; try { new AF('#!comment\\nreturn 1;'); 'ok' } catch (e) { e.name }",
   )
   inspect(af, content="SyntaxError")
-  let (_, gf) = @js_engine.run(
+  let (_, gf) = test_run_output(
     "var GF = Object.getPrototypeOf(function*(){}).constructor; try { new GF('#!comment\\nreturn 1;'); 'ok' } catch (e) { e.name }",
   )
   inspect(gf, content="SyntaxError")
-  let (_, agf) = @js_engine.run(
+  let (_, agf) = test_run_output(
     "var AGF = Object.getPrototypeOf(async function*(){}).constructor; try { new AGF('#!comment\\nreturn 1;'); 'ok' } catch (e) { e.name }",
   )
   inspect(agf, content="SyntaxError")
@@ -116,8 +112,9 @@ test "runtime: Function/AsyncFunction/GeneratorFunction reject hashbang and allo
 
 ///|
 test "issue 235: Function params reject leading --> without preceding LineTerminator" {
-  let engine = @js_engine.Engine()
-  let _ = engine.eval(
+  let agent = @js_engine.Agent()
+  let realm = agent.create_realm()
+  let _ = realm.eval(
     (
       #|var threw = false;
       #|try { new Function("-->", ""); } catch (e) { threw = e instanceof SyntaxError; }
@@ -133,8 +130,9 @@ test "issue 235: Function params reject leading --> without preceding LineTermin
 
 ///|
 test "dynamic Function constructors: reject hashbang and wrapper breakout, allow HTML comments" {
-  let engine = @js_engine.Engine()
-  let _ = engine.eval(
+  let agent = @js_engine.Agent()
+  let realm = agent.create_realm()
+  let _ = realm.eval(
     (
       #|function expectSyntaxError(fn) {
       #|  try {
@@ -196,8 +194,8 @@ test "dynamic Function constructors: reject hashbang and wrapper breakout, allow
       #|}
     ),
   )
-  let _ = engine.drain_microtasks()
-  json_inspect(engine.call_json("__get_dynfn_log", []), content=[
+  let _ = agent.drain_jobs()
+  json_inspect(realm["__get_dynfn_log"].call([]).to_json(), content=[
     "SyntaxError", "SyntaxError", "SyntaxError", "SyntaxError", "42", "function anonymous(<!-- c\na\n) {\n<!-- c\nreturn a + 1\n}",
     "SyntaxError", "SyntaxError", "SyntaxError", "SyntaxError", "SyntaxError", "async function anonymous(x\n) {\nreturn await Promise.resolve(x + 1);\n}",
     "SyntaxError", "SyntaxError", "SyntaxError", "SyntaxError", "SyntaxError", "function* anonymous(x\n) {\nyield x; yield x + 1;\n}",

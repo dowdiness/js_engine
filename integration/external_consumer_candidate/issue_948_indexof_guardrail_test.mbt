@@ -26,7 +26,7 @@ fn expect_candidate_index_of_result(
 
 ///|
 test "candidate String.indexOf observes the bounded execution budget" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var large = \"x\".repeat(100000); " +
     "function indexOfMissing() { return large.indexOf(\"z\"); }",
@@ -42,7 +42,7 @@ test "candidate String.indexOf observes the bounded execution budget" {
     Ok(_) => fail("expected candidate String.indexOf to exhaust the budget")
     Err(diagnostic) => {
       inspect(diagnostic.kind, content="execution-limit")
-      inspect(diagnostic.operation, content="call-json")
+      inspect(diagnostic.operation, content="call")
       inspect(diagnostic.phase, content="execute")
       assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
@@ -51,7 +51,7 @@ test "candidate String.indexOf observes the bounded execution budget" {
 
 ///|
 test "candidate String.indexOf preserves boundaries and UTF-16 positions" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "function firstHit() { return \"abc\".indexOf(\"a\"); } " +
     "function nearEndHit() { return \"abc\".indexOf(\"bc\"); } " +
@@ -124,7 +124,7 @@ test "candidate String.indexOf preserves boundaries and UTF-16 positions" {
 
 ///|
 test "candidate String.indexOf observes long common-prefix comparisons" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var haystack = \"a\".repeat(2000) + \"b\"; " +
     "var needle = \"a\".repeat(2000) + \"c\"; " +
@@ -148,7 +148,7 @@ test "candidate String.indexOf observes long common-prefix comparisons" {
 
 ///|
 test "candidate String.indexOf preserves coercion order and RegExp conversion" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     (
       #|var events = "";
@@ -184,7 +184,7 @@ test "candidate String.indexOf preserves coercion order and RegExp conversion" {
 
 ///|
 test "candidate String.indexOf remains reusable after exhaustion" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var large = \"x\".repeat(100000); " +
     "function indexOfMissing() { return large.indexOf(\"z\"); } " +
