@@ -1947,7 +1947,7 @@ test "issue 924 candidate subtraction keeps queue and route evidence reusable" {
     #|  throw new Error("right");
     #|};
     #|function subtractRight() { return left - right; }
-  let interp = @interpreter.new_interpreter()
+  let (interp, _) = new_compiler_test_interpreter()
   let (_, evidence) = run_candidate_program_with_evidence(
     interp,
     @parser.parse(source, goal=@token.Script).stmts,
@@ -2017,7 +2017,7 @@ test "issue 925 candidate less-than-or-equal keeps queue and route evidence reus
     #|  throw new Error("right");
     #|};
     #|function compareRight() { return left <= right; }
-  let interp = @interpreter.new_interpreter()
+  let (interp, _) = new_compiler_test_interpreter()
   let (_, evidence) = run_candidate_program_with_evidence(
     interp,
     @parser.parse(source, goal=@token.Script).stmts,
@@ -2154,7 +2154,7 @@ test "candidate computed compound subtraction stays tree-walker" {
 fn candidate_run_with_evidence_for_wb(
   source : String,
 ) -> (@runtime.Value, Ref[CandidateRouteEvidence]) raise Error {
-  let interp = @interpreter.new_interpreter()
+  let interp = new_compiler_test_interpreter().0
   run_candidate_program_with_evidence(
     interp,
     @parser.parse(source, goal=@token.Script).stmts,

@@ -57,6 +57,8 @@ type CallContext
 pub fn CallContext::call(Self, Value, ArrayView[&IntoValue], this? : Value) -> Value raise EngineError
 pub fn CallContext::call_method(Self, Value, String, ArrayView[&IntoValue]) -> Value raise EngineError
 pub fn CallContext::construct(Self, Value, ArrayView[&IntoValue]) -> Value raise EngineError
+pub fn CallContext::create_realm(Self) -> Realm raise EngineError
+pub fn CallContext::eval(Self, String, realm? : Realm) -> Value raise EngineError
 pub fn CallContext::get(Self, Value, String) -> Value raise EngineError
 pub fn CallContext::realm(Self) -> Realm raise EngineError
 pub fn[T : IntoValue] CallContext::set(Self, Value, String, T) -> Unit raise EngineError
@@ -184,10 +186,12 @@ pub fn Realm::create_function(Self, name? : String, (CallContext, Array[Value]) 
 pub fn Realm::create_object(Self) -> Value raise EngineError
 pub fn Realm::define_function(Self, String, (CallContext, Array[Value]) -> Value raise) -> Unit raise EngineError
 pub fn[T : IntoValue] Realm::define_global(Self, String, T) -> Unit raise EngineError
+pub fn Realm::detach_array_buffer(Self, Value) -> Unit raise EngineError
 pub fn Realm::enqueue_job(Self, Value, args? : ArrayView[&IntoValue]) -> Unit raise EngineError
 pub fn Realm::eval(Self, String, name? : String, policy? : @runtime.ExecutionPolicy) -> Value raise EngineError
 pub fn[R : FromValue] Realm::eval_as(Self, String, name? : String, policy? : @runtime.ExecutionPolicy) -> R raise EngineError
 pub fn Realm::evaluate_module(Self, Module, policy? : @runtime.ExecutionPolicy) -> Value raise EngineError
+pub fn Realm::evaluate_modules(Self, Array[ModuleSource], policy? : @runtime.ExecutionPolicy) -> Unit raise EngineError
 pub fn Realm::evaluate_script(Self, Script, policy? : @runtime.ExecutionPolicy) -> Value raise EngineError
 #alias("_[_]")
 pub fn Realm::get(Self, String) -> Value raise EngineError
@@ -302,6 +306,7 @@ pub impl FromValue for Int64
 pub impl FromValue for Double
 pub impl FromValue for String
 pub impl[T : FromValue] FromValue for T?
+pub impl FromValue for Bytes
 pub impl[T : FromValue] FromValue for Array[T]
 pub impl[T : FromValue] FromValue for Map[String, T]
 pub impl FromValue for @json.Json
@@ -322,6 +327,8 @@ pub impl IntoValue for Int64
 pub impl IntoValue for Double
 pub impl IntoValue for String
 pub impl[T : IntoValue] IntoValue for T?
+pub impl IntoValue for Bytes
 pub impl[T : IntoValue] IntoValue for Array[T]
 pub impl[T : IntoValue] IntoValue for Map[String, T]
 pub impl IntoValue for @json.Json
+pub impl IntoValue for BytesView

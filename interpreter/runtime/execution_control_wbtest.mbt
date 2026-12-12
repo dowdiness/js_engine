@@ -220,61 +220,35 @@ test "execution control aliases share monotonic interruption state" {
 }
 
 ///|
-fn execution_control_carrier_cache_state_for_wb(interp : Interpreter) -> String {
-  match interp.realm_state.execution_control_carrier_cache.val {
-    UnresolvedExecutionControlCarrier => "unresolved"
-    ResolvedExecutionControlCarrier(None) => "absent"
-    ResolvedExecutionControlCarrier(Some(_)) => "present"
-  }
+test "unbounded observation has no execution control observer" {
+  let interp = Interpreter::new()
+  assert_false(interp.has_execution_control())
+  interp.observe_execution_step()
+  assert_false(interp.has_execution_control())
 }
 
 ///|
-test "unbounded observation resolves the absent carrier once" {
+test "bounded scope installs and restores Agent execution control observer" {
   let interp = Interpreter::new()
-  inspect(
-    execution_control_carrier_cache_state_for_wb(interp),
-    content="unresolved",
-  )
-  interp.observe_execution_step()
-  inspect(
-    execution_control_carrier_cache_state_for_wb(interp),
-    content="absent",
-  )
-  interp.observe_execution_step()
-  inspect(
-    execution_control_carrier_cache_state_for_wb(interp),
-    content="absent",
-  )
-}
-
-///|
-test "bounded scope restores the warmed unbounded carrier cache" {
-  let interp = Interpreter::new()
-  interp.observe_execution_step()
+  assert_false(interp.has_execution_control())
   let control = ExecutionControl(
     remaining_steps=1,
     maximum_active_depth=1,
     interruption=ExecutionInterruptionRequest(),
   )
   interp.with_execution_control(control, () => {
-    inspect(
-      execution_control_carrier_cache_state_for_wb(interp),
-      content="present",
-    )
+    assert_true(interp.has_execution_control())
     interp.observe_execution_step()
   })
   inspect(control.remaining_steps(), content="0")
-  inspect(
-    execution_control_carrier_cache_state_for_wb(interp),
-    content="absent",
-  )
+  assert_false(interp.has_execution_control())
   interp.observe_execution_step()
 }
 
 ///|
-test "abrupt bounded scope restores the warmed unbounded carrier cache" {
+test "abrupt bounded scope restores Agent execution control observer" {
   let interp = Interpreter::new()
-  interp.observe_execution_step()
+  assert_false(interp.has_execution_control())
   let control = ExecutionControl(
     remaining_steps=1,
     maximum_active_depth=1,
@@ -290,10 +264,7 @@ test "abrupt bounded scope restores the warmed unbounded carrier cache" {
     _ => "wrong error"
   }
   inspect(message, content="cache restoration sentinel")
-  inspect(
-    execution_control_carrier_cache_state_for_wb(interp),
-    content="absent",
-  )
+  assert_false(interp.has_execution_control())
   interp.observe_execution_step()
 }
 
@@ -596,15 +567,18 @@ test "R5 hosted nested unwind releases depth without refund or policy replacemen
   let replacement = ExecutionPolicy::new(0L, 0L, InterruptionHandle()).unwrap()
   let retained : Ref[ExecutionControl?] = Ref(None)
   let stopped = try {
-    interp.with_hosted_execution_policy(outer, () => {
-      let control = interp.hosted_execution_control.unwrap()
+    interp.with_execution_policy(strict_hosted=true, outer, () => {
+      let control = interp.agent.managed_execution_control().unwrap()
       retained.val = Some(control)
       interp.observe_execution_step()
       interp.observe_execution_activation()
       let guest = try {
-        interp.with_hosted_execution_policy(replacement, () => {
+        interp.with_execution_policy(strict_hosted=true, replacement, () => {
           assert_true(
-            physical_equal(control, interp.hosted_execution_control.unwrap()),
+            physical_equal(
+              control,
+              interp.agent.managed_execution_control().unwrap(),
+            ),
           )
           interp.observe_execution_activation()
           errdefer interp.release_execution_activation()
@@ -626,9 +600,12 @@ test "R5 hosted nested unwind releases depth without refund or policy replacemen
         interp.observe_execution_step()
       }
       assert_eq(control.remaining_steps(), 0L)
-      interp.with_hosted_execution_policy(outer, () => {
+      interp.with_execution_policy(strict_hosted=true, outer, () => {
         assert_true(
-          physical_equal(control, interp.hosted_execution_control.unwrap()),
+          physical_equal(
+            control,
+            interp.agent.managed_execution_control().unwrap(),
+          ),
         )
         interp.observe_execution_activation()
       })
@@ -644,5 +621,5 @@ test "R5 hosted nested unwind releases depth without refund or policy replacemen
   assert_true(stopped)
   assert_eq(retained.val.unwrap().remaining_steps(), 0L)
   assert_eq(retained.val.unwrap().active_depth(), 0L)
-  assert_true(interp.hosted_execution_control is None)
+  assert_true(interp.agent.managed_execution_control() is None)
 }

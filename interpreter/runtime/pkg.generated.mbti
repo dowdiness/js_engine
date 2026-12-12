@@ -6,12 +6,13 @@ import {
   "dowdiness/js_engine/token",
   "moonbitlang/core/debug",
   "moonbitlang/core/json",
-  "moonbitlang/core/priority_queue",
   "moonbitlang/core/ref",
   "moonbitlang/core/set",
 }
 
 // Values
+pub const MAX_ARRAYBUFFER_BYTE_LENGTH : Int32 = 16777216
+
 pub fn apply_active_realm_protos(RealmState, FunctionRealmProtos) -> Unit
 
 pub fn apply_array_literal_element(Value, Value) -> Unit raise
@@ -110,6 +111,8 @@ pub fn destructure_plan_object(Array[DestructurePropertyPlan], DestructurePlan?)
 
 pub fn destructure_plan_property(String, DestructurePlan) -> DestructurePropertyPlan
 
+pub fn detach_arraybuffer_value(Value, RealmState) -> Bool
+
 pub fn detach_keyed_collection_iterator_target(ObjectData, Int32) -> Unit
 
 pub fn enqueue_promise_reaction_job(Interpreter, PromiseReaction, Value) -> Unit
@@ -199,6 +202,8 @@ pub fn executor_activation_property_set(Value, String, Value, @token.Loc, Bool) 
 pub fn executor_activation_return(Value) -> ExecutorActivationStep
 
 pub fn executor_iterable_spread_batch_values(Value) -> Array[Value] raise
+
+pub fn extract_arraybuffer_bytes(Value, RealmState) -> Result[Bytes, ArrayBufferExtractError]
 
 pub fn flatten_array_val(Array[Value], Int32, Array[Value]) -> Unit
 
@@ -363,6 +368,10 @@ pub fn make_array(Array[Value]) -> Value
 pub fn make_array_with_holes(Array[Value], Array[Int32]) -> Value
 
 pub fn make_array_with_prototype(Array[Value], Value) -> Value
+
+pub fn make_arraybuffer_from_bytes(RealmState, BytesView) -> Value?
+
+pub fn make_arraybuffer_object(RealmState, Int32, Value) -> Value?
 
 pub fn make_bound_func(Value, Value, Array[Value], prototype~ : Value, name~ : String, length~ : Double, realm_state? : RealmState?) -> Value
 
@@ -592,10 +601,15 @@ pub suberror YieldSignal {
 }
 
 // Types and methods
+pub enum ActiveExecutionControl {
+  Managed(ExecutionControl)
+  Observer((ExecutionControlSignal) -> Unit raise)
+}
+
 pub(all) struct AgentState {
   job_queue : Array[Microtask]
   host_hooks : RuntimeHostHooks
-  mut execution_control_carrier : Binding?
+  mut execution_control : ActiveExecutionControl?
 }
 pub fn AgentState::check_execution_step(Self) -> Unit raise
 pub fn AgentState::drain_jobs_observed(Self, on_enter_realm? : (Interpreter) -> Unit) -> Result[Unit, MicrotaskRunFailure] raise
@@ -603,7 +617,12 @@ pub fn AgentState::ensure_can_compile_strings(Self) -> Unit raise
 pub fn AgentState::has_pending_jobs(Self) -> Bool
 pub fn AgentState::new(host_hooks? : RuntimeHostHooks) -> Self
 pub fn AgentState::notify_promise_rejection(Self, Value, RejectionOperation) -> Unit
-pub fn[T] AgentState::with_execution_policy(Self, ExecutionPolicy, () -> T raise) -> T raise
+pub fn[T] AgentState::with_execution_policy(Self, ExecutionPolicy, strict_hosted? : Bool, () -> T raise) -> T raise
+
+pub(all) enum ArrayBufferExtractError {
+  NotArrayBuffer
+  Detached
+}
 
 pub(all) struct ArrayBufferState {
   id_counter : @ref.Ref[Int32]
@@ -712,14 +731,6 @@ pub struct CompiledScriptPreparation {
 pub fn CompiledScriptPreparation::CompiledScriptPreparation(strict~ : Bool, var_names~ : Array[String], function_names~ : Array[String], lexical_bindings~ : Array[CompiledScriptLexicalBinding]) -> Self
 pub fn CompiledScriptPreparation::with_early_error_settlement(strict~ : Bool, var_names~ : Array[String], function_names~ : Array[String], lexical_bindings~ : Array[CompiledScriptLexicalBinding], settlement~ : CompiledScriptEarlyErrorSettlement) -> Self
 
-pub(all) enum ConsoleOutputKind {
-  Log
-  Debug
-  Info
-  Warn
-  Error
-}
-
 pub(all) enum DelegationState {
   NotDelegating
   Delegating(Value, Value)
@@ -778,6 +789,13 @@ pub(all) struct ExecContext {
 
 pub(all) struct ExecutionControl {
   // private fields
+}
+
+pub(all) enum ExecutionControlSignal {
+  Step
+  Activation
+  Release
+  UnobservedNativeProgress
 }
 
 pub(all) struct ExecutionPolicy {
@@ -1132,16 +1150,6 @@ pub(all) struct GeneratorObject {
   mut yield_resume_values : Map[Int32, Value]
 }
 
-pub(all) struct HostEnv {
-  output : Array[String]
-  console_output_sink : ((ConsoleOutputKind, String) -> Unit raise)?
-  timer_queue : @priority_queue.PriorityQueue[TimerTask]
-  timer_id_counter : @ref.Ref[Int32]
-  timer_insertion_counter : @ref.Ref[Int32]
-  cancelled_timer_ids : Map[Int32, Bool]
-}
-pub fn HostEnv::emit_console_output(Self, ConsoleOutputKind, String) -> Unit raise
-
 #derive(Eq, Hash, @debug.Debug)
 pub(all) struct HostSlotKey {
   // private fields
@@ -1184,7 +1192,6 @@ pub fn InternalSlotKey::to_repr(Self) -> @debug.Repr
 
 pub(all) struct Interpreter {
   agent : AgentState
-  host : HostEnv
   global : Environment
   global_this : Value
   annex_b : Bool
@@ -1194,12 +1201,10 @@ pub(all) struct Interpreter {
   mut module_export_bindings : Array[(String, String)]
   generator_objects : Map[Int32, GeneratorObject]
   gen_id_counter : @ref.Ref[Int32]
-  symbols : SymbolState
   mut stdlib_hooks : StdlibHooks
   mut in_nonarrow_param_default_eval : Bool
   mut param_default_eval_var_conflicts : @set.Set[String]?
   mut active_function_materializer : FunctionMaterializer?
-  mut hosted_execution_control : ExecutionControl?
 }
 pub fn Interpreter::agent(Self) -> AgentState
 pub fn Interpreter::array_define_own_property(Self, ArrayData, Value, PartialDescriptor, @token.Loc) -> Bool raise
@@ -1236,6 +1241,7 @@ pub fn Interpreter::get_own_property(Self, Value, Value) -> (PropDescriptor, Val
 pub fn Interpreter::get_property(Self, Value, String, @token.Loc) -> Value raise
 pub fn Interpreter::get_property_key_with_receiver(Self, Value, Value, Value, @token.Loc) -> Value raise
 pub fn Interpreter::get_prototype_from_constructor(Self, Value, @token.Loc) -> Value raise
+pub fn Interpreter::has_execution_control(Self) -> Bool
 pub fn Interpreter::has_pending_jobs(Self) -> Bool
 pub fn Interpreter::has_property(Self, Value, String) -> Bool raise
 pub fn Interpreter::has_property_key(Self, Value, Value) -> Bool raise
@@ -1245,7 +1251,7 @@ pub fn Interpreter::iterator_result_value(Self, Value, @token.Loc) -> Value rais
 pub fn Interpreter::iterator_step_result(Self, Value, Value, @token.Loc) -> Value? raise
 pub fn Interpreter::iterator_step_value(Self, Value, Value, @token.Loc) -> Value? raise
 pub fn Interpreter::mark_promise_handled(Self, PromiseData) -> Unit
-pub fn Interpreter::new(annex_b? : Bool, agent? : AgentState, console_output_sink? : ((ConsoleOutputKind, String) -> Unit raise)?, setup_builtins? : (Environment, Array[String], RealmState, Bool) -> Unit, setup_harness? : (Environment, Array[String], Value) -> Unit, stdlib_hooks? : StdlibHooks) -> Self
+pub fn Interpreter::new(annex_b? : Bool, agent? : AgentState, setup_builtins? : (Environment, RealmState, Bool) -> Unit, setup_harness? : (Environment, Value) -> Unit, stdlib_hooks? : StdlibHooks) -> Self
 pub fn Interpreter::observe_execution_step(Self) -> Unit raise
 pub fn Interpreter::ordinary_define_own_property(Self, Value, Value, PartialDescriptor, @token.Loc) -> Bool raise
 pub fn Interpreter::own_property_keys(Self, Value) -> Array[Value] raise
@@ -1262,10 +1268,9 @@ pub fn[T] Interpreter::run_materialized_function(Self, FunctionMaterializer?, ()
 pub fn Interpreter::run_module(Self, Array[@ast.Stmt]) -> Map[String, Value] raise
 pub fn Interpreter::run_modules(Self, Array[(String, String)]) -> Map[String, Value] raise
 pub fn Interpreter::run_prepared_compiled_script(Self, CompiledScriptPreparation, (ExecContext, Environment) -> Value raise) -> Value raise
-pub fn Interpreter::run_timers(Self) -> Unit raise
-pub fn Interpreter::run_timers_observed(Self) -> Result[Unit, TimerRunFailure] raise
 pub fn Interpreter::run_with_function_materializer(Self, Array[@ast.Stmt], FunctionMaterializer) -> Value raise
 pub fn Interpreter::set_computed_property(Self, Value, Value, Value, @token.Loc, strict? : Bool, receiver? : Value) -> Value raise
+pub fn Interpreter::set_execution_control_observer(Self, ((ExecutionControlSignal) -> Unit raise)?) -> Unit
 pub fn Interpreter::set_property(Self, Value, String, Value, @token.Loc, strict? : Bool, receiver? : Value) -> Value raise
 pub fn Interpreter::spread_iterable(Self, Value, @token.Loc) -> Array[Value] raise
 pub fn Interpreter::terminate_hosted_execution(Self, Error) -> Unit raise
@@ -1279,9 +1284,8 @@ pub fn Interpreter::typeof_compiled_name(Self, ExecContext, Environment, String)
 pub fn Interpreter::update_compiled_name(Self, ExecContext, Environment, String, @ast.UpdateOp, Bool, @token.Loc) -> Value raise
 pub fn Interpreter::validate_block_early_errors(Self, Array[@ast.Stmt], Bool) -> Unit raise
 pub fn Interpreter::with_active_value(Self, () -> Value raise) -> Value raise
-pub fn[T] Interpreter::with_execution_policy(Self, ExecutionPolicy, () -> T raise) -> T raise
+pub fn[T] Interpreter::with_execution_policy(Self, ExecutionPolicy, strict_hosted? : Bool, () -> T raise) -> T raise
 pub fn[T] Interpreter::with_function_materializer(Self, FunctionMaterializer?, () -> T raise) -> T raise
-pub fn[T] Interpreter::with_hosted_execution_policy(Self, ExecutionPolicy, () -> T raise) -> T raise
 
 pub(all) struct InterruptionHandle {
   // private fields
@@ -1459,10 +1463,8 @@ pub(all) struct RealmState {
   promise_constructor : @ref.Ref[Value?]
   weakmap_prototype : @ref.Ref[Value?]
   weakset_prototype : @ref.Ref[Value?]
+  arraybuffer_prototype : @ref.Ref[Value?]
   arraybuffer_state : ArrayBufferState
-  arraybuffer_id_counter : @ref.Ref[Int32]
-  arraybuffer_store : Map[Int32, Array[Int32]]
-  detached_buffers : Map[Int32, Bool]
   weakmap_id_counter : @ref.Ref[Int32]
   weakmap_storage : Map[Int32, Array[(Value, Value)]]
   weakmap_id_table : Array[(ObjectData, Int32)]
@@ -1477,6 +1479,7 @@ pub fn RealmState::from_symbols(SymbolState) -> Self
 pub fn RealmState::get_array_iterator_proto(Self) -> Value
 pub fn RealmState::get_array_proto(Self) -> Value
 pub fn RealmState::get_array_proto_values_intrinsic(Self) -> Value?
+pub fn RealmState::get_arraybuffer_proto(Self) -> Value
 pub fn RealmState::get_async_from_sync_iterator_proto(Self) -> Value
 pub fn RealmState::get_async_iterator_proto(Self) -> Value
 pub fn RealmState::get_boolean_proto(Self) -> Value
@@ -1502,6 +1505,7 @@ pub fn RealmState::make_string_iterator_value(Self, String) -> Value
 pub fn RealmState::register_constructor_prototype(Self, String, Value) -> Unit
 pub fn RealmState::set_array_proto_values_intrinsic(Self, Value) -> Unit
 
+#derive(Eq)
 pub(all) enum RejectionOperation {
   Reject
   Handle
@@ -1510,7 +1514,6 @@ pub fn RejectionOperation::equal(Self, Self) -> Bool
 pub fn RejectionOperation::not_equal(Self, Self) -> Bool
 pub fn RejectionOperation::output(Self, &Logger) -> Unit
 pub fn RejectionOperation::to_string(Self) -> String
-pub impl Eq for RejectionOperation
 pub impl Show for RejectionOperation
 
 pub struct ResolvedBindingReference {
@@ -1602,41 +1605,6 @@ pub fn SymbolState::get_symbol_by_id(Self, Int32) -> SymbolData?
 pub fn SymbolState::new() -> Self
 pub fn SymbolState::new_symbol(Self, String?) -> SymbolData
 pub fn SymbolState::well_known_symbols(Self) -> WellKnownSymbols
-
-pub struct TimerRunFailure {
-  cause_ : Error
-  phase_ : TimerRunFailurePhase
-  source_identity_ : String?
-}
-pub fn TimerRunFailure::cause(Self) -> Error
-pub fn TimerRunFailure::phase(Self) -> TimerRunFailurePhase
-pub fn TimerRunFailure::source_identity(Self) -> String?
-
-pub enum TimerRunFailurePhase {
-  TimerQueueDispatch
-  TimerCallback
-  IntervalCallback
-  MicrotaskCheckpoint
-}
-
-pub(all) struct TimerTask {
-  id : Int32
-  callback : Value
-  args : Array[Value]
-  delay : Int32
-  period : Int32
-  is_interval : Bool
-  insertion_order : Int32
-}
-pub fn TimerTask::compare(Self, Self) -> Int32
-pub fn TimerTask::equal(Self, Self) -> Bool
-pub fn TimerTask::ge(Self, Self) -> Bool
-pub fn TimerTask::gt(Self, Self) -> Bool
-pub fn TimerTask::le(Self, Self) -> Bool
-pub fn TimerTask::lt(Self, Self) -> Bool
-pub fn TimerTask::not_equal(Self, Self) -> Bool
-pub impl Compare for TimerTask
-pub impl Eq for TimerTask
 
 pub(all) enum Value {
   Number(Double)

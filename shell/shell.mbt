@@ -31,277 +31,329 @@ pub impl Show for ShellError with fn output(self, logger) {
 }
 
 ///|
-fn classify_runtime_error(err : Error) -> ShellError {
+fn classify_engine_error(err : @js_engine.EngineError) -> ShellError {
   match err {
-    @runtime.JsException(value) => JavaScriptException(value.to_string())
-    _ =>
-      match @errors.name_message_if_js_error(err) {
-        Some(("InternalError", message)) => InternalError(message)
-        Some((name, message)) => JavaScriptException(name + ": " + message)
-        None => InternalError(err.to_string())
-      }
+    @js_engine.ParseFailed(diag) => ParseError(diag.message)
+    @js_engine.Thrown(val, _) => JavaScriptException(val.to_string())
+    @js_engine.Terminated(_, diag) => InternalError(diag.message)
+    @js_engine.HostFailed(_, diag) => InternalError(diag.message)
+    @js_engine.InvalidState(_, diag) => InternalError(diag.message)
+    @js_engine.ConversionFailed(diag) => InternalError(diag.message)
+    @js_engine.GlobalConflict(diag) => InternalError(diag.message)
+    @js_engine.TypeMismatch(_) => InternalError(err.to_string())
+    @js_engine.ForeignValue =>
+      InternalError("Foreign value from a different Agent")
+    @js_engine.ExpiredCallback =>
+      InternalError("Host callback used after return")
   }
 }
 
 ///|
-fn install_host_global(
-  interp : @interpreter.Interpreter,
-  name : String,
-  value : @runtime.Value,
-) -> Unit {
-  interp.global.def_builtin(name, value)
-  match interp.global_this {
-    @runtime.Object(data) => {
-      data.bag.properties[name] = value
-      data.bag.descriptors[name] = {
-        writable: true,
-        enumerable: false,
-        configurable: true,
-        getter: None,
-        setter: None,
-        is_accessor: false,
-      }
-    }
-    _ => ()
-  }
+priv struct ShellModuleHooks {
+  sources : Map[String, String]
 }
 
 ///|
-/// Evaluate a script loaded by a host function while preserving JavaScript
-/// exceptions for the currently-active execution. Parse failures become
-/// JavaScript SyntaxErrors at this boundary.
-fn eval_shell_loaded(
-  interp : @interpreter.Interpreter,
-  source : String,
-) -> Unit raise {
-  let program = @parser.parse(source, goal=@token.Script) catch {
-    err => raise @errors.SyntaxError(message=err.to_string())
+impl @js_engine.HostHooks for ShellModuleHooks with fn load_imported_module(
+  self,
+  _referrer,
+  specifier,
+) raise {
+  guard self.sources.get(specifier) is Some(source) else {
+    fail("module not found: " + specifier)
   }
-  if @engine_candidate_mode.candidate_mode_enabled() {
-    ignore(@compiler.run_candidate_program(interp, program.stmts))
-  } else {
-    ignore(interp.run(program.stmts))
-  }
+  @js_engine.ModuleSource(specifier~, source~)
 }
 
 ///|
-fn copy_bytes_into_arraybuffer(
-  interp : @interpreter.Interpreter,
-  bytes : Bytes,
-) -> @runtime.Value raise {
-  let prototype = interp.global.get("[[ArrayBufferPrototype]]")
-  let buffer = @stdlib.make_arraybuffer_object(
-    interp.realm_state,
-    bytes.length(),
-    prototype,
-  )
-  guard @stdlib.get_buffer_id(buffer) is Some(buffer_id) else {
-    raise @errors.InternalError(message="failed to allocate ArrayBuffer")
-  }
-  guard @stdlib.get_arraybuffer_bytes(interp.realm_state, buffer_id)
-    is Some(destination) else {
-    raise @errors.InternalError(message="failed to access ArrayBuffer")
-  }
-  for i in 0..<bytes.length() {
-    destination[i] = bytes[i].to_int()
-  }
-  buffer
+fn throw_js_error(
+  ctx : @js_engine.CallContext,
+  ctor_name : String,
+  message : String,
+  target? : @js_engine.Realm,
+) -> @js_engine.Value raise {
+  let realm = target.unwrap_or(ctx.realm())
+  let ctor = realm[ctor_name]
+  let err_val = ctx.construct(ctor, [message])
+  ctx.throw_value(err_val)
 }
 
 ///|
-fn make_shell_reader(
-  interp : @interpreter.Interpreter,
+fn install_shell_readers(
+  realm : @js_engine.Realm,
   load_script : (String, String?) -> ScriptSource raise,
   read_bytes : ((String, String?) -> Bytes raise)?,
   current_referrer : () -> String?,
-) -> @runtime.Value {
-  @runtime.make_native_func(
-    name="read",
-    length=1,
-    realm_state=Some(interp.realm_state),
-    fn(args) raise {
-      guard args.length() > 0 else {
-        raise @errors.TypeError(message="read() requires a file name")
+) -> Unit raise @js_engine.EngineError {
+  let read = realm.create_function(name="read", fn(ctx, args) raise {
+    guard args.length() > 0 else {
+      return throw_js_error(ctx, "TypeError", "read() requires a file name")
+    }
+    let file_name = args[0].to_string()
+    let is_binary = args.length() > 1 && args[1].to_string() == "binary"
+    if is_binary {
+      guard read_bytes is Some(reader) else {
+        return throw_js_error(
+          ctx, "Error", "binary file reads are not available in this host",
+        )
       }
-      let file_name = interp.to_js_string(args[0])
-      let is_binary = args.length() > 1 &&
-        interp.to_js_string(args[1]) == "binary"
-      if is_binary {
-        guard read_bytes is Some(reader) else {
-          raise @errors.InternalError(
-            message="binary file reads are not available in this host",
-          )
-        }
-        let bytes = reader(file_name, current_referrer()) catch {
-          err =>
-            raise @errors.InternalError(
-              message="cannot read '\{file_name}': \{err}",
-            )
-        }
-        return copy_bytes_into_arraybuffer(interp, bytes)
-      }
-      let loaded = load_script(file_name, current_referrer()) catch {
+      let bytes = reader(file_name, current_referrer()) catch {
         err =>
-          raise @errors.InternalError(
-            message="cannot read '\{file_name}': \{err}",
+          return throw_js_error(
+            ctx,
+            "Error",
+            "cannot read '\{file_name}': \{err}",
           )
       }
-      @runtime.String_(loaded.source)
-    },
-  )
+      return @js_engine.IntoValue::into_value(bytes, ctx.realm())
+    }
+    let loaded = load_script(file_name, current_referrer()) catch {
+      err =>
+        return throw_js_error(
+          ctx,
+          "Error",
+          "cannot read '\{file_name}': \{err}",
+        )
+    }
+    @js_engine.IntoValue::into_value(loaded.source, ctx.realm())
+  })
+  realm["read"] = read
+  realm["readFile"] = read
 }
 
 ///|
-/// A persistent JavaScript shell realm. The host owns filesystem policy and
-/// supplies script loading as a capability; the shell owns evaluation order,
-/// the load stack, and JavaScript-visible host functions.
+fn eval_value_in_callback(
+  ctx : @js_engine.CallContext,
+  source : String,
+  target? : @js_engine.Realm,
+) -> @js_engine.Value raise {
+  try {
+    match target {
+      Some(r) => ctx.eval(source, realm=r)
+      None => ctx.eval(source)
+    }
+  } catch {
+    @js_engine.ParseFailed(diag) =>
+      throw_js_error(ctx, "SyntaxError", diag.message, target?)
+    err => raise err
+  }
+}
+
+///|
+fn eval_in_callback(
+  ctx : @js_engine.CallContext,
+  source : String,
+  target? : @js_engine.Realm,
+) -> Unit raise {
+  ignore(eval_value_in_callback(ctx, source, target?))
+}
+
+///|
+/// Install the Test262 `$262` host object and `print()` stub onto `realm`
+/// using only the public `@js_engine` API.
+fn install_test262_harness(
+  realm : @js_engine.Realm,
+) -> @js_engine.Value raise @js_engine.EngineError {
+  realm["print"] = realm.create_function(name="print", fn(ctx, _args) raise {
+    ctx.realm().undefined()
+  })
+  let agent_obj = realm.create_object()
+  let unsupported_agent_methods = [
+    "start", "broadcast", "getReport", "sleep", "monotonicNow",
+  ]
+  for method_name in unsupported_agent_methods {
+    agent_obj[method_name] = realm.create_function(name=method_name, fn(
+      ctx,
+      _args,
+    ) raise {
+      throw_js_error(
+        ctx,
+        "TypeError",
+        "$262.agent.\{method_name} is not supported",
+      )
+    })
+  }
+  let dollar262 = realm.create_object()
+  dollar262["global"] = realm.global_this()
+  dollar262["agent"] = agent_obj
+  dollar262["gc"] = realm.create_function(name="gc", fn(ctx, _args) raise {
+    ctx.realm().undefined()
+  })
+  dollar262["createRealm"] = realm.create_function(name="createRealm", fn(
+    ctx,
+    _args,
+  ) raise {
+    let child_realm = ctx.create_realm()
+    install_test262_harness(child_realm)
+  })
+  dollar262["evalScript"] = realm.create_function(name="evalScript", fn(
+    ctx,
+    args,
+  ) raise {
+    let code = if args.length() > 0 { args[0].to_string() } else { "" }
+    eval_value_in_callback(ctx, code, target=realm)
+  })
+  dollar262["detachArrayBuffer"] = realm.create_function(
+    name="detachArrayBuffer",
+    fn(ctx, args) raise {
+      guard args.length() > 0 else {
+        return throw_js_error(
+          ctx, "TypeError", "$262.detachArrayBuffer requires an ArrayBuffer argument",
+        )
+      }
+      realm.detach_array_buffer(args[0]) catch {
+        @js_engine.TypeMismatch(_) =>
+          return throw_js_error(
+            ctx, "TypeError", "$262.detachArrayBuffer requires an ArrayBuffer argument",
+          )
+        err => raise err
+      }
+      ctx.realm().undefined()
+    },
+  )
+  realm["$262"] = dollar262
+  dollar262
+}
+
+///|
+/// A persistent JavaScript shell realm built purely on the public ECMA-262
+/// `@js_engine` facade and `@web_apis`.
 pub struct Shell {
-  priv interp : @interpreter.Interpreter
+  priv agent : @js_engine.Agent
+  priv realm : @js_engine.Realm
+  priv timers : @web_apis.Timers
+  priv output : Array[String]
+  priv module_sources : Map[String, String]
   priv load_script : (String, String?) -> ScriptSource raise
   priv read_bytes : ((String, String?) -> Bytes raise)?
   priv load_stack : Array[String]
 }
 
 ///|
-fn Shell::install_load_function(self : Shell) -> Unit {
-  let load = @runtime.make_native_func(
-    name="load",
-    length=1,
-    realm_state=Some(self.interp.realm_state),
-    fn(args) raise {
-      guard args.length() > 0 else {
-        raise @errors.TypeError(message="load() requires a script name")
-      }
-      let script_name = self.interp.to_js_string(args[0])
-      self.load_runtime(script_name)
-      @runtime.Undefined
-    },
-  )
-  install_host_global(self.interp, "load", load)
+fn Shell::load_referrer(self : Shell) -> String? {
+  self.load_stack.last()
 }
 
 ///|
-fn Shell::install_read_functions(self : Shell) -> Unit {
-  let read = make_shell_reader(self.interp, self.load_script, self.read_bytes, () => {
-    self.load_referrer()
+fn Shell::install_load_function(
+  self : Shell,
+) -> Unit raise @js_engine.EngineError {
+  self.realm.define_function("load", fn(ctx, args) raise {
+    guard args.length() > 0 else {
+      return throw_js_error(ctx, "TypeError", "load() requires a script name")
+    }
+    let script_name = args[0].to_string()
+    let loaded = (self.load_script)(script_name, self.load_referrer()) catch {
+      err =>
+        return throw_js_error(
+          ctx,
+          "Error",
+          "cannot load '\{script_name}': \{err}",
+        )
+    }
+    self.load_stack.push(loaded.name)
+    defer ignore(self.load_stack.pop())
+    eval_in_callback(ctx, loaded.source)
+    ctx.realm().undefined()
   })
-  install_host_global(self.interp, "read", read)
-  install_host_global(self.interp, "readFile", read)
 }
 
 ///|
 fn Shell::run_in_child_realm(
   self : Shell,
+  ctx : @js_engine.CallContext,
   source : String,
-  annex_b : Bool,
-) -> @runtime.Value raise {
-  let child = @interpreter.new_interpreter(
-    annex_b~,
-    console_output_sink=Some(fn(kind, text) raise {
-      self.interp.host.emit_console_output(kind, text)
-    }),
+) -> @js_engine.Value raise {
+  let child_realm = ctx.create_realm()
+  ignore(
+    @web_apis.install_console(
+      child_realm,
+      mode=@web_apis.ConsoleMode::Sink(fn(_kind, text) {
+        self.output.push(text)
+      }),
+    ),
   )
   let child_load_stack : Array[String] = []
   let child_referrer = () => {
-    if child_load_stack.length() == 0 {
-      self.load_referrer()
-    } else {
-      Some(child_load_stack[child_load_stack.length() - 1])
+    match child_load_stack.last() {
+      Some(name) => Some(name)
+      None => self.load_referrer()
     }
   }
-  let child_read = make_shell_reader(
-    child,
+  install_shell_readers(
+    child_realm,
     self.load_script,
     self.read_bytes,
     child_referrer,
   )
-  let load_string = @runtime.make_native_func(
-    name="loadString",
-    length=1,
-    realm_state=Some(child.realm_state),
-    fn(load_args) raise {
-      guard load_args.length() > 0 else {
-        raise @errors.TypeError(message="loadString() requires source text")
-      }
-      let loaded_source = child.to_js_string(load_args[0])
-      eval_shell_loaded(child, loaded_source)
-      @runtime.Undefined
-    },
-  )
-  let child_load = @runtime.make_native_func(
-    name="load",
-    length=1,
-    realm_state=Some(child.realm_state),
-    fn(load_args) raise {
-      guard load_args.length() > 0 else {
-        raise @errors.TypeError(message="load() requires a script name")
-      }
-      let script_name = child.to_js_string(load_args[0])
-      let loaded = (self.load_script)(script_name, child_referrer()) catch {
-        err =>
-          raise @errors.InternalError(
-            message="cannot load '\{script_name}': \{err}",
-          )
-      }
-      child_load_stack.push(loaded.name)
-      defer ignore(child_load_stack.pop())
-      eval_shell_loaded(child, loaded.source)
-      @runtime.Undefined
-    },
-  )
-  install_host_global(child, "loadString", load_string)
-  install_host_global(child, "load", child_load)
-  install_host_global(child, "read", child_read)
-  install_host_global(child, "readFile", child_read)
-  eval_shell_loaded(child, source)
-  child.global_this
+  child_realm["loadString"] = child_realm.create_function(name="loadString", fn(
+    child_ctx,
+    load_args,
+  ) raise {
+    guard load_args.length() > 0 else {
+      return throw_js_error(
+        child_ctx, "TypeError", "loadString() requires source text",
+      )
+    }
+    eval_in_callback(child_ctx, load_args[0].to_string())
+    child_ctx.realm().undefined()
+  })
+  child_realm["load"] = child_realm.create_function(name="load", fn(
+    child_ctx,
+    load_args,
+  ) raise {
+    guard load_args.length() > 0 else {
+      return throw_js_error(
+        child_ctx, "TypeError", "load() requires a script name",
+      )
+    }
+    let script_name = load_args[0].to_string()
+    let loaded = (self.load_script)(script_name, child_referrer()) catch {
+      err =>
+        return throw_js_error(
+          child_ctx,
+          "Error",
+          "cannot load '\{script_name}': \{err}",
+        )
+    }
+    child_load_stack.push(loaded.name)
+    defer ignore(child_load_stack.pop())
+    eval_in_callback(child_ctx, loaded.source)
+    child_ctx.realm().undefined()
+  })
+  eval_in_callback(ctx, source, target=child_realm)
+  child_realm.global_this()
 }
 
 ///|
-fn Shell::install_run_string_function(self : Shell, annex_b : Bool) -> Unit {
-  let run_string = @runtime.make_native_func(
-    name="runString",
-    length=1,
-    realm_state=Some(self.interp.realm_state),
-    fn(args) raise {
-      let source = if args.length() == 0 {
-        ""
-      } else {
-        self.interp.to_js_string(args[0])
-      }
-      self.run_in_child_realm(source, annex_b)
-    },
-  )
-  install_host_global(self.interp, "runString", run_string)
+fn Shell::install_run_string_function(
+  self : Shell,
+) -> Unit raise @js_engine.EngineError {
+  self.realm.define_function("runString", fn(ctx, args) raise {
+    let source = if args.length() == 0 { "" } else { args[0].to_string() }
+    self.run_in_child_realm(ctx, source)
+  })
 }
 
 ///|
 fn Shell::install_performance_object(
   self : Shell,
   now_ms : () -> Double,
-) -> Unit {
-  let realm = Some(self.interp.realm_state)
-  let now = @runtime.make_native_func(name="now", realm_state=realm, fn(_args) {
-    @runtime.Number(now_ms())
+) -> Unit raise @js_engine.EngineError {
+  let perf = self.realm.create_object()
+  perf["now"] = self.realm.create_function(name="now", fn(ctx, _args) raise {
+    @js_engine.IntoValue::into_value(now_ms(), ctx.realm())
   })
-  let mark = @runtime.make_native_func(
-    name="mark",
-    length=1,
-    realm_state=realm,
-    fn(_args) { @runtime.Undefined },
-  )
-  let measure = @runtime.make_native_func(
-    name="measure",
-    length=1,
-    realm_state=realm,
-    fn(_args) { @runtime.Undefined },
-  )
-  let performance = @runtime.make_host_object(
-    name="Performance",
-    proto=@runtime.get_obj_proto(realm_state=realm),
-    methods=Map::from_array([("now", now), ("mark", mark), ("measure", measure)]),
-  )
-  install_host_global(self.interp, "performance", performance)
+  perf["mark"] = self.realm.create_function(name="mark", fn(ctx, _args) raise {
+    ctx.realm().undefined()
+  })
+  perf["measure"] = self.realm.create_function(name="measure", fn(
+    ctx,
+    _args,
+  ) raise {
+    ctx.realm().undefined()
+  })
+  self.realm["performance"] = perf
 }
 
 ///|
@@ -311,35 +363,51 @@ pub fn Shell::Shell(
   now_ms~ : (() -> Double)? = None,
   annex_b~ : Bool = false,
 ) -> Shell {
-  let shell = {
-    interp: @interpreter.new_interpreter(annex_b~),
-    load_script,
-    read_bytes,
-    load_stack: [],
+  let output : Array[String] = []
+  let module_sources : Map[String, String] = Map([])
+  let hooks : ShellModuleHooks = { sources: module_sources, }
+  let agent = @js_engine.Agent(hooks~, annex_b~)
+  try {
+    let realm = agent.create_realm()
+    ignore(
+      @web_apis.install_console(
+        realm,
+        mode=@web_apis.ConsoleMode::Sink(fn(_kind, text) { output.push(text) }),
+      ),
+    )
+    let timers = @web_apis.install_timers(realm)
+    @web_apis.install_queue_microtask(realm)
+    let shell = {
+      agent,
+      realm,
+      timers,
+      output,
+      module_sources,
+      load_script,
+      read_bytes,
+      load_stack: [],
+    }
+    shell.install_load_function()
+    install_shell_readers(realm, load_script, read_bytes, () => {
+      shell.load_referrer()
+    })
+    shell.install_run_string_function()
+    ignore(install_test262_harness(realm))
+    if now_ms is Some(clock) {
+      shell.install_performance_object(clock)
+    }
+    shell
+  } catch {
+    err => abort("Shell initialization failed: \{err}")
   }
-  shell.install_load_function()
-  shell.install_read_functions()
-  shell.install_run_string_function(annex_b)
-  if now_ms is Some(clock) {
-    shell.install_performance_object(clock)
-  }
-  shell
 }
 
 ///|
-fn Shell::load_referrer(self : Shell) -> String? {
-  if self.load_stack.length() == 0 {
-    None
-  } else {
-    Some(self.load_stack[self.load_stack.length() - 1])
-  }
-}
-
-///|
-fn Shell::load(self : Shell, request : String) -> Unit raise ShellError {
+/// Resolve and execute a script as the shell entry point.
+pub fn Shell::run_file(self : Shell, path : String) -> Unit raise ShellError {
   let referrer = self.load_referrer()
-  let loaded = (self.load_script)(request, referrer) catch {
-    err => raise InternalError("cannot load '\{request}': \{err}")
+  let loaded = (self.load_script)(path, referrer) catch {
+    err => raise InternalError("cannot load '\{path}': \{err}")
   }
   self.load_stack.push(loaded.name)
   defer ignore(self.load_stack.pop())
@@ -347,41 +415,11 @@ fn Shell::load(self : Shell, request : String) -> Unit raise ShellError {
 }
 
 ///|
-/// `load()` runs inside an active JavaScript call. Keep runtime exceptions in
-/// their native form so the outer evaluation reports the original JS error.
-fn Shell::load_runtime(self : Shell, request : String) -> Unit raise {
-  let referrer = self.load_referrer()
-  let loaded = (self.load_script)(request, referrer) catch {
-    err =>
-      raise @errors.InternalError(message="cannot load '\{request}': \{err}")
-  }
-  self.load_stack.push(loaded.name)
-  defer ignore(self.load_stack.pop())
-  eval_shell_loaded(self.interp, loaded.source)
-}
-
-///|
-/// Resolve and execute a script as the shell entry point.
-pub fn Shell::run_file(self : Shell, path : String) -> Unit raise ShellError {
-  self.load(path)
-}
-
-///|
 /// Evaluate source in the shell's persistent realm without changing the load
 /// referrer. This is the implementation of the command-line `-e` mode.
 pub fn Shell::eval(self : Shell, source : String) -> Unit raise ShellError {
-  let program = match @parser.parse_diagnostic(source, goal=@token.Script) {
-    Ok(program) => program
-    Err(failure) => raise ParseError(failure.message())
-  }
-  if @engine_candidate_mode.candidate_mode_enabled() {
-    ignore(@compiler.run_candidate_program(self.interp, program.stmts)) catch {
-      err => raise classify_runtime_error(err)
-    }
-  } else {
-    ignore(self.interp.run(program.stmts)) catch {
-      err => raise classify_runtime_error(err)
-    }
+  ignore(self.realm.eval(source)) catch {
+    err => raise classify_engine_error(err)
   }
 }
 
@@ -392,8 +430,14 @@ pub fn Shell::run_modules(
   self : Shell,
   modules : Array[(String, String)],
 ) -> Unit raise ShellError {
-  ignore(self.interp.run_modules(modules)) catch {
-    err => raise classify_runtime_error(err)
+  let sources : Array[@js_engine.ModuleSource] = []
+  for pair in modules {
+    let (specifier, source) = pair
+    self.module_sources[specifier] = source
+    sources.push(@js_engine.ModuleSource(specifier~, source~))
+  }
+  self.realm.evaluate_modules(sources) catch {
+    err => raise classify_engine_error(err)
   }
 }
 
@@ -406,63 +450,31 @@ pub fn Shell::set_arguments(
   script_name : String,
   args : Array[String],
 ) -> Unit raise ShellError {
-  let arguments_json = Json::array(args.map(arg => Json::string(arg)))
   let script_args : Array[String] = [script_name]
   for arg in args {
     script_args.push(arg)
   }
-  let script_args_json = Json::array(script_args.map(arg => Json::string(arg)))
-  let arguments = @runtime.json_to_realm_value(
-    self.interp.realm_state,
-    arguments_json,
-  ) catch {
-    @runtime.JsonBridgeFailure(message) => raise InternalError(message)
-  }
-  let script_arguments = @runtime.json_to_realm_value(
-    self.interp.realm_state,
-    script_args_json,
-  ) catch {
-    @runtime.JsonBridgeFailure(message) => raise InternalError(message)
-  }
-  self.interp.global.def_builtin("arguments", arguments)
-  self.interp.global.def_builtin("scriptArgs", script_arguments)
-  ignore(
-    self.interp.set_property(
-      self.interp.global_this,
-      "arguments",
-      arguments,
-      @token.Loc::default(),
-    ),
-  ) catch {
-    err => raise classify_runtime_error(err)
-  }
-  ignore(
-    self.interp.set_property(
-      self.interp.global_this,
-      "scriptArgs",
-      script_arguments,
-      @token.Loc::default(),
-    ),
-  ) catch {
-    err => raise classify_runtime_error(err)
+  try {
+    self.realm["arguments"] = args
+    self.realm["scriptArgs"] = script_args
+  } catch {
+    err => raise classify_engine_error(err)
   }
 }
 
 ///|
 pub fn Shell::take_output(self : Shell) -> Array[String] {
-  let output = self.interp.host.output.copy()
-  self.interp.host.output.clear()
+  let output = self.output.copy()
+  self.output.clear()
   output
 }
 
 ///|
 pub fn Shell::drain_jobs(self : Shell) -> Unit raise ShellError {
-  while self.interp.agent.job_queue.length() > 0 {
-    self.interp.drain_jobs() catch {
-      err => raise classify_runtime_error(err)
-    }
+  ignore(self.agent.drain_jobs()) catch {
+    err => raise classify_engine_error(err)
   }
-  self.interp.run_timers() catch {
-    err => raise classify_runtime_error(err)
+  self.timers.run_all() catch {
+    err => raise classify_engine_error(err)
   }
 }

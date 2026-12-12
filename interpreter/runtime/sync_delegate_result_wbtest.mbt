@@ -1,11 +1,12 @@
 ///|
-fn sync_delegate_result_test_interpreter() -> Interpreter {
+fn sync_delegate_result_test_interpreter() -> (Interpreter, Array[String]) {
   let interp = Interpreter::new()
+  let output : Array[String] = []
   let log = make_native_func(name="log", realm_state=Some(interp.realm_state), fn(
     args,
-  ) raise {
+  ) {
     let parts : Array[String] = args.map(value => value.to_string())
-    interp.host.emit_console_output(ConsoleOutputKind::Log, parts.join(" "))
+    output.push(parts.join(" "))
     Undefined
   })
   interp.global.def_builtin(
@@ -20,17 +21,17 @@ fn sync_delegate_result_test_interpreter() -> Interpreter {
     "Proxy",
     make_canonical_proxy_constructor(interp.realm_state),
   )
-  interp
+  (interp, output)
 }
 
 ///|
 fn sync_delegate_result_run_output(
   source : String,
 ) -> Array[String] raise Error {
-  let interp = sync_delegate_result_test_interpreter()
+  let (interp, output) = sync_delegate_result_test_interpreter()
   try {
     let _ = interp.run(@parser.parse(source, goal=@token.Script).stmts)
-    interp.host.output
+    output
   } catch {
     JsException(value) =>
       fail("unexpected JavaScript exception: " + value.to_string())

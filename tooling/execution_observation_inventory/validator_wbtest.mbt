@@ -448,6 +448,6 @@ test "seeded queue accounting distinguishes implemented and tracked rows" {
   )
   assert_true(microtask.get("tracking_issue") is None)
   assert_observed_queue_row(
-    rows, "timer-policy-queue-entry", "interpreter/runtime/promise_core.mbt#Interpreter::run_timers_observed",
+    rows, "timer-policy-queue-entry", "web_apis/web_apis.mbt#Timers::run_one_unscoped",
   )
 }

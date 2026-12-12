@@ -152,16 +152,16 @@ pub fn Interpreter::run_bounded(
 }
 
 ///|
-/// Run one internal operation under a fresh execution-control carrier.
-/// Stable root-facade operations use this shell to keep one policy active
-/// across multiple runtime phases without exposing the private control type.
+/// Run one internal operation under an Agent-wide execution-control carrier.
+/// When `strict_hosted` is true, nested calls retain the outer carrier without
+/// replacing or refunding its budget, and terminal failures are latched.
 pub fn[T] Interpreter::with_execution_policy(
   self : Interpreter,
   policy : ExecutionPolicy,
+  strict_hosted~ : Bool = false,
   action : () -> T raise Error,
 ) -> T raise Error {
-  let control = policy.to_execution_control()
-  self.with_execution_control(control, action)
+  self.agent.with_execution_policy(policy, strict_hosted~, action)
 }
 
 ///|
@@ -169,15 +169,8 @@ pub fn[T] Interpreter::with_execution_policy(
 pub fn Interpreter::check_hosted_execution(
   self : Interpreter,
 ) -> Unit raise Error {
-  match self.hosted_execution_control {
-    Some(control) => {
-      control.check_terminal()
-      if control.interruption.is_requested() {
-        let cause : Error = ExecutionControlError(Interrupted)
-        raise HostedExecutionTerminal(control.latch_terminal(cause))
-      }
-    }
-    None => ()
+  if self.agent.managed_execution_control() is Some(control) {
+    control.check_hosted()
   }
 }
 
@@ -187,7 +180,7 @@ pub fn Interpreter::terminate_hosted_execution(
   self : Interpreter,
   cause : Error,
 ) -> Unit raise Error {
-  match self.hosted_execution_control {
+  match self.agent.managed_execution_control() {
     Some(control) =>
       raise HostedExecutionTerminal(control.latch_terminal(cause))
     None => raise HostedExecutionTerminal(cause)
@@ -200,39 +193,5 @@ pub fn hosted_execution_failure_cause(error : Error) -> Error? {
   match error {
     HostedExecutionTerminal(cause) => Some(cause)
     _ => None
-  }
-}
-
-///|
-/// Run one strict hosted turn with a single shared control carrier.
-pub fn[T] Interpreter::with_hosted_execution_policy(
-  self : Interpreter,
-  policy : ExecutionPolicy,
-  action : () -> T raise Error,
-) -> T raise Error {
-  match self.hosted_execution_control {
-    Some(_) => {
-      self.check_hosted_execution()
-      let result = action()
-      self.check_hosted_execution()
-      result
-    }
-    None => {
-      let control = policy.to_execution_control(strict_hosted=true)
-      let previous = self.hosted_execution_control
-      self.hosted_execution_control = Some(control)
-      errdefer {
-        self.hosted_execution_control = previous
-        ()
-      }
-      let result = self.with_execution_control(control, () => {
-        self.check_hosted_execution()
-        let result = action()
-        self.check_hosted_execution()
-        result
-      })
-      self.hosted_execution_control = previous
-      result
-    }
   }
 }

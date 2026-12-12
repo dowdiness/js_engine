@@ -289,9 +289,6 @@ pub fn Agent::create_realm(self : Agent) -> Realm raise EngineError {
   let interp = @interpreter.new_interpreter(
     annex_b=self.annex_b,
     agent=self.runtime_agent,
-    console_enabled=false,
-    timers_enabled=false,
-    queue_microtask_enabled=false,
     setup_test262_harness=false,
   )
   { agent: self, interp, }
@@ -494,9 +491,16 @@ fn Agent::classify_error(
         Some(cause) => {
           self.lifecycle = AgentState::Faulted
           self.terminal_cause = Some(cause)
+          let (kind, message) = match
+            @runtime.execution_control_failure_code(cause).map(
+              failure_kind_from_control_code,
+            ) {
+            Some(kind) => (kind, execution_guardrail_message(kind))
+            None => (FailureKind::ExecutionTermination, cause.to_string())
+          }
           let diag = make_diagnostic(
-            kind=FailureKind::ExecutionTermination,
-            message=cause.to_string(),
+            kind~,
+            message~,
             operation~,
             phase=Phase::Callback,
             source_name~,

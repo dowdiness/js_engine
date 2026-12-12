@@ -41,20 +41,13 @@ fn mark_builtin_setup_phase(
 /// paths; use them only from benchmark or diagnostic harnesses.
 pub fn profile_setup_builtins_with_realm_state(
   env : Environment,
-  output : Array[String],
   realm_state : @runtime.RealmState,
   annex_b~ : Bool = false,
 ) -> Array[(String, Double)] {
   env.realm_state = Some(realm_state)
   let profile = BuiltinSetupProfiler()
   @runtime.with_active_realm_state_unit(realm_state, fn() {
-    setup_builtins_with_realm_state_active(
-      env,
-      output,
-      realm_state,
-      annex_b,
-      profile~,
-    )
+    setup_builtins_with_realm_state_active(env, realm_state, annex_b, profile~)
   })
   profile.timings
 }

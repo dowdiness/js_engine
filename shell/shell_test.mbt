@@ -114,3 +114,34 @@ test "runString reads child resources into the child Realm" {
   shell.run_file("entry.js")
   json_inspect(shell.take_output(), content=["true"])
 }
+
+///|
+test "Shell provides $262 harness (detachArrayBuffer, createRealm, evalScript) and cyclic modules" {
+  let shell = @shell.Shell(load_script=fn(path, _referrer) raise {
+    fail("unexpected load: " + path)
+  })
+  shell.eval(
+    (
+      #|const ab = new ArrayBuffer(4);
+      #|const view = new Uint8Array(ab);
+      #|view[0] = 7;
+      #|$262.detachArrayBuffer(ab);
+      #|let detached = false;
+      #|try { view.slice(); } catch (e) { detached = e instanceof TypeError; }
+      #|const other = $262.createRealm();
+      #|const otherErr = other.evalScript("new SyntaxError('x')");
+      #|const crossRealm = !(otherErr instanceof SyntaxError) && otherErr instanceof other.global.SyntaxError;
+      #|console.log(ab.byteLength, detached, crossRealm);
+    ),
+  )
+  assert_eq(shell.take_output(), ["0 true true"])
+
+  shell.run_modules([
+    (
+      "./a.js", "import { b } from './b.js'; export function a() { return 1; } export function getB() { return b; }",
+    ),
+    ("./b.js", "import { a } from './a.js'; export const b = a() + 41;"),
+    ("./main.js", "import { getB } from './a.js'; console.log(getB());"),
+  ])
+  assert_eq(shell.take_output(), ["42"])
+}

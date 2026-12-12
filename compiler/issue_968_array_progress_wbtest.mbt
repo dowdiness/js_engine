@@ -188,21 +188,18 @@ test "reverse observes upper index before its native getter" {
       @runtime.Value::Undefined
     }),
   )
-  interp.global.def(
-    "[[ExecutionControl]]",
-    @runtime.make_native_func(name="issue968ReverseObserver", args => {
-      match args {
-        [String_("activation")] | [String_("release")] =>
-          return @runtime.Value::Undefined
+  interp.set_execution_control_observer(
+    Some(signal => {
+      match signal {
+        @runtime.ExecutionControlSignal::Activation
+        | @runtime.ExecutionControlSignal::Release => return
         _ => ()
       }
       events.val.push("observe")
       if arm.val {
         raise @errors.TypeError(message="upper observation")
       }
-      @runtime.Value::Undefined
     }),
-    VarBinding,
   )
   ignore(
     interp.run(
@@ -326,18 +323,15 @@ test "candidate Array mutators stop before the full destination state" {
 test "Tree Array order observes before indexed getter work" {
   let trace : Ref[Array[String]] = { val: [], }
   let interp = @interpreter.new_interpreter()
-  interp.global.def(
-    "[[ExecutionControl]]",
-    @runtime.make_native_func(name="issue968Observer", args => {
-      match args {
-        [String_("activation")] | [String_("release")] =>
-          return @runtime.Value::Undefined
+  interp.set_execution_control_observer(
+    Some(signal => {
+      match signal {
+        @runtime.ExecutionControlSignal::Activation
+        | @runtime.ExecutionControlSignal::Release => return
         _ => ()
       }
       trace.val.push("observe")
-      @runtime.Value::Undefined
     }),
-    VarBinding,
   )
   ignore(
     interp.run(
@@ -379,18 +373,15 @@ test "Tree Array order observes before indexed getter work" {
 test "Array holes and early errors keep method-specific semantics" {
   let trace : Ref[Array[String]] = { val: [], }
   let interp = @interpreter.new_interpreter()
-  interp.global.def(
-    "[[ExecutionControl]]",
-    @runtime.make_native_func(name="issue968HoleObserver", args => {
-      match args {
-        [String_("activation")] | [String_("release")] =>
-          return @runtime.Value::Undefined
+  interp.set_execution_control_observer(
+    Some(signal => {
+      match signal {
+        @runtime.ExecutionControlSignal::Activation
+        | @runtime.ExecutionControlSignal::Release => return
         _ => ()
       }
       trace.val.push("observe")
-      @runtime.Value::Undefined
     }),
-    VarBinding,
   )
   let result = interp.run(
     @parser.parse("var sparse = Array(3);", goal=@token.Script).stmts,

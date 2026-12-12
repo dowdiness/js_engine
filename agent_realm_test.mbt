@@ -299,3 +299,33 @@ test "Agent::with_policy, Agent::check_budget, multi-realm drain_jobs, and gener
   }
   assert_eq(caught_msg, "from-realm-b")
 }
+
+///|
+test "IntoValue and FromValue for Bytes and BytesView round-trip via ArrayBuffer" {
+  let agent = @js_engine.Agent()
+  let realm = agent.create_realm()
+  let payload : Bytes = b"\x01\x02\x7f\xff"
+  realm["buf"] = payload
+  realm["slice"] = payload[1:3]
+  assert_eq((realm.eval_as("buf instanceof ArrayBuffer") : Bool), true)
+  assert_eq((realm.eval_as("buf.byteLength") : Int32), 4)
+  assert_eq(
+    (realm.eval_as("Array.from(new Uint8Array(buf)).join(',')") : String),
+    "1,2,127,255",
+  )
+  assert_eq(
+    (realm.eval_as("Array.from(new Uint8Array(slice)).join(',')") : String),
+    "2,127",
+  )
+  // Mutate in JS and read back as MoonBit Bytes
+  ignore(realm.eval("new Uint8Array(buf)[0] = 0x2a"))
+  let out : Bytes = realm.global_this().get_as("buf")
+  assert_eq(out, b"\x2a\x02\x7f\xff")
+  // Non-ArrayBuffer raises TypeMismatch
+  let mut mismatch = false
+  ignore((realm.eval_as("123") : Bytes)) catch {
+    @js_engine.TypeMismatch(_) => mismatch = true
+    other => fail("expected TypeMismatch, got: \{other}")
+  }
+  assert_true(mismatch)
+}

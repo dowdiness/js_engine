@@ -2,29 +2,18 @@
 fn array_index_of_observation_probe_961(
   trace : Ref[Array[String]],
   raises : Bool,
-) -> Value {
-  @runtime.make_object(
-    Map([]),
-    Null,
-    Some(
-      NonConstructableCallable("issue-961-array-index-of-observer", fn(
-        _args,
-      ) raise {
-        match _args {
-          [String_("activation")] | [String_("release")] => return Undefined
-          _ => ()
-        }
-        trace.val.push("observe")
-        if raises {
-          raise @errors.TypeError(message="issue-961 observer interrupted")
-        }
-        Undefined
-      }),
-    ),
-    "Function",
-    Map([]),
-    true,
-  )
+) -> (@runtime.ExecutionControlSignal) -> Unit raise Error {
+  fn(signal) raise {
+    match signal {
+      @runtime.ExecutionControlSignal::Activation
+      | @runtime.ExecutionControlSignal::Release => return
+      _ => ()
+    }
+    trace.val.push("observe")
+    if raises {
+      raise @errors.TypeError(message="issue-961 observer interrupted")
+    }
+  }
 }
 
 ///|
@@ -35,13 +24,11 @@ fn call_array_index_of_with_observation_probe_961(
   trace : Ref[Array[String]],
   raises : Bool,
 ) -> Value raise Error {
-  let interp = @runtime.Interpreter::new(setup_builtins=fn(env, args, rs, ab) {
-    setup_builtins_with_realm_state(env, args, rs, annex_b=ab)
+  let interp = @runtime.Interpreter::new(setup_builtins=fn(env, rs, ab) {
+    setup_builtins_with_realm_state(env, rs, annex_b=ab)
   })
-  interp.global.def(
-    "[[ExecutionControl]]",
-    array_index_of_observation_probe_961(trace, raises),
-    VarBinding,
+  interp.set_execution_control_observer(
+    Some(array_index_of_observation_probe_961(trace, raises)),
   )
   let index_of = interp.get_property(array, "indexOf", @token.Loc::default())
   let call_args = Array::makei(args.length() + 1, i => {
@@ -185,13 +172,11 @@ test "Array.indexOf observation interrupts before Proxy has/get" {
   let trace : Ref[Array[String]] = { val: [], }
   let proxy_events : Ref[Array[String]] = { val: [], }
   let target = @runtime.make_array([Number(1.0)])
-  let interp = @runtime.Interpreter::new(setup_builtins=fn(env, args, rs, ab) {
-    setup_builtins_with_realm_state(env, args, rs, annex_b=ab)
+  let interp = @runtime.Interpreter::new(setup_builtins=fn(env, rs, ab) {
+    setup_builtins_with_realm_state(env, rs, annex_b=ab)
   })
-  interp.global.def(
-    "[[ExecutionControl]]",
-    array_index_of_observation_probe_961(trace, true),
-    VarBinding,
+  interp.set_execution_control_observer(
+    Some(array_index_of_observation_probe_961(trace, true)),
   )
   let get_trap = @runtime.make_object(
     Map([]),

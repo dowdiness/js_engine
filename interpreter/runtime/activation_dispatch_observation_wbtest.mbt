@@ -380,31 +380,17 @@ test "runtime abrupt skips catch, runs finalizers, and preserves identity before
   let trace : Array[String] = []
   let observed_steps : Ref[Int32] = { val: 0, }
   let runtime_failure : Error = ExecutionControlError(Interrupted)
-  interp.global.bindings[EXECUTION_CONTROL_BINDING] = {
-    value: make_object(
-      Map([]),
-      Null,
-      Some(
-        NonConstructableCallable("one-shot runtime abrupt", _args => {
-          observed_steps.val += 1
-          let step = observed_steps.val
-          trace.push("step:" + step.to_string())
-          if step == 12 {
-            trace.push("runtime-abrupt")
-            raise runtime_failure
-          }
-          Undefined
-        }),
-      ),
-      "Function",
-      Map([]),
-      true,
-    ),
-    kind: VarBinding,
-    initialized: true,
-    annex_b_hoisted: false,
-    is_parameter: false,
-  }
+  interp.set_execution_control_observer(
+    Some(fn(_signal) raise {
+      observed_steps.val += 1
+      let step = observed_steps.val
+      trace.push("step:" + step.to_string())
+      if step == 12 {
+        trace.push("runtime-abrupt")
+        raise runtime_failure
+      }
+    }),
+  )
   let attempts : Ref[Int32] = { val: 0, }
   let accepted : Ref[Int32] = { val: 0, }
   let rejected : Ref[Int32] = { val: 0, }

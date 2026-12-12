@@ -1,22 +1,14 @@
 ///|
-fn starts_with_observation_probe(observations : Ref[Int32]) -> Value {
-  @runtime.make_object(
-    Map([]),
-    Null,
-    Some(
-      NonConstructableCallable("issue-955-starts-with-observer", fn(args) {
-        match args {
-          [String_("activation")] | [String_("release")] => return Undefined
-          _ => ()
-        }
-        observations.val += 1
-        Undefined
-      }),
-    ),
-    "Function",
-    Map([]),
-    true,
-  )
+fn starts_with_observation_probe(
+  observations : Ref[Int32],
+) -> (@runtime.ExecutionControlSignal) -> Unit raise Error {
+  fn(signal) {
+    match signal {
+      @runtime.ExecutionControlSignal::Activation
+      | @runtime.ExecutionControlSignal::Release => ()
+      _ => observations.val += 1
+    }
+  }
 }
 
 ///|
@@ -26,10 +18,8 @@ fn call_starts_with_with_observation_probe(
   observations : Ref[Int32],
 ) -> Value raise Error {
   let interp = @runtime.Interpreter::new()
-  interp.global.def(
-    "[[ExecutionControl]]",
-    starts_with_observation_probe(observations),
-    VarBinding,
+  interp.set_execution_control_observer(
+    Some(starts_with_observation_probe(observations)),
   )
   let starts_with = get_string_method(value, "startsWith", interp.realm_state)
   interp.call_value(

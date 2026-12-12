@@ -132,9 +132,8 @@ test "normal control scope restores the previous state" {
     interruption=ExecutionInterruptionRequest(),
   )
   let _ = run_dispatch_source(interp, "1", control)
-  match interp.global.bindings.get(EXECUTION_CONTROL_BINDING) {
-    None => ()
-    Some(_) => fail("normal scope did not restore the previous state")
+  if interp.has_execution_control() {
+    fail("normal scope did not restore the previous state")
   }
 }
 
@@ -156,9 +155,8 @@ test "raised control scope restores state and preserves the original error" {
     _ => "wrong error"
   }
   inspect(message, content="scope sentinel")
-  match interp.global.bindings.get(EXECUTION_CONTROL_BINDING) {
-    None => ()
-    Some(_) => fail("raised scope did not restore the previous state")
+  if interp.has_execution_control() {
+    fail("raised scope did not restore the previous state")
   }
 }
 
@@ -193,9 +191,8 @@ test "bounded native-progress guard fails before work and restores the interpret
   inspect(failure, content="execution-limit")
   inspect(control.remaining_steps(), content="7")
   inspect(control.active_depth(), content="0")
-  match interp.global.bindings.get(EXECUTION_CONTROL_BINDING) {
-    None => ()
-    Some(_) => fail("bounded guard scope leaked its execution carrier")
+  if interp.has_execution_control() {
+    fail("bounded guard scope leaked its execution carrier")
   }
   match interp.run(@parser.parse("4", goal=@token.Script).stmts) {
     Number(value) if value == 4.0 => ()

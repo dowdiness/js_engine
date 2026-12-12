@@ -6,7 +6,7 @@ import {
 }
 
 // Values
-pub fn new_interpreter(annex_b? : Bool, agent? : @runtime.AgentState, console_enabled? : Bool, console_output_sink? : ((@runtime.ConsoleOutputKind, String) -> Unit raise)?, timers_enabled? : Bool, queue_microtask_enabled? : Bool, setup_test262_harness? : Bool) -> @runtime.Interpreter
+pub fn new_interpreter(annex_b? : Bool, agent? : @runtime.AgentState, setup_test262_harness? : Bool) -> @runtime.Interpreter
 
 // Errors
 

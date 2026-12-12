@@ -12,8 +12,8 @@ test "Array prototype is realm-isolated" {
   let shifted_realm = shifted_realm_state()
   let default_env = @runtime.Environment::new()
   let shifted_env = @runtime.Environment::new()
-  setup_builtins_with_realm_state(default_env, [], default_realm)
-  setup_builtins_with_realm_state(shifted_env, [], shifted_realm)
+  setup_builtins_with_realm_state(default_env, default_realm)
+  setup_builtins_with_realm_state(shifted_env, shifted_realm)
   let default_proto = match default_realm.array_prototype.val {
     Some(v) => v
     None => fail("default realm Array.prototype missing")

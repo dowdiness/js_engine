@@ -2,29 +2,18 @@
 fn array_includes_observation_probe(
   trace : Ref[Array[String]],
   raises : Bool,
-) -> Value {
-  @runtime.make_object(
-    Map([]),
-    Null,
-    Some(
-      NonConstructableCallable("issue-959-array-includes-observer", fn(
-        _args,
-      ) raise {
-        match _args {
-          [String_("activation")] | [String_("release")] => return Undefined
-          _ => ()
-        }
-        trace.val.push("observe")
-        if raises {
-          raise @errors.TypeError(message="issue-959 observer interrupted")
-        }
-        Undefined
-      }),
-    ),
-    "Function",
-    Map([]),
-    true,
-  )
+) -> (@runtime.ExecutionControlSignal) -> Unit raise Error {
+  fn(signal) raise {
+    match signal {
+      @runtime.ExecutionControlSignal::Activation
+      | @runtime.ExecutionControlSignal::Release => return
+      _ => ()
+    }
+    trace.val.push("observe")
+    if raises {
+      raise @errors.TypeError(message="issue-959 observer interrupted")
+    }
+  }
 }
 
 ///|
@@ -35,13 +24,11 @@ fn call_array_includes_with_observation_probe(
   trace : Ref[Array[String]],
   raises : Bool,
 ) -> Value raise Error {
-  let interp = @runtime.Interpreter::new(setup_builtins=fn(env, args, rs, ab) {
-    setup_builtins_with_realm_state(env, args, rs, annex_b=ab)
+  let interp = @runtime.Interpreter::new(setup_builtins=fn(env, rs, ab) {
+    setup_builtins_with_realm_state(env, rs, annex_b=ab)
   })
-  interp.global.def(
-    "[[ExecutionControl]]",
-    array_includes_observation_probe(trace, raises),
-    VarBinding,
+  interp.set_execution_control_observer(
+    Some(array_includes_observation_probe(trace, raises)),
   )
   let includes = interp.get_property(array, "includes", @token.Loc::default())
   let call_args = Array::makei(args.length() + 1, i => {

@@ -1,6 +1,6 @@
 ///|
 fn issue891_default_run_for_wb(source : String) -> @runtime.Value raise Error {
-  let interp = @interpreter.new_interpreter()
+  let (interp, _) = new_compiler_test_interpreter()
   interp.run(@parser.parse(source, goal=@token.Script).stmts)
 }
 
@@ -248,7 +248,7 @@ test "issue 891 candidate forEach callback queueMicrotask drains exactly once" {
     #|  return queued;
     #|};
     #|run();
-  let interp = @interpreter.new_interpreter()
+  let (interp, _) = new_compiler_test_interpreter()
   let (value, evidence) = run_candidate_program_with_evidence(
     interp,
     @parser.parse(source, goal=@token.Script).stmts,
@@ -335,7 +335,7 @@ test "issue 891 candidate forEach excludes sibling filter" {
 
 ///|
 test "issue 891 callback depth rejection precedes callback body" {
-  let interp = @interpreter.new_interpreter()
+  let (interp, _) = new_compiler_test_interpreter()
   let _ = run_executor_neutral_bytecode(
     interp,
     "var events = []; var receiver = { 0: 1, length: 1 }; " +
@@ -377,7 +377,7 @@ test "issue 891 sparse loop budget rejects before any callback" {
     #|  Array.prototype.forEach.call(receiver, function() { callbacks = callbacks + 1; });
     #|};
     #|run();
-  let interp = @interpreter.new_interpreter()
+  let (interp, _) = new_compiler_test_interpreter()
   let policy = match
     @runtime.ExecutionPolicy::new(20L, 100L, @runtime.InterruptionHandle()) {
     Ok(policy) => policy

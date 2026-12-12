@@ -75,34 +75,20 @@ test "activation restores caller realm and source after return or failure" {
     interp.realm_state.active_source_identity.val = Some("caller.js")
     let events : Array[String] = []
     // Both observation boundaries must see the caller, not merely any realm.
-    let observer = make_object(
-      Map([]),
-      Null,
-      Some(
-        NonConstructableCallable("realm observer", args => {
-          dispatch_shell_test_expect_realm_sentinel(interp, 71)
-          assert_eq(
-            interp.realm_state.active_source_identity.val,
-            Some("caller.js"),
-          )
-          match args {
-            [String_(operation)] => events.push(operation)
-            _ => fail("expected an activation observation operation")
-          }
-          Undefined
-        }),
-      ),
-      "Object",
-      Map([]),
-      true,
+    interp.set_execution_control_observer(
+      Some(signal => {
+        dispatch_shell_test_expect_realm_sentinel(interp, 71)
+        assert_eq(
+          interp.realm_state.active_source_identity.val,
+          Some("caller.js"),
+        )
+        match signal {
+          Activation => events.push("activation")
+          Release => events.push("release")
+          _ => fail("expected an activation observation operation")
+        }
+      }),
     )
-    interp.global.bindings[EXECUTION_CONTROL_BINDING] = {
-      value: observer,
-      kind: VarBinding,
-      initialized: true,
-      annex_b_hoisted: false,
-      is_parameter: false,
-    }
     let root = ExecutorActivationCallFrame(
         callee~,
         this_value=Undefined,
@@ -134,8 +120,8 @@ test "activation restores caller realm and source after return or failure" {
       _ => fail("unexpected activation completion")
     }
     assert_eq(events.length(), 2)
-    assert_eq(events[0], EXECUTION_CONTROL_ACTIVATION)
-    assert_eq(events[1], EXECUTION_CONTROL_RELEASE)
+    assert_eq(events[0], "activation")
+    assert_eq(events[1], "release")
   }
 }
 
@@ -964,65 +950,49 @@ fn install_executor_activation_probe(
   reject : Error?,
   control~ : ExecutionControl? = None,
 ) -> Unit {
-  let observer = make_object(
-    Map([]),
-    Null,
-    Some(
-      NonConstructableCallable("executor-probe", args => {
-        match args {
-          [String_(operation)] if operation == EXECUTION_CONTROL_ACTIVATION => {
-            let realm = if interp.realm_state.active_overrides.val is None {
-              "cleared"
-            } else {
-              "outer"
-            }
-            events.push("attempt:" + realm)
-            match control {
-              Some(control) =>
-                match control.observe_activation() {
-                  Ok(_) => ()
-                  Err(failure) => raise ExecutionControlError(failure)
-                }
-              None => ()
-            }
-            match reject {
-              Some(error) => raise error
-              None => Undefined
-            }
+  interp.set_execution_control_observer(
+    Some(signal => {
+      match signal {
+        Activation => {
+          let realm = if interp.realm_state.active_overrides.val is None {
+            "cleared"
+          } else {
+            "outer"
           }
-          [String_(operation)] if operation == EXECUTION_CONTROL_RELEASE => {
-            let realm = if interp.realm_state.active_overrides.val is None {
-              "cleared"
-            } else {
-              "outer"
-            }
-            events.push("release:" + realm)
-            match control {
-              Some(control) =>
-                match control.release_activation() {
-                  Ok(_) => ()
-                  Err(failure) => raise ExecutionControlError(failure)
-                }
-              None => ()
-            }
-            Undefined
+          events.push("attempt:" + realm)
+          match control {
+            Some(control) =>
+              match control.observe_activation() {
+                Ok(_) => ()
+                Err(failure) => raise ExecutionControlError(failure)
+              }
+            None => ()
           }
-          _ => Undefined
+          match reject {
+            Some(error) => raise error
+            None => ()
+          }
         }
-      }),
-    ),
-    "Object",
-    Map([]),
-    true,
+        Release => {
+          let realm = if interp.realm_state.active_overrides.val is None {
+            "cleared"
+          } else {
+            "outer"
+          }
+          events.push("release:" + realm)
+          match control {
+            Some(control) =>
+              match control.release_activation() {
+                Ok(_) => ()
+                Err(failure) => raise ExecutionControlError(failure)
+              }
+            None => ()
+          }
+        }
+        _ => ()
+      }
+    }),
   )
-  interp.global.bindings[EXECUTION_CONTROL_BINDING] = {
-    value: observer,
-    kind: VarBinding,
-    initialized: true,
-    annex_b_hoisted: false,
-    is_parameter: false,
-  }
-  interp.realm_state.execution_control_carrier_cache.val = UnresolvedExecutionControlCarrier
 }
 
 ///|

@@ -14,7 +14,7 @@ fn is_concat_spreadable(
 
 ///|
 fn array_has_execution_observer_968(interp : Interpreter) -> Bool {
-  interp.global.bindings.get("[[ExecutionControl]]") is Some(_)
+  interp.has_execution_control()
 }
 
 ///|
