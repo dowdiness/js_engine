@@ -60,7 +60,7 @@ fn DispatchObservationProbe::port(
           Some(
             (
               active_realm_protos(interp.realm_state).object_proto,
-              interp.realm_state.active_source_identity.val,
+              interp.realm_state.active_source_identity,
               interp.in_nonarrow_param_default_eval,
               interp.param_default_eval_var_conflicts,
             ),
@@ -118,7 +118,7 @@ fn DispatchObservationProbe::port(
               }
               self.release_state_restored.push(
                 object_proto_restored &&
-                interp.realm_state.active_source_identity.val == source_before &&
+                interp.realm_state.active_source_identity == source_before &&
                 interp.in_nonarrow_param_default_eval == parameter_eval_before &&
                 conflicts_restored,
               )
@@ -548,7 +548,7 @@ test "restore all cleanup releases nested observations after state restoration" 
   dispatch_shell_test_install_realm_sentinel(interp, 73)
   let saved_conflicts : @set.Set[String] = Default::default()
   saved_conflicts.insert("restore-all-observation")
-  interp.realm_state.active_source_identity.val = Some("restore-all-caller.js")
+  interp.realm_state.active_source_identity = Some("restore-all-caller.js")
   interp.in_nonarrow_param_default_eval = true
   interp.param_default_eval_var_conflicts = Some(saved_conflicts)
   let probe = DispatchObservationProbe(observed_interp=Some(interp))
@@ -567,7 +567,7 @@ test "restore all cleanup releases nested observations after state restoration" 
   dispatch_shell_test_install_realm_sentinel(interp, 74)
   let nested_conflicts : @set.Set[String] = Default::default()
   nested_conflicts.insert("nested-restore-all-observation")
-  interp.realm_state.active_source_identity.val = Some("nested-caller.js")
+  interp.realm_state.active_source_identity = Some("nested-caller.js")
   interp.in_nonarrow_param_default_eval = true
   interp.param_default_eval_var_conflicts = Some(nested_conflicts)
   let _ = shell.perform_effect(
@@ -611,7 +611,7 @@ test "restore all cleanup releases nested observations after state restoration" 
   json_inspect(probe.release_state_restored, content=[true, true])
   inspect(shell.cleanup_stack.length(), content="0")
   dispatch_shell_test_expect_realm_sentinel(interp, 73)
-  match interp.realm_state.active_source_identity.val {
+  match interp.realm_state.active_source_identity {
     Some(source) => inspect(source, content="restore-all-caller.js")
     None => fail("expected the restore-all caller source after restoration")
   }
@@ -632,7 +632,7 @@ test "direct numeric root call reports every managed activation in strict LIFO o
   dispatch_shell_test_install_realm_sentinel(interp, 75)
   let saved_conflicts : @set.Set[String] = Default::default()
   saved_conflicts.insert("direct-root-observation")
-  interp.realm_state.active_source_identity.val = Some("direct-root-caller.js")
+  interp.realm_state.active_source_identity = Some("direct-root-caller.js")
   interp.in_nonarrow_param_default_eval = true
   interp.param_default_eval_var_conflicts = Some(saved_conflicts)
   let probe = DispatchObservationProbe(observed_interp=Some(interp))
@@ -664,7 +664,7 @@ test "direct numeric root call reports every managed activation in strict LIFO o
   inspect(every_release_followed_restoration, content="true")
   inspect(shell.cleanup_stack.length(), content="0")
   dispatch_shell_test_expect_realm_sentinel(interp, 75)
-  match interp.realm_state.active_source_identity.val {
+  match interp.realm_state.active_source_identity {
     Some(source) => inspect(source, content="direct-root-caller.js")
     None => fail("expected the direct root caller source after restoration")
   }

@@ -992,7 +992,7 @@ fn run_direct_return_shell_once(interp : Interpreter) -> Value raise Error {
 test "direct-return observation balances every nested ordinary call" {
   let interp = Interpreter::new()
   dispatch_shell_test_install_realm_sentinel(interp, 109)
-  interp.realm_state.active_source_identity.val = Some("caller.js")
+  interp.realm_state.active_source_identity = Some("caller.js")
   let probe = DispatchObservationProbe(observed_interp=Some(interp))
   let (shell, stmts, ctx) = direct_return_observation_fixture(interp, probe)
   match activation_dispatch_root_value(shell.drive_root_program(stmts, ctx)) {
@@ -1002,7 +1002,7 @@ test "direct-return observation balances every nested ordinary call" {
   expect_nested_dispatch_observation_balanced(probe)
   inspect(shell.cleanup_stack.length(), content="0")
   dispatch_shell_test_expect_realm_sentinel(interp, 109)
-  match interp.realm_state.active_source_identity.val {
+  match interp.realm_state.active_source_identity {
     Some(source) => inspect(source, content="caller.js")
     None => fail("expected caller source identity to be restored")
   }
@@ -1012,7 +1012,7 @@ test "direct-return observation balances every nested ordinary call" {
 test "direct-return leaf catalog balances entry and leaf activations" {
   let interp = Interpreter::new()
   dispatch_shell_test_install_realm_sentinel(interp, 127)
-  interp.realm_state.active_source_identity.val = Some("caller.js")
+  interp.realm_state.active_source_identity = Some("caller.js")
   let probe = DispatchObservationProbe(observed_interp=Some(interp))
   let (shell, stmts, ctx) = direct_return_observation_fixture_for_source(
     interp,
@@ -1027,7 +1027,7 @@ test "direct-return leaf catalog balances entry and leaf activations" {
   expect_dispatch_observation_balanced(probe, 258)
   inspect(shell.cleanup_stack.length(), content="0")
   dispatch_shell_test_expect_realm_sentinel(interp, 127)
-  match interp.realm_state.active_source_identity.val {
+  match interp.realm_state.active_source_identity {
     Some(source) => inspect(source, content="caller.js")
     None => fail("expected caller source identity to be restored")
   }
@@ -1037,7 +1037,7 @@ test "direct-return leaf catalog balances entry and leaf activations" {
 test "direct-return result-fed leaf balances every ordinary activation" {
   let interp = Interpreter::new()
   dispatch_shell_test_install_realm_sentinel(interp, 131)
-  interp.realm_state.active_source_identity.val = Some("caller.js")
+  interp.realm_state.active_source_identity = Some("caller.js")
   match
     run_direct_return_result_fed_shell_once(
       interp,
@@ -1048,7 +1048,7 @@ test "direct-return result-fed leaf balances every ordinary activation" {
       fail("expected result-fed direct-return result, got " + other.to_string())
   }
   dispatch_shell_test_expect_realm_sentinel(interp, 131)
-  match interp.realm_state.active_source_identity.val {
+  match interp.realm_state.active_source_identity {
     Some(source) => inspect(source, content="caller.js")
     None => fail("expected caller source identity to be restored")
   }
@@ -1058,7 +1058,7 @@ test "direct-return result-fed leaf balances every ordinary activation" {
 test "direct-return two-helper carried-result pipeline balances every activation" {
   let interp = Interpreter::new()
   dispatch_shell_test_install_realm_sentinel(interp, 132)
-  interp.realm_state.active_source_identity.val = Some("caller.js")
+  interp.realm_state.active_source_identity = Some("caller.js")
   let probe = DispatchObservationProbe(observed_interp=Some(interp))
   let (shell, stmts, ctx) = direct_return_observation_fixture_for_source(
     interp,
@@ -1073,7 +1073,7 @@ test "direct-return two-helper carried-result pipeline balances every activation
   expect_two_helper_result_fed_dispatch_observation_balanced(probe)
   inspect(shell.cleanup_stack.length(), content="0")
   dispatch_shell_test_expect_realm_sentinel(interp, 132)
-  match interp.realm_state.active_source_identity.val {
+  match interp.realm_state.active_source_identity {
     Some(source) => inspect(source, content="caller.js")
     None => fail("expected caller source identity after two-helper run")
   }
@@ -1083,7 +1083,7 @@ test "direct-return two-helper carried-result pipeline balances every activation
 test "direct-return three-helper carried-result pipeline balances exactly 1025 activations" {
   let interp = Interpreter::new()
   dispatch_shell_test_install_realm_sentinel(interp, 134)
-  interp.realm_state.active_source_identity.val = Some("caller.js")
+  interp.realm_state.active_source_identity = Some("caller.js")
   let probe = DispatchObservationProbe(observed_interp=Some(interp))
   let (shell, stmts, ctx) = direct_return_observation_fixture_for_source(
     interp,
@@ -1190,7 +1190,7 @@ test "direct-return three-helper outer throw preserves identity" {
 test "direct-return recursive-result and closed argument order balances every ordinary activation" {
   let interp = Interpreter::new()
   dispatch_shell_test_install_realm_sentinel(interp, 133)
-  interp.realm_state.active_source_identity.val = Some("caller.js")
+  interp.realm_state.active_source_identity = Some("caller.js")
   match
     run_direct_return_result_fed_shell_once(
       interp,
@@ -1204,7 +1204,7 @@ test "direct-return recursive-result and closed argument order balances every or
       )
   }
   dispatch_shell_test_expect_realm_sentinel(interp, 133)
-  match interp.realm_state.active_source_identity.val {
+  match interp.realm_state.active_source_identity {
     Some(source) => inspect(source, content="caller.js")
     None => fail("expected caller source identity to be restored")
   }
@@ -1214,7 +1214,7 @@ test "direct-return recursive-result and closed argument order balances every or
 test "direct-return bound leaf balances argument activation lifecycle" {
   let interp = Interpreter::new()
   dispatch_shell_test_install_realm_sentinel(interp, 137)
-  interp.realm_state.active_source_identity.val = Some("caller.js")
+  interp.realm_state.active_source_identity = Some("caller.js")
   let probe = DispatchObservationProbe(observed_interp=Some(interp))
   let (shell, stmts, ctx) = direct_return_observation_fixture_for_source(
     interp,
@@ -1229,7 +1229,7 @@ test "direct-return bound leaf balances argument activation lifecycle" {
   expect_dispatch_observation_balanced(probe, 258)
   inspect(shell.cleanup_stack.length(), content="0")
   dispatch_shell_test_expect_realm_sentinel(interp, 137)
-  match interp.realm_state.active_source_identity.val {
+  match interp.realm_state.active_source_identity {
     Some(source) => inspect(source, content="caller.js")
     None => fail("expected caller source identity to be restored")
   }
@@ -1239,7 +1239,7 @@ test "direct-return bound leaf balances argument activation lifecycle" {
 test "direct-return argument vector balances activation lifecycle" {
   let interp = Interpreter::new()
   dispatch_shell_test_install_realm_sentinel(interp, 143)
-  interp.realm_state.active_source_identity.val = Some("caller.js")
+  interp.realm_state.active_source_identity = Some("caller.js")
   let probe = DispatchObservationProbe(observed_interp=Some(interp))
   let (shell, stmts, ctx) = direct_return_observation_fixture_for_source(
     interp,
@@ -1256,7 +1256,7 @@ test "direct-return argument vector balances activation lifecycle" {
   expect_dispatch_observation_balanced(probe, 258)
   inspect(shell.cleanup_stack.length(), content="0")
   dispatch_shell_test_expect_realm_sentinel(interp, 143)
-  match interp.realm_state.active_source_identity.val {
+  match interp.realm_state.active_source_identity {
     Some(source) => inspect(source, content="caller.js")
     None => fail("expected caller source identity to be restored")
   }
@@ -1328,7 +1328,7 @@ test "direct-return two-helper outer throw preserves guest value" {
 test "direct-return result-fed helper throw permits same-interpreter reuse" {
   let interp = Interpreter::new()
   dispatch_shell_test_install_realm_sentinel(interp, 161)
-  interp.realm_state.active_source_identity.val = Some("caller.js")
+  interp.realm_state.active_source_identity = Some("caller.js")
   inspect(
     run_direct_return_result_fed_throw(
       interp,
@@ -1337,7 +1337,7 @@ test "direct-return result-fed helper throw permits same-interpreter reuse" {
     content="boom",
   )
   dispatch_shell_test_expect_realm_sentinel(interp, 161)
-  match interp.realm_state.active_source_identity.val {
+  match interp.realm_state.active_source_identity {
     Some(source) => inspect(source, content="caller.js")
     None => fail("expected source identity after result-fed helper throw")
   }
@@ -1353,7 +1353,7 @@ test "direct-return result-fed helper throw permits same-interpreter reuse" {
       )
   }
   dispatch_shell_test_expect_realm_sentinel(interp, 161)
-  match interp.realm_state.active_source_identity.val {
+  match interp.realm_state.active_source_identity {
     Some(source) => inspect(source, content="caller.js")
     None => fail("expected source identity after helper-throw reuse")
   }
@@ -1363,7 +1363,7 @@ test "direct-return result-fed helper throw permits same-interpreter reuse" {
 test "direct-return two-helper abrupt completion permits same-interpreter reuse" {
   let interp = Interpreter::new()
   dispatch_shell_test_install_realm_sentinel(interp, 164)
-  interp.realm_state.active_source_identity.val = Some("caller.js")
+  interp.realm_state.active_source_identity = Some("caller.js")
   inspect(
     run_direct_return_result_fed_throw(
       interp,
@@ -1394,7 +1394,7 @@ test "direct-return two-helper abrupt completion permits same-interpreter reuse"
       )
   }
   dispatch_shell_test_expect_realm_sentinel(interp, 164)
-  match interp.realm_state.active_source_identity.val {
+  match interp.realm_state.active_source_identity {
     Some(source) => inspect(source, content="caller.js")
     None => fail("expected source identity after two-helper abrupt reuse")
   }
@@ -1404,7 +1404,7 @@ test "direct-return two-helper abrupt completion permits same-interpreter reuse"
 test "direct-return three-helper abrupt completion permits same-interpreter reuse" {
   let interp = Interpreter::new()
   dispatch_shell_test_install_realm_sentinel(interp, 165)
-  interp.realm_state.active_source_identity.val = Some("caller.js")
+  interp.realm_state.active_source_identity = Some("caller.js")
   inspect(
     run_direct_return_result_fed_throw(
       interp,
@@ -1435,7 +1435,7 @@ test "direct-return three-helper abrupt completion permits same-interpreter reus
       )
   }
   dispatch_shell_test_expect_realm_sentinel(interp, 165)
-  match interp.realm_state.active_source_identity.val {
+  match interp.realm_state.active_source_identity {
     Some(source) => inspect(source, content="caller.js")
     None => fail("expected source identity after three-helper abrupt reuse")
   }
@@ -1445,7 +1445,7 @@ test "direct-return three-helper abrupt completion permits same-interpreter reus
 test "direct-return mixed helper throw preserves guest value and permits same-interpreter reuse" {
   let interp = Interpreter::new()
   dispatch_shell_test_install_realm_sentinel(interp, 162)
-  interp.realm_state.active_source_identity.val = Some("caller.js")
+  interp.realm_state.active_source_identity = Some("caller.js")
   inspect(
     run_direct_return_result_fed_throw(
       interp,
@@ -1454,7 +1454,7 @@ test "direct-return mixed helper throw preserves guest value and permits same-in
     content="boom",
   )
   dispatch_shell_test_expect_realm_sentinel(interp, 162)
-  match interp.realm_state.active_source_identity.val {
+  match interp.realm_state.active_source_identity {
     Some(source) => inspect(source, content="caller.js")
     None => fail("expected source identity after mixed helper throw")
   }
@@ -1471,7 +1471,7 @@ test "direct-return mixed helper throw preserves guest value and permits same-in
       )
   }
   dispatch_shell_test_expect_realm_sentinel(interp, 162)
-  match interp.realm_state.active_source_identity.val {
+  match interp.realm_state.active_source_identity {
     Some(source) => inspect(source, content="caller.js")
     None => fail("expected source identity after mixed helper-throw reuse")
   }
@@ -1486,10 +1486,10 @@ test "direct-return result-fed interruption bypasses its saved return consumer" 
 test "direct-return result-fed interruption permits same-interpreter reuse" {
   let interp = Interpreter::new()
   dispatch_shell_test_install_realm_sentinel(interp, 163)
-  interp.realm_state.active_source_identity.val = Some("caller.js")
+  interp.realm_state.active_source_identity = Some("caller.js")
   run_direct_return_result_fed_interruption(interp)
   dispatch_shell_test_expect_realm_sentinel(interp, 163)
-  match interp.realm_state.active_source_identity.val {
+  match interp.realm_state.active_source_identity {
     Some(source) => inspect(source, content="caller.js")
     None => fail("expected source identity after result-fed interruption")
   }
@@ -1505,7 +1505,7 @@ test "direct-return result-fed interruption permits same-interpreter reuse" {
       )
   }
   dispatch_shell_test_expect_realm_sentinel(interp, 163)
-  match interp.realm_state.active_source_identity.val {
+  match interp.realm_state.active_source_identity {
     Some(source) => inspect(source, content="caller.js")
     None => fail("expected source identity after result-fed interruption reuse")
   }
@@ -1873,9 +1873,6 @@ test "direct-return bound leaf rejects a changed prepared parameter" {
     Undefined,
     [String_("done")],
     data,
-    throw_type_error_source=UsePreResolvedThrowTypeError(
-      program.throw_type_error,
-    ),
   )
   prepared.env.assign("value", String_("changed"))
   let parameter = match leaf.syntax.leaf_completion {
@@ -1927,9 +1924,6 @@ test "direct-return argument vector validates every prepared binding" {
     Undefined,
     [String_("ignored"), String_("done")],
     data,
-    throw_type_error_source=UsePreResolvedThrowTypeError(
-      program.throw_type_error,
-    ),
   )
   prepared.env.assign("ignored", String_("changed"))
   let parameter = match leaf.syntax.leaf_completion {
@@ -2237,16 +2231,16 @@ test "direct-return execution rejects a foreign activation environment" {
 ///|
 test "direct-return trust rejects source identity drift during hoisting" {
   let interp = Interpreter::new()
-  interp.realm_state.active_source_identity.val = Some("preflight.js")
+  interp.realm_state.active_source_identity = Some("preflight.js")
   let stmts = direct_return_test_program(DIRECT_RETURN_TEST_SOURCE)
   let preflight = match
     interp.preflight_dispatchable_direct_return_recursion_program(stmts) {
     Some(found) => found
     None => fail("expected direct-return preflight")
   }
-  interp.realm_state.active_source_identity.val = Some("hoist.js")
+  interp.realm_state.active_source_identity = Some("hoist.js")
   interp.prepare_root_program_execution(stmts, interp.global, false)
-  interp.realm_state.active_source_identity.val = Some("preflight.js")
+  interp.realm_state.active_source_identity = Some("preflight.js")
   let result = try {
     let _ = interp.seal_direct_return_program(preflight, stmts)
     "accepted"
@@ -2476,13 +2470,13 @@ test "direct-return argument vector interruption bypasses saved return consumers
 test "direct-return cleanup permits same-interpreter reuse" {
   let interp = Interpreter::new()
   dispatch_shell_test_install_realm_sentinel(interp, 113)
-  interp.realm_state.active_source_identity.val = Some("caller.js")
+  interp.realm_state.active_source_identity = Some("caller.js")
   match run_direct_return_shell_once(interp) {
     String_(value) => inspect(value, content="done")
     other => fail("unexpected first direct-return result: " + other.to_string())
   }
   dispatch_shell_test_expect_realm_sentinel(interp, 113)
-  match interp.realm_state.active_source_identity.val {
+  match interp.realm_state.active_source_identity {
     Some(source) => inspect(source, content="caller.js")
     None => fail("expected source identity after first direct-return run")
   }
@@ -2492,7 +2486,7 @@ test "direct-return cleanup permits same-interpreter reuse" {
       fail("unexpected second direct-return result: " + other.to_string())
   }
   dispatch_shell_test_expect_realm_sentinel(interp, 113)
-  match interp.realm_state.active_source_identity.val {
+  match interp.realm_state.active_source_identity {
     Some(source) => inspect(source, content="caller.js")
     None => fail("expected source identity after second direct-return run")
   }
@@ -2505,7 +2499,7 @@ fn expect_direct_return_leaf_cleanup_permits_reuse(
 ) -> Unit raise {
   let interp = Interpreter::new()
   dispatch_shell_test_install_realm_sentinel(interp, sentinel)
-  interp.realm_state.active_source_identity.val = Some("caller.js")
+  interp.realm_state.active_source_identity = Some("caller.js")
   for attempt in 0..<2 {
     match run_direct_return_shell_source_once(interp, source, 258) {
       String_(value) => inspect(value, content="done")
@@ -2518,7 +2512,7 @@ fn expect_direct_return_leaf_cleanup_permits_reuse(
         )
     }
     dispatch_shell_test_expect_realm_sentinel(interp, sentinel)
-    match interp.realm_state.active_source_identity.val {
+    match interp.realm_state.active_source_identity {
       Some(source) => inspect(source, content="caller.js")
       None => fail("expected source identity after direct-return leaf run")
     }
@@ -2553,7 +2547,7 @@ test "direct-return argument vector cleanup permits same-interpreter reuse" {
 test "direct-return result-fed cleanup permits same-interpreter reuse" {
   let interp = Interpreter::new()
   dispatch_shell_test_install_realm_sentinel(interp, 157)
-  interp.realm_state.active_source_identity.val = Some("caller.js")
+  interp.realm_state.active_source_identity = Some("caller.js")
   for attempt in 0..<2 {
     match
       run_direct_return_result_fed_shell_once(
@@ -2570,7 +2564,7 @@ test "direct-return result-fed cleanup permits same-interpreter reuse" {
         )
     }
     dispatch_shell_test_expect_realm_sentinel(interp, 157)
-    match interp.realm_state.active_source_identity.val {
+    match interp.realm_state.active_source_identity {
       Some(source) => inspect(source, content="caller.js")
       None => fail("expected source identity after result-fed run")
     }
@@ -2608,7 +2602,7 @@ fn expect_direct_return_result_fed_one_short_budget(
 
   let short_interp = Interpreter::new()
   dispatch_shell_test_install_realm_sentinel(short_interp, sentinel)
-  short_interp.realm_state.active_source_identity.val = Some("caller.js")
+  short_interp.realm_state.active_source_identity = Some("caller.js")
   let short_probe = DispatchObservationProbe(observed_interp=Some(short_interp))
   let (short_shell, short_stmts, short_ctx) = direct_return_observation_fixture_for_source(
     short_interp, short_probe, source,
@@ -2636,7 +2630,7 @@ fn expect_direct_return_result_fed_one_short_budget(
   }
   inspect(short_shell.cleanup_stack.length(), content="0")
   dispatch_shell_test_expect_realm_sentinel(short_interp, sentinel)
-  match short_interp.realm_state.active_source_identity.val {
+  match short_interp.realm_state.active_source_identity {
     Some(source) => inspect(source, content="caller.js")
     None => fail("expected source identity after result-fed budget failure")
   }
@@ -2654,7 +2648,7 @@ fn expect_direct_return_result_fed_one_short_budget(
       )
   }
   dispatch_shell_test_expect_realm_sentinel(short_interp, sentinel)
-  match short_interp.realm_state.active_source_identity.val {
+  match short_interp.realm_state.active_source_identity {
     Some(source) => inspect(source, content="caller.js")
     None => fail("expected source identity after result-fed budget reuse")
   }
@@ -2716,7 +2710,7 @@ test "direct-return wrapped result-fed one-short budget bypasses saved return co
 
   let short_interp = Interpreter::new()
   dispatch_shell_test_install_realm_sentinel(short_interp, 179)
-  short_interp.realm_state.active_source_identity.val = Some("caller.js")
+  short_interp.realm_state.active_source_identity = Some("caller.js")
   let short_probe = DispatchObservationProbe(observed_interp=Some(short_interp))
   let (short_shell, short_stmts, short_ctx) = direct_return_observation_fixture_for_source(
     short_interp,
@@ -2747,7 +2741,7 @@ test "direct-return wrapped result-fed one-short budget bypasses saved return co
   inspect(short_probe.lifo_violations, content="0")
   inspect(short_shell.cleanup_stack.length(), content="0")
   dispatch_shell_test_expect_realm_sentinel(short_interp, 179)
-  match short_interp.realm_state.active_source_identity.val {
+  match short_interp.realm_state.active_source_identity {
     Some(source) => inspect(source, content="caller.js")
     None => fail("expected source identity after wrapped budget failure")
   }
@@ -2760,7 +2754,7 @@ test "direct-return wrapped result-fed one-short budget bypasses saved return co
       )
   }
   dispatch_shell_test_expect_realm_sentinel(short_interp, 179)
-  match short_interp.realm_state.active_source_identity.val {
+  match short_interp.realm_state.active_source_identity {
     Some(source) => inspect(source, content="caller.js")
     None => fail("expected source identity after wrapped budget reuse")
   }
@@ -2825,10 +2819,10 @@ fn run_direct_return_wrapped_result_fed_interruption(
 test "direct-return wrapped interruption bypasses saved return consumers and permits reuse" {
   let interp = Interpreter::new()
   dispatch_shell_test_install_realm_sentinel(interp, 181)
-  interp.realm_state.active_source_identity.val = Some("caller.js")
+  interp.realm_state.active_source_identity = Some("caller.js")
   run_direct_return_wrapped_result_fed_interruption(interp)
   dispatch_shell_test_expect_realm_sentinel(interp, 181)
-  match interp.realm_state.active_source_identity.val {
+  match interp.realm_state.active_source_identity {
     Some(source) => inspect(source, content="caller.js")
     None => fail("expected source identity after wrapped interruption")
   }
@@ -2841,7 +2835,7 @@ test "direct-return wrapped interruption bypasses saved return consumers and per
       )
   }
   dispatch_shell_test_expect_realm_sentinel(interp, 181)
-  match interp.realm_state.active_source_identity.val {
+  match interp.realm_state.active_source_identity {
     Some(source) => inspect(source, content="caller.js")
     None => fail("expected source identity after wrapped interruption reuse")
   }

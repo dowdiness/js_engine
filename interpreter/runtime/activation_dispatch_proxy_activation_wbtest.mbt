@@ -26,7 +26,7 @@ fn proxy_activation_test_fixture() -> (
   Value,
 ) raise {
   let interp = proxy_get_recursion_trust_test_interpreter()
-  interp.realm_state.active_source_identity.val = Some("proxy.js")
+  interp.realm_state.active_source_identity = Some("proxy.js")
   let (stmts, plan) = proxy_get_recursion_trust_test_plan()
   let registry = proxy_get_recursion_trust_test_registry(interp, stmts, plan)
   let proxy = registry.require_proxy(interp)
@@ -82,7 +82,7 @@ fn proxy_activation_test_release(
 test "trusted Proxy get entry owns receiver arguments and dynamic state" {
   let (interp, shell, _, plan, capture, trap) = proxy_activation_test_fixture()
   dispatch_shell_test_install_realm_sentinel(interp, 51)
-  interp.realm_state.active_source_identity.val = Some("caller.js")
+  interp.realm_state.active_source_identity = Some("caller.js")
   let saved_conflicts : @set.Set[String] = Default::default()
   saved_conflicts.insert("caller")
   interp.in_nonarrow_param_default_eval = true
@@ -112,7 +112,7 @@ test "trusted Proxy get entry owns receiver arguments and dynamic state" {
   }
   inspect(interp.in_nonarrow_param_default_eval, content="false")
   inspect(interp.param_default_eval_var_conflicts is None, content="true")
-  match interp.realm_state.active_source_identity.val {
+  match interp.realm_state.active_source_identity {
     Some(source) => inspect(source, content="proxy.js")
     None => fail("expected the Proxy trap source identity")
   }
@@ -120,7 +120,7 @@ test "trusted Proxy get entry owns receiver arguments and dynamic state" {
   proxy_activation_test_release(shell, cleanup, DispatchReturn(Number(1.0)))
   inspect(shell.cleanup_stack.length(), content="0")
   dispatch_shell_test_expect_realm_sentinel(interp, 51)
-  match interp.realm_state.active_source_identity.val {
+  match interp.realm_state.active_source_identity {
     Some(source) => inspect(source, content="caller.js")
     None => fail("expected the caller source identity to be restored")
   }
@@ -218,7 +218,7 @@ test "Proxy get entry rejects mismatched envelopes before cleanup" {
 test "Proxy get abrupt cleanup attributes the trap and restores its caller" {
   let (interp, shell, _, plan, capture, trap) = proxy_activation_test_fixture()
   dispatch_shell_test_install_realm_sentinel(interp, 55)
-  interp.realm_state.active_source_identity.val = Some("caller.js")
+  interp.realm_state.active_source_identity = Some("caller.js")
   let thrown : Error = @errors.TypeError(message="Proxy trap failure")
   let observed : Result[Unit, SourceObservedFailure] = observe_source_failure(
     interp.realm_state,
@@ -240,7 +240,7 @@ test "Proxy get abrupt cleanup attributes the trap and restores its caller" {
   }
   inspect(shell.cleanup_stack.length(), content="0")
   dispatch_shell_test_expect_realm_sentinel(interp, 55)
-  match interp.realm_state.active_source_identity.val {
+  match interp.realm_state.active_source_identity {
     Some(source) => inspect(source, content="caller.js")
     None => fail("expected the caller source identity to be restored")
   }

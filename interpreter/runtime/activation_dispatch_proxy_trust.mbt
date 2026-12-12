@@ -5,7 +5,6 @@
 ///|
 priv struct ProxyGetRecursionPreflight {
   plan : ProxyGetRecursionPlan
-  throw_type_error_snapshot : CallbackFreeBindingSnapshot
   expected_global_object : ObjectData
   expected_object_prototype : Value
   expected_realm_protos : FunctionRealmProtos
@@ -16,7 +15,6 @@ priv struct ProxyGetRecursionPreflight {
 ///|
 fn ProxyGetRecursionPreflight::ProxyGetRecursionPreflight(
   plan~ : ProxyGetRecursionPlan,
-  throw_type_error_snapshot~ : CallbackFreeBindingSnapshot,
   expected_global_object~ : ObjectData,
   expected_object_prototype~ : Value,
   expected_realm_protos~ : FunctionRealmProtos,
@@ -25,7 +23,6 @@ fn ProxyGetRecursionPreflight::ProxyGetRecursionPreflight(
 ) -> ProxyGetRecursionPreflight {
   {
     plan,
-    throw_type_error_snapshot,
     expected_global_object,
     expected_object_prototype,
     expected_realm_protos,
@@ -80,7 +77,6 @@ fn TrustedProxyGetRecursionFunction::TrustedProxyGetRecursionFunction(
 priv struct TrustedProxyGetRecursionRegistry {
   plan : ProxyGetRecursionPlan
   trusted : TrustedProxyGetRecursionFunction
-  throw_type_error : Value?
   expected_global_object : ObjectData
   expected_proxy_constructor : Value
 }
@@ -89,17 +85,10 @@ priv struct TrustedProxyGetRecursionRegistry {
 fn TrustedProxyGetRecursionRegistry::TrustedProxyGetRecursionRegistry(
   plan~ : ProxyGetRecursionPlan,
   trusted~ : TrustedProxyGetRecursionFunction,
-  throw_type_error~ : Value?,
   expected_global_object~ : ObjectData,
   expected_proxy_constructor~ : Value,
 ) -> TrustedProxyGetRecursionRegistry {
-  {
-    plan,
-    trusted,
-    throw_type_error,
-    expected_global_object,
-    expected_proxy_constructor,
-  }
+  { plan, trusted, expected_global_object, expected_proxy_constructor, }
 }
 
 ///|
@@ -202,21 +191,13 @@ fn Interpreter::preflight_proxy_get_recursion_program(
     Some(found) => found
     None => return None
   }
-  let throw_type_error_snapshot = numeric_recursion_callback_free_throw_type_error(
-    self.global,
-  )
-  match throw_type_error_snapshot {
-    CallbackFreeBindingUnsafe => return None
-    _ => ()
-  }
   Some(
     ProxyGetRecursionPreflight(
       plan~,
-      throw_type_error_snapshot~,
       expected_global_object~,
       expected_object_prototype~,
       expected_realm_protos~,
-      expected_source_identity=self.realm_state.active_source_identity.val,
+      expected_source_identity=self.realm_state.active_source_identity,
       expected_proxy_constructor~,
     ),
   )
@@ -507,17 +488,6 @@ fn Interpreter::seal_proxy_get_recursion_registry(
       "Proxy get recursion constructor changed during root setup",
     )
   }
-  let actual_throw_type_error = numeric_recursion_callback_free_throw_type_error(
-    self.global,
-  )
-  guard numeric_recursion_callback_free_binding_snapshots_match(
-    preflight.throw_type_error_snapshot,
-    actual_throw_type_error,
-  ) else {
-    invalid_activation_dispatch_shell(
-      "Proxy get recursion ThrowTypeError binding changed during root setup",
-    )
-  }
   let actual_plan = match classify_proxy_get_recursion_program(stmts) {
     Some(found) => found
     None =>
@@ -534,9 +504,6 @@ fn Interpreter::seal_proxy_get_recursion_registry(
   let registry = TrustedProxyGetRecursionRegistry(
     plan=actual_plan,
     trusted~,
-    throw_type_error=numeric_recursion_throw_type_error_value(
-      actual_throw_type_error,
-    ),
     expected_global_object=preflight.expected_global_object,
     expected_proxy_constructor=preflight.expected_proxy_constructor,
   )

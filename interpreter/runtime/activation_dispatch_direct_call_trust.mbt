@@ -39,7 +39,6 @@ priv struct DirectNumericRecursionPreflight {
   plan : DirectNumericRecursionCallPlan
   entry : DirectNumericRecursionFunctionSnapshot
   peer : DirectNumericRecursionFunctionSnapshot?
-  throw_type_error_snapshot : CallbackFreeBindingSnapshot
   expected_global_object : ObjectData
 }
 
@@ -48,10 +47,9 @@ fn DirectNumericRecursionPreflight::DirectNumericRecursionPreflight(
   plan~ : DirectNumericRecursionCallPlan,
   entry~ : DirectNumericRecursionFunctionSnapshot,
   peer~ : DirectNumericRecursionFunctionSnapshot?,
-  throw_type_error_snapshot~ : CallbackFreeBindingSnapshot,
   expected_global_object~ : ObjectData,
 ) -> DirectNumericRecursionPreflight {
-  { plan, entry, peer, throw_type_error_snapshot, expected_global_object, }
+  { plan, entry, peer, expected_global_object, }
 }
 
 ///|
@@ -276,13 +274,6 @@ fn Interpreter::preflight_direct_numeric_recursion_call(
     is Some(expected_global_object) else {
     return None
   }
-  let throw_type_error_snapshot = numeric_recursion_callback_free_throw_type_error(
-    self.global,
-  )
-  match throw_type_error_snapshot {
-    CallbackFreeBindingUnsafe => return None
-    _ => ()
-  }
   let entry_realm_protos = callee_realm_protos(callee)
   let entry_source_identity = function_source_identity(callee)
   guard self.snapshot_direct_numeric_recursion_function(
@@ -337,7 +328,6 @@ fn Interpreter::preflight_direct_numeric_recursion_call(
       plan~,
       entry~,
       peer~,
-      throw_type_error_snapshot~,
       expected_global_object~,
     ),
   )
@@ -407,17 +397,6 @@ fn Interpreter::seal_direct_numeric_recursion_registry(
       "direct numeric recursion call no longer matches exact admission",
     )
   }
-  let throw_type_error_snapshot = numeric_recursion_callback_free_throw_type_error(
-    self.global,
-  )
-  guard numeric_recursion_callback_free_binding_snapshots_match(
-    preflight.throw_type_error_snapshot,
-    throw_type_error_snapshot,
-  ) else {
-    invalid_activation_dispatch_shell(
-      "direct numeric recursion ThrowTypeError binding changed before sealing",
-    )
-  }
   let entry = self.seal_direct_numeric_recursion_function(
     preflight.entry,
     preflight.expected_global_object,
@@ -435,10 +414,6 @@ fn Interpreter::seal_direct_numeric_recursion_registry(
   TrustedNumericRecursionRegistry(
     entry~,
     peer~,
-    throw_type_error=numeric_recursion_throw_type_error_value(
-      throw_type_error_snapshot,
-    ),
-    throw_type_error_snapshot~,
     expected_global_object=preflight.expected_global_object,
   )
 }

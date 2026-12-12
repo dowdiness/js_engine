@@ -369,7 +369,7 @@ test "bounded loop termination is deterministic" {
 ///|
 test "public direct recursion rejects at the logical depth boundary" {
   let interp = Interpreter::new()
-  interp.realm_state.active_source_identity.val = Some("caller.js")
+  interp.realm_state.active_source_identity = Some("caller.js")
   let parsed = @parser.parse(
     "function f(n){if(n===0)return 0;return 1+f(n-1);}f(256);",
     goal=@token.Script,
@@ -404,7 +404,7 @@ test "public direct recursion rejects at the logical depth boundary" {
     _ => "other-error"
   }
   inspect(outcome, content="RangeError:Maximum call stack size exceeded")
-  match interp.realm_state.active_source_identity.val {
+  match interp.realm_state.active_source_identity {
     Some(source) => inspect(source, content="caller.js")
     None => fail("depth rejection must preserve the caller source identity")
   }
@@ -580,7 +580,7 @@ test "public Proxy get recursion rejects at the logical depth boundary" {
 ///|
 test "public getter depth rejection preserves guest source identity" {
   let interp = Interpreter::new()
-  interp.realm_state.active_source_identity.val = Some("getter.js")
+  interp.realm_state.active_source_identity = Some("getter.js")
   let source = "let n=256;" +
     "let o={get x(){if(n===0)return 0;n=n-1;return 1+o.x;}};" +
     "o.x;"
@@ -607,7 +607,7 @@ test "public getter depth rejection preserves guest source identity" {
 ///|
 test "public Proxy depth rejection preserves guest source identity" {
   let interp = proxy_get_recursion_trust_test_interpreter()
-  interp.realm_state.active_source_identity.val = Some("proxy.js")
+  interp.realm_state.active_source_identity = Some("proxy.js")
   let source = "let n=256;" +
     "let p;" +
     "p=new Proxy({},{get(t,k,r){" +
@@ -681,13 +681,13 @@ test "public mutual depth rejection preserves the entry source identity" {
     "function f(n){if(n===0)return 0;return 1+g(n-1);}",
     goal=@token.Script,
   )
-  interp.realm_state.active_source_identity.val = Some("entry.js")
+  interp.realm_state.active_source_identity = Some("entry.js")
   ignore(interp.run(entry.stmts))
   let peer = @parser.parse(
     "function g(n){if(n===0)return 0;return 1+f(n-1);}",
     goal=@token.Script,
   )
-  interp.realm_state.active_source_identity.val = Some("peer.js")
+  interp.realm_state.active_source_identity = Some("peer.js")
   ignore(interp.run(peer.stmts))
   let callee = interp.global.get("f")
   let control = ExecutionControl(

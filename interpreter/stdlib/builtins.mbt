@@ -218,8 +218,8 @@ fn stamp_realm_functions_in_env(
       visited_objects,
     )
   })
-  realm_state.for_each_intrinsic_prototype(fn(proto) {
-    stamp_realm_functions_in_value(proto, realm_state, 4, visited_objects)
+  realm_state.for_each_realm_intrinsic(fn(intrinsic) {
+    stamp_realm_functions_in_value(intrinsic, realm_state, 4, visited_objects)
   })
   clear_realm_stamp_markers(visited_objects)
 }

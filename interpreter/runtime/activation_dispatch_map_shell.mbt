@@ -358,9 +358,6 @@ fn PrimitiveProgramDispatchShell::enter_array_map_call(
       request.this_value,
       request.args,
       data,
-      throw_type_error_source=UsePreResolvedThrowTypeError(
-        registry.expected_throw_type_error,
-      ),
     ),
   ) catch {
     error => Err(error)

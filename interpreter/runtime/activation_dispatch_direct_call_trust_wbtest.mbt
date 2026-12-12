@@ -162,7 +162,7 @@ test "direct numeric recursion trust rejects closure lookalikes and incomplete m
 ///|
 test "direct numeric recursion trust seals source and exact recipe metadata" {
   let interp = Interpreter::new()
-  interp.realm_state.active_source_identity.val = Some("direct.js")
+  interp.realm_state.active_source_identity = Some("direct.js")
   let stmts = @parser.parse(
       "function f(n){if(n===0)return 0;return 1+f(n-1);}",
       goal=@token.Script,
@@ -195,7 +195,7 @@ test "direct numeric recursion trust seals source and exact recipe metadata" {
   let (source_interp, source_callee) = direct_numeric_recursion_trust_fixture(
     "function f(n){if(n===0)return 0;return 1+f(n-1);}", "f",
   )
-  source_interp.realm_state.active_source_identity.val = Some("other.js")
+  source_interp.realm_state.active_source_identity = Some("other.js")
   let source_preflight = match
     source_interp.preflight_direct_numeric_recursion_call(
       source_callee,
@@ -214,28 +214,6 @@ test "direct numeric recursion trust seals source and exact recipe metadata" {
     @token.Loc::default(),
   )
   let _ = source_registry.require_named(source_interp, "f")
-}
-
-///|
-test "direct numeric recursion trust revalidates ThrowTypeError identity" {
-  let (interp, callee) = direct_numeric_recursion_trust_fixture(
-    "function f(n){if(n===0)return 0;return 1+f(n-1);}", "f",
-  )
-  let registry = direct_numeric_recursion_registry_or_fail(interp, callee)
-  interp.global.def_builtin(
-    "[[ThrowTypeError]]",
-    make_native_func(name="replacement ThrowTypeError", _args => Undefined),
-  )
-  let outcome = try {
-    let _ = registry.require_named(interp, "f")
-    "accepted"
-  } catch {
-    InvalidActivationDispatchShell(message) => message
-  }
-  inspect(
-    outcome,
-    content="numeric recursion ThrowTypeError binding changed after sealing",
-  )
 }
 
 ///|
@@ -291,7 +269,7 @@ test "direct numeric recursion trust revalidates canonical global descriptors" {
 ///|
 test "direct numeric recursion abrupt exit restores activation lifecycle state" {
   let interp = Interpreter::new()
-  interp.realm_state.active_source_identity.val = Some("direct.js")
+  interp.realm_state.active_source_identity = Some("direct.js")
   let stmts = @parser.parse(
       "function f(n){if(n===0)return 0;return 1+f(n-1);}",
       goal=@token.Script,
@@ -357,7 +335,7 @@ test "direct numeric recursion abrupt exit restores activation lifecycle state" 
     _ => fail("expected caller realm restoration")
   }
   inspect(
-    interp.realm_state.active_source_identity.val == Some("direct.js"),
+    interp.realm_state.active_source_identity == Some("direct.js"),
     content="true",
   )
 }

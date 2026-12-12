@@ -145,7 +145,7 @@ test "simple UserFunc preparation binds parameters without executing its body" {
 }
 
 ///|
-test "simple UserFunc preparation uses pre-resolved ThrowTypeError without routing" {
+test "simple UserFunc preparation reads realm ThrowTypeError directly without routing" {
   let interp = Interpreter::new()
   let has_calls : Ref[Int32] = { val: 0, }
   let get_calls : Ref[Int32] = { val: 0, }
@@ -158,25 +158,20 @@ test "simple UserFunc preparation uses pre-resolved ThrowTypeError without routi
   let closure = user_func_call_test_proxy_closure(interp, has_trap, get_trap)
   let (data, callee) = user_func_call_test_fixture(closure, [])
   let throw_type_error = make_native_func(
-    name="pre-resolved ThrowTypeError",
+    name="realm ThrowTypeError",
     realm_state=Some(interp.realm_state),
     _args => Undefined,
   )
+  interp.realm_state.throw_type_error = Some(throw_type_error)
 
   let prepared = interp.prepare_user_func_activation(
     callee,
     Undefined,
     [Number(1.0)],
     data,
-    throw_type_error_source=UsePreResolvedThrowTypeError(Some(throw_type_error)),
   )
-  let _ = interp.prepare_user_func_activation(
-    callee,
-    Undefined,
-    [],
-    data,
-    throw_type_error_source=UsePreResolvedThrowTypeError(None),
-  )
+  interp.realm_state.throw_type_error = None
+  let _ = interp.prepare_user_func_activation(callee, Undefined, [], data)
 
   inspect(has_calls.val, content="0")
   inspect(get_calls.val, content="0")
@@ -187,12 +182,12 @@ test "simple UserFunc preparation uses pre-resolved ThrowTypeError without routi
           match descriptor.getter {
             Some(getter) =>
               inspect(physical_equal(getter, throw_type_error), content="true")
-            None => fail("expected the pre-resolved ThrowTypeError getter")
+            None => fail("expected the realm ThrowTypeError getter")
           }
           match descriptor.setter {
             Some(setter) =>
               inspect(physical_equal(setter, throw_type_error), content="true")
-            None => fail("expected the pre-resolved ThrowTypeError setter")
+            None => fail("expected the realm ThrowTypeError setter")
           }
         }
         None => fail("expected the arguments callee descriptor")
@@ -234,28 +229,32 @@ test "simple UserFunc successful call restores parameter gate" {
 }
 
 ///|
-test "simple UserFunc setup failure preserves error and restores parameter gate" {
+test "simple UserFunc setup does not leak ThrowTypeError to with-Proxy and restores parameter gate" {
   let interp = Interpreter::new()
   let has_calls : Ref[Int32] = { val: 0, }
   let get_calls : Ref[Int32] = { val: 0, }
   let body_calls : Ref[Int32] = { val: 0, }
-  let sentinel : Error = @errors.TypeError(message="setup sentinel")
   let has_trap = make_native_func(
     name="has trap",
     realm_state=Some(interp.realm_state),
-    fn(_args) {
-      has_calls.val += 1
-      Bool(true)
+    fn(args) {
+      match args[1] {
+        String_("[[ThrowTypeError]]") => {
+          has_calls.val += 1
+          Bool(true)
+        }
+        _ => Bool(false)
+      }
     },
   )
   let get_trap = make_native_func(
     name="get trap",
     realm_state=Some(interp.realm_state),
-    fn(args) raise {
+    fn(args) {
       match args[1] {
         String_("[[ThrowTypeError]]") => {
           get_calls.val += 1
-          raise sentinel
+          Undefined
         }
         _ => Undefined
       }
@@ -276,24 +275,15 @@ test "simple UserFunc setup failure preserves error and restores parameter gate"
   interp.in_nonarrow_param_default_eval = true
   interp.param_default_eval_var_conflicts = Some(saved_conflicts)
 
-  let caught : Error? = try {
-    let _ = interp.call_value(
-      callee,
-      Undefined,
-      [Number(1.0)],
-      @token.Loc::default(),
-    )
-    None
-  } catch {
-    error => Some(error)
-  }
-  match caught {
-    Some(error) => inspect(physical_equal(error, sentinel), content="true")
-    None => fail("expected setup to raise")
-  }
-  inspect(has_calls.val, content="3")
-  inspect(get_calls.val, content="1")
-  inspect(body_calls.val, content="0")
+  let _ = interp.call_value(
+    callee,
+    Undefined,
+    [Number(1.0)],
+    @token.Loc::default(),
+  )
+  inspect(has_calls.val, content="0")
+  inspect(get_calls.val, content="0")
+  inspect(body_calls.val, content="1")
   assert_user_func_call_test_gate_restored(interp, saved_conflicts)
 }
 

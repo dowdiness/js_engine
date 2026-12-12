@@ -5,7 +5,6 @@
 ///|
 priv struct MutualReceiverRecursionPreflight {
   plan : MutualReceiverRecursionPlan
-  throw_type_error_snapshot : CallbackFreeBindingSnapshot
   expected_global_object : ObjectData
   expected_object_prototype : Value
   expected_realm_protos : FunctionRealmProtos
@@ -15,7 +14,6 @@ priv struct MutualReceiverRecursionPreflight {
 ///|
 fn MutualReceiverRecursionPreflight::MutualReceiverRecursionPreflight(
   plan~ : MutualReceiverRecursionPlan,
-  throw_type_error_snapshot~ : CallbackFreeBindingSnapshot,
   expected_global_object~ : ObjectData,
   expected_object_prototype~ : Value,
   expected_realm_protos~ : FunctionRealmProtos,
@@ -23,7 +21,6 @@ fn MutualReceiverRecursionPreflight::MutualReceiverRecursionPreflight(
 ) -> MutualReceiverRecursionPreflight {
   {
     plan,
-    throw_type_error_snapshot,
     expected_global_object,
     expected_object_prototype,
     expected_realm_protos,
@@ -92,8 +89,6 @@ priv struct TrustedMutualReceiverRecursionRegistry {
   receiver : Value
   left : TrustedMutualReceiverRecursionFunction
   right : TrustedMutualReceiverRecursionFunction
-  throw_type_error : Value?
-  throw_type_error_snapshot : CallbackFreeBindingSnapshot
   expected_global_object : ObjectData
 }
 
@@ -103,19 +98,9 @@ fn TrustedMutualReceiverRecursionRegistry::TrustedMutualReceiverRecursionRegistr
   receiver~ : Value,
   left~ : TrustedMutualReceiverRecursionFunction,
   right~ : TrustedMutualReceiverRecursionFunction,
-  throw_type_error~ : Value?,
-  throw_type_error_snapshot~ : CallbackFreeBindingSnapshot,
   expected_global_object~ : ObjectData,
 ) -> TrustedMutualReceiverRecursionRegistry {
-  {
-    plan,
-    receiver,
-    left,
-    right,
-    throw_type_error,
-    throw_type_error_snapshot,
-    expected_global_object,
-  }
+  { plan, receiver, left, right, expected_global_object, }
 }
 
 ///|
@@ -297,14 +282,6 @@ fn mutual_receiver_revalidate_registry(
   interp : Interpreter,
   registry : TrustedMutualReceiverRecursionRegistry,
 ) -> Unit raise InvalidActivationDispatchShell {
-  guard numeric_recursion_callback_free_binding_snapshots_match(
-    registry.throw_type_error_snapshot,
-    numeric_recursion_callback_free_throw_type_error(interp.global),
-  ) else {
-    invalid_activation_dispatch_shell(
-      "mutual receiver recursion ThrowTypeError binding changed after sealing",
-    )
-  }
   mutual_receiver_revalidate_function(
     interp,
     registry.left,
@@ -364,21 +341,13 @@ fn Interpreter::preflight_mutual_receiver_recursion_program(
     Some(found) => found
     None => return None
   }
-  let throw_type_error_snapshot = numeric_recursion_callback_free_throw_type_error(
-    self.global,
-  )
-  match throw_type_error_snapshot {
-    CallbackFreeBindingUnsafe => return None
-    _ => ()
-  }
   Some(
     MutualReceiverRecursionPreflight(
       plan~,
-      throw_type_error_snapshot~,
       expected_global_object~,
       expected_object_prototype~,
       expected_realm_protos~,
-      expected_source_identity=self.realm_state.active_source_identity.val,
+      expected_source_identity=self.realm_state.active_source_identity,
     ),
   )
 }
@@ -454,17 +423,6 @@ fn Interpreter::seal_mutual_receiver_recursion_registry(
       "mutual receiver recursion global changed during root setup",
     )
   }
-  let actual_throw_type_error = numeric_recursion_callback_free_throw_type_error(
-    self.global,
-  )
-  guard numeric_recursion_callback_free_binding_snapshots_match(
-    preflight.throw_type_error_snapshot,
-    actual_throw_type_error,
-  ) else {
-    invalid_activation_dispatch_shell(
-      "mutual receiver recursion ThrowTypeError binding changed during root setup",
-    )
-  }
   let actual_plan = match classify_mutual_receiver_recursion_program(stmts) {
     Some(found) => found
     None =>
@@ -524,10 +482,6 @@ fn Interpreter::seal_mutual_receiver_recursion_registry(
     receiver~,
     left~,
     right~,
-    throw_type_error=numeric_recursion_throw_type_error_value(
-      actual_throw_type_error,
-    ),
-    throw_type_error_snapshot=preflight.throw_type_error_snapshot,
     expected_global_object=preflight.expected_global_object,
   )
   mutual_receiver_revalidate_registry(self, registry)

@@ -25,7 +25,7 @@ fn getter_activation_test_fixture_for(
   Value,
 ) raise {
   let interp = Interpreter::new()
-  interp.realm_state.active_source_identity.val = Some("getter.js")
+  interp.realm_state.active_source_identity = Some("getter.js")
   let stmts = @parser.parse(source, goal=@token.Script).stmts
   let plan = match classify_getter_recursion_program(stmts) {
     Some(found) => found
@@ -115,7 +115,7 @@ fn getter_activation_test_release(
 test "trusted getter entry owns its receiver and restores dynamic state" {
   let (interp, shell, _, plan, getter, target) = getter_activation_test_fixture()
   dispatch_shell_test_install_realm_sentinel(interp, 41)
-  interp.realm_state.active_source_identity.val = Some("caller.js")
+  interp.realm_state.active_source_identity = Some("caller.js")
   let saved_conflicts : @set.Set[String] = Default::default()
   saved_conflicts.insert("caller")
   interp.in_nonarrow_param_default_eval = true
@@ -136,7 +136,7 @@ test "trusted getter entry owns its receiver and restores dynamic state" {
   )
   inspect(interp.in_nonarrow_param_default_eval, content="false")
   inspect(interp.param_default_eval_var_conflicts is None, content="true")
-  match interp.realm_state.active_source_identity.val {
+  match interp.realm_state.active_source_identity {
     Some(source) => inspect(source, content="getter.js")
     None => fail("expected the getter source identity")
   }
@@ -144,7 +144,7 @@ test "trusted getter entry owns its receiver and restores dynamic state" {
   getter_activation_test_release(shell, cleanup, DispatchReturn(Number(1.0)))
   inspect(shell.cleanup_stack.length(), content="0")
   dispatch_shell_test_expect_realm_sentinel(interp, 41)
-  match interp.realm_state.active_source_identity.val {
+  match interp.realm_state.active_source_identity {
     Some(source) => inspect(source, content="caller.js")
     None => fail("expected the caller source identity to be restored")
   }
@@ -262,7 +262,7 @@ test "getter entry rejects untrusted envelopes before acquiring cleanup" {
 test "getter abrupt cleanup attributes the callee and restores its caller" {
   let (interp, shell, _, plan, getter, target) = getter_activation_test_fixture()
   dispatch_shell_test_install_realm_sentinel(interp, 43)
-  interp.realm_state.active_source_identity.val = Some("caller.js")
+  interp.realm_state.active_source_identity = Some("caller.js")
   let thrown : Error = @errors.TypeError(message="getter failure")
   let observed : Result[Unit, SourceObservedFailure] = observe_source_failure(
     interp.realm_state,
@@ -286,7 +286,7 @@ test "getter abrupt cleanup attributes the callee and restores its caller" {
   }
   inspect(shell.cleanup_stack.length(), content="0")
   dispatch_shell_test_expect_realm_sentinel(interp, 43)
-  match interp.realm_state.active_source_identity.val {
+  match interp.realm_state.active_source_identity {
     Some(source) => inspect(source, content="caller.js")
     None => fail("expected the caller source identity to be restored")
   }

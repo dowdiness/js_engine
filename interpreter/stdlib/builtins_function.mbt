@@ -377,7 +377,7 @@ fn setup_function_builtins(
   }
 
   // Register %ThrowTypeError% so it can be used for strict arguments objects
-  env.def_builtin("[[ThrowTypeError]]", throw_type_error)
+  realm_state.throw_type_error = Some(throw_type_error)
 
   // Function constructor properties
   let func_ctor_props : Map[String, Value] = Map([])
