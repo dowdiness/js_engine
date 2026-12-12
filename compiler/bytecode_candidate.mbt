@@ -778,214 +778,213 @@ fn candidate_collect_property(
 
 ///|
 fn candidate_collect_expr(
-  expr : @ast.Expr,
+  root_expr : @ast.Expr,
   enclosing_strict : Bool,
   plans : Array[CandidateFunctionPlan],
 ) -> Unit raise Error {
-  match expr {
-    FuncExpr(name, params, body, loc, source_text) =>
-      candidate_collect_function_expr(
-        name,
-        params,
-        body,
-        loc,
-        source_text,
-        match name {
-          Some(name) => NamedFunctionConsumer(name)
-          None => FunctionConsumer
-        },
-        enclosing_strict,
-        plans,
-      )
-    FuncExprExt(name, params, rest_param, body, loc, source_text) =>
-      candidate_collect_function_expr_ext(
-        name,
-        params,
-        rest_param,
-        body,
-        loc,
-        source_text,
-        match name {
-          Some(name) => NamedFunctionConsumer(name)
-          None => FunctionConsumer
-        },
-        enclosing_strict,
-        plans,
-      )
-    ArrowFunc(params, body, loc, source_text) =>
-      candidate_collect_function_expr(
-        None,
-        params,
-        body,
-        loc,
-        source_text,
-        ArrowFunctionConsumer,
-        enclosing_strict,
-        plans,
-      )
-    ArrowFuncExt(params, rest_param, body, loc, source_text) =>
-      candidate_collect_function_expr_ext(
-        None,
-        params,
-        rest_param,
-        body,
-        loc,
-        source_text,
-        ArrowFunctionConsumer,
-        enclosing_strict,
-        plans,
-      )
-    GeneratorExpr(name, params, body, loc, source_text) =>
-      candidate_collect_function_form(
-        name,
-        CandidateSimpleSignature(params),
-        body,
-        source_text,
-        loc,
-        GeneratorExpressionFunction,
-        match name {
-          Some(name) => NamedFunctionConsumer(name)
-          None => FunctionConsumer
-        },
-        enclosing_strict,
-        plans,
-      )
-    GeneratorExprExt(name, params, rest_param, body, loc, source_text) =>
-      candidate_collect_function_form_ext(
-        name,
-        params,
-        rest_param,
-        body,
-        source_text,
-        loc,
-        GeneratorExpressionFunction,
-        match name {
-          Some(name) => NamedFunctionConsumer(name)
-          None => FunctionConsumer
-        },
-        enclosing_strict,
-        plans,
-      )
-    AsyncFuncExpr(name, params, body, loc, source_text) =>
-      candidate_collect_function_form(
-        name,
-        CandidateSimpleSignature(params),
-        body,
-        source_text,
-        loc,
-        AsyncFunctionExpressionFunction,
-        match name {
-          Some(name) => NamedFunctionConsumer(name)
-          None => FunctionConsumer
-        },
-        enclosing_strict,
-        plans,
-      )
-    AsyncFuncExprExt(name, params, rest_param, body, loc, source_text) =>
-      candidate_collect_function_form_ext(
-        name,
-        params,
-        rest_param,
-        body,
-        source_text,
-        loc,
-        AsyncFunctionExpressionFunction,
-        match name {
-          Some(name) => NamedFunctionConsumer(name)
-          None => FunctionConsumer
-        },
-        enclosing_strict,
-        plans,
-      )
-    AsyncArrowFunc(params, body, loc, source_text) =>
-      candidate_collect_function_form(
-        None,
-        CandidateSimpleSignature(params),
-        body,
-        source_text,
-        loc,
-        AsyncArrowFunction,
-        ArrowFunctionConsumer,
-        enclosing_strict,
-        plans,
-      )
-    AsyncArrowFuncExt(params, rest_param, body, loc, source_text) =>
-      candidate_collect_function_form_ext(
-        None,
-        params,
-        rest_param,
-        body,
-        source_text,
-        loc,
-        AsyncArrowFunction,
-        ArrowFunctionConsumer,
-        enclosing_strict,
-        plans,
-      )
-    AsyncGeneratorExpr(name, params, body, loc, source_text) =>
-      candidate_collect_function_form(
-        name,
-        CandidateSimpleSignature(params),
-        body,
-        source_text,
-        loc,
-        AsyncGeneratorExpressionFunction,
-        match name {
-          Some(name) => NamedFunctionConsumer(name)
-          None => FunctionConsumer
-        },
-        enclosing_strict,
-        plans,
-      )
-    AsyncGeneratorExprExt(name, params, rest_param, body, loc, source_text) =>
-      candidate_collect_function_form_ext(
-        name,
-        params,
-        rest_param,
-        body,
-        source_text,
-        loc,
-        AsyncGeneratorExpressionFunction,
-        match name {
-          Some(name) => NamedFunctionConsumer(name)
-          None => FunctionConsumer
-        },
-        enclosing_strict,
-        plans,
-      )
-    ObjectLit(properties, _) =>
-      for property in properties {
-        candidate_collect_property(property, enclosing_strict, plans)
-      }
-    ClassExpr(_, superclass, members, _, _) => {
-      match superclass {
-        Some(superclass) =>
-          candidate_collect_expr(superclass, enclosing_strict, plans)
-        None => ()
-      }
-      for class_member in members {
-        candidate_collect_class_member(class_member, enclosing_strict, plans)
-      }
-    }
-    DestructureAssign(pattern, value, _) => {
-      candidate_collect_pattern(pattern, enclosing_strict, plans)
-      candidate_collect_expr(value, enclosing_strict, plans)
-    }
-    _ => {
-      let mut failure : Error? = None
-      let _ = @ast.expr_immediate_children_any(expr, child => {
-        match failure {
-          Some(_) => ()
-          None =>
-            candidate_collect_expr(child, enclosing_strict, plans) catch {
-              error => failure = Some(error)
-            }
+  let worklist : Array[@ast.Expr] = [root_expr]
+  while !worklist.is_empty() {
+    let expr = worklist.pop().unwrap()
+    match expr {
+      FuncExpr(name, params, body, loc, source_text) =>
+        candidate_collect_function_expr(
+          name,
+          params,
+          body,
+          loc,
+          source_text,
+          match name {
+            Some(name) => NamedFunctionConsumer(name)
+            None => FunctionConsumer
+          },
+          enclosing_strict,
+          plans,
+        )
+      FuncExprExt(name, params, rest_param, body, loc, source_text) =>
+        candidate_collect_function_expr_ext(
+          name,
+          params,
+          rest_param,
+          body,
+          loc,
+          source_text,
+          match name {
+            Some(name) => NamedFunctionConsumer(name)
+            None => FunctionConsumer
+          },
+          enclosing_strict,
+          plans,
+        )
+      ArrowFunc(params, body, loc, source_text) =>
+        candidate_collect_function_expr(
+          None,
+          params,
+          body,
+          loc,
+          source_text,
+          ArrowFunctionConsumer,
+          enclosing_strict,
+          plans,
+        )
+      ArrowFuncExt(params, rest_param, body, loc, source_text) =>
+        candidate_collect_function_expr_ext(
+          None,
+          params,
+          rest_param,
+          body,
+          loc,
+          source_text,
+          ArrowFunctionConsumer,
+          enclosing_strict,
+          plans,
+        )
+      GeneratorExpr(name, params, body, loc, source_text) =>
+        candidate_collect_function_form(
+          name,
+          CandidateSimpleSignature(params),
+          body,
+          source_text,
+          loc,
+          GeneratorExpressionFunction,
+          match name {
+            Some(name) => NamedFunctionConsumer(name)
+            None => FunctionConsumer
+          },
+          enclosing_strict,
+          plans,
+        )
+      GeneratorExprExt(name, params, rest_param, body, loc, source_text) =>
+        candidate_collect_function_form_ext(
+          name,
+          params,
+          rest_param,
+          body,
+          source_text,
+          loc,
+          GeneratorExpressionFunction,
+          match name {
+            Some(name) => NamedFunctionConsumer(name)
+            None => FunctionConsumer
+          },
+          enclosing_strict,
+          plans,
+        )
+      AsyncFuncExpr(name, params, body, loc, source_text) =>
+        candidate_collect_function_form(
+          name,
+          CandidateSimpleSignature(params),
+          body,
+          source_text,
+          loc,
+          AsyncFunctionExpressionFunction,
+          match name {
+            Some(name) => NamedFunctionConsumer(name)
+            None => FunctionConsumer
+          },
+          enclosing_strict,
+          plans,
+        )
+      AsyncFuncExprExt(name, params, rest_param, body, loc, source_text) =>
+        candidate_collect_function_form_ext(
+          name,
+          params,
+          rest_param,
+          body,
+          source_text,
+          loc,
+          AsyncFunctionExpressionFunction,
+          match name {
+            Some(name) => NamedFunctionConsumer(name)
+            None => FunctionConsumer
+          },
+          enclosing_strict,
+          plans,
+        )
+      AsyncArrowFunc(params, body, loc, source_text) =>
+        candidate_collect_function_form(
+          None,
+          CandidateSimpleSignature(params),
+          body,
+          source_text,
+          loc,
+          AsyncArrowFunction,
+          ArrowFunctionConsumer,
+          enclosing_strict,
+          plans,
+        )
+      AsyncArrowFuncExt(params, rest_param, body, loc, source_text) =>
+        candidate_collect_function_form_ext(
+          None,
+          params,
+          rest_param,
+          body,
+          source_text,
+          loc,
+          AsyncArrowFunction,
+          ArrowFunctionConsumer,
+          enclosing_strict,
+          plans,
+        )
+      AsyncGeneratorExpr(name, params, body, loc, source_text) =>
+        candidate_collect_function_form(
+          name,
+          CandidateSimpleSignature(params),
+          body,
+          source_text,
+          loc,
+          AsyncGeneratorExpressionFunction,
+          match name {
+            Some(name) => NamedFunctionConsumer(name)
+            None => FunctionConsumer
+          },
+          enclosing_strict,
+          plans,
+        )
+      AsyncGeneratorExprExt(name, params, rest_param, body, loc, source_text) =>
+        candidate_collect_function_form_ext(
+          name,
+          params,
+          rest_param,
+          body,
+          source_text,
+          loc,
+          AsyncGeneratorExpressionFunction,
+          match name {
+            Some(name) => NamedFunctionConsumer(name)
+            None => FunctionConsumer
+          },
+          enclosing_strict,
+          plans,
+        )
+      ObjectLit(properties, _) =>
+        for property in properties {
+          candidate_collect_property(property, enclosing_strict, plans)
         }
-        false
-      })
-      match failure {
-        Some(error) => raise error
-        None => ()
+      ClassExpr(_, superclass, members, _, _) => {
+        match superclass {
+          Some(superclass) =>
+            candidate_collect_expr(superclass, enclosing_strict, plans)
+          None => ()
+        }
+        for class_member in members {
+          candidate_collect_class_member(class_member, enclosing_strict, plans)
+        }
+      }
+      DestructureAssign(pattern, value, _) => {
+        candidate_collect_pattern(pattern, enclosing_strict, plans)
+        candidate_collect_expr(value, enclosing_strict, plans)
+      }
+      _ => {
+        let children : Array[@ast.Expr] = []
+        let _ = @ast.expr_immediate_children_any(expr, child => {
+          children.push(child)
+          false
+        })
+        let mut i = children.length() - 1
+        while i >= 0 {
+          worklist.push(children[i])
+          i -= 1
+        }
       }
     }
   }
