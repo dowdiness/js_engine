@@ -186,10 +186,12 @@ pub fn Realm::create_function(Self, name? : String, (CallContext, Array[Value]) 
 pub fn Realm::create_object(Self) -> Value raise EngineError
 pub fn Realm::define_function(Self, String, (CallContext, Array[Value]) -> Value raise) -> Unit raise EngineError
 pub fn[T : IntoValue] Realm::define_global(Self, String, T) -> Unit raise EngineError
+pub fn Realm::detach_array_buffer(Self, Value) -> Unit raise EngineError
 pub fn Realm::enqueue_job(Self, Value, args? : ArrayView[&IntoValue]) -> Unit raise EngineError
 pub fn Realm::eval(Self, String, name? : String, policy? : @runtime.ExecutionPolicy) -> Value raise EngineError
 pub fn[R : FromValue] Realm::eval_as(Self, String, name? : String, policy? : @runtime.ExecutionPolicy) -> R raise EngineError
 pub fn Realm::evaluate_module(Self, Module, policy? : @runtime.ExecutionPolicy) -> Value raise EngineError
+pub fn Realm::evaluate_modules(Self, Array[ModuleSource], policy? : @runtime.ExecutionPolicy) -> Unit raise EngineError
 pub fn Realm::evaluate_script(Self, Script, policy? : @runtime.ExecutionPolicy) -> Value raise EngineError
 #alias("_[_]")
 pub fn Realm::get(Self, String) -> Value raise EngineError

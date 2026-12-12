@@ -111,6 +111,8 @@ pub fn destructure_plan_object(Array[DestructurePropertyPlan], DestructurePlan?)
 
 pub fn destructure_plan_property(String, DestructurePlan) -> DestructurePropertyPlan
 
+pub fn detach_arraybuffer_value(Value, RealmState) -> Bool
+
 pub fn detach_keyed_collection_iterator_target(ObjectData, Int32) -> Unit
 
 pub fn enqueue_promise_reaction_job(Interpreter, PromiseReaction, Value) -> Unit

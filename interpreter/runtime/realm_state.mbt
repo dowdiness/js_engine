@@ -414,3 +414,23 @@ pub fn extract_arraybuffer_bytes(
     None => Err(Detached)
   }
 }
+
+///|
+/// Detach an `ArrayBuffer` object (ECMA-262 §25.1.2.3).
+/// Returns `true` if `value` is an `ArrayBuffer`, `false` otherwise.
+pub fn detach_arraybuffer_value(
+  value : Value,
+  fallback_realm_state : RealmState,
+) -> Bool {
+  guard value is Object(data) && data.class_name == "ArrayBuffer" else {
+    return false
+  }
+  guard data.bag.internal_slots.get(ArrayBufferID) is Some(Number(n)) else {
+    return false
+  }
+  let state = data.arraybuffer_state.unwrap_or(
+    fallback_realm_state.arraybuffer_state,
+  )
+  state.detached[n.to_int()] = true
+  true
+}

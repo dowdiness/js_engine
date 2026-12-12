@@ -70,8 +70,9 @@ fn throw_js_error(
   ctx : @js_engine.CallContext,
   ctor_name : String,
   message : String,
+  target? : @js_engine.Realm,
 ) -> @js_engine.Value raise {
-  let realm = ctx.realm()
+  let realm = target.unwrap_or(ctx.realm())
   let ctor = realm[ctor_name]
   let err_val = ctx.construct(ctor, [message])
   ctx.throw_value(err_val)
@@ -121,21 +122,97 @@ fn install_shell_readers(
 }
 
 ///|
+fn eval_value_in_callback(
+  ctx : @js_engine.CallContext,
+  source : String,
+  target? : @js_engine.Realm,
+) -> @js_engine.Value raise {
+  try {
+    match target {
+      Some(r) => ctx.eval(source, realm=r)
+      None => ctx.eval(source)
+    }
+  } catch {
+    @js_engine.ParseFailed(diag) =>
+      throw_js_error(ctx, "SyntaxError", diag.message, target?)
+    err => raise err
+  }
+}
+
+///|
 fn eval_in_callback(
   ctx : @js_engine.CallContext,
   source : String,
   target? : @js_engine.Realm,
 ) -> Unit raise {
-  ignore(
-    match target {
-      Some(r) => ctx.eval(source, realm=r)
-      None => ctx.eval(source)
-    },
-  ) catch {
-    @js_engine.ParseFailed(diag) =>
-      ignore(throw_js_error(ctx, "SyntaxError", diag.message))
-    err => raise err
+  ignore(eval_value_in_callback(ctx, source, target?))
+}
+
+///|
+/// Install the Test262 `$262` host object and `print()` stub onto `realm`
+/// using only the public `@js_engine` API.
+fn install_test262_harness(
+  realm : @js_engine.Realm,
+) -> @js_engine.Value raise @js_engine.EngineError {
+  realm["print"] = realm.create_function(name="print", fn(ctx, _args) raise {
+    ctx.realm().undefined()
+  })
+  let agent_obj = realm.create_object()
+  let unsupported_agent_methods = [
+    "start", "broadcast", "getReport", "sleep", "monotonicNow",
+  ]
+  for method_name in unsupported_agent_methods {
+    agent_obj[method_name] = realm.create_function(name=method_name, fn(
+      ctx,
+      _args,
+    ) raise {
+      throw_js_error(
+        ctx,
+        "TypeError",
+        "$262.agent.\{method_name} is not supported",
+      )
+    })
   }
+  let dollar262 = realm.create_object()
+  dollar262["global"] = realm.global_this()
+  dollar262["agent"] = agent_obj
+  dollar262["gc"] = realm.create_function(name="gc", fn(ctx, _args) raise {
+    ctx.realm().undefined()
+  })
+  dollar262["createRealm"] = realm.create_function(name="createRealm", fn(
+    ctx,
+    _args,
+  ) raise {
+    let child_realm = ctx.create_realm()
+    install_test262_harness(child_realm)
+  })
+  dollar262["evalScript"] = realm.create_function(name="evalScript", fn(
+    ctx,
+    args,
+  ) raise {
+    let code = if args.length() > 0 { args[0].to_string() } else { "" }
+    eval_value_in_callback(ctx, code, target=realm)
+  })
+  dollar262["detachArrayBuffer"] = realm.create_function(
+    name="detachArrayBuffer",
+    fn(ctx, args) raise {
+      guard args.length() > 0 else {
+        return throw_js_error(
+          ctx, "TypeError", "$262.detachArrayBuffer requires an ArrayBuffer argument",
+        )
+      }
+      realm.detach_array_buffer(args[0]) catch {
+        @js_engine.TypeMismatch(_) =>
+          return throw_js_error(
+            ctx, "TypeError", "$262.detachArrayBuffer requires an ArrayBuffer argument",
+          )
+        err => raise err
+      }
+      ctx.realm().undefined()
+    },
+  )
+  realm["$262"] = dollar262
+  dollar262
 }
 
 ///|
@@ -315,6 +392,7 @@ pub fn Shell::Shell(
       shell.load_referrer()
     })
     shell.install_run_string_function()
+    ignore(install_test262_harness(realm))
     if now_ms is Some(clock) {
       shell.install_performance_object(clock)
     }
@@ -352,18 +430,14 @@ pub fn Shell::run_modules(
   self : Shell,
   modules : Array[(String, String)],
 ) -> Unit raise ShellError {
+  let sources : Array[@js_engine.ModuleSource] = []
   for pair in modules {
     let (specifier, source) = pair
     self.module_sources[specifier] = source
+    sources.push(@js_engine.ModuleSource(specifier~, source~))
   }
-  for pair in modules {
-    let (specifier, source) = pair
-    let mod = self.realm.parse_module(source, specifier~) catch {
-      err => raise classify_engine_error(err)
-    }
-    ignore(self.realm.evaluate_module(mod)) catch {
-      err => raise classify_engine_error(err)
-    }
+  self.realm.evaluate_modules(sources) catch {
+    err => raise classify_engine_error(err)
   }
 }
 

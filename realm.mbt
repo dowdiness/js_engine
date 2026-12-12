@@ -265,6 +265,43 @@ pub fn Realm::evaluate_module(
 }
 
 ///|
+/// Parse, link, instantiate, and evaluate a complete ES module graph in
+/// dependency order within this Realm (supporting cyclic imports and live
+/// bindings).
+pub fn Realm::evaluate_modules(
+  self : Realm,
+  modules : Array[ModuleSource],
+  policy? : ExecutionPolicy,
+) -> Unit raise EngineError {
+  self.agent.require_available(Operation::EvaluateModule)
+  let eff_policy = self.agent.effective_policy(policy)
+  let pairs = modules.map(fn(m) { (m.specifier, m.source) })
+  ignore(
+    self.run_agent_turn(
+      operation=Operation::EvaluateModule,
+      phase=Phase::Execute,
+      source_name=pairs.last().map(fn(p) { p.0 }),
+      policy=eff_policy,
+      fn() raise { self.interp.run_modules(pairs) },
+    ),
+  )
+}
+
+///|
+/// Detach an ECMA-262 `ArrayBuffer` value (ECMA-262 §25.1.2.3).
+/// Raises `TypeMismatch` if `value` is not an `ArrayBuffer`.
+pub fn Realm::detach_array_buffer(
+  self : Realm,
+  value : Value,
+) -> Unit raise EngineError {
+  self.agent.require_live(Operation::Call)
+  self.agent.require_same_agent(value)
+  guard @runtime.detach_arraybuffer_value(value.raw, self.interp.realm_state) else {
+    raise TypeMismatch(expected="ArrayBuffer", actual=value.kind())
+  }
+}
+
+///|
 /// Return the module namespace object for an evaluated `Module`.
 pub fn Realm::module_namespace(
   self : Realm,
