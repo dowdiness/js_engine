@@ -1985,8 +1985,7 @@ priv struct ExecutorActivationCleanup {
 ///|
 priv enum ExecutorChildCompletion {
   ExecutorChildCall(ExecutorCallableKind)
-  ExecutorChildArrayForEach
-  ExecutorChildArrayMap
+  ExecutorChildArrayIteration
   ExecutorChildConstruct(Value)
   ExecutorChildPropertyGet
   ExecutorChildPropertyKey
@@ -2557,8 +2556,8 @@ fn Interpreter::complete_executor_step(
   let completion = match stack[stack.length() - 1].completion {
     Some(ExecutorChildCall(kind)) =>
       ExecutorActivationCompletionNormal(executor_call_completion(kind, step))
-    Some(ExecutorChildArrayForEach) => executor_array_for_each_completion(step)
-    Some(ExecutorChildArrayMap) => executor_array_map_completion(step)
+    Some(ExecutorChildArrayIteration) =>
+      executor_array_iteration_completion(step)
     Some(ExecutorChildConstruct(instance)) =>
       ExecutorActivationCompletionNormal(
         executor_construct_completion(step, instance),
@@ -2599,21 +2598,7 @@ fn Interpreter::complete_executor_step(
 }
 
 ///|
-fn executor_array_for_each_completion(
-  step : ExecutorCompletedStep,
-) -> ExecutorActivationCompletion {
-  match step {
-    ExecutorCompletedNormal(_) | ExecutorCompletedReturn(_) =>
-      ExecutorActivationCompletionNormal(Undefined)
-    ExecutorCompletedReference(_) =>
-      ExecutorActivationCompletionAbrupt(
-        @errors.InternalError(message="forEach frame completed without a value"),
-      )
-  }
-}
-
-///|
-fn executor_array_map_completion(
+fn executor_array_iteration_completion(
   step : ExecutorCompletedStep,
 ) -> ExecutorActivationCompletion {
   match step {
@@ -2621,7 +2606,9 @@ fn executor_array_map_completion(
       ExecutorActivationCompletionNormal(value)
     ExecutorCompletedReference(_) =>
       ExecutorActivationCompletionAbrupt(
-        @errors.InternalError(message="map frame completed without a value"),
+        @errors.InternalError(
+          message="array iteration frame completed without a value",
+        ),
       )
   }
 }
@@ -3079,7 +3066,7 @@ fn Interpreter::handle_executor_activation_step(
             request.args,
           )
           match
-            executor_array_for_each_request(
+            executor_array_iteration_request(
               self,
               forwarded_callee,
               forwarded_this_value,
@@ -3087,57 +3074,57 @@ fn Interpreter::handle_executor_activation_step(
               request.loc,
             ) {
             Some(array_request) => {
-              let array_frame = ExecutorArrayForEachFrame(array_request)
+              let array_frame = ExecutorArrayIterationFrame(array_request)
               stack.push({
                 frame: array_frame as &ExecutorActivationFrame,
-                completion: Some(ExecutorChildArrayForEach),
+                completion: Some(ExecutorChildArrayIteration),
                 cleanup: None,
                 graph_cursor: None,
               })
               ExecutorActivationRequestChild
             }
             None =>
-              match
-                executor_array_map_request(
-                  self,
-                  forwarded_callee,
-                  forwarded_this_value,
-                  forwarded_args,
-                  request.loc,
-                ) {
-                Some(map_request) => {
-                  let map_frame = ExecutorArrayMapFrame(map_request)
-                  stack.push({
-                    frame: map_frame as &ExecutorActivationFrame,
-                    completion: Some(ExecutorChildArrayMap),
-                    cleanup: None,
-                    graph_cursor: None,
-                  })
+              match stack[index].graph_cursor {
+                Some(graph_cursor) => {
+                  let edge = match
+                    tree_executor_graph_select_edge(
+                      graph_cursor,
+                      forwarded_callee,
+                      forwarded_args.length(),
+                    ) {
+                    Some(edge) => edge
+                    None =>
+                      raise @errors.InternalError(
+                        message="executor activation graph proof was violated by an unmatched call",
+                      )
+                  }
+                  let admission = match
+                    tree_executor_graph_target(graph_cursor, edge) {
+                    Some(admission) => admission
+                    None =>
+                      raise @errors.InternalError(
+                        message="executor activation graph target was invalid",
+                      )
+                  }
+                  let forwarded_request = ExecutorCallRequest(
+                    callee=forwarded_callee,
+                    this_value=forwarded_this_value,
+                    args=forwarded_args,
+                    loc=request.loc,
+                  )
+                  stack.push(
+                    self.start_executor_activation(
+                      admission.executable,
+                      ExecutorStartCall(forwarded_request),
+                      None,
+                      graph_cursor=Some(admission.cursor),
+                    ),
+                  )
                   ExecutorActivationRequestChild
                 }
                 None =>
-                  match stack[index].graph_cursor {
-                    Some(graph_cursor) => {
-                      let edge = match
-                        tree_executor_graph_select_edge(
-                          graph_cursor,
-                          forwarded_callee,
-                          forwarded_args.length(),
-                        ) {
-                        Some(edge) => edge
-                        None =>
-                          raise @errors.InternalError(
-                            message="executor activation graph proof was violated by an unmatched call",
-                          )
-                      }
-                      let admission = match
-                        tree_executor_graph_target(graph_cursor, edge) {
-                        Some(admission) => admission
-                        None =>
-                          raise @errors.InternalError(
-                            message="executor activation graph target was invalid",
-                          )
-                      }
+                  match forwarded_callee {
+                    Object({ callable: Some(ExecutorCallable(executable)), .. }) => {
                       let forwarded_request = ExecutorCallRequest(
                         callee=forwarded_callee,
                         this_value=forwarded_this_value,
@@ -3146,19 +3133,19 @@ fn Interpreter::handle_executor_activation_step(
                       )
                       stack.push(
                         self.start_executor_activation(
-                          admission.executable,
+                          executable,
                           ExecutorStartCall(forwarded_request),
                           None,
-                          graph_cursor=Some(admission.cursor),
                         ),
                       )
                       ExecutorActivationRequestChild
                     }
-                    None =>
-                      match forwarded_callee {
-                        Object(
-                          { callable: Some(ExecutorCallable(executable)), .. },
-                        ) => {
+                    Object({ callable: Some(UserFunc(data)), .. }) =>
+                      match
+                        tree_executor_callable_admission(
+                          forwarded_callee, data, forwarded_args,
+                        ) {
+                        Some(admission) => {
                           let forwarded_request = ExecutorCallRequest(
                             callee=forwarded_callee,
                             this_value=forwarded_this_value,
@@ -3167,44 +3154,15 @@ fn Interpreter::handle_executor_activation_step(
                           )
                           stack.push(
                             self.start_executor_activation(
-                              executable,
+                              admission.executable,
                               ExecutorStartCall(forwarded_request),
                               None,
+                              graph_cursor=Some(admission.cursor),
                             ),
                           )
                           ExecutorActivationRequestChild
                         }
-                        Object({ callable: Some(UserFunc(data)), .. }) =>
-                          match
-                            tree_executor_callable_admission(
-                              forwarded_callee, data, forwarded_args,
-                            ) {
-                            Some(admission) => {
-                              let forwarded_request = ExecutorCallRequest(
-                                callee=forwarded_callee,
-                                this_value=forwarded_this_value,
-                                args=forwarded_args,
-                                loc=request.loc,
-                              )
-                              stack.push(
-                                self.start_executor_activation(
-                                  admission.executable,
-                                  ExecutorStartCall(forwarded_request),
-                                  None,
-                                  graph_cursor=Some(admission.cursor),
-                                ),
-                              )
-                              ExecutorActivationRequestChild
-                            }
-                            None =>
-                              self.executor_activation_fallback_call(
-                                forwarded_callee,
-                                forwarded_this_value,
-                                forwarded_args,
-                                request.loc,
-                              )
-                          }
-                        _ =>
+                        None =>
                           self.executor_activation_fallback_call(
                             forwarded_callee,
                             forwarded_this_value,
@@ -3212,6 +3170,13 @@ fn Interpreter::handle_executor_activation_step(
                             request.loc,
                           )
                       }
+                    _ =>
+                      self.executor_activation_fallback_call(
+                        forwarded_callee,
+                        forwarded_this_value,
+                        forwarded_args,
+                        request.loc,
+                      )
                   }
               }
           }
