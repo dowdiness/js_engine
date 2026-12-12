@@ -200,6 +200,9 @@ fn extract_const_name(content : String) -> String? {
 
 ///|
 fn extract_mbti_symbol(line : String) -> String? {
+  if line.has_prefix("type ") {
+    return extract_type_name(line)
+  }
   guard strip_visibility_prefix(line) is Some(content) else { return None }
   if content.has_prefix("impl ") {
     return None

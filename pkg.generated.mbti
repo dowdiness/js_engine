@@ -28,9 +28,7 @@ pub fn EngineError::to_string(Self) -> String
 pub impl Show for EngineError
 
 // Types and methods
-pub struct Agent {
-  // private fields
-}
+type Agent
 pub fn Agent::Agent(hooks? : &HostHooks, policy? : @runtime.ExecutionPolicy, annex_b? : Bool) -> Self
 pub fn Agent::close(Self) -> Unit raise EngineError
 pub fn Agent::create_realm(Self) -> Realm raise EngineError
@@ -53,17 +51,15 @@ pub fn AgentState::to_repr(Self) -> @debug.Repr
 pub fn AgentState::to_string(Self) -> String
 pub impl Show for AgentState
 
-pub struct CallContext {
-  // private fields
-}
-pub fn CallContext::call(Self, Value, Array[&IntoValue], this? : Value) -> Value raise EngineError
-pub fn CallContext::call_method(Self, Value, String, Array[&IntoValue]) -> Value raise EngineError
-pub fn CallContext::construct(Self, Value, Array[&IntoValue]) -> Value raise EngineError
+type CallContext
+pub fn CallContext::call(Self, Value, ArrayView[&IntoValue], this? : Value) -> Value raise EngineError
+pub fn CallContext::call_method(Self, Value, String, ArrayView[&IntoValue]) -> Value raise EngineError
+pub fn CallContext::construct(Self, Value, ArrayView[&IntoValue]) -> Value raise EngineError
 pub fn CallContext::get(Self, Value, String) -> Value raise EngineError
 pub fn CallContext::realm(Self) -> Realm raise EngineError
 pub fn CallContext::set(Self, Value, String, Value) -> Unit raise EngineError
-pub fn CallContext::terminate(Self, Error) -> Unit raise EngineError
-pub fn CallContext::throw_value(Self, Value) -> Unit raise EngineError
+pub fn[T] CallContext::terminate(Self, Error) -> T raise EngineError
+pub fn[T] CallContext::throw_value(Self, Value) -> T raise EngineError
 
 #derive(Eq, @debug.Debug)
 pub struct Diagnostic {
@@ -119,9 +115,7 @@ pub fn FailureKind::to_repr(Self) -> @debug.Repr
 pub fn FailureKind::to_string(Self) -> String
 pub impl Show for FailureKind
 
-pub struct Module {
-  // private fields
-}
+type Module
 
 pub struct ModuleSource {
   specifier : String
@@ -184,17 +178,16 @@ pub fn Phase::to_repr(Self) -> @debug.Repr
 pub fn Phase::to_string(Self) -> String
 pub impl Show for Phase
 
-pub struct Realm {
-  // private fields
-}
+type Realm
 pub fn Realm::agent(Self) -> Agent
 pub fn Realm::check_budget(Self) -> Unit raise EngineError
 pub fn Realm::create_function(Self, name? : String, (CallContext, Array[Value]) -> Value raise) -> Value raise EngineError
 pub fn Realm::create_object(Self) -> Value raise EngineError
 pub fn Realm::define_function(Self, String, (CallContext, Array[Value]) -> Value raise) -> Unit raise EngineError
 pub fn[T : IntoValue] Realm::define_global(Self, String, T) -> Unit raise EngineError
-pub fn Realm::enqueue_job(Self, Value, args? : Array[&IntoValue]) -> Unit raise EngineError
+pub fn Realm::enqueue_job(Self, Value, args? : ArrayView[&IntoValue]) -> Unit raise EngineError
 pub fn Realm::eval(Self, String, name? : String, policy? : @runtime.ExecutionPolicy) -> Value raise EngineError
+pub fn[R : FromValue] Realm::eval_as(Self, String, name? : String, policy? : @runtime.ExecutionPolicy) -> R raise EngineError
 pub fn Realm::evaluate_module(Self, Module, policy? : @runtime.ExecutionPolicy) -> Value raise EngineError
 pub fn Realm::evaluate_script(Self, Script, policy? : @runtime.ExecutionPolicy) -> Value raise EngineError
 #alias("_[_]")
@@ -205,7 +198,7 @@ pub fn Realm::null(Self) -> Value
 pub fn Realm::parse_module(Self, String, specifier~ : String) -> Module raise EngineError
 pub fn Realm::parse_script(Self, String, name? : String) -> Script raise EngineError
 #alias("_[_]=_")
-pub fn Realm::set(Self, String, Value) -> Unit raise EngineError
+pub fn[T : IntoValue] Realm::set(Self, String, T) -> Unit raise EngineError
 pub fn Realm::undefined(Self) -> Value
 pub fn[T] Realm::with_policy(Self, @runtime.ExecutionPolicy, () -> T raise EngineError) -> T raise EngineError
 
@@ -222,9 +215,7 @@ pub fn RetainedEffects::to_repr(Self) -> @debug.Repr
 pub fn RetainedEffects::to_string(Self) -> String
 pub impl Show for RetainedEffects
 
-pub struct Script {
-  // private fields
-}
+type Script
 
 #derive(Eq, @debug.Debug)
 pub struct SourceLocation {
@@ -245,19 +236,18 @@ pub fn SourcePosition::equal(Self, Self) -> Bool
 pub fn SourcePosition::not_equal(Self, Self) -> Bool
 pub fn SourcePosition::to_repr(Self) -> @debug.Repr
 
-pub struct Value {
-  // private fields
-}
+type Value
 pub fn Value::as_bool(Self) -> Bool raise EngineError
 pub fn Value::as_int(Self) -> Int32 raise EngineError
 pub fn Value::as_number(Self) -> Double raise EngineError
 pub fn Value::as_string(Self) -> String raise EngineError
-pub fn Value::call(Self, Array[&IntoValue], this? : Self, policy? : @runtime.ExecutionPolicy) -> Self raise EngineError
-pub fn[R : FromValue] Value::call_as(Self, Array[&IntoValue], this? : Self, policy? : @runtime.ExecutionPolicy) -> R raise EngineError
-pub fn Value::call_method(Self, String, Array[&IntoValue], policy? : @runtime.ExecutionPolicy) -> Self raise EngineError
-pub fn Value::construct(Self, Array[&IntoValue], policy? : @runtime.ExecutionPolicy) -> Self raise EngineError
+pub fn Value::call(Self, ArrayView[&IntoValue], this? : Self, policy? : @runtime.ExecutionPolicy) -> Self raise EngineError
+pub fn[R : FromValue] Value::call_as(Self, ArrayView[&IntoValue], this? : Self, policy? : @runtime.ExecutionPolicy) -> R raise EngineError
+pub fn Value::call_method(Self, String, ArrayView[&IntoValue], policy? : @runtime.ExecutionPolicy) -> Self raise EngineError
+pub fn Value::construct(Self, ArrayView[&IntoValue], policy? : @runtime.ExecutionPolicy) -> Self raise EngineError
 #alias("_[_]")
 pub fn Value::get(Self, String) -> Self raise EngineError
+pub fn[R : FromValue] Value::get_as(Self, String) -> R raise EngineError
 pub fn Value::is_null(Self) -> Bool
 pub fn Value::is_truthy(Self) -> Bool
 pub fn Value::is_undefined(Self) -> Bool
@@ -267,7 +257,7 @@ pub fn Value::own_keys(Self) -> Array[String] raise EngineError
 pub fn Value::realm(Self) -> Realm
 pub fn Value::same_value(Self, Self) -> Bool
 #alias("_[_]=_")
-pub fn Value::set(Self, String, Self) -> Unit raise EngineError
+pub fn[T : IntoValue] Value::set(Self, String, T) -> Unit raise EngineError
 pub fn Value::strict_equal(Self, Self) -> Bool
 pub fn Value::to_array(Self) -> Array[Self] raise EngineError
 pub fn Value::to_display_string(Self) -> String
@@ -308,12 +298,15 @@ pub using @runtime {type RejectionOperation}
 pub(open) trait FromValue {
   fn from_value(Value) -> Self raise EngineError
 }
+pub impl FromValue for Unit
 pub impl FromValue for Bool
 pub impl FromValue for Int32
 pub impl FromValue for Int64
 pub impl FromValue for Double
 pub impl FromValue for String
+pub impl[T : FromValue] FromValue for T?
 pub impl[T : FromValue] FromValue for Array[T]
+pub impl[T : FromValue] FromValue for Map[String, T]
 pub impl FromValue for @json.Json
 
 pub(open) trait HostHooks {
@@ -325,11 +318,13 @@ pub(open) trait HostHooks {
 pub(open) trait IntoValue {
   fn into_value(Self, Realm) -> Value raise EngineError
 }
+pub impl IntoValue for Unit
 pub impl IntoValue for Bool
 pub impl IntoValue for Int32
 pub impl IntoValue for Int64
 pub impl IntoValue for Double
 pub impl IntoValue for String
+pub impl[T : IntoValue] IntoValue for T?
 pub impl[T : IntoValue] IntoValue for Array[T]
 pub impl[T : IntoValue] IntoValue for Map[String, T]
 pub impl IntoValue for @json.Json

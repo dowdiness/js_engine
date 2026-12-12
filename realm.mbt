@@ -1,26 +1,26 @@
 ///|
 /// An ECMAScript Realm (ECMA-262 §9.3): owns an isolated global object,
 /// intrinsic set, and module registry within its parent `Agent`.
-pub struct Realm {
-  priv agent : Agent
-  priv interp : @runtime.Interpreter
+struct Realm {
+  agent : Agent
+  interp : @runtime.Interpreter
 }
 
 ///|
 /// A parsed classic ECMAScript Script (ECMA-262 §16.1).
-pub struct Script {
-  priv realm : Realm
-  priv program : @ast.Program
-  priv name : String?
+struct Script {
+  realm : Realm
+  program : @ast.Program
+  name : String?
 }
 
 ///|
 /// A parsed ECMAScript Module (ECMA-262 §16.2).
-pub struct Module {
-  priv realm : Realm
-  priv program : @ast.Program
-  priv specifier : String
-  priv mut exports : Map[String, @runtime.Value]?
+struct Module {
+  realm : Realm
+  program : @ast.Program
+  specifier : String
+  mut exports : Map[String, @runtime.Value]?
 }
 
 ///|
@@ -71,6 +71,12 @@ fn[T] Realm::run_agent_turn(
   let prev_realm = self.agent.active_realm
   self.agent.lifecycle = AgentState::Running
   self.agent.active_realm = Some(self)
+  defer {
+    self.agent.active_realm = prev_realm
+    if self.agent.lifecycle == AgentState::Running {
+      self.agent.lifecycle = AgentState::Available
+    }
+  }
   let observed = @runtime.observe_source_failure(self.interp.realm_state, fn() raise {
     @runtime.with_source_identity(self.interp.realm_state, source_name, fn() raise {
       match policy {
@@ -79,10 +85,6 @@ fn[T] Realm::run_agent_turn(
       }
     })
   })
-  self.agent.active_realm = prev_realm
-  if self.agent.lifecycle == AgentState::Running {
-    self.agent.lifecycle = AgentState::Available
-  }
   match observed {
     Ok(value) => value
     Err(failure) => {
@@ -171,6 +173,19 @@ pub fn Realm::eval(
   self.agent.require_available(Operation::EvaluateScript)
   let script = self.parse_script(source, name?)
   self.evaluate_script(script, policy?)
+}
+
+///|
+/// Parse and evaluate classic JavaScript source in this Realm and decode the
+/// completion value via `FromValue`.
+pub fn[R : FromValue] Realm::eval_as(
+  self : Realm,
+  source : String,
+  name? : String,
+  policy? : ExecutionPolicy,
+) -> R raise EngineError {
+  let result = self.eval(source, name?, policy?)
+  FromValue::from_value(result)
 }
 
 ///|
@@ -281,10 +296,10 @@ pub fn Realm::get(self : Realm, key : String) -> Value raise EngineError {
 ///|
 /// Set a property on this Realm's `globalThis`.
 #alias("_[_]=_")
-pub fn Realm::set(
+pub fn[T : IntoValue] Realm::set(
   self : Realm,
   key : String,
-  value : Value,
+  value : T,
 ) -> Unit raise EngineError {
   self.global_this().set(key, value)
 }
@@ -443,42 +458,48 @@ fn Realm::dispatch_host_callback(
   let previous = self.agent.current_frame
   self.agent.current_frame = Some(id)
   let wrapped_args = raw_args.map(raw => Value::{ realm: self, raw, })
-  let result : Result[Value, Error] = Ok(
-    {
-      let val = callback(CallContext::{ frame, }, wrapped_args)
-      self.agent.require_same_agent(val)
-      val
-    },
-  ) catch {
-    err => Err(err)
-  }
-  frame.active = false
-  self.agent.current_frame = previous
-  self.interp.check_hosted_execution()
-  match result {
-    Ok(val) => val.raw
-    Err(err) => {
-      match err {
-        Thrown(val, _) => {
-          self.agent.require_same_agent(val) catch {
-            e => self.interp.terminate_hosted_execution(HostCallbackError(e))
-          }
-          @runtime.raise_js_exception(val.raw)
-        }
-        Terminated(cause, _) => self.interp.terminate_hosted_execution(cause)
-        HostFailed(cause, _) =>
-          self.interp.terminate_hosted_execution(HostCallbackError(cause))
-        @runtime.JsException(_) => ()
-        _ =>
-          match @runtime.hosted_execution_failure_cause(err) {
-            Some(cause) => self.interp.terminate_hosted_execution(cause)
-            None =>
-              self.interp.terminate_hosted_execution(HostCallbackError(err))
-          }
+  let val = try {
+    defer {
+      frame.active = false
+      self.agent.current_frame = previous
+    }
+    let val = callback(CallContext::{ frame, }, wrapped_args)
+    self.agent.require_same_agent(val)
+    val
+  } catch {
+    Thrown(val, _) as err => {
+      self.interp.check_hosted_execution()
+      self.agent.require_same_agent(val) catch {
+        e => self.interp.terminate_hosted_execution(HostCallbackError(e))
+      }
+      @runtime.raise_js_exception(val.raw)
+      raise err
+    }
+    Terminated(cause, _) as err => {
+      self.interp.check_hosted_execution()
+      self.interp.terminate_hosted_execution(cause)
+      raise err
+    }
+    HostFailed(cause, _) as err => {
+      self.interp.check_hosted_execution()
+      self.interp.terminate_hosted_execution(HostCallbackError(cause))
+      raise err
+    }
+    @runtime.JsException(_) as err => {
+      self.interp.check_hosted_execution()
+      raise err
+    }
+    err => {
+      self.interp.check_hosted_execution()
+      match @runtime.hosted_execution_failure_cause(err) {
+        Some(cause) => self.interp.terminate_hosted_execution(cause)
+        None => self.interp.terminate_hosted_execution(HostCallbackError(err))
       }
       raise err
     }
   }
+  self.interp.check_hosted_execution()
+  val.raw
 }
 
 ///|
@@ -486,7 +507,7 @@ fn Realm::dispatch_host_callback(
 pub fn Realm::enqueue_job(
   self : Realm,
   callback : Value,
-  args~ : Array[&IntoValue] = [],
+  args~ : ArrayView[&IntoValue] = [],
 ) -> Unit raise EngineError {
   self.agent.require_live(Operation::DrainJobs)
   self.agent.require_same_agent(callback)
@@ -514,23 +535,11 @@ pub fn[T] Realm::with_policy(
   self.agent.require_live(Operation::EvaluateScript)
   let prev_scoped = self.agent.policy_scoped
   self.agent.policy_scoped = true
-  let result_ref : Ref[T?] = Ref(None)
-  let err_ref : Ref[EngineError?] = Ref(None)
-  let outer_err : Error? = try {
-    self.interp.with_execution_policy(policy, fn() {
-      try {
-        result_ref.val = Some(body())
-      } catch {
-        err => err_ref.val = Some(err)
-      }
-    })
-    None
-  } catch {
-    err => Some(err)
+  defer {
+    self.agent.policy_scoped = prev_scoped
   }
-  self.agent.policy_scoped = prev_scoped
-  match outer_err {
-    Some(err) =>
+  self.interp.with_execution_policy(policy, fn() raise { body() }) catch {
+    err =>
       raise self.agent.classify_error(
         self,
         err,
@@ -538,11 +547,6 @@ pub fn[T] Realm::with_policy(
         phase=Phase::Execute,
         source_name=None,
       )
-    None =>
-      match err_ref.val {
-        Some(err) => raise err
-        None => result_ref.val.unwrap()
-      }
   }
 }
 

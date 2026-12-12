@@ -86,17 +86,17 @@ priv suberror HostCallbackError {
 /// An ECMAScript Agent (ECMA-262 §9.7): owns a single shared Job Queue,
 /// host hooks, default execution policy, and lifecycle across all Realms
 /// created from it.
-pub struct Agent {
-  priv runtime_agent : @runtime.AgentState
-  priv default_policy : ExecutionPolicy?
-  priv annex_b : Bool
-  priv mut lifecycle : AgentState
-  priv mut terminal_cause : Error?
-  priv mut next_frame : Int32
-  priv mut current_frame : Int32?
-  priv realms : Array[Realm]
-  priv mut active_realm : Realm?
-  priv mut policy_scoped : Bool
+struct Agent {
+  runtime_agent : @runtime.AgentState
+  default_policy : ExecutionPolicy?
+  annex_b : Bool
+  mut lifecycle : AgentState
+  mut terminal_cause : Error?
+  mut next_frame : Int32
+  mut current_frame : Int32?
+  realms : Array[Realm]
+  mut active_realm : Realm?
+  mut policy_scoped : Bool
 }
 
 ///|
@@ -114,17 +114,14 @@ pub fn Agent::Agent(
         load_imported_module: Some(fn(referrer, specifier) raise {
           let resolved = h.load_imported_module(referrer, specifier)
           match agent_ref.val {
-            Some(agent) =>
-              match agent.active_realm {
-                Some(realm) => {
-                  let prog = @parser.parse(resolved.source, goal=@token.Module)
-                  realm.interp.run_module(prog.stmts)
-                }
-                None =>
-                  raise @errors.InternalError(
-                    message="No active Realm for HostLoadImportedModule",
-                  )
-              }
+            Some({ active_realm: Some(realm), .. }) => {
+              let prog = @parser.parse(resolved.source, goal=@token.Module)
+              realm.interp.run_module(prog.stmts)
+            }
+            Some(_) =>
+              raise @errors.InternalError(
+                message="No active Realm for HostLoadImportedModule",
+              )
             None =>
               raise @errors.InternalError(
                 message="Agent not initialized for HostLoadImportedModule",
@@ -132,30 +129,18 @@ pub fn Agent::Agent(
           }
         }),
         promise_rejection_tracker: Some(fn(raw_promise, operation) {
-          match agent_ref.val {
-            Some(agent) =>
-              match agent.active_realm {
-                Some(realm) =>
-                  h.promise_rejection_tracker(
-                    Value::{ realm, raw: raw_promise, },
-                    operation,
-                  )
-                None => ()
-              }
-            None => ()
+          if agent_ref.val is Some({ active_realm: Some(realm), .. }) {
+            h.promise_rejection_tracker(
+              Value::{ realm, raw: raw_promise, },
+              operation,
+            )
           }
         }),
         ensure_can_compile_strings: Some(fn() raise {
-          match agent_ref.val {
-            Some(agent) =>
-              match agent.active_realm {
-                Some(realm) =>
-                  h.ensure_can_compile_strings(realm) catch {
-                    err => raise @errors.EvalError(message=err.to_string())
-                  }
-                None => ()
-              }
-            None => ()
+          if agent_ref.val is Some({ active_realm: Some(realm), .. }) {
+            h.ensure_can_compile_strings(realm) catch {
+              err => raise @errors.EvalError(message=err.to_string())
+            }
           }
         }),
       }

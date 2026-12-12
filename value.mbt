@@ -1,8 +1,9 @@
 ///|
 /// An Agent/Realm-bound opaque JavaScript value handle (ECMA-262 §6.1).
-pub struct Value {
-  priv realm : Realm
-  priv raw : @runtime.Value
+#valtype
+struct Value {
+  realm : Realm
+  raw : @runtime.Value
 }
 
 ///|
@@ -59,6 +60,21 @@ pub(open) trait FromValue {
 pub impl IntoValue for Value with fn into_value(self, realm) raise EngineError {
   realm.agent.require_same_agent(self)
   self
+}
+
+///|
+pub impl IntoValue for Unit with fn into_value(_self, realm) raise EngineError {
+  realm.agent.require_live(Operation::Convert)
+  realm.undefined()
+}
+
+///|
+pub impl[T : IntoValue] IntoValue for T? with fn into_value(self, realm) raise EngineError {
+  realm.agent.require_live(Operation::Convert)
+  match self {
+    Some(v) => v.into_value(realm)
+    None => realm.undefined()
+  }
 }
 
 ///|
@@ -146,6 +162,24 @@ pub impl FromValue for Value with fn from_value(value) raise EngineError {
 }
 
 ///|
+pub impl FromValue for Unit with fn from_value(value) raise EngineError {
+  value.realm.agent.require_live(Operation::Convert)
+  match value.raw {
+    @runtime.Undefined => ()
+    _ => raise TypeMismatch(expected="undefined", actual=value.kind())
+  }
+}
+
+///|
+pub impl[T : FromValue] FromValue for T? with fn from_value(value) raise EngineError {
+  value.realm.agent.require_live(Operation::Convert)
+  match value.raw {
+    @runtime.Undefined | @runtime.Null => None
+    _ => Some(FromValue::from_value(value))
+  }
+}
+
+///|
 pub impl FromValue for Bool with fn from_value(value) raise EngineError {
   value.as_bool()
 }
@@ -181,6 +215,16 @@ pub impl[T : FromValue] FromValue for Array[T] with fn from_value(value) raise E
   let out : Array[T] = []
   for item in items {
     out.push(FromValue::from_value(item))
+  }
+  out
+}
+
+///|
+pub impl[T : FromValue] FromValue for Map[String, T] with fn from_value(value) raise EngineError {
+  let keys = value.own_keys()
+  let out : Map[String, T] = Map([])
+  for key in keys {
+    out[key] = FromValue::from_value(value.get(key))
   }
   out
 }
@@ -357,21 +401,31 @@ pub fn Value::get(self : Value, key : String) -> Value raise EngineError {
 }
 
 ///|
-/// Set a property on this `Value` (`value["prop"] = v`).
-#alias("_[_]=_")
-pub fn Value::set(
+/// Read a property from this `Value` and decode it via `FromValue`.
+pub fn[R : FromValue] Value::get_as(
   self : Value,
   key : String,
-  value : Value,
+) -> R raise EngineError {
+  FromValue::from_value(self.get(key))
+}
+
+///|
+/// Set a property on this `Value` (`value["prop"] = v`).
+#alias("_[_]=_")
+pub fn[T : IntoValue] Value::set(
+  self : Value,
+  key : String,
+  value : T,
 ) -> Unit raise EngineError {
-  self.realm.agent.require_same_agent(value)
   self.realm.agent.require_live(Operation::SetProperty)
+  let js_val = value.into_value(self.realm)
+  self.realm.agent.require_same_agent(js_val)
   if self.realm.agent.lifecycle == AgentState::Running {
     ignore(
       self.realm.interp.set_property(
         self.raw,
         key,
-        value.raw,
+        js_val.raw,
         host_loc(),
         strict=true,
       ) catch {
@@ -397,7 +451,7 @@ pub fn Value::set(
         self.realm.interp.set_property(
           self.raw,
           key,
-          value.raw,
+          js_val.raw,
           host_loc(),
           strict=true,
         ),
@@ -463,7 +517,7 @@ pub fn Value::to_array(self : Value) -> Array[Value] raise EngineError {
 ///|
 fn convert_call_args(
   realm : Realm,
-  args : Array[&IntoValue],
+  args : ArrayView[&IntoValue],
 ) -> Array[@runtime.Value] raise EngineError {
   let raw_args : Array[@runtime.Value] = []
   for arg in args {
@@ -478,7 +532,7 @@ fn convert_call_args(
 /// Call this `Value` as a JavaScript function.
 pub fn Value::call(
   self : Value,
-  args : Array[&IntoValue],
+  args : ArrayView[&IntoValue],
   this? : Value,
   policy? : ExecutionPolicy,
 ) -> Value raise EngineError {
@@ -508,7 +562,7 @@ pub fn Value::call(
 /// Call this `Value` as a JavaScript function and decode the result via `FromValue`.
 pub fn[R : FromValue] Value::call_as(
   self : Value,
-  args : Array[&IntoValue],
+  args : ArrayView[&IntoValue],
   this? : Value,
   policy? : ExecutionPolicy,
 ) -> R raise EngineError {
@@ -521,7 +575,7 @@ pub fn[R : FromValue] Value::call_as(
 pub fn Value::call_method(
   self : Value,
   name : String,
-  args : Array[&IntoValue],
+  args : ArrayView[&IntoValue],
   policy? : ExecutionPolicy,
 ) -> Value raise EngineError {
   self.realm.agent.require_available(Operation::Call)
@@ -544,7 +598,7 @@ pub fn Value::call_method(
 /// Invoke this `Value` as a constructor (`new self(...args)`).
 pub fn Value::construct(
   self : Value,
-  args : Array[&IntoValue],
+  args : ArrayView[&IntoValue],
   policy? : ExecutionPolicy,
 ) -> Value raise EngineError {
   self.realm.agent.require_available(Operation::Construct)
@@ -572,8 +626,9 @@ priv struct CallbackFrame {
 ///|
 /// Re-entrant execution context passed to host functions defined via
 /// `Realm::define_function` or `Realm::create_function`.
-pub struct CallContext {
-  priv frame : CallbackFrame
+#valtype
+struct CallContext {
+  frame : CallbackFrame
 }
 
 ///|
@@ -655,7 +710,7 @@ pub fn CallContext::set(
 pub fn CallContext::call(
   self : CallContext,
   callee : Value,
-  args : Array[&IntoValue],
+  args : ArrayView[&IntoValue],
   this? : Value,
 ) -> Value raise EngineError {
   let realm = self.require_active(Operation::Call)
@@ -687,7 +742,7 @@ pub fn CallContext::call_method(
   self : CallContext,
   target : Value,
   name : String,
-  args : Array[&IntoValue],
+  args : ArrayView[&IntoValue],
 ) -> Value raise EngineError {
   let realm = self.require_active(Operation::Call)
   realm.agent.require_same_agent(target)
@@ -714,7 +769,7 @@ pub fn CallContext::call_method(
 pub fn CallContext::construct(
   self : CallContext,
   callee : Value,
-  args : Array[&IntoValue],
+  args : ArrayView[&IntoValue],
 ) -> Value raise EngineError {
   let realm = self.require_active(Operation::Construct)
   realm.agent.require_same_agent(callee)
@@ -734,10 +789,10 @@ pub fn CallContext::construct(
 
 ///|
 /// Throw a JavaScript exception value from an active host callback.
-pub fn CallContext::throw_value(
+pub fn[T] CallContext::throw_value(
   self : CallContext,
   value : Value,
-) -> Unit raise EngineError {
+) -> T raise EngineError {
   let realm = self.require_active(Operation::Call)
   realm.agent.require_same_agent(value)
   let diag = make_diagnostic(
@@ -755,10 +810,10 @@ pub fn CallContext::throw_value(
 ///|
 /// Terminate execution permanently with a host-supplied cause from an active
 /// host callback (transitions the Agent to `Faulted`).
-pub fn CallContext::terminate(
+pub fn[T] CallContext::terminate(
   self : CallContext,
   cause : Error,
-) -> Unit raise EngineError {
+) -> T raise EngineError {
   let realm = self.require_active(Operation::Call)
   realm.interp.terminate_hosted_execution(cause) catch {
     _ => ()

@@ -228,6 +228,7 @@ pub extend PendingJobs with Show::{output, to_string}
 
 ///|
 /// A 1-based source position within a script or module.
+#valtype
 #derive(Eq, Debug)
 pub struct SourcePosition {
   line : Int32
@@ -243,6 +244,7 @@ pub extend SourcePosition with @debug.Debug::{to_repr}
 
 ///|
 /// A half-open source range. The end position is absent when unavailable.
+#valtype
 #derive(Eq, Debug)
 pub struct SourceLocation {
   start : SourcePosition

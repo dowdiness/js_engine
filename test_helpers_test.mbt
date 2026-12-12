@@ -62,12 +62,14 @@ fn test_run_modules(
 }
 
 ///|
+#callsite(autofill(loc))
 fn expect_string(
   actual : String,
   expected : String,
   label : String,
+  loc~ : SourceLoc,
 ) -> Unit raise Error {
   if actual != expected {
-    fail(label + ": expected " + expected + ", got " + actual)
+    fail(label + ": expected " + expected + ", got " + actual, loc~)
   }
 }

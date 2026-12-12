@@ -9,7 +9,7 @@ const RULE_SOURCE =
 
 ///|
 #derive(ToJson)
-struct AccessRequest {
+priv struct AccessRequest {
   role : String
   action : String
 }
@@ -20,8 +20,8 @@ impl @js_engine.IntoValue for AccessRequest with fn into_value(self, realm) rais
 }
 
 ///|
-#derive(ToJson, FromJson)
-struct AccessDecision {
+#derive(ToJson)
+priv struct AccessDecision {
   allowed : Bool
   evaluationCount : Int32
 }

@@ -204,3 +204,57 @@ test "define_global reports GlobalConflict and to_json reports ConversionFailed"
   }
   assert_true(conv is Err(@js_engine.EngineError::ConversionFailed(_)))
 }
+
+///|
+test "generic indexing, eval_as/get_as, Option/Map/Unit FromValue/IntoValue, and ArrayView slices" {
+  let agent = @js_engine.Agent()
+  let realm = agent.create_realm()
+
+  // Generic #alias("_[_]=_") accepts any IntoValue directly
+  let obj = realm.create_object()
+  obj["count"] = 42
+  obj["label"] = "ok"
+  obj["missing"] = (None : Int32?)
+  obj["present"] = (Some("yes") : String?)
+  realm["cfg"] = obj
+  realm["flag"] = true
+
+  let count : Int32 = obj.get_as("count")
+  assert_eq(count, 42)
+  let label : String = obj.get_as("label")
+  assert_eq(label, "ok")
+  let missing : Int32? = obj.get_as("missing")
+  assert_eq(missing, None)
+  let present : String? = obj.get_as("present")
+  assert_eq(present, Some("yes"))
+  let flag : Bool = realm.eval_as("flag")
+  assert_eq(flag, true)
+
+  // FromValue for Unit and Option[T] on null/undefined
+  let void_res : Unit = realm.eval_as("undefined")
+  assert_eq(void_res, ())
+  let null_opt : String? = realm.eval_as("null")
+  assert_eq(null_opt, None)
+
+  // FromValue for Map[String, Int32]
+  let scores : Map[String, Int32] = realm.eval_as("({ a: 1, b: 2 })")
+  assert_eq(scores.get("a"), Some(1))
+  assert_eq(scores.get("b"), Some(2))
+
+  // ArrayView slice forwarding without copy
+  let sum_fn = realm.eval("(x, y) => x + y")
+  let all_args : Array[&@js_engine.IntoValue] = [0, 10, 32]
+  let total : Int32 = sum_fn.call_as(all_args[1:])
+  assert_eq(total, 42)
+
+  // Polymorphic CallContext::throw_value returns Value directly without dummy return
+  let err_ctor = realm["Error"]
+  realm.define_function("boom", fn(ctx, _args) raise {
+    let err = ctx.construct(err_ctor, ["boom"])
+    ctx.throw_value(err)
+  })
+  let caught : String = realm.eval_as(
+    "try { boom(); 'none' } catch (e) { e.message }",
+  )
+  assert_eq(caught, "boom")
+}

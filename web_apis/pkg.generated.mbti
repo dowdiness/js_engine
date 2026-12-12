@@ -19,9 +19,7 @@ pub fn install_timers(@js_engine.Realm) -> Timers raise @js_engine.EngineError
 // Errors
 
 // Types and methods
-pub struct Console {
-  // private fields
-}
+type Console
 pub fn Console::clear(Self) -> Unit
 pub fn Console::output(Self) -> Array[String]
 pub fn Console::take_entries(Self) -> Array[ConsoleOutput]
@@ -49,9 +47,7 @@ pub(all) enum ConsoleOutputKind {
 }
 pub impl Show for ConsoleOutputKind
 
-pub struct Timers {
-  // private fields
-}
+type Timers
 pub fn Timers::clear(Self) -> Unit
 pub fn Timers::has_pending(Self) -> Bool
 pub fn Timers::pending_count(Self) -> Int32

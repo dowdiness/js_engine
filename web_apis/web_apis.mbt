@@ -48,8 +48,8 @@ pub(all) enum ConsoleMode {
 
 ///|
 /// Handle to a `console` installation on a `@js_engine.Realm`.
-pub struct Console {
-  priv entries : Array[ConsoleOutput]
+struct Console {
+  entries : Array[ConsoleOutput]
 }
 
 ///|
@@ -115,24 +115,20 @@ pub fn install_console(
     ctx,
     args,
   ) raise {
-    if args.length() == 0 || !args[0].is_truthy() {
-      let parts : Array[String] = []
-      if args.length() < 2 {
-        parts.push("Assertion failed")
-      } else {
-        match args[1].kind() {
+    match args {
+      [cond, ..] if cond.is_truthy() => ()
+      [] | [_] => emit(ConsoleOutputKind::Error, "Assertion failed")
+      [_, msg, .. rest] => {
+        let parts : Array[String] = match msg.kind() {
           @js_engine.ValueKind::String =>
-            parts.push("Assertion failed: " + args[1].to_display_string())
-          _ => {
-            parts.push("Assertion failed")
-            parts.push(args[1].to_display_string())
-          }
+            ["Assertion failed: " + msg.to_display_string()]
+          _ => ["Assertion failed", msg.to_display_string()]
         }
-        for i = 2; i < args.length(); i = i + 1 {
-          parts.push(args[i].to_display_string())
+        for arg in rest {
+          parts.push(arg.to_display_string())
         }
+        emit(ConsoleOutputKind::Error, parts.join(" "))
       }
-      emit(ConsoleOutputKind::Error, parts.join(" "))
     }
     ctx.realm().undefined()
   })
@@ -154,12 +150,12 @@ priv struct TimerEntry {
 ///|
 /// Handle to a WHATWG HTML Timer installation (`setTimeout`, `clearTimeout`,
 /// `setInterval`, `clearInterval`) on a `@js_engine.Realm`.
-pub struct Timers {
-  priv realm : @js_engine.Realm
-  priv queue : Array[TimerEntry]
-  priv cancelled : Map[Int32, Bool]
-  priv mut next_id : Int32
-  priv mut next_order : Int32
+struct Timers {
+  realm : @js_engine.Realm
+  queue : Array[TimerEntry]
+  cancelled : Map[Int32, Bool]
+  mut next_id : Int32
+  mut next_order : Int32
 }
 
 ///|
@@ -195,16 +191,7 @@ fn Timers::cancel(self : Timers, id : Int32) -> Unit {
 
 ///|
 fn Timers::prune_cancelled(self : Timers) -> Unit {
-  let kept : Array[TimerEntry] = []
-  for entry in self.queue {
-    if !self.cancelled.contains(entry.id) {
-      kept.push(entry)
-    }
-  }
-  self.queue.clear()
-  for entry in kept {
-    self.queue.push(entry)
-  }
+  self.queue.retain(entry => !self.cancelled.contains(entry.id))
 }
 
 ///|
@@ -265,15 +252,7 @@ fn Timers::run_one_unscoped(self : Timers) -> Bool raise @js_engine.EngineError 
   if entry.is_interval && !self.cancelled.contains(entry.id) {
     let order = self.next_order
     self.next_order += 1
-    self.queue.push({
-      id: entry.id,
-      callback: entry.callback,
-      args: entry.args,
-      delay: entry.period,
-      period: entry.period,
-      is_interval: true,
-      insertion_order: order,
-    })
+    self.queue.push({ ..entry, delay: entry.period, insertion_order: order, })
   }
   true
 }
@@ -318,7 +297,6 @@ fn throw_js_type_error(
 ) -> @js_engine.Value raise {
   let err_val = ctx.construct(type_error_ctor, [message])
   ctx.throw_value(err_val)
-  ctx.realm().undefined()
 }
 
 ///|
