@@ -38,11 +38,11 @@ fn call_array_last_index_of_with_observation_probe_963(
   let interp = @runtime.Interpreter::new(setup_builtins=fn(env, args, rs, ab) {
     setup_builtins_with_realm_state(env, args, rs, annex_b=ab)
   })
-  interp.global.def(
-    "[[ExecutionControl]]",
-    array_last_index_of_observation_probe_963(trace, raises),
-    VarBinding,
-  )
+  match array_last_index_of_observation_probe_963(trace, raises) {
+    Object({ callable: Some(NonConstructableCallable(_, f)), .. }) =>
+      interp.set_execution_control_observer(Some(f))
+    _ => ()
+  }
   let last_index_of = interp.get_property(
     array,
     "lastIndexOf",
@@ -223,11 +223,11 @@ test "Array.lastIndexOf observation interrupts before Proxy has and get" {
     "lastIndexOf",
     @token.Loc::default(),
   )
-  interp.global.def(
-    "[[ExecutionControl]]",
-    array_last_index_of_observation_probe_963(trace, true),
-    VarBinding,
-  )
+  match array_last_index_of_observation_probe_963(trace, true) {
+    Object({ callable: Some(NonConstructableCallable(_, f)), .. }) =>
+      interp.set_execution_control_observer(Some(f))
+    _ => ()
+  }
   let completion : Error? = try {
     ignore(
       interp.call_value(

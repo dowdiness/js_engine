@@ -42,9 +42,6 @@ const BYTECODE_PIPELINE_EXEC_PROGRAM : String =
 const EQUIVALENCE_SOURCE_ID = "bytecode-equivalence://fixture"
 
 ///|
-const EQUIVALENCE_EXECUTION_CONTROL_BINDING = "[[ExecutionControl]]"
-
-///|
 priv enum QueuePolicy {
   LeavesQueuesPending
 }
@@ -598,12 +595,11 @@ fn install_step_limit_observer(interp : Interpreter) -> Unit {
     extensible: true,
     arraybuffer_state: None,
   })
-  interp.global.bindings[EQUIVALENCE_EXECUTION_CONTROL_BINDING] = {
-    value: observer,
-    kind: BindingKind::VarBinding,
-    initialized: true,
-    annex_b_hoisted: false,
-    is_parameter: false,
+  match observer {
+    @runtime.Value::Object(
+      { callable: Some(@runtime.Callable::NonConstructableCallable(_, f)), .. },
+    ) => interp.set_execution_control_observer(Some(f))
+    _ => ()
   }
 }
 

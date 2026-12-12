@@ -38,11 +38,11 @@ fn call_array_includes_with_observation_probe(
   let interp = @runtime.Interpreter::new(setup_builtins=fn(env, args, rs, ab) {
     setup_builtins_with_realm_state(env, args, rs, annex_b=ab)
   })
-  interp.global.def(
-    "[[ExecutionControl]]",
-    array_includes_observation_probe(trace, raises),
-    VarBinding,
-  )
+  match array_includes_observation_probe(trace, raises) {
+    Object({ callable: Some(NonConstructableCallable(_, f)), .. }) =>
+      interp.set_execution_control_observer(Some(f))
+    _ => ()
+  }
   let includes = interp.get_property(array, "includes", @token.Loc::default())
   let call_args = Array::makei(args.length() + 1, i => {
     if i == 0 {

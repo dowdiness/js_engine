@@ -311,12 +311,10 @@ fn install_one_shot_control_step_failure(
     Map([]),
     true,
   )
-  interp.global.bindings[EXECUTION_CONTROL_BINDING] = {
-    value: observer,
-    kind: VarBinding,
-    initialized: true,
-    annex_b_hoisted: false,
-    is_parameter: false,
+  match observer {
+    Object({ callable: Some(NonConstructableCallable(_, f)), .. }) =>
+      interp.set_execution_control_observer(Some(f))
+    _ => ()
   }
   calls
 }

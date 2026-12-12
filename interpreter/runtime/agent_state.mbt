@@ -64,14 +64,14 @@ pub fn RuntimeHostHooks::default() -> RuntimeHostHooks {
 pub(all) struct AgentState {
   job_queue : Array[Microtask]
   host_hooks : RuntimeHostHooks
-  mut execution_control_carrier : Binding?
+  mut execution_control_observer : ((Array[Value]) -> Value raise Error)?
 }
 
 ///|
 pub fn AgentState::new(
   host_hooks~ : RuntimeHostHooks = RuntimeHostHooks::default(),
 ) -> AgentState {
-  { job_queue: [], host_hooks, execution_control_carrier: None, }
+  { job_queue: [], host_hooks, execution_control_observer: None, }
 }
 
 ///|

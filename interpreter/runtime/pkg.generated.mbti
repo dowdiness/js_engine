@@ -595,7 +595,7 @@ pub suberror YieldSignal {
 pub(all) struct AgentState {
   job_queue : Array[Microtask]
   host_hooks : RuntimeHostHooks
-  mut execution_control_carrier : Binding?
+  mut execution_control_observer : ((Array[Value]) -> Value raise)?
 }
 pub fn AgentState::check_execution_step(Self) -> Unit raise
 pub fn AgentState::drain_jobs_observed(Self, on_enter_realm? : (Interpreter) -> Unit) -> Result[Unit, MicrotaskRunFailure] raise
@@ -1236,6 +1236,7 @@ pub fn Interpreter::get_own_property(Self, Value, Value) -> (PropDescriptor, Val
 pub fn Interpreter::get_property(Self, Value, String, @token.Loc) -> Value raise
 pub fn Interpreter::get_property_key_with_receiver(Self, Value, Value, Value, @token.Loc) -> Value raise
 pub fn Interpreter::get_prototype_from_constructor(Self, Value, @token.Loc) -> Value raise
+pub fn Interpreter::has_execution_control(Self) -> Bool
 pub fn Interpreter::has_pending_jobs(Self) -> Bool
 pub fn Interpreter::has_property(Self, Value, String) -> Bool raise
 pub fn Interpreter::has_property_key(Self, Value, Value) -> Bool raise
@@ -1266,6 +1267,7 @@ pub fn Interpreter::run_timers(Self) -> Unit raise
 pub fn Interpreter::run_timers_observed(Self) -> Result[Unit, TimerRunFailure] raise
 pub fn Interpreter::run_with_function_materializer(Self, Array[@ast.Stmt], FunctionMaterializer) -> Value raise
 pub fn Interpreter::set_computed_property(Self, Value, Value, Value, @token.Loc, strict? : Bool, receiver? : Value) -> Value raise
+pub fn Interpreter::set_execution_control_observer(Self, ((Array[Value]) -> Value raise)?) -> Unit
 pub fn Interpreter::set_property(Self, Value, String, Value, @token.Loc, strict? : Bool, receiver? : Value) -> Value raise
 pub fn Interpreter::spread_iterable(Self, Value, @token.Loc) -> Array[Value] raise
 pub fn Interpreter::terminate_hosted_execution(Self, Error) -> Unit raise

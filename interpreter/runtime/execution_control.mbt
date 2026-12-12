@@ -165,12 +165,6 @@ fn reduce_execution_control(
 }
 
 ///|
-// Per-Interpreter carrier for the active operation control. Keeping it in the
-// internal Environment avoids public record-shape changes and module-global
-// mutable state; it is not a globalThis property or persistent configuration.
-const EXECUTION_CONTROL_BINDING = "[[ExecutionControl]]"
-
-///|
 const EXECUTION_CONTROL_ACTIVATION = "activation"
 
 ///|
@@ -275,40 +269,31 @@ fn ExecutionControl::observe_step(
 }
 
 ///|
-fn execution_control_observer(control : ExecutionControl) -> Value {
-  make_object(
-    Map([]),
-    Null,
-    Some(
-      NonConstructableCallable("[[execution-control-observer]]", fn(
-        args,
-      ) raise {
-        match args {
-          [String_(operation)] if operation == EXECUTION_CONTROL_ACTIVATION => {
-            control.observe_hosted(EXECUTION_CONTROL_ACTIVATION)
-            Undefined
-          }
-          [String_(operation)] if operation == EXECUTION_CONTROL_RELEASE =>
-            match control.release_activation() {
-              Ok(_) => Undefined
-              Err(failure) => raise ExecutionControlError(failure)
-            }
-          [String_(operation)] if operation ==
-            EXECUTION_CONTROL_UNOBSERVED_NATIVE_PROGRESS => {
-            control.observe_hosted(EXECUTION_CONTROL_UNOBSERVED_NATIVE_PROGRESS)
-            Undefined
-          }
-          _ => {
-            control.observe_hosted("")
-            Undefined
-          }
+fn execution_control_observer(
+  control : ExecutionControl,
+) -> (Array[Value]) -> Value raise Error {
+  fn(args) raise {
+    match args {
+      [String_(operation)] if operation == EXECUTION_CONTROL_ACTIVATION => {
+        control.observe_hosted(EXECUTION_CONTROL_ACTIVATION)
+        Undefined
+      }
+      [String_(operation)] if operation == EXECUTION_CONTROL_RELEASE =>
+        match control.release_activation() {
+          Ok(_) => Undefined
+          Err(failure) => raise ExecutionControlError(failure)
         }
-      }),
-    ),
-    "Function",
-    Map([]),
-    true,
-  )
+      [String_(operation)] if operation ==
+        EXECUTION_CONTROL_UNOBSERVED_NATIVE_PROGRESS => {
+        control.observe_hosted(EXECUTION_CONTROL_UNOBSERVED_NATIVE_PROGRESS)
+        Undefined
+      }
+      _ => {
+        control.observe_hosted("")
+        Undefined
+      }
+    }
+  }
 }
 
 ///|
@@ -359,54 +344,10 @@ fn ExecutionControl::observe_hosted(
 }
 
 ///|
-fn Interpreter::execution_control_carrier(self : Interpreter) -> Binding? {
-  match self.agent.execution_control_carrier {
-    Some(binding) => Some(binding)
-    None =>
-      match self.realm_state.execution_control_carrier_cache.val {
-        ResolvedExecutionControlCarrier(binding) => binding
-        UnresolvedExecutionControlCarrier => {
-          let binding = self.global.bindings.get(EXECUTION_CONTROL_BINDING)
-          self.realm_state.execution_control_carrier_cache.val = ResolvedExecutionControlCarrier(
-            binding,
-          )
-          binding
-        }
-      }
-  }
-}
-
-///|
-fn Interpreter::active_execution_control_carrier(
-  self : Interpreter,
-) -> Binding? {
-  match self.agent.execution_control_carrier {
-    Some(binding) => Some(binding)
-    None => self.global.bindings.get(EXECUTION_CONTROL_BINDING)
-  }
-}
-
-///|
-fn observe_execution_step_carrier(carrier : Binding?) -> Unit raise Error {
-  match carrier {
-    Some(binding) =>
-      match binding.value {
-        Object(data) =>
-          match data.callable {
-            Some(NonConstructableCallable(_, observe)) => {
-              let _ = observe([])
-            }
-            _ => ()
-          }
-        _ => ()
-      }
-    None => ()
-  }
-}
-
-///|
 pub fn AgentState::check_execution_step(self : AgentState) -> Unit raise Error {
-  observe_execution_step_carrier(self.execution_control_carrier)
+  if self.execution_control_observer is Some(observe) {
+    let _ = observe([])
+  }
 }
 
 ///|
@@ -416,66 +357,45 @@ pub fn[T] AgentState::with_execution_policy(
   action : () -> T raise Error,
 ) -> T raise Error {
   let control = policy.to_execution_control()
-  let prev = self.execution_control_carrier
-  let binding : Binding = {
-    value: execution_control_observer(control),
-    kind: VarBinding,
-    initialized: true,
-    annex_b_hoisted: false,
-    is_parameter: false,
-  }
-  self.execution_control_carrier = Some(binding)
+  let prev = self.execution_control_observer
+  self.execution_control_observer = Some(execution_control_observer(control))
   defer {
-    self.execution_control_carrier = prev
+    self.execution_control_observer = prev
   }
   action()
 }
 
 ///|
-fn restore_execution_control_binding(
-  interp : Interpreter,
-  previous_binding : Binding?,
-  previous_cache : ExecutionControlCarrierCache,
+pub fn Interpreter::has_execution_control(self : Interpreter) -> Bool {
+  self.agent.execution_control_observer is Some(_)
+}
+
+///|
+pub fn Interpreter::set_execution_control_observer(
+  self : Interpreter,
+  observer : ((Array[Value]) -> Value raise Error)?,
 ) -> Unit {
-  match previous_binding {
-    Some(binding) => interp.global.bindings[EXECUTION_CONTROL_BINDING] = binding
-    None => {
-      let _ = interp.global.bindings.remove(EXECUTION_CONTROL_BINDING)
-    }
-  }
-  interp.realm_state.execution_control_carrier_cache.val = previous_cache
+  self.agent.execution_control_observer = observer
 }
 
 ///|
 pub fn Interpreter::observe_execution_step(
   self : Interpreter,
 ) -> Unit raise Error {
-  observe_execution_step_carrier(self.execution_control_carrier())
+  if self.agent.execution_control_observer is Some(observe) {
+    let _ = observe([])
+  }
 }
 
 ///|
 // Fail closed before a runtime-owned operation begins work that has no
-// incremental execution observation. The active carrier decides whether the
-// operation is bounded; unbounded compatibility paths have no carrier and are
-// therefore unchanged.
+// incremental execution observation. The active observer decides whether the
+// operation is bounded; unbounded paths have no observer and are unchanged.
 pub fn Interpreter::reject_unobserved_native_progress(
   self : Interpreter,
 ) -> Unit raise Error {
-  match self.active_execution_control_carrier() {
-    Some(binding) =>
-      match binding.value {
-        Object(data) =>
-          match data.callable {
-            Some(NonConstructableCallable(_, observe)) => {
-              let _ = observe([
-                String_(EXECUTION_CONTROL_UNOBSERVED_NATIVE_PROGRESS),
-              ])
-            }
-            _ => ()
-          }
-        _ => ()
-      }
-    None => ()
+  if self.agent.execution_control_observer is Some(observe) {
+    let _ = observe([String_(EXECUTION_CONTROL_UNOBSERVED_NATIVE_PROGRESS)])
   }
 }
 
@@ -483,19 +403,8 @@ pub fn Interpreter::reject_unobserved_native_progress(
 fn Interpreter::observe_execution_activation(
   self : Interpreter,
 ) -> Unit raise Error {
-  match self.active_execution_control_carrier() {
-    Some(binding) =>
-      match binding.value {
-        Object(data) =>
-          match data.callable {
-            Some(NonConstructableCallable(_, observe)) => {
-              let _ = observe([String_(EXECUTION_CONTROL_ACTIVATION)])
-            }
-            _ => ()
-          }
-        _ => ()
-      }
-    None => ()
+  if self.agent.execution_control_observer is Some(observe) {
+    let _ = observe([String_(EXECUTION_CONTROL_ACTIVATION)])
   }
 }
 
@@ -504,22 +413,12 @@ fn Interpreter::observe_execution_activation(
 // always releases an acquired unit; the reducer rejects a stale zero-depth
 // release without mutating state.
 fn Interpreter::release_execution_activation(self : Interpreter) -> Unit {
-  match self.active_execution_control_carrier() {
-    Some(binding) =>
-      match binding.value {
-        Object(data) =>
-          match data.callable {
-            Some(NonConstructableCallable(_, observe)) =>
-              try {
-                let _ = observe([String_(EXECUTION_CONTROL_RELEASE)])
-              } catch {
-                _ => ()
-              }
-            _ => ()
-          }
-        _ => ()
-      }
-    None => ()
+  if self.agent.execution_control_observer is Some(observe) {
+    try {
+      let _ = observe([String_(EXECUTION_CONTROL_RELEASE)])
+    } catch {
+      _ => ()
+    }
   }
 }
 
@@ -528,46 +427,31 @@ fn[T] Interpreter::with_observed_activation(
   self : Interpreter,
   thunk : () -> T raise Error,
 ) -> T raise Error {
-  let observe = self.active_execution_control_carrier() is Some(_)
+  let observe = self.agent.execution_control_observer is Some(_)
   if observe {
     self.observe_execution_activation()
   }
-  errdefer (if observe { self.release_execution_activation() })
-  let result = thunk()
-  if observe {
-    self.release_execution_activation()
-  }
-  result
+  defer (if observe { self.release_execution_activation() })
+  thunk()
 }
 
 ///|
 #warnings("-unused_value")
-// Saving and restoring a previous carrier guarantees scoped cleanup only. It
-// does not authorize or define same-Engine re-entry through public operations.
+// Saving and restoring a previous observer guarantees scoped cleanup only. It
+// does not authorize or define same-Agent re-entry through public operations.
 fn[T] Interpreter::with_execution_control(
   self : Interpreter,
   control : ExecutionControl,
   action : () -> T raise Error,
 ) -> T raise Error {
-  let previous_binding = self.global.bindings.get(EXECUTION_CONTROL_BINDING)
-  let previous_cache = self.realm_state.execution_control_carrier_cache.val
-  let binding : Binding = {
-    value: execution_control_observer(control),
-    kind: VarBinding,
-    initialized: true,
-    annex_b_hoisted: false,
-    is_parameter: false,
+  let prev = self.agent.execution_control_observer
+  self.agent.execution_control_observer = Some(
+    execution_control_observer(control),
+  )
+  defer {
+    self.agent.execution_control_observer = prev
   }
-  self.global.bindings[EXECUTION_CONTROL_BINDING] = binding
-  self.realm_state.execution_control_carrier_cache.val = ResolvedExecutionControlCarrier(
-    Some(binding),
-  )
-  errdefer restore_execution_control_binding(
-    self, previous_binding, previous_cache,
-  )
-  let result = action()
-  restore_execution_control_binding(self, previous_binding, previous_cache)
-  result
+  action()
 }
 
 ///|

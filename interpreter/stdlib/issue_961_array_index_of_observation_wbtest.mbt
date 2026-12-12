@@ -38,11 +38,11 @@ fn call_array_index_of_with_observation_probe_961(
   let interp = @runtime.Interpreter::new(setup_builtins=fn(env, args, rs, ab) {
     setup_builtins_with_realm_state(env, args, rs, annex_b=ab)
   })
-  interp.global.def(
-    "[[ExecutionControl]]",
-    array_index_of_observation_probe_961(trace, raises),
-    VarBinding,
-  )
+  match array_index_of_observation_probe_961(trace, raises) {
+    Object({ callable: Some(NonConstructableCallable(_, f)), .. }) =>
+      interp.set_execution_control_observer(Some(f))
+    _ => ()
+  }
   let index_of = interp.get_property(array, "indexOf", @token.Loc::default())
   let call_args = Array::makei(args.length() + 1, i => {
     if i == 0 {
@@ -188,11 +188,11 @@ test "Array.indexOf observation interrupts before Proxy has/get" {
   let interp = @runtime.Interpreter::new(setup_builtins=fn(env, args, rs, ab) {
     setup_builtins_with_realm_state(env, args, rs, annex_b=ab)
   })
-  interp.global.def(
-    "[[ExecutionControl]]",
-    array_index_of_observation_probe_961(trace, true),
-    VarBinding,
-  )
+  match array_index_of_observation_probe_961(trace, true) {
+    Object({ callable: Some(NonConstructableCallable(_, f)), .. }) =>
+      interp.set_execution_control_observer(Some(f))
+    _ => ()
+  }
   let get_trap = @runtime.make_object(
     Map([]),
     Null,

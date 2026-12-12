@@ -25,11 +25,11 @@ fn call_repeat_with_observation_probe(
   observations : Ref[Int32],
 ) -> Value raise Error {
   let interp = @runtime.Interpreter::new()
-  interp.global.def(
-    "[[ExecutionControl]]",
-    repeat_observation_probe(observations),
-    VarBinding,
-  )
+  match repeat_observation_probe(observations) {
+    Object({ callable: Some(NonConstructableCallable(_, f)), .. }) =>
+      interp.set_execution_control_observer(Some(f))
+    _ => ()
+  }
   let repeat = get_string_method("x", "repeat", interp.realm_state)
   interp.call_value(
     repeat,

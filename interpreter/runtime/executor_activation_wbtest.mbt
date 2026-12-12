@@ -96,12 +96,10 @@ test "activation restores caller realm and source after return or failure" {
       Map([]),
       true,
     )
-    interp.global.bindings[EXECUTION_CONTROL_BINDING] = {
-      value: observer,
-      kind: VarBinding,
-      initialized: true,
-      annex_b_hoisted: false,
-      is_parameter: false,
+    match observer {
+      Object({ callable: Some(NonConstructableCallable(_, f)), .. }) =>
+        interp.set_execution_control_observer(Some(f))
+      _ => fail("expected observer callable")
     }
     let root = ExecutorActivationCallFrame(
         callee~,
@@ -1015,14 +1013,11 @@ fn install_executor_activation_probe(
     Map([]),
     true,
   )
-  interp.global.bindings[EXECUTION_CONTROL_BINDING] = {
-    value: observer,
-    kind: VarBinding,
-    initialized: true,
-    annex_b_hoisted: false,
-    is_parameter: false,
+  match observer {
+    Object({ callable: Some(NonConstructableCallable(_, f)), .. }) =>
+      interp.set_execution_control_observer(Some(f))
+    _ => ()
   }
-  interp.realm_state.execution_control_carrier_cache.val = UnresolvedExecutionControlCarrier
 }
 
 ///|

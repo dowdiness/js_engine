@@ -26,11 +26,11 @@ fn call_locale_compare_with_observation_probe(
   observations : Ref[Int32],
 ) -> Value raise Error {
   let interp = @runtime.Interpreter::new()
-  interp.global.def(
-    "[[ExecutionControl]]",
-    locale_compare_observation_probe(observations),
-    VarBinding,
-  )
+  match locale_compare_observation_probe(observations) {
+    Object({ callable: Some(NonConstructableCallable(_, f)), .. }) =>
+      interp.set_execution_control_observer(Some(f))
+    _ => ()
+  }
   let locale_compare = get_string_method(
     value,
     "localeCompare",
@@ -58,11 +58,11 @@ test "String.localeCompare observes before opaque comparison" {
 test "String.normalize uses the normalization library" {
   let observations : Ref[Int32] = { val: 0, }
   let interp = @runtime.Interpreter::new()
-  interp.global.def(
-    "[[ExecutionControl]]",
-    locale_compare_observation_probe(observations),
-    VarBinding,
-  )
+  match locale_compare_observation_probe(observations) {
+    Object({ callable: Some(NonConstructableCallable(_, f)), .. }) =>
+      interp.set_execution_control_observer(Some(f))
+    _ => ()
+  }
   let normalize = get_string_method("abc", "normalize", interp.realm_state)
   match
     interp.call_value(normalize, String_("abc"), [], @token.Loc::default()) {

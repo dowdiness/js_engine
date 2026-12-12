@@ -220,61 +220,35 @@ test "execution control aliases share monotonic interruption state" {
 }
 
 ///|
-fn execution_control_carrier_cache_state_for_wb(interp : Interpreter) -> String {
-  match interp.realm_state.execution_control_carrier_cache.val {
-    UnresolvedExecutionControlCarrier => "unresolved"
-    ResolvedExecutionControlCarrier(None) => "absent"
-    ResolvedExecutionControlCarrier(Some(_)) => "present"
-  }
+test "unbounded observation has no execution control observer" {
+  let interp = Interpreter::new()
+  assert_false(interp.has_execution_control())
+  interp.observe_execution_step()
+  assert_false(interp.has_execution_control())
 }
 
 ///|
-test "unbounded observation resolves the absent carrier once" {
+test "bounded scope installs and restores Agent execution control observer" {
   let interp = Interpreter::new()
-  inspect(
-    execution_control_carrier_cache_state_for_wb(interp),
-    content="unresolved",
-  )
-  interp.observe_execution_step()
-  inspect(
-    execution_control_carrier_cache_state_for_wb(interp),
-    content="absent",
-  )
-  interp.observe_execution_step()
-  inspect(
-    execution_control_carrier_cache_state_for_wb(interp),
-    content="absent",
-  )
-}
-
-///|
-test "bounded scope restores the warmed unbounded carrier cache" {
-  let interp = Interpreter::new()
-  interp.observe_execution_step()
+  assert_false(interp.has_execution_control())
   let control = ExecutionControl(
     remaining_steps=1,
     maximum_active_depth=1,
     interruption=ExecutionInterruptionRequest(),
   )
   interp.with_execution_control(control, () => {
-    inspect(
-      execution_control_carrier_cache_state_for_wb(interp),
-      content="present",
-    )
+    assert_true(interp.has_execution_control())
     interp.observe_execution_step()
   })
   inspect(control.remaining_steps(), content="0")
-  inspect(
-    execution_control_carrier_cache_state_for_wb(interp),
-    content="absent",
-  )
+  assert_false(interp.has_execution_control())
   interp.observe_execution_step()
 }
 
 ///|
-test "abrupt bounded scope restores the warmed unbounded carrier cache" {
+test "abrupt bounded scope restores Agent execution control observer" {
   let interp = Interpreter::new()
-  interp.observe_execution_step()
+  assert_false(interp.has_execution_control())
   let control = ExecutionControl(
     remaining_steps=1,
     maximum_active_depth=1,
@@ -290,10 +264,7 @@ test "abrupt bounded scope restores the warmed unbounded carrier cache" {
     _ => "wrong error"
   }
   inspect(message, content="cache restoration sentinel")
-  inspect(
-    execution_control_carrier_cache_state_for_wb(interp),
-    content="absent",
-  )
+  assert_false(interp.has_execution_control())
   interp.observe_execution_step()
 }
 

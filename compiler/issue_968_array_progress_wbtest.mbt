@@ -188,9 +188,8 @@ test "reverse observes upper index before its native getter" {
       @runtime.Value::Undefined
     }),
   )
-  interp.global.def(
-    "[[ExecutionControl]]",
-    @runtime.make_native_func(name="issue968ReverseObserver", args => {
+  interp.set_execution_control_observer(
+    Some(args => {
       match args {
         [String_("activation")] | [String_("release")] =>
           return @runtime.Value::Undefined
@@ -202,7 +201,6 @@ test "reverse observes upper index before its native getter" {
       }
       @runtime.Value::Undefined
     }),
-    VarBinding,
   )
   ignore(
     interp.run(
@@ -326,9 +324,8 @@ test "candidate Array mutators stop before the full destination state" {
 test "Tree Array order observes before indexed getter work" {
   let trace : Ref[Array[String]] = { val: [], }
   let interp = @interpreter.new_interpreter()
-  interp.global.def(
-    "[[ExecutionControl]]",
-    @runtime.make_native_func(name="issue968Observer", args => {
+  interp.set_execution_control_observer(
+    Some(args => {
       match args {
         [String_("activation")] | [String_("release")] =>
           return @runtime.Value::Undefined
@@ -337,7 +334,6 @@ test "Tree Array order observes before indexed getter work" {
       trace.val.push("observe")
       @runtime.Value::Undefined
     }),
-    VarBinding,
   )
   ignore(
     interp.run(
@@ -379,9 +375,8 @@ test "Tree Array order observes before indexed getter work" {
 test "Array holes and early errors keep method-specific semantics" {
   let trace : Ref[Array[String]] = { val: [], }
   let interp = @interpreter.new_interpreter()
-  interp.global.def(
-    "[[ExecutionControl]]",
-    @runtime.make_native_func(name="issue968HoleObserver", args => {
+  interp.set_execution_control_observer(
+    Some(args => {
       match args {
         [String_("activation")] | [String_("release")] =>
           return @runtime.Value::Undefined
@@ -390,7 +385,6 @@ test "Array holes and early errors keep method-specific semantics" {
       trace.val.push("observe")
       @runtime.Value::Undefined
     }),
-    VarBinding,
   )
   let result = interp.run(
     @parser.parse("var sparse = Array(3);", goal=@token.Script).stmts,

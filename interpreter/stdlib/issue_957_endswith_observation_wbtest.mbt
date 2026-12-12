@@ -26,11 +26,11 @@ fn call_ends_with_with_observation_probe(
   observations : Ref[Int32],
 ) -> Value raise Error {
   let interp = @runtime.Interpreter::new()
-  interp.global.def(
-    "[[ExecutionControl]]",
-    ends_with_observation_probe(observations),
-    VarBinding,
-  )
+  match ends_with_observation_probe(observations) {
+    Object({ callable: Some(NonConstructableCallable(_, f)), .. }) =>
+      interp.set_execution_control_observer(Some(f))
+    _ => ()
+  }
   let ends_with = get_string_method(value, "endsWith", interp.realm_state)
   interp.call_value(
     ends_with,
@@ -48,11 +48,11 @@ fn call_ends_with_with_position_and_observation_probe(
   observations : Ref[Int32],
 ) -> Value raise Error {
   let interp = @runtime.Interpreter::new()
-  interp.global.def(
-    "[[ExecutionControl]]",
-    ends_with_observation_probe(observations),
-    VarBinding,
-  )
+  match ends_with_observation_probe(observations) {
+    Object({ callable: Some(NonConstructableCallable(_, f)), .. }) =>
+      interp.set_execution_control_observer(Some(f))
+    _ => ()
+  }
   let ends_with = get_string_method(value, "endsWith", interp.realm_state)
   interp.call_value(
     ends_with,
