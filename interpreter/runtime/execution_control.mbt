@@ -377,6 +377,16 @@ fn Interpreter::execution_control_carrier(self : Interpreter) -> Binding? {
 }
 
 ///|
+fn Interpreter::active_execution_control_carrier(
+  self : Interpreter,
+) -> Binding? {
+  match self.agent.execution_control_carrier {
+    Some(binding) => Some(binding)
+    None => self.global.bindings.get(EXECUTION_CONTROL_BINDING)
+  }
+}
+
+///|
 fn observe_execution_step_carrier(carrier : Binding?) -> Unit raise Error {
   match carrier {
     Some(binding) =>
@@ -453,7 +463,7 @@ pub fn Interpreter::observe_execution_step(
 pub fn Interpreter::reject_unobserved_native_progress(
   self : Interpreter,
 ) -> Unit raise Error {
-  match self.execution_control_carrier() {
+  match self.active_execution_control_carrier() {
     Some(binding) =>
       match binding.value {
         Object(data) =>
@@ -475,7 +485,7 @@ pub fn Interpreter::reject_unobserved_native_progress(
 fn Interpreter::observe_execution_activation(
   self : Interpreter,
 ) -> Unit raise Error {
-  match self.execution_control_carrier() {
+  match self.active_execution_control_carrier() {
     Some(binding) =>
       match binding.value {
         Object(data) =>
@@ -496,7 +506,7 @@ fn Interpreter::observe_execution_activation(
 // always releases an acquired unit; the reducer rejects a stale zero-depth
 // release without mutating state.
 fn Interpreter::release_execution_activation(self : Interpreter) -> Unit {
-  match self.execution_control_carrier() {
+  match self.active_execution_control_carrier() {
     Some(binding) =>
       match binding.value {
         Object(data) =>
@@ -520,7 +530,7 @@ fn[T] Interpreter::with_observed_activation(
   self : Interpreter,
   thunk : () -> T raise Error,
 ) -> T raise Error {
-  let observe = self.execution_control_carrier() is Some(_)
+  let observe = self.active_execution_control_carrier() is Some(_)
   if observe {
     self.observe_execution_activation()
   }
