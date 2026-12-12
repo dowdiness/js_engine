@@ -10,7 +10,6 @@
 ///|
 using @runtime {
   type Environment,
-  type HostEnv,
   type Interpreter,
   type PropDescriptor,
   type RealmState,
@@ -99,18 +98,6 @@ fn make_startup_global_object() -> Value {
 }
 
 ///|
-fn make_startup_host(output : Array[String]) -> HostEnv {
-  {
-    output,
-    console_output_sink: None,
-    timer_queue: @priority_queue.PriorityQueue([]),
-    timer_id_counter: { val: 1, },
-    timer_insertion_counter: { val: 0, },
-    cancelled_timer_ids: Map([]),
-  }
-}
-
-///|
 fn make_startup_interpreter_core() -> StartupInterpreterCore {
   let global = Environment::new()
   global.is_var_scope = true
@@ -120,10 +107,8 @@ fn make_startup_interpreter_core() -> StartupInterpreterCore {
   global.realm_state = Some(realm_state)
   let symbols = realm_state.symbols
   let agent = @runtime.AgentState::new()
-  let host = make_startup_host(output)
   let interp : Interpreter = {
     agent,
-    host,
     global,
     global_this,
     annex_b: false,
@@ -669,14 +654,9 @@ fn time_global_environment_and_object() -> Double {
 
 ///|
 fn time_stdlib_hooks_module_loader_host() -> Double {
-  let output : Array[String] = []
   let t0 = now_ms()
   let hooks = make_startup_stdlib_hooks()
-  let host = make_startup_host(output)
   let t1 = now_ms()
-  if host.timer_id_counter.val != 1 || host.output.length() != 0 {
-    abort("startup subphase precondition failed: invalid host setup")
-  }
   let _ = hooks
   t1 - t0
 }

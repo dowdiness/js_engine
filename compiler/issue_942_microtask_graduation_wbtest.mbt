@@ -56,7 +56,7 @@ test "issue 942 graduates canonical microtask_drain_200 and reuses Engine" {
     assert_true(child.selection is UseBytecode(ManagedSuspension))
   }
 
-  let interp = @interpreter.new_interpreter()
+  let (interp, host) = new_compiler_test_interpreter()
   let (_, evidence) = run_candidate_program_with_summary(
     interp,
     @parser.parse(source, goal=@token.Script).stmts,
@@ -65,17 +65,17 @@ test "issue 942 graduates canonical microtask_drain_200 and reuses Engine" {
   assert_eq(evidence.val.summary.bytecode_starts, 1)
   assert_eq(evidence.val.summary.normal_completions, 1)
   assert_eq(interp.agent.job_queue.length(), 200)
-  assert_eq(interp.host.timer_queue.length(), 1)
+  assert_eq(host.pending_timer_count(), 1)
   interp.drain_jobs()
   assert_eq(interp.global.get("counter").to_string(), "200")
   assert_eq(evidence.val.summary.bytecode_starts, 201)
   assert_eq(evidence.val.summary.normal_completions, 201)
   assert_eq(interp.agent.job_queue.length(), 0)
-  assert_eq(interp.host.timer_queue.length(), 1)
-  interp.run_timers()
-  assert_eq(interp.host.output, ["200"])
+  assert_eq(host.pending_timer_count(), 1)
+  host.run_timers(interp)
+  assert_eq(host.output, ["200"])
   assert_eq(interp.agent.job_queue.length(), 0)
-  assert_eq(interp.host.timer_queue.length(), 0)
+  assert_eq(host.pending_timer_count(), 0)
   assert_eq(evidence.val.summary.verified_decisions, 202)
   assert_eq(evidence.val.summary.bytecode_starts, 202)
   assert_eq(evidence.val.summary.normal_completions, 202)
@@ -92,11 +92,11 @@ test "issue 942 graduates canonical microtask_drain_200 and reuses Engine" {
   assert_eq(reuse_evidence.val.summary.bytecode_starts, 1)
   assert_eq(reuse_evidence.val.summary.normal_completions, 1)
   assert_eq(interp.agent.job_queue.length(), 1)
-  assert_eq(interp.host.timer_queue.length(), 0)
+  assert_eq(host.pending_timer_count(), 0)
   interp.drain_jobs()
   assert_eq(interp.global.get("counter").to_string(), "201")
   assert_eq(interp.agent.job_queue.length(), 0)
-  assert_eq(interp.host.timer_queue.length(), 0)
+  assert_eq(host.pending_timer_count(), 0)
   assert_eq(reuse_evidence.val.summary.bytecode_starts, 2)
   assert_eq(reuse_evidence.val.summary.normal_completions, 2)
   assert_eq(reuse_evidence.val.summary.maximum_concurrent_activations, 1)
@@ -114,20 +114,20 @@ test "issue 942 preserves mixed microtask FIFO before timer checkpoint" {
     #|});
     #|queueMicrotask(function() { events = events + "C"; });
     #|setTimeout(function() { events = events + "T"; }, 0);
-  let interp = @interpreter.new_interpreter()
+  let (interp, host) = new_compiler_test_interpreter()
   let (_, evidence) = run_candidate_program_with_evidence(
     interp,
     @parser.parse(source, goal=@token.Script).stmts,
   )
   assert_eq(interp.agent.job_queue.length(), 3)
-  assert_eq(interp.host.timer_queue.length(), 1)
+  assert_eq(host.pending_timer_count(), 1)
   interp.drain_jobs()
   assert_eq(interp.global.get("events").to_string(), "ABCD")
   assert_eq(interp.agent.job_queue.length(), 0)
-  assert_eq(interp.host.timer_queue.length(), 1)
-  interp.run_timers()
+  assert_eq(host.pending_timer_count(), 1)
+  host.run_timers(interp)
   assert_eq(interp.global.get("events").to_string(), "ABCDT")
-  assert_eq(interp.host.timer_queue.length(), 0)
+  assert_eq(host.pending_timer_count(), 0)
   assert_eq(evidence.val.summary.bytecode_starts, 6)
   assert_eq(evidence.val.summary.normal_completions, 6)
   assert_eq(evidence.val.summary.maximum_concurrent_activations, 1)
@@ -147,7 +147,7 @@ test "issue 942 drains a finite 1000 stage Promise reaction chain" {
     #|  chain = chain.then(function(value) { return value + 1; });
     #|}
     #|chain.then(function(value) { chainValue = value; });
-  let interp = @interpreter.new_interpreter()
+  let (interp, host) = new_compiler_test_interpreter()
   let (_, evidence) = run_candidate_program_with_summary(
     interp,
     @parser.parse(source, goal=@token.Script).stmts,
@@ -159,7 +159,7 @@ test "issue 942 drains a finite 1000 stage Promise reaction chain" {
   interp.drain_jobs()
   assert_eq(interp.global.get("chainValue").to_string(), "1000")
   assert_eq(interp.agent.job_queue.length(), 0)
-  assert_eq(interp.host.timer_queue.length(), 0)
+  assert_eq(host.pending_timer_count(), 0)
   assert_eq(evidence.val.summary.verified_decisions, 1002)
   assert_eq(evidence.val.summary.bytecode_starts, 1002)
   assert_eq(evidence.val.summary.normal_completions, 1002)

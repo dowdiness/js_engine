@@ -1,28 +1,29 @@
 ///|
-fn async_arrow_new_target_test_interpreter() -> Interpreter {
+fn async_arrow_new_target_test_interpreter() -> (Interpreter, Array[String]) {
   let interp = Interpreter::new()
+  let output : Array[String] = []
   let log = make_native_func(name="log", realm_state=Some(interp.realm_state), fn(
     args,
-  ) raise {
+  ) {
     let parts : Array[String] = args.map(value => value.to_string())
-    interp.host.emit_console_output(ConsoleOutputKind::Log, parts.join(" "))
+    output.push(parts.join(" "))
     Undefined
   })
   interp.global.def_builtin(
     "console",
     make_host_object(name="console", proto=Null, methods={ "log": log }),
   )
-  interp
+  (interp, output)
 }
 
 ///|
 fn async_arrow_new_target_run_output(
   source : String,
 ) -> Array[String] raise Error {
-  let interp = async_arrow_new_target_test_interpreter()
+  let (interp, output) = async_arrow_new_target_test_interpreter()
   try {
     let _ = interp.run(@parser.parse(source, goal=@token.Script).stmts)
-    interp.host.output
+    output
   } catch {
     JsException(value) =>
       fail("unexpected JavaScript exception: " + value.to_string())
@@ -34,14 +35,14 @@ fn async_arrow_new_target_run_output(
 fn async_arrow_new_target_run_pending_output(
   source : String,
 ) -> Array[String] raise Error {
-  let interp = async_arrow_new_target_test_interpreter()
+  let (interp, output) = async_arrow_new_target_test_interpreter()
   let pending_data = new_promise_data()
   interp.global.def_builtin("pending", Promise(pending_data))
   try {
     let _ = interp.run(@parser.parse(source, goal=@token.Script).stmts)
     fulfill_promise(interp, pending_data, Number(42.0))
     interp.drain_jobs()
-    interp.host.output
+    output
   } catch {
     JsException(value) =>
       fail("unexpected JavaScript exception: " + value.to_string())

@@ -4,7 +4,7 @@
 // microtask carrier.  The current implementation uses an interpreter-native
 // callback, so this intentionally fails until the managed reaction seam lands.
 test "issue 892 candidate queues a typed Promise reaction executor" {
-  let interp = @interpreter.new_interpreter()
+  let (interp, _) = new_compiler_test_interpreter()
   let source =
     #|var seen = 0;
     #|Promise.resolve(1).then(function(value) { seen = value; });
@@ -27,7 +27,7 @@ test "issue 892 candidate queues a typed Promise reaction executor" {
 fn issue892_candidate_run_and_drain_for_wb(
   source : String,
 ) -> (@runtime.Interpreter, Ref[CandidateRouteEvidence]) raise Error {
-  let interp = @interpreter.new_interpreter()
+  let (interp, _) = new_compiler_test_interpreter()
   let (_, evidence) = run_candidate_program_with_evidence(
     interp,
     @parser.parse(source, goal=@token.Script).stmts,
@@ -40,7 +40,7 @@ fn issue892_candidate_run_and_drain_for_wb(
 fn issue892_candidate_run_without_drain_for_wb(
   source : String,
 ) -> (@runtime.Interpreter, Ref[CandidateRouteEvidence]) raise Error {
-  let interp = @interpreter.new_interpreter()
+  let (interp, _) = new_compiler_test_interpreter()
   let (_, evidence) = run_candidate_program_with_evidence(
     interp,
     @parser.parse(source, goal=@token.Script).stmts,

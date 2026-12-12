@@ -152,11 +152,242 @@ fn make_shell_reader(
 }
 
 ///|
+priv struct ShellTimer {
+  id : Int32
+  callback : @runtime.Value
+  args : Array[@runtime.Value]
+  delay : Int32
+  period : Int32
+  is_interval : Bool
+  order : Int32
+}
+
+///|
+priv struct ShellTimers {
+  queue : Array[ShellTimer]
+  cancelled : Map[Int32, Bool]
+  mut next_id : Int32
+  mut next_order : Int32
+}
+
+///|
+fn ShellTimers::new() -> ShellTimers {
+  { queue: [], cancelled: Map([]), next_id: 1, next_order: 0, }
+}
+
+///|
+fn ShellTimers::run_all(
+  self : ShellTimers,
+  interp : @interpreter.Interpreter,
+) -> Unit raise {
+  let loc = @token.Loc::default()
+  let mut safety = 0
+  while safety < 10000 {
+    self.queue.retain(fn(t) { !self.cancelled.contains(t.id) })
+    if self.queue.length() == 0 {
+      break
+    }
+    let mut best = 0
+    for i = 1; i < self.queue.length(); i = i + 1 {
+      let c = self.queue[i]
+      let b = self.queue[best]
+      if c.delay < b.delay || (c.delay == b.delay && c.order < b.order) {
+        best = i
+      }
+    }
+    let task = self.queue.remove(best)
+    safety += 1
+    let _ = interp.call_value(task.callback, @runtime.Undefined, task.args, loc)
+    interp.drain_jobs()
+    if task.is_interval && !self.cancelled.contains(task.id) {
+      let order = self.next_order
+      self.next_order += 1
+      self.queue.push({ ..task, delay: task.period, order, })
+    }
+  }
+}
+
+///|
+fn install_shell_console(
+  interp : @interpreter.Interpreter,
+  output : Array[String],
+) -> Unit {
+  let realm = Some(interp.realm_state)
+  let make_log = fn(name : String) -> @runtime.Value {
+    @runtime.make_native_func(name~, realm_state=realm, fn(args) {
+      let parts = args.map(fn(v) { v.to_string() })
+      output.push(parts.join(" "))
+      @runtime.Undefined
+    })
+  }
+  let console_assert = @runtime.make_native_func(
+    name="assert",
+    realm_state=realm,
+    fn(args) {
+      match args {
+        [cond, ..] if @runtime.is_truthy(cond) => ()
+        [] | [_] => output.push("Assertion failed")
+        [_, msg, .. rest] => {
+          let parts : Array[String] = match msg {
+            @runtime.String_(text) => ["Assertion failed: " + text]
+            _ => ["Assertion failed", msg.to_string()]
+          }
+          for arg in rest {
+            parts.push(arg.to_string())
+          }
+          output.push(parts.join(" "))
+        }
+      }
+      @runtime.Undefined
+    },
+  )
+  let console_obj = @runtime.make_host_object(
+    name="console",
+    proto=@runtime.get_obj_proto(realm_state=realm),
+    methods=Map::from_array([
+      ("log", make_log("log")),
+      ("warn", make_log("warn")),
+      ("error", make_log("error")),
+      ("info", make_log("info")),
+      ("debug", make_log("debug")),
+      ("assert", console_assert),
+    ]),
+  )
+  install_host_global(interp, "console", console_obj)
+}
+
+///|
+fn install_shell_timers_and_microtask(
+  interp : @interpreter.Interpreter,
+  timers : ShellTimers,
+) -> Unit {
+  let realm = Some(interp.realm_state)
+  let parse_delay = fn(args : Array[@runtime.Value]) -> Int32 {
+    if args.length() > 1 {
+      match args[1] {
+        @runtime.Number(n) => {
+          let d = n.to_int()
+          if d < 0 {
+            0
+          } else {
+            d
+          }
+        }
+        _ => 0
+      }
+    } else {
+      0
+    }
+  }
+  let schedule = fn(
+    args : Array[@runtime.Value],
+    is_interval : Bool,
+  ) -> @runtime.Value raise {
+    let cb = if args.length() > 0 { args[0] } else { @runtime.Undefined }
+    if !@runtime.is_callable(cb) {
+      raise @errors.TypeError(message="Timer callback must be a function")
+    }
+    let delay = parse_delay(args)
+    let extra : Array[@runtime.Value] = []
+    for i = 2; i < args.length(); i = i + 1 {
+      extra.push(args[i])
+    }
+    let id = timers.next_id
+    timers.next_id += 1
+    timers.cancelled.remove(id)
+    let order = timers.next_order
+    timers.next_order += 1
+    timers.queue.push({
+      id,
+      callback: cb,
+      args: extra,
+      delay,
+      period: if is_interval {
+        delay
+      } else {
+        0
+      },
+      is_interval,
+      order,
+    })
+    @runtime.Number(id.to_double())
+  }
+  let cancel = fn(args : Array[@runtime.Value]) -> @runtime.Value {
+    if args.length() > 0 {
+      match args[0] {
+        @runtime.Number(n) => timers.cancelled[n.to_int()] = true
+        _ => ()
+      }
+    }
+    @runtime.Undefined
+  }
+  install_host_global(
+    interp,
+    "setTimeout",
+    @runtime.make_native_func(name="setTimeout", length=1, realm_state=realm, fn(
+      args,
+    ) raise {
+      schedule(args, false)
+    }),
+  )
+  install_host_global(
+    interp,
+    "clearTimeout",
+    @runtime.make_native_func(
+      name="clearTimeout",
+      length=1,
+      realm_state=realm,
+      fn(args) { cancel(args) },
+    ),
+  )
+  install_host_global(
+    interp,
+    "setInterval",
+    @runtime.make_native_func(name="setInterval", length=1, realm_state=realm, fn(
+      args,
+    ) raise {
+      schedule(args, true)
+    }),
+  )
+  install_host_global(
+    interp,
+    "clearInterval",
+    @runtime.make_native_func(
+      name="clearInterval",
+      length=1,
+      realm_state=realm,
+      fn(args) { cancel(args) },
+    ),
+  )
+  install_host_global(
+    interp,
+    "queueMicrotask",
+    @runtime.make_native_func(
+      name="queueMicrotask",
+      length=1,
+      realm_state=realm,
+      fn(args) raise {
+        let cb = if args.length() > 0 { args[0] } else { @runtime.Undefined }
+        if !@runtime.is_callable(cb) {
+          raise @errors.TypeError(
+            message="queueMicrotask requires a function argument",
+          )
+        }
+        interp.enqueue_microtask(cb, [])
+        @runtime.Undefined
+      },
+    ),
+  )
+}
+
+///|
 /// A persistent JavaScript shell realm. The host owns filesystem policy and
 /// supplies script loading as a capability; the shell owns evaluation order,
 /// the load stack, and JavaScript-visible host functions.
 pub struct Shell {
   priv interp : @interpreter.Interpreter
+  priv output : Array[String]
+  priv timers : ShellTimers
   priv load_script : (String, String?) -> ScriptSource raise
   priv read_bytes : ((String, String?) -> Bytes raise)?
   priv load_stack : Array[String]
@@ -195,12 +426,8 @@ fn Shell::run_in_child_realm(
   source : String,
   annex_b : Bool,
 ) -> @runtime.Value raise {
-  let child = @interpreter.new_interpreter(
-    annex_b~,
-    console_output_sink=Some(fn(kind, text) raise {
-      self.interp.host.emit_console_output(kind, text)
-    }),
-  )
+  let child = @interpreter.new_interpreter(annex_b~)
+  install_shell_console(child, self.output)
   let child_load_stack : Array[String] = []
   let child_referrer = () => {
     if child_load_stack.length() == 0 {
@@ -311,8 +538,15 @@ pub fn Shell::Shell(
   now_ms~ : (() -> Double)? = None,
   annex_b~ : Bool = false,
 ) -> Shell {
+  let interp = @interpreter.new_interpreter(annex_b~)
+  let output : Array[String] = []
+  let timers = ShellTimers::new()
+  install_shell_console(interp, output)
+  install_shell_timers_and_microtask(interp, timers)
   let shell = {
-    interp: @interpreter.new_interpreter(annex_b~),
+    interp,
+    output,
+    timers,
     load_script,
     read_bytes,
     load_stack: [],
@@ -450,8 +684,8 @@ pub fn Shell::set_arguments(
 
 ///|
 pub fn Shell::take_output(self : Shell) -> Array[String] {
-  let output = self.interp.host.output.copy()
-  self.interp.host.output.clear()
+  let output = self.output.copy()
+  self.output.clear()
   output
 }
 
@@ -462,7 +696,7 @@ pub fn Shell::drain_jobs(self : Shell) -> Unit raise ShellError {
       err => raise classify_runtime_error(err)
     }
   }
-  self.interp.run_timers() catch {
+  self.timers.run_all(self.interp) catch {
     err => raise classify_runtime_error(err)
   }
 }

@@ -114,7 +114,7 @@ test "async delegation rejection can yield from catch before completion" {
 
 ///|
 test "uncaught async delegation rejection releases generator execution state" {
-  let interp = @interpreter.new_interpreter()
+  let (interp, host) = new_test_interpreter()
   let source =
     #|var iterable = {
     #|  [Symbol.asyncIterator]() { return this; },
@@ -125,7 +125,7 @@ test "uncaught async delegation rejection releases generator execution state" {
     #|generator.next().catch(error => console.log(error));
   let _ = interp.run(@parser.parse(source, goal=@token.Script).stmts)
   interp.drain_jobs()
-  json_inspect(interp.host.output, content=["boom"])
+  json_inspect(host.output, content=["boom"])
   let owner = interp.generator_objects.get(0).unwrap()
   assert_true(owner.state is @runtime.Completed)
   assert_true(owner.env is None)
@@ -137,7 +137,7 @@ test "uncaught async delegation rejection releases generator execution state" {
     ).stmts,
   )
   interp.drain_jobs()
-  json_inspect(interp.host.output, content=["boom", "true"])
+  json_inspect(host.output, content=["boom", "true"])
 }
 
 ///|

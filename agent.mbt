@@ -289,9 +289,6 @@ pub fn Agent::create_realm(self : Agent) -> Realm raise EngineError {
   let interp = @interpreter.new_interpreter(
     annex_b=self.annex_b,
     agent=self.runtime_agent,
-    console_enabled=false,
-    timers_enabled=false,
-    queue_microtask_enabled=false,
     setup_test262_harness=false,
   )
   { agent: self, interp, }

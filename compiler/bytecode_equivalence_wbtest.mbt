@@ -194,13 +194,20 @@ impl Show for EquivalenceSyntheticRuntimeDefect with fn output(self, logger) {
 }
 
 ///|
-fn pending_effects(interp : Interpreter) -> ExecutionEffects {
+fn pending_effects(
+  interp : Interpreter,
+  host? : CompilerTestHost,
+) -> ExecutionEffects {
+  let (host_output, timers) = match host {
+    Some(h) => (h.output.copy(), h.pending_timer_count())
+    None => ([], 0)
+  }
   {
-    host_output: interp.host.output.copy(),
+    host_output,
     queues: {
       policy: LeavesQueuesPending,
       microtasks: interp.agent.job_queue.length(),
-      timers: interp.host.timer_queue.length(),
+      timers,
     },
   }
 }
@@ -286,6 +293,7 @@ fn observe_execution(
   interp : Interpreter,
   stage : RuntimeDefectStage,
   run : () -> Value raise Error,
+  host? : CompilerTestHost,
 ) -> ExecutorOutcome {
   let observed = @runtime.observe_source_failure(interp.realm_state, () => {
     @runtime.with_source_identity(
@@ -294,7 +302,7 @@ fn observe_execution(
       run,
     )
   })
-  let effects = pending_effects(interp)
+  let effects = pending_effects(interp, host?)
   match observed {
     Ok(value) =>
       Completed({ value: { rendered: value.to_string(), }, effects, })
@@ -361,6 +369,7 @@ fn static_semantics_failure(error : Error) -> ExecutorOutcome {
 fn observe_bytecode_stmts_for_equivalence(
   interp : Interpreter,
   stmts : Array[@ast.Stmt],
+  host? : CompilerTestHost,
 ) -> ExecutorOutcome {
   interp.validate_block_early_errors(
     stmts,
@@ -378,9 +387,12 @@ fn observe_bytecode_stmts_for_equivalence(
   match lowered {
     Err(unsupported) => Unsupported(unsupported)
     Ok(bytecode) =>
-      observe_execution(interp, BytecodeRuntimeDefect, () => {
-        bytecode.run(interp)
-      })
+      observe_execution(
+        interp,
+        BytecodeRuntimeDefect,
+        () => bytecode.run(interp),
+        host?,
+      )
   }
 }
 
@@ -388,17 +400,19 @@ fn observe_bytecode_stmts_for_equivalence(
 fn observe_bytecode_source_with_interpreter(
   interp : Interpreter,
   src : String,
+  host? : CompilerTestHost,
 ) -> ExecutorOutcome {
   let program = @parser.parse(src, goal=@token.Script) catch {
     error => return parser_failure(error)
   }
-  observe_bytecode_stmts_for_equivalence(interp, program.stmts)
+  observe_bytecode_stmts_for_equivalence(interp, program.stmts, host?)
 }
 
 ///|
 fn observe_tree_source_with_interpreter(
   interp : Interpreter,
   src : String,
+  host? : CompilerTestHost,
 ) -> ExecutorOutcome {
   let program = @parser.parse(src, goal=@token.Script) catch {
     error => return parser_failure(error)
@@ -409,7 +423,12 @@ fn observe_tree_source_with_interpreter(
   ) catch {
     error => return static_semantics_failure(error)
   }
-  observe_execution(interp, TreeRuntimeDefect, () => interp.run(program.stmts))
+  observe_execution(
+    interp,
+    TreeRuntimeDefect,
+    () => interp.run(program.stmts),
+    host?,
+  )
 }
 
 ///|
@@ -528,15 +547,19 @@ fn reduce_equivalence(
 
 ///|
 fn structured_bytecode_compare(src : String) -> EquivalenceResult {
+  let (bc_interp, bc_host) = new_compiler_test_interpreter()
   let actual = observe_bytecode_source_with_interpreter(
-    @interpreter.new_interpreter(),
+    bc_interp,
     src,
+    host=bc_host,
   )
   match actual {
     Completed(_) | Threw(_) | ControlStopped(_) => {
+      let (tree_interp, tree_host) = new_compiler_test_interpreter()
       let expected = observe_tree_source_with_interpreter(
-        @interpreter.new_interpreter(),
+        tree_interp,
         src,
+        host=tree_host,
       )
       reduce_equivalence(Some(expected), actual)
     }
@@ -605,12 +628,20 @@ fn install_step_limit_observer(interp : Interpreter) -> Unit {
 
 ///|
 fn structured_step_limit_comparison_for_wb(src : String) -> EquivalenceResult {
-  let bytecode_interp = @interpreter.new_interpreter()
+  let (bytecode_interp, bytecode_host) = new_compiler_test_interpreter()
   install_step_limit_observer(bytecode_interp)
-  let actual = observe_bytecode_source_with_interpreter(bytecode_interp, src)
-  let tree_interp = @interpreter.new_interpreter()
+  let actual = observe_bytecode_source_with_interpreter(
+    bytecode_interp,
+    src,
+    host=bytecode_host,
+  )
+  let (tree_interp, tree_host) = new_compiler_test_interpreter()
   install_step_limit_observer(tree_interp)
-  let expected = observe_tree_source_with_interpreter(tree_interp, src)
+  let expected = observe_tree_source_with_interpreter(
+    tree_interp,
+    src,
+    host=tree_host,
+  )
   reduce_equivalence(Some(expected), actual)
 }
 
@@ -635,15 +666,21 @@ fn structured_execution_policy_comparison_for_wb(
   step_budget : Int64,
   interrupted~ : Bool = false,
 ) -> EquivalenceResult raise Error {
-  let bytecode_interp = @interpreter.new_interpreter()
+  let (bytecode_interp, bytecode_host) = new_compiler_test_interpreter()
   let actual = bytecode_interp.with_execution_policy(
     execution_policy_for_equivalence_wb(step_budget, interrupted),
-    () => observe_bytecode_source_with_interpreter(bytecode_interp, src),
+    () => {
+      observe_bytecode_source_with_interpreter(
+        bytecode_interp,
+        src,
+        host=bytecode_host,
+      )
+    },
   )
-  let tree_interp = @interpreter.new_interpreter()
+  let (tree_interp, tree_host) = new_compiler_test_interpreter()
   let expected = tree_interp.with_execution_policy(
     execution_policy_for_equivalence_wb(step_budget, interrupted),
-    () => observe_tree_source_with_interpreter(tree_interp, src),
+    () => observe_tree_source_with_interpreter(tree_interp, src, host=tree_host),
   )
   reduce_equivalence(Some(expected), actual)
 }
@@ -719,11 +756,9 @@ fn display_equivalence_result(
 
 ///|
 fn bytecode_outcome(src : String) -> String {
+  let (interp, host) = new_compiler_test_interpreter()
   display_executor_outcome(
-    observe_bytecode_source_with_interpreter(
-      @interpreter.new_interpreter(),
-      src,
-    ),
+    observe_bytecode_source_with_interpreter(interp, src, host~),
     false,
   )
 }

@@ -497,8 +497,14 @@
     {
       "from": "interpreter",
       "to": "errors",
-      "scope": "prod",
-      "reason": "internal interpreter host builtins raise standard JS errors"
+      "scope": "test",
+      "reason": "interpreter tests assert typed JS errors and install a test-only host shim"
+    },
+    {
+      "from": "interpreter",
+      "to": "errors",
+      "scope": "wbtest",
+      "reason": "interpreter white-box tests assert typed JS errors from host callbacks"
     },
     {
       "from": "playground/bridge",

@@ -2346,19 +2346,19 @@ test "structured equivalence preserves host output order" {
 
 ///|
 test "structured unsupported outcome precedes runtime mutation" {
-  let interp = @interpreter.new_interpreter()
+  let (interp, host) = new_compiler_test_interpreter()
   let src =
     #|console.log("must-not-run");
     #|queueMicrotask(function() {});
     #|for (var x of [1]) {}
-  match observe_bytecode_source_with_interpreter(interp, src) {
+  match observe_bytecode_source_with_interpreter(interp, src, host~) {
     Unsupported(unsupported) =>
       assert_true(unsupported.reason is ForOfStatement)
     _ => fail("expected typed unsupported observation")
   }
-  json_inspect(interp.host.output, content=[])
+  json_inspect(host.output, content=[])
   assert_eq(interp.agent.job_queue.length(), 0)
-  assert_eq(interp.host.timer_queue.length(), 0)
+  assert_eq(host.pending_timer_count(), 0)
 }
 
 ///|

@@ -51,62 +51,8 @@ pub(all) struct Microtask {
 }
 
 ///|
-/// Timer task for setTimeout/setInterval (task queue per WHATWG spec)
-/// Timers are processed one at a time with microtask checkpoints between each
-pub(all) struct TimerTask {
-  id : Int32 // Unique timer ID for clearTimeout/clearInterval
-  callback : Value // The function to call
-  args : Array[Value] // Additional arguments to pass to the callback
-  delay : Int32 // Absolute fire-at time in virtual ms (used for ordering)
-  period : Int32 // Interval repeat period (0 for setTimeout)
-  is_interval : Bool // Whether this is a setInterval (repeats)
-  insertion_order : Int32 // Stable sort tiebreaker for equal delays
-}
-
-///|
-/// Stable category of Realm-independent console output.
-pub(all) enum ConsoleOutputKind {
-  Log
-  Debug
-  Info
-  Warn
-  Error
-}
-
-///|
-/// Host environment state — concerns that belong to the runtime container
-/// rather than the JavaScript execution model itself.
-///
-/// Separating these fields makes the engine/host boundary explicit and
-/// enables future host-environment variations (different I/O, timer
-/// semantics, or module resolution) without touching execution internals.
-pub(all) struct HostEnv {
-  output : Array[String] // console.log / print accumulator
-  console_output_sink : ((ConsoleOutputKind, String) -> Unit raise Error)?
-  timer_queue : @priority_queue.PriorityQueue[TimerTask] // setTimeout / setInterval task queue
-  timer_id_counter : Ref[Int32] // Next timer ID (monotonically increasing)
-  timer_insertion_counter : Ref[Int32] // Stable-sort tiebreaker for equal delays
-  cancelled_timer_ids : Map[Int32, Bool] // IDs cancelled during an active callback
-}
-
-///|
-/// Deliver console output to the configured Host destination. Interpreters
-/// without a destination retain the legacy compatibility buffer instead.
-pub fn HostEnv::emit_console_output(
-  self : HostEnv,
-  kind : ConsoleOutputKind,
-  text : String,
-) -> Unit raise Error {
-  match self.console_output_sink {
-    Some(sink) => sink(kind, text)
-    None => self.output.push(text)
-  }
-}
-
-///|
 pub(all) struct Interpreter {
   agent : AgentState // ECMA-262 Agent state (shared Job Queue and Host Hooks)
-  host : HostEnv // Host environment (I/O, event loop, module loading)
   global : Environment
   global_this : Value
   annex_b : Bool // Enable Annex B legacy features (--annex-b flag)
@@ -144,7 +90,6 @@ pub(all) struct Interpreter {
 pub fn Interpreter::new(
   annex_b~ : Bool = false,
   agent~ : AgentState = AgentState::new(),
-  console_output_sink~ : ((ConsoleOutputKind, String) -> Unit raise Error)? = None,
   setup_builtins~ : (Environment, Array[String], RealmState, Bool) -> Unit = fn(
     _,
     _,
@@ -173,17 +118,8 @@ pub fn Interpreter::new(
   let realm_state = RealmState()
   global.realm_state = Some(realm_state)
   let symbols = realm_state.symbols
-  let host : HostEnv = {
-    output,
-    console_output_sink,
-    timer_queue: @priority_queue.PriorityQueue([]),
-    timer_id_counter: { val: 1, },
-    timer_insertion_counter: { val: 0, },
-    cancelled_timer_ids: Map([]),
-  }
   let interp : Interpreter = {
     agent,
-    host,
     global,
     global_this,
     annex_b,

@@ -1,27 +1,20 @@
 ///|
-/// Wiring layer: connects the execution engine (runtime) with the
-/// standard library implementations (stdlib) and optional internal host builtins.
-/// Creates a fully-configured interpreter that has all built-in methods hooked up.
+/// Wiring layer: connects the pure ECMA-262 execution engine (runtime) with
+/// the standard library implementations (stdlib).
 
 ///|
 pub using @runtime {type Value, type Interpreter, type Environment}
 
 ///|
-/// Create a new interpreter wired with the full standard library.
-/// This is the main entry point for creating a JavaScript interpreter.
+/// Create a new pure ECMA-262 interpreter wired with the standard library.
 pub fn new_interpreter(
   annex_b~ : Bool = false,
   agent~ : @runtime.AgentState = @runtime.AgentState::new(),
-  console_enabled~ : Bool = true,
-  console_output_sink~ : ((@runtime.ConsoleOutputKind, String) -> Unit raise Error)? = None,
-  timers_enabled~ : Bool = true,
-  queue_microtask_enabled~ : Bool = true,
   setup_test262_harness~ : Bool = true,
 ) -> @runtime.Interpreter {
-  let interp = @runtime.Interpreter::new(
+  @runtime.Interpreter::new(
     annex_b~,
     agent~,
-    console_output_sink~,
     setup_builtins=fn(env, output, realm_state, ab) {
       @stdlib.setup_builtins_with_realm_state(
         env,
@@ -37,13 +30,6 @@ pub fn new_interpreter(
     },
     stdlib_hooks=make_stdlib_hooks(agent),
   )
-  install_all(
-    interp,
-    console=console_enabled,
-    timers=timers_enabled,
-    queue_microtask=queue_microtask_enabled,
-  )
-  interp
 }
 
 ///|

@@ -5,7 +5,7 @@
 
 ///|
 fn issue918_default_run_for_wb(source : String) -> @runtime.Value raise Error {
-  let interp = @interpreter.new_interpreter()
+  let (interp, _) = new_compiler_test_interpreter()
   interp.run(@parser.parse(source, goal=@token.Script).stmts)
 }
 
@@ -221,7 +221,7 @@ test "issue 918 binding guest entry preserves queue state" {
     #|with (scope) { child = function() { return captured; }; }
     #|phase = 1;
     #|child();
-  let interp = @interpreter.new_interpreter()
+  let (interp, _) = new_compiler_test_interpreter()
   let (value, evidence) = issue918_candidate_run_on_interpreter_for_wb(
     interp, source,
   )

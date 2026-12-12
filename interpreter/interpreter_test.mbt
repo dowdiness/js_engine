@@ -3,10 +3,10 @@ using @runtime {type Value}
 
 ///|
 fn run_js(source : String) -> (Array[String], Value) raise Error {
-  let interp = @interpreter.new_interpreter()
+  let (interp, host) = new_test_interpreter()
   let prog = @parser.parse(source, goal=@token.Script)
   let result = interp.run(prog.stmts)
-  (interp.host.output, result)
+  (host.output, result)
 }
 
 ///|
@@ -45,10 +45,10 @@ fn run_throws(source : String) -> String {
 
 ///|
 fn run_output_annex_b(source : String) -> Array[String] raise Error {
-  let interp = @interpreter.new_interpreter(annex_b=true)
+  let (interp, host) = new_test_interpreter(annex_b=true)
   let prog = @parser.parse(source, goal=@token.Script)
   let _ = interp.run(prog.stmts)
-  interp.host.output
+  host.output
 }
 
 ///|
@@ -56,20 +56,20 @@ fn run_output_annex_b(source : String) -> Array[String] raise Error {
 /// (`.then` / `.catch` / `.finally`) observe their final state before the
 /// test inspects `output`.
 fn run_output_async(source : String) -> Array[String] raise Error {
-  let interp = @interpreter.new_interpreter()
+  let (interp, host) = new_test_interpreter()
   let prog = @parser.parse(source, goal=@token.Script)
   let _ = interp.run(prog.stmts)
   interp.drain_jobs()
-  interp.host.output
+  host.output
 }
 
 ///|
 fn run_output_timers(source : String) -> Array[String] raise Error {
-  let interp = @interpreter.new_interpreter()
+  let (interp, host) = new_test_interpreter()
   let prog = @parser.parse(source, goal=@token.Script)
   let _ = interp.run(prog.stmts)
-  interp.run_timers()
-  interp.host.output
+  host.run_timers(interp)
+  host.output
 }
 
 ///|
@@ -15403,8 +15403,8 @@ test "test262: ArrayBuffer constructor basic" {
 
 ///|
 test "ArrayBuffer backing store is isolated across interpreters" {
-  let interp_a = @interpreter.new_interpreter()
-  let interp_b = @interpreter.new_interpreter()
+  let (interp_a, host_a) = new_test_interpreter()
+  let (interp_b, host_b) = new_test_interpreter()
   let prog_a = @parser.parse(
     (
       #|var view = new Uint8Array(1);
@@ -15428,8 +15428,8 @@ test "ArrayBuffer backing store is isolated across interpreters" {
 
   assert_eq(interp_a.realm_state.arraybuffer_id_counter.val, 1)
   assert_eq(interp_b.realm_state.arraybuffer_id_counter.val, 1)
-  json_inspect(interp_a.host.output, content=["77", "undefined"])
-  json_inspect(interp_b.host.output, content=["0", "1"])
+  json_inspect(host_a.output, content=["77", "undefined"])
+  json_inspect(host_b.output, content=["0", "1"])
 }
 
 ///|
@@ -23870,7 +23870,7 @@ test "RegExp u-mode invalid literal is an early SyntaxError (#576)" {
     ),
   ]
   for literal in invalid_literals {
-    let interp = @interpreter.new_interpreter()
+    let (interp, host) = new_test_interpreter()
     let observed = try {
       let source = (
           #|console.log('started');
@@ -23892,7 +23892,7 @@ test "RegExp u-mode invalid literal is an early SyntaxError (#576)" {
       @runtime.JsException(_) => "runtime SyntaxError"
       error => error.to_string()
     }
-    json_inspect([observed, interp.host.output.join(",")], content=[
+    json_inspect([observed, host.output.join(",")], content=[
       "early SyntaxError", "",
     ])
   }
@@ -24601,7 +24601,7 @@ test "for-await-of basic with sync iterable" {
 
 ///|
 test "host slot is invisible to Object.keys for-in and JSON.stringify" {
-  let interp = @interpreter.new_interpreter()
+  let (interp, host) = new_test_interpreter()
   // Ordinary property that must remain visible and unchanged beside the host slot.
   let prog = @parser.parse(
     (
@@ -24635,7 +24635,7 @@ test "host slot is invisible to Object.keys for-in and JSON.stringify" {
     goal=@token.Script,
   )
   let _ = interp.run(check.stmts)
-  json_inspect(interp.host.output, content=[
+  json_inspect(host.output, content=[
     "visible,__crater_nid", "visible,__crater_nid", "visible,__crater_nid", "{\"visible\":1,\"__crater_nid\":7}",
     "7",
   ])

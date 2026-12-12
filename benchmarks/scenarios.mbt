@@ -127,15 +127,11 @@ pub fn bench_startup_event_loop_drain_empty() -> BenchResult raise {
     )
   }
   interp.drain_jobs()
-  interp.run_timers()
   run_bench(
     "startup/phase/event_loop_drain_empty",
     Component,
     { warmup: 5, iterations: 50, group_size: 50000, },
-    fn() raise {
-      interp.drain_jobs()
-      interp.run_timers()
-    },
+    fn() raise { interp.drain_jobs() },
     stage=Startup,
   )
 }
@@ -151,7 +147,7 @@ pub fn bench_startup_result_stringify_output() -> BenchResult raise {
       "bench correctness check failed\n  source:   STARTUP_TINY_SRC stringify\n  expected: 2\n  got:      \{got}",
     )
   }
-  let output = interp.host.output
+  let output : Array[String] = []
   run_bench(
     "startup/phase/result_stringify_output",
     Component,
