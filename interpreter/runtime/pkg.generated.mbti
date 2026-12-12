@@ -369,6 +369,8 @@ pub fn make_array_with_prototype(Array[Value], Value) -> Value
 
 pub fn make_arraybuffer_from_bytes(RealmState, BytesView) -> Value?
 
+pub fn make_arraybuffer_object(RealmState, Int32, Value) -> Value?
+
 pub fn make_bound_func(Value, Value, Array[Value], prototype~ : Value, name~ : String, length~ : Double, realm_state? : RealmState?) -> Value
 
 pub fn make_canonical_proxy_constructor(RealmState) -> Value
@@ -1461,9 +1463,6 @@ pub(all) struct RealmState {
   weakset_prototype : @ref.Ref[Value?]
   arraybuffer_prototype : @ref.Ref[Value?]
   arraybuffer_state : ArrayBufferState
-  arraybuffer_id_counter : @ref.Ref[Int32]
-  arraybuffer_store : Map[Int32, Array[Int32]]
-  detached_buffers : Map[Int32, Bool]
   weakmap_id_counter : @ref.Ref[Int32]
   weakmap_storage : Map[Int32, Array[(Value, Value)]]
   weakmap_id_table : Array[(ObjectData, Int32)]

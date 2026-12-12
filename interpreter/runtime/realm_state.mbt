@@ -81,9 +81,6 @@ pub(all) struct RealmState {
   weakset_prototype : Ref[Value?]
   arraybuffer_prototype : Ref[Value?]
   arraybuffer_state : ArrayBufferState
-  arraybuffer_id_counter : Ref[Int32]
-  arraybuffer_store : Map[Int32, Array[Int32]]
-  detached_buffers : Map[Int32, Bool]
   weakmap_id_counter : Ref[Int32]
   weakmap_storage : Map[Int32, Array[(Value, Value)]]
   weakmap_id_table : Array[(ObjectData, Int32)]
@@ -139,9 +136,6 @@ pub fn RealmState::from_symbols(symbols : SymbolState) -> RealmState {
     weakset_prototype: { val: None, },
     arraybuffer_prototype: { val: None, },
     arraybuffer_state,
-    arraybuffer_id_counter: arraybuffer_state.id_counter,
-    arraybuffer_store: arraybuffer_state.store,
-    detached_buffers: arraybuffer_state.detached,
     weakmap_id_counter: { val: 0, },
     weakmap_storage: Map([]),
     weakmap_id_table: [],
@@ -325,6 +319,57 @@ pub(all) enum ArrayBufferExtractError {
 }
 
 ///|
+fn make_arraybuffer_with_backing(
+  realm_state : RealmState,
+  backing : Array[Int32],
+  prototype : Value,
+) -> Value {
+  let state = realm_state.arraybuffer_state
+  let id = state.id_counter.val
+  state.id_counter.val = id + 1
+  let byte_length = backing.length()
+  state.store[id] = backing
+  Value::Object({
+    bag: {
+      properties: Map([]),
+      symbol_properties: Map([]),
+      descriptors: Map([]),
+      symbol_descriptors: Map([]),
+      internal_slots: Map::from_array([
+        (ArrayBufferID, Value::Number(id.to_double())),
+        (ArrayBufferByteLength, Value::Number(byte_length.to_double())),
+      ]),
+      host_slots: Map([]),
+    },
+    prototype,
+    callable: None,
+    class_name: "ArrayBuffer",
+    extensible: true,
+    arraybuffer_state: Some(state),
+  })
+}
+
+///|
+/// Allocate a zero-initialized ECMA-262 `ArrayBuffer`.
+/// Returns `None` if `byte_length` is negative or exceeds `MAX_ARRAYBUFFER_BYTE_LENGTH`.
+pub fn make_arraybuffer_object(
+  realm_state : RealmState,
+  byte_length : Int32,
+  prototype : Value,
+) -> Value? {
+  if byte_length < 0 || byte_length > MAX_ARRAYBUFFER_BYTE_LENGTH {
+    return None
+  }
+  Some(
+    make_arraybuffer_with_backing(
+      realm_state,
+      Array::make(byte_length, 0),
+      prototype,
+    ),
+  )
+}
+
+///|
 /// Allocate an ECMA-262 `ArrayBuffer` initialized directly from a `BytesView`.
 /// Returns `None` if `bytes.length()` exceeds `MAX_ARRAYBUFFER_BYTE_LENGTH`.
 pub fn make_arraybuffer_from_bytes(
@@ -335,29 +380,12 @@ pub fn make_arraybuffer_from_bytes(
   if byte_length < 0 || byte_length > MAX_ARRAYBUFFER_BYTE_LENGTH {
     return None
   }
-  let state = realm_state.arraybuffer_state
-  let id = state.id_counter.val
-  state.id_counter.val = id + 1
-  state.store[id] = Array::makei(byte_length, fn(i) { bytes[i].to_int() })
   Some(
-    Value::Object({
-      bag: {
-        properties: Map([]),
-        symbol_properties: Map([]),
-        descriptors: Map([]),
-        symbol_descriptors: Map([]),
-        internal_slots: Map::from_array([
-          (ArrayBufferID, Value::Number(id.to_double())),
-          (ArrayBufferByteLength, Value::Number(byte_length.to_double())),
-        ]),
-        host_slots: Map([]),
-      },
-      prototype: realm_state.get_arraybuffer_proto(),
-      callable: None,
-      class_name: "ArrayBuffer",
-      extensible: true,
-      arraybuffer_state: Some(state),
-    }),
+    make_arraybuffer_with_backing(
+      realm_state,
+      Array::makei(byte_length, fn(i) { bytes[i].to_int() }),
+      realm_state.get_arraybuffer_proto(),
+    ),
   )
 }
 

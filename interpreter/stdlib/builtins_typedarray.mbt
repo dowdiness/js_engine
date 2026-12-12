@@ -301,9 +301,12 @@ pub fn make_typedarray_object(
 ) -> Value raise Error {
   let bpe = typed_array_bytes_per_element(type_name)
   let byte_length = length * bpe
-  let ab_proto = env.get("[[ArrayBufferPrototype]]") catch { _ => Null }
   let realm_state = arraybuffer_realm_from_env(env)
-  let buffer = make_arraybuffer_object(realm_state, byte_length, ab_proto)
+  let buffer = make_arraybuffer_object(
+    realm_state,
+    byte_length,
+    realm_state.get_arraybuffer_proto(),
+  )
   let storage_state = realm_state.arraybuffer_state
   let buf_id = match get_buffer_id(buffer) {
     Some(id) => id

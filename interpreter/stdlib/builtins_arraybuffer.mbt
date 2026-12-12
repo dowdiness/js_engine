@@ -1,21 +1,4 @@
 ///|
-/// ArrayBuffer byte data is owned by the RealmState that allocated the buffer.
-/// Each ArrayBuffer Object gets a realm-local ID stored in "[[ArrayBufferID]]".
-/// The actual bytes are stored in `realm_state.arraybuffer_store`, keyed by ID.
-fn alloc_arraybuffer(
-  arraybuffer_state : @runtime.ArrayBufferState,
-  byte_length : Int32,
-) -> Int32 raise Error {
-  if byte_length < 0 || byte_length > @runtime.MAX_ARRAYBUFFER_BYTE_LENGTH {
-    raise @errors.RangeError(message="ArrayBuffer allocation size is too large")
-  }
-  let id = arraybuffer_state.id_counter.val
-  arraybuffer_state.id_counter.val = id + 1
-  arraybuffer_state.store[id] = Array::make(byte_length, 0)
-  id
-}
-
-///|
 /// Get the byte array for a given buffer ID. Returns None if detached.
 fn get_arraybuffer_state_bytes(
   arraybuffer_state : @runtime.ArrayBufferState,
@@ -146,25 +129,13 @@ pub fn make_arraybuffer_object(
   byte_length : Int32,
   proto : Value,
 ) -> Value raise Error {
-  let id = alloc_arraybuffer(realm_state.arraybuffer_state, byte_length)
-  Value::Object({
-    bag: {
-      properties: Map([]),
-      symbol_properties: Map([]),
-      descriptors: Map([]),
-      symbol_descriptors: Map([]),
-      internal_slots: Map::from_array([
-        (@runtime.ArrayBufferID, Value::Number(id.to_double())),
-        (@runtime.ArrayBufferByteLength, Value::Number(byte_length.to_double())),
-      ]),
-      host_slots: Map([]),
-    },
-    prototype: proto,
-    callable: None,
-    class_name: "ArrayBuffer",
-    extensible: true,
-    arraybuffer_state: Some(realm_state.arraybuffer_state),
-  })
+  match @runtime.make_arraybuffer_object(realm_state, byte_length, proto) {
+    Some(buffer) => buffer
+    None =>
+      raise @errors.RangeError(
+        message="ArrayBuffer allocation size is too large",
+      )
+  }
 }
 
 ///|

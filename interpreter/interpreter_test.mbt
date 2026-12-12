@@ -15412,8 +15412,8 @@ test "ArrayBuffer backing store is isolated across interpreters" {
   )
   let _ = interp_b.run(prog_b.stmts)
 
-  assert_eq(interp_a.realm_state.arraybuffer_id_counter.val, 1)
-  assert_eq(interp_b.realm_state.arraybuffer_id_counter.val, 1)
+  assert_eq(interp_a.realm_state.arraybuffer_state.id_counter.val, 1)
+  assert_eq(interp_b.realm_state.arraybuffer_state.id_counter.val, 1)
   json_inspect(host_a.output, content=["77", "undefined"])
   json_inspect(host_b.output, content=["0", "1"])
 }
