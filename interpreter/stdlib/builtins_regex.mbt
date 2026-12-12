@@ -3150,7 +3150,7 @@ fn regexp_constructor_call(
   } else {
     flags_arg
   }
-  let default_proto = match realm_state.regexp_prototype.val {
+  let default_proto = match realm_state.regexp_prototype {
     Some(prototype) => prototype
     None => Null
   }
@@ -3209,7 +3209,7 @@ fn is_regexp_prototype_value(
   realm_state : @runtime.RealmState,
   value : Value,
 ) -> Bool {
-  match realm_state.regexp_prototype.val {
+  match realm_state.regexp_prototype {
     Some(proto) => @runtime.strict_equal(value, proto)
     None => false
   }
@@ -3532,7 +3532,7 @@ pub fn make_regexp_object_with_realm_state(
   flags : String,
   realm_state : @runtime.RealmState,
 ) -> Value raise Error {
-  let prototype = match realm_state.regexp_prototype.val {
+  let prototype = match realm_state.regexp_prototype {
     Some(p) => p
     None => Null
   }
@@ -4421,7 +4421,7 @@ fn regexp_to_uint32(value : Value, interp : Interpreter) -> Int64 raise Error {
 
 ///|
 fn regexp_default_constructor(realm_state : @runtime.RealmState) -> Value {
-  match realm_state.regexp_prototype.val {
+  match realm_state.regexp_prototype {
     Some(Object(data)) =>
       match
         data.bag.symbol_properties.get(REGEXP_INTRINSIC_CONSTRUCTOR_SYMBOL_ID) {
@@ -5018,8 +5018,7 @@ pub fn get_regexp_string_iterator_proto(
   realm_state : @runtime.RealmState,
 ) -> Value {
   let well_known_symbols = realm_state.well_known_symbols
-  match
-    realm_state.runtime_iterator_prototypes.regexp_string_iterator_proto.val {
+  match realm_state.runtime_iterator_prototypes.regexp_string_iterator_proto {
     Some(proto) => proto
     None => {
       let iterator_sym = well_known_symbols.iterator
@@ -5077,7 +5076,7 @@ pub fn get_regexp_string_iterator_proto(
         extensible: true,
         arraybuffer_state: None,
       })
-      realm_state.runtime_iterator_prototypes.regexp_string_iterator_proto.val = Some(
+      realm_state.runtime_iterator_prototypes.regexp_string_iterator_proto = Some(
         proto,
       )
       proto

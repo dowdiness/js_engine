@@ -6,6 +6,7 @@ fn to_object(
   interp : Interpreter,
   realm_state~ : @runtime.RealmState? = None,
 ) -> Value raise Error {
+  let realm = realm_state.unwrap_or(interp.realm_state)
   match val {
     Null | Undefined =>
       raise @errors.TypeError(
@@ -13,10 +14,7 @@ fn to_object(
       )
     Object(_) | Array(_) | Map(_) | Set(_) | Promise(_) | Proxy(_) => val
     Value::String_(s) => {
-      let string_proto = match realm_state {
-        Some(realm) => realm.get_string_proto()
-        None => interp.global.get("[[StringPrototype]]") catch { _ => Null }
-      }
+      let string_proto = realm.get_string_proto()
       let props : Map[String, Value] = Map([])
       props["length"] = Value::Number(s.length().to_double())
       let descs : Map[String, PropDescriptor] = Map([])
@@ -61,10 +59,7 @@ fn to_object(
       })
     }
     Value::Number(n) => {
-      let number_proto = match realm_state {
-        Some(realm) => realm.get_number_proto()
-        None => interp.global.get("[[NumberPrototype]]") catch { _ => Null }
-      }
+      let number_proto = realm.get_number_proto()
       Value::Object({
         bag: {
           properties: Map([]),
@@ -84,10 +79,7 @@ fn to_object(
       })
     }
     Value::Bool(b) => {
-      let boolean_proto = match realm_state {
-        Some(realm) => realm.get_boolean_proto()
-        None => interp.global.get("[[BooleanPrototype]]") catch { _ => Null }
-      }
+      let boolean_proto = realm.get_boolean_proto()
       Value::Object({
         bag: {
           properties: Map([]),
@@ -107,10 +99,7 @@ fn to_object(
       })
     }
     Symbol(_) => {
-      let symbol_proto = match realm_state {
-        Some(realm) => realm.get_symbol_proto()
-        None => interp.global.get("[[SymbolPrototype]]") catch { _ => Null }
-      }
+      let symbol_proto = realm.get_symbol_proto()
       Value::Object({
         bag: {
           properties: Map([]),

@@ -13142,8 +13142,8 @@ test "direct call_value keeps active realm for returned function prototypes" {
     [],
     @token.Loc::default(),
   )
-  let function_proto = interp.global.get("[[FunctionPrototype]]")
-  let object_proto = interp.global.get("[[ObjectPrototype]]")
+  let function_proto = interp.realm_state.get_func_proto()
+  let object_proto = interp.realm_state.get_obj_proto()
   match result {
     Object(data) => {
       guard @runtime.strict_equal(data.prototype, function_proto) else {
@@ -13172,8 +13172,8 @@ test "direct construct_value keeps active realm for constructor-created function
   let ctor = interp.global.get("C")
   let instance = interp.construct_value(ctor, [], @token.Loc::default())
   let made = interp.get_property(instance, "f", @token.Loc::default())
-  let function_proto = interp.global.get("[[FunctionPrototype]]")
-  let object_proto = interp.global.get("[[ObjectPrototype]]")
+  let function_proto = interp.realm_state.get_func_proto()
+  let object_proto = interp.realm_state.get_obj_proto()
   match made {
     Object(data) => {
       guard @runtime.strict_equal(data.prototype, function_proto) else {
@@ -13196,7 +13196,7 @@ test "direct construct_value keeps active realm for constructor-created function
 ///|
 test "host factory helpers bind to target environment realm after setup" {
   let first = @interpreter.new_interpreter()
-  let first_function_proto = first.global.get("[[FunctionPrototype]]")
+  let first_function_proto = first.realm_state.get_func_proto()
   let first_host = @runtime.make_native_func(name="firstHost", fn(_args) {
     Value::Undefined
   })
@@ -13219,7 +13219,7 @@ test "host factory helpers bind to target environment realm after setup" {
     first_function_proto,
   )
   let second = @interpreter.new_interpreter()
-  let second_function_proto = second.global.get("[[FunctionPrototype]]")
+  let second_function_proto = second.realm_state.get_func_proto()
   let first_after_second = @runtime.make_native_func(name="firstAfterSecond", fn(
     _args,
   ) {
@@ -13251,7 +13251,7 @@ test "host factory helpers bind to target environment realm after setup" {
 ///|
 test "direct get_property uses interpreter realm for lazy array methods" {
   let interp = @interpreter.new_interpreter()
-  let function_proto = interp.global.get("[[FunctionPrototype]]")
+  let function_proto = interp.realm_state.get_func_proto()
   let array_method = interp.get_property(
     @runtime.make_array([Value::Number(1.0)]),
     "toReversed",

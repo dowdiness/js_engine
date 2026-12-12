@@ -1475,7 +1475,8 @@ fn setup_array_builtins(
   })
   @runtime.install_realm_pinned_builtin_constructor(
     env,
-    realm_state.array_prototype,
+    realm_state,
+    @runtime.IntrinsicPrototype::ArrayProto,
     "Array",
     array_ctor,
     array_proto,

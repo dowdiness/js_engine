@@ -1493,9 +1493,7 @@ fn BytecodeFrame::run_instructions(
         for i, key in keys {
           properties[key] = values[i]
         }
-        let prototype = env.get("[[ObjectPrototype]]") catch {
-          _ => Value::Null
-        }
+        let prototype = interp.realm_state.get_obj_proto()
         stack.push(
           @runtime.make_object(
             properties,
@@ -1508,9 +1506,7 @@ fn BytecodeFrame::run_instructions(
         )
       }
       StartObject => {
-        let prototype = env.get("[[ObjectPrototype]]") catch {
-          _ => Value::Null
-        }
+        let prototype = interp.realm_state.get_obj_proto()
         stack.push(
           @runtime.make_object(
             Map([]),

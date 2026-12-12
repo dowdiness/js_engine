@@ -14,11 +14,11 @@ test "Array prototype is realm-isolated" {
   let shifted_env = @runtime.Environment::new()
   setup_builtins_with_realm_state(default_env, default_realm)
   setup_builtins_with_realm_state(shifted_env, shifted_realm)
-  let default_proto = match default_realm.array_prototype.val {
+  let default_proto = match default_realm.array_prototype {
     Some(v) => v
     None => fail("default realm Array.prototype missing")
   }
-  let shifted_proto = match shifted_realm.array_prototype.val {
+  let shifted_proto = match shifted_realm.array_prototype {
     Some(v) => v
     None => fail("shifted realm Array.prototype missing")
   }
@@ -59,11 +59,11 @@ test "Array prototype is realm-isolated" {
 ///|
 test "Array prototype field remains None without setup" {
   // Mirror map_set_prototype_realm_wbtest "remains None" guard: without
-  // setup_builtins_with_realm_state, `realm_state.array_prototype.val` MUST
+  // setup_builtins_with_realm_state, `realm_state.array_prototype` MUST
   // stay None. Catches an accidental side-effect that lazily writes the
   // field outside the setup pipeline.
   let realm = new_realm_state()
-  match realm.array_prototype.val {
+  match realm.array_prototype {
     Some(_) =>
       fail(
         "realm_state.array_prototype must be None before setup_builtins_with_realm_state runs",

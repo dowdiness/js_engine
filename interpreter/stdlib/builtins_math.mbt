@@ -2,6 +2,7 @@
 fn setup_math_builtins(
   env : Environment,
   well_known_symbols : @runtime.WellKnownSymbols,
+  realm_state : @runtime.RealmState,
 ) -> Unit {
   let math_props : Map[String, Value] = Map([])
   math_props["PI"] = Value::Number(3.141592653589793)
@@ -502,10 +503,7 @@ fn setup_math_builtins(
         internal_slots: Map([]),
         host_slots: Map([]),
       },
-      prototype: match env.bindings.get("[[ObjectPrototype]]") {
-        Some(binding) => binding.value
-        None => Null
-      },
+      prototype: realm_state.get_obj_proto(),
       callable: None,
       class_name: "Math",
       extensible: true,

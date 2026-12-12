@@ -339,7 +339,7 @@ pub fn setup_dataview_builtins(
   well_known_symbols : @runtime.WellKnownSymbols,
   realm_state : @runtime.RealmState,
 ) -> Unit {
-  let obj_proto = env.get("[[ObjectPrototype]]") catch { _ => Null }
+  let obj_proto = realm_state.get_obj_proto()
   let tostringtag_sym = well_known_symbols.to_string_tag
 
   // DataView.prototype
@@ -883,7 +883,6 @@ pub fn setup_dataview_builtins(
     extensible: true,
     arraybuffer_state: None,
   })
-  env.def_builtin("[[DataViewPrototype]]", dv_proto)
 
   // DataView constructor
   let nf_desc : PropDescriptor = {

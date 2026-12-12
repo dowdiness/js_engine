@@ -791,7 +791,7 @@ test "tree-walker spread deep Array accessor shadows higher iterator" {
   match array_proto {
     Object(data) => {
       data.prototype = deep
-      interp.realm_state.array_prototype.val = Some(array_proto)
+      interp.realm_state.array_prototype = Some(array_proto)
     }
     _ => fail("Array prototype fixture must be an object")
   }
@@ -843,7 +843,7 @@ test "tree-walker spread deep Array getterless iterator is absent" {
   match array_proto {
     Object(data) => {
       data.prototype = deep
-      interp.realm_state.array_prototype.val = Some(array_proto)
+      interp.realm_state.array_prototype = Some(array_proto)
     }
     _ => fail("Array prototype fixture must be an object")
   }
@@ -913,7 +913,7 @@ test "tree-walker spread deep Array getter keeps receiver and returned iterator"
   match array_proto {
     Object(data) => {
       data.prototype = deep
-      interp.realm_state.array_prototype.val = Some(array_proto)
+      interp.realm_state.array_prototype = Some(array_proto)
     }
     _ => fail("Array prototype fixture must be an object")
   }
@@ -944,7 +944,7 @@ test "tree-walker spread Promise setter-only iterator shadows inherited callable
       data.bag.symbol_properties[iterator_sym.id] = inherited_iterator
     _ => fail("Promise prototype fixture must be an object")
   }
-  interp.realm_state.promise_prototype.val = Some(promise_proto)
+  interp.realm_state.promise_prototype = Some(promise_proto)
   let promise = Promise(new_promise_data())
   match promise {
     Promise(data) => {

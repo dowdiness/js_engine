@@ -236,13 +236,14 @@ fn lookup_property_chain(
           match data.callable {
             Some(_) =>
               match effective {
-                Some(ip) => {
-                  let fp = ip.global.get("[[FunctionPrototype]]") catch {
-                    _ => break
+                Some(ip) =>
+                  match ip.realm_state.function_prototype {
+                    Some(fp) => {
+                      func_fallback_used = true
+                      current = fp
+                    }
+                    None => break
                   }
-                  func_fallback_used = true
-                  current = fp
-                }
                 None => break
               }
             None => break
@@ -1094,8 +1095,9 @@ fn Interpreter::has_object_property(
   }
   match data.callable {
     Some(_) => {
-      let func_proto = self.global.get("[[FunctionPrototype]]") catch {
-        _ => return false
+      let func_proto = match self.realm_state.function_prototype {
+        Some(fp) => fp
+        None => return false
       }
       let func_proto_data = match func_proto {
         Object(d) => d

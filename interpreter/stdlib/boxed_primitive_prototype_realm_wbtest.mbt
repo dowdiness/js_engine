@@ -15,11 +15,11 @@ test "String prototype is realm-isolated" {
   let shifted_env = @runtime.Environment::new()
   setup_builtins_with_realm_state(default_env, default_realm)
   setup_builtins_with_realm_state(shifted_env, shifted_realm)
-  let default_proto = match default_realm.string_prototype.val {
+  let default_proto = match default_realm.string_prototype {
     Some(v) => v
     None => fail("default realm String.prototype missing")
   }
-  let shifted_proto = match shifted_realm.string_prototype.val {
+  let shifted_proto = match shifted_realm.string_prototype {
     Some(v) => v
     None => fail("shifted realm String.prototype missing")
   }
@@ -65,11 +65,11 @@ test "Number prototype is realm-isolated" {
   let shifted_env = @runtime.Environment::new()
   setup_builtins_with_realm_state(default_env, default_realm)
   setup_builtins_with_realm_state(shifted_env, shifted_realm)
-  let default_proto = match default_realm.number_prototype.val {
+  let default_proto = match default_realm.number_prototype {
     Some(v) => v
     None => fail("default realm Number.prototype missing")
   }
-  let shifted_proto = match shifted_realm.number_prototype.val {
+  let shifted_proto = match shifted_realm.number_prototype {
     Some(v) => v
     None => fail("shifted realm Number.prototype missing")
   }
@@ -110,11 +110,11 @@ test "Boolean prototype is realm-isolated" {
   let shifted_env = @runtime.Environment::new()
   setup_builtins_with_realm_state(default_env, default_realm)
   setup_builtins_with_realm_state(shifted_env, shifted_realm)
-  let default_proto = match default_realm.boolean_prototype.val {
+  let default_proto = match default_realm.boolean_prototype {
     Some(v) => v
     None => fail("default realm Boolean.prototype missing")
   }
-  let shifted_proto = match shifted_realm.boolean_prototype.val {
+  let shifted_proto = match shifted_realm.boolean_prototype {
     Some(v) => v
     None => fail("shifted realm Boolean.prototype missing")
   }
@@ -155,11 +155,11 @@ test "Symbol prototype is realm-isolated" {
   let shifted_env = @runtime.Environment::new()
   setup_builtins_with_realm_state(default_env, default_realm)
   setup_builtins_with_realm_state(shifted_env, shifted_realm)
-  let default_proto = match default_realm.symbol_prototype.val {
+  let default_proto = match default_realm.symbol_prototype {
     Some(v) => v
     None => fail("default realm Symbol.prototype missing")
   }
-  let shifted_proto = match shifted_realm.symbol_prototype.val {
+  let shifted_proto = match shifted_realm.symbol_prototype {
     Some(v) => v
     None => fail("shifted realm Symbol.prototype missing")
   }

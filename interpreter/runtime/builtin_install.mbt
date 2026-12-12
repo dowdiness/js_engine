@@ -157,12 +157,13 @@ fn ctor_object_data(ctor : Value, ctor_name : String) -> ObjectData {
 ///|
 fn pin_realm_cache_and_register_builtin(
   env : Environment,
-  realm_proto_cache : Ref[Value?],
+  realm_state : RealmState,
+  slot : IntrinsicPrototype,
   ctor_name : String,
   ctor : Value,
   proto : Value,
 ) -> Unit {
-  realm_proto_cache.val = Some(proto)
+  realm_state.set_intrinsic_prototype(slot, proto)
   env.def_builtin(ctor_name, ctor)
 }
 
@@ -171,23 +172,19 @@ fn pin_realm_cache_and_register_builtin(
 // the prototype object. The property remains mutable to guest code; this
 // private capability is the immutable identity seam for managed admission.
 fn remember_array_for_each_intrinsic(
-  env : Environment,
+  realm_state : RealmState,
   ctor_name : String,
   proto : Value,
 ) -> Unit {
   guard ctor_name == "Array" else { return }
-  match env.realm_state {
-    Some(realm_state) =>
-      match proto {
-        Object(data) => {
-          realm_state.canonical_array_for_each.val = data.bag.properties.get(
-            "forEach",
-          )
-          realm_state.canonical_array_map.val = data.bag.properties.get("map")
-        }
-        _ => ()
-      }
-    None => ()
+  match proto {
+    Object(data) => {
+      realm_state.canonical_array_for_each.val = data.bag.properties.get(
+        "forEach",
+      )
+      realm_state.canonical_array_map.val = data.bag.properties.get("map")
+    }
+    _ => ()
   }
 }
 
@@ -288,7 +285,8 @@ fn apply_ctor_prototype_install(
 /// primitives (String/Number/Boolean/Symbol). #512 rollout complete.
 pub fn install_realm_pinned_builtin_constructor(
   env : Environment,
-  realm_proto_cache : Ref[Value?],
+  realm_state : RealmState,
+  slot : IntrinsicPrototype,
   ctor_name : String,
   ctor : Value,
   proto : Value,
@@ -297,9 +295,9 @@ pub fn install_realm_pinned_builtin_constructor(
 ) -> Unit {
   apply_ctor_prototype_install(ctor, ctor_name, proto, prototype_install)
   pin_realm_cache_and_register_builtin(
-    env, realm_proto_cache, ctor_name, ctor, proto,
+    env, realm_state, slot, ctor_name, ctor, proto,
   )
-  remember_array_for_each_intrinsic(env, ctor_name, proto)
+  remember_array_for_each_intrinsic(realm_state, ctor_name, proto)
   if wire_proto_constructor {
     install_registered_proto_constructor(env, ctor_name, proto)
   }

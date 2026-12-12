@@ -449,7 +449,7 @@ fn setup_number_builtins(
     arraybuffer_state: None,
   })
   // Store Number.prototype for ToObject wrapping
-  env.def_builtin("[[NumberPrototype]]", number_proto)
+
   let number_props : Map[String, Value] = Map([])
   number_props["prototype"] = number_proto
   number_props["MAX_SAFE_INTEGER"] = Value::Number(9007199254740991.0)
@@ -618,7 +618,8 @@ fn setup_number_builtins(
   })
   @runtime.install_realm_pinned_builtin_constructor(
     env,
-    realm_state.number_prototype,
+    realm_state,
+    @runtime.IntrinsicPrototype::NumberProto,
     "Number",
     number_ctor,
     number_proto,

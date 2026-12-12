@@ -1469,7 +1469,7 @@ fn Interpreter::eval_expr(
       // This is what makes `super.x` resolve dynamically against
       // `Object.getPrototypeOf(homeObject)` even after Object.setPrototypeOf is
       // called on the literal.
-      let default_obj_proto = env.get("[[ObjectPrototype]]") catch { _ => Null }
+      let default_obj_proto = self.realm_state.get_obj_proto()
       let object_data : ObjectData = {
         bag: {
           properties,

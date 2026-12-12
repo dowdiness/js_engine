@@ -188,8 +188,8 @@ test "closure conversion captures function expression environment" {
 test "closure conversion direct function expressions use provided interpreter prototypes" {
   let interp = @interpreter.new_interpreter()
   let fn_value = run_expr("(function() {})", interp, interp.global)
-  let function_proto = interp.global.get("[[FunctionPrototype]]")
-  let object_proto = interp.global.get("[[ObjectPrototype]]")
+  let function_proto = interp.realm_state.get_func_proto()
+  let object_proto = interp.realm_state.get_obj_proto()
   match fn_value {
     Object(data) => {
       expect_true(
@@ -226,12 +226,10 @@ test "closure conversion preserves callee realm for foreign compiled functions" 
     [],
     @token.Loc::default(),
   )
-  let foreign_function_proto = foreign_interp.global.get(
-    "[[FunctionPrototype]]",
-  )
-  let foreign_object_proto = foreign_interp.global.get("[[ObjectPrototype]]")
-  let local_function_proto = local_interp.global.get("[[FunctionPrototype]]")
-  let local_object_proto = local_interp.global.get("[[ObjectPrototype]]")
+  let foreign_function_proto = foreign_interp.realm_state.get_func_proto()
+  let foreign_object_proto = foreign_interp.realm_state.get_obj_proto()
+  let local_function_proto = local_interp.realm_state.get_func_proto()
+  let local_object_proto = local_interp.realm_state.get_obj_proto()
   match inner {
     Object(data) => {
       expect_true(

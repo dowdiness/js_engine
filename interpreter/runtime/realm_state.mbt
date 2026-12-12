@@ -1,27 +1,27 @@
 ///|
 /// Lazy iterator prototype caches owned by a RealmState.
 pub(all) struct RuntimeIteratorPrototypeCaches {
-  iterator_proto : Ref[Value?]
-  array_iterator_proto : Ref[Value?]
-  string_iterator_proto : Ref[Value?]
-  map_iterator_proto : Ref[Value?]
-  set_iterator_proto : Ref[Value?]
-  regexp_string_iterator_proto : Ref[Value?]
-  async_iterator_proto : Ref[Value?]
-  async_from_sync_iterator_proto : Ref[Value?]
+  mut iterator_proto : Value?
+  mut array_iterator_proto : Value?
+  mut string_iterator_proto : Value?
+  mut map_iterator_proto : Value?
+  mut set_iterator_proto : Value?
+  mut regexp_string_iterator_proto : Value?
+  mut async_iterator_proto : Value?
+  mut async_from_sync_iterator_proto : Value?
 }
 
 ///|
 fn RuntimeIteratorPrototypeCaches::RuntimeIteratorPrototypeCaches() -> RuntimeIteratorPrototypeCaches {
   {
-    iterator_proto: { val: None, },
-    array_iterator_proto: { val: None, },
-    string_iterator_proto: { val: None, },
-    map_iterator_proto: { val: None, },
-    set_iterator_proto: { val: None, },
-    regexp_string_iterator_proto: { val: None, },
-    async_iterator_proto: { val: None, },
-    async_from_sync_iterator_proto: { val: None, },
+    iterator_proto: None,
+    array_iterator_proto: None,
+    string_iterator_proto: None,
+    map_iterator_proto: None,
+    set_iterator_proto: None,
+    regexp_string_iterator_proto: None,
+    async_iterator_proto: None,
+    async_from_sync_iterator_proto: None,
   }
 }
 
@@ -57,29 +57,31 @@ pub(all) struct RealmState {
   // capability rather than the mutable property currently exposed to JS.
   priv canonical_array_for_each : Ref[Value?]
   priv canonical_array_map : Ref[Value?]
-  // Resolve the private execution-control carrier once on the unbounded hot
-  // path. Scoped bounded execution replaces and restores this cache together
-  // with the reserved environment binding.
   // Detailed operations enable this only while atomically observing a failure.
   // The error object distinguishes unhandled propagation from a later throw.
   observing_source_failure : Ref[Bool]
   observed_source_failure : Ref[Error?]
   observed_source_identity : Ref[String?]
-  object_prototype : Ref[Value?]
-  function_prototype : Ref[Value?]
-  string_prototype : Ref[Value?]
-  number_prototype : Ref[Value?]
-  boolean_prototype : Ref[Value?]
-  symbol_prototype : Ref[Value?]
-  array_prototype : Ref[Value?]
-  map_prototype : Ref[Value?]
-  set_prototype : Ref[Value?]
-  regexp_prototype : Ref[Value?]
-  promise_prototype : Ref[Value?]
-  promise_constructor : Ref[Value?]
-  weakmap_prototype : Ref[Value?]
-  weakset_prototype : Ref[Value?]
-  arraybuffer_prototype : Ref[Value?]
+  mut object_prototype : Value?
+  mut function_prototype : Value?
+  mut string_prototype : Value?
+  mut number_prototype : Value?
+  mut boolean_prototype : Value?
+  mut symbol_prototype : Value?
+  mut array_prototype : Value?
+  mut map_prototype : Value?
+  mut set_prototype : Value?
+  mut regexp_prototype : Value?
+  mut promise_prototype : Value?
+  mut promise_constructor : Value?
+  mut weakmap_prototype : Value?
+  mut weakset_prototype : Value?
+  mut arraybuffer_prototype : Value?
+  mut generator_prototype : Value?
+  mut generator_function_prototype : Value?
+  mut async_function_prototype : Value?
+  mut async_generator_prototype : Value?
+  mut async_generator_function_prototype : Value?
   arraybuffer_state : ArrayBufferState
   weakmap_id_counter : Ref[Int32]
   weakmap_storage : Map[Int32, Array[(Value, Value)]]
@@ -120,21 +122,26 @@ pub fn RealmState::from_symbols(symbols : SymbolState) -> RealmState {
     observing_source_failure: { val: false, },
     observed_source_failure: { val: None, },
     observed_source_identity: { val: None, },
-    object_prototype: { val: None, },
-    function_prototype: { val: None, },
-    string_prototype: { val: None, },
-    number_prototype: { val: None, },
-    boolean_prototype: { val: None, },
-    symbol_prototype: { val: None, },
-    array_prototype: { val: None, },
-    map_prototype: { val: None, },
-    set_prototype: { val: None, },
-    regexp_prototype: { val: None, },
-    promise_prototype: { val: None, },
-    promise_constructor: { val: None, },
-    weakmap_prototype: { val: None, },
-    weakset_prototype: { val: None, },
-    arraybuffer_prototype: { val: None, },
+    object_prototype: None,
+    function_prototype: None,
+    string_prototype: None,
+    number_prototype: None,
+    boolean_prototype: None,
+    symbol_prototype: None,
+    array_prototype: None,
+    map_prototype: None,
+    set_prototype: None,
+    regexp_prototype: None,
+    promise_prototype: None,
+    promise_constructor: None,
+    weakmap_prototype: None,
+    weakset_prototype: None,
+    arraybuffer_prototype: None,
+    generator_prototype: None,
+    generator_function_prototype: None,
+    async_function_prototype: None,
+    async_generator_prototype: None,
+    async_generator_function_prototype: None,
     arraybuffer_state,
     weakmap_id_counter: { val: 0, },
     weakmap_storage: Map([]),
@@ -168,116 +175,176 @@ pub fn RealmState::register_constructor_prototype(
 }
 
 ///|
-pub fn RealmState::get_obj_proto(self : RealmState) -> Value {
-  match self.object_prototype.val {
-    Some(proto) => proto
-    None => Null
+/// Typed slot selector for realm-pinned builtin constructor prototypes.
+pub(all) enum IntrinsicPrototype {
+  StringProto
+  NumberProto
+  BooleanProto
+  SymbolProto
+  ArrayProto
+  MapProto
+  SetProto
+  PromiseProto
+  WeakMapProto
+  WeakSetProto
+}
+
+///|
+/// Pin a builtin constructor's intrinsic prototype directly on `RealmState`.
+pub fn RealmState::set_intrinsic_prototype(
+  self : RealmState,
+  slot : IntrinsicPrototype,
+  proto : Value,
+) -> Unit {
+  match slot {
+    StringProto => self.string_prototype = Some(proto)
+    NumberProto => self.number_prototype = Some(proto)
+    BooleanProto => self.boolean_prototype = Some(proto)
+    SymbolProto => self.symbol_prototype = Some(proto)
+    ArrayProto => self.array_prototype = Some(proto)
+    MapProto => self.map_prototype = Some(proto)
+    SetProto => self.set_prototype = Some(proto)
+    PromiseProto => self.promise_prototype = Some(proto)
+    WeakMapProto => self.weakmap_prototype = Some(proto)
+    WeakSetProto => self.weakset_prototype = Some(proto)
   }
+}
+
+///|
+/// Visit every initialized intrinsic prototype owned by this realm (including
+/// non-global intrinsics like `%AsyncFunction.prototype%` and `%GeneratorPrototype%`).
+pub fn RealmState::for_each_intrinsic_prototype(
+  self : RealmState,
+  f : (Value) -> Unit,
+) -> Unit {
+  for
+    proto in [
+      self.object_prototype,
+      self.function_prototype,
+      self.string_prototype,
+      self.number_prototype,
+      self.boolean_prototype,
+      self.symbol_prototype,
+      self.array_prototype,
+      self.map_prototype,
+      self.set_prototype,
+      self.regexp_prototype,
+      self.promise_prototype,
+      self.weakmap_prototype,
+      self.weakset_prototype,
+      self.arraybuffer_prototype,
+      self.generator_prototype,
+      self.generator_function_prototype,
+      self.async_function_prototype,
+      self.async_generator_prototype,
+      self.async_generator_function_prototype,
+      self.runtime_iterator_prototypes.async_iterator_proto,
+    ] {
+    if proto is Some(value) {
+      f(value)
+    }
+  }
+}
+
+///|
+pub fn RealmState::get_obj_proto(self : RealmState) -> Value {
+  self.object_prototype.unwrap_or(Null)
 }
 
 ///|
 pub fn RealmState::get_func_proto(self : RealmState) -> Value {
-  match self.function_prototype.val {
-    Some(proto) => proto
-    None => Null
-  }
+  self.function_prototype.unwrap_or(Null)
 }
 
 ///|
 pub fn RealmState::get_string_proto(self : RealmState) -> Value {
-  match self.string_prototype.val {
-    Some(proto) => proto
-    None => Null
-  }
+  self.string_prototype.unwrap_or(Null)
 }
 
 ///|
 pub fn RealmState::get_number_proto(self : RealmState) -> Value {
-  match self.number_prototype.val {
-    Some(proto) => proto
-    None => Null
-  }
+  self.number_prototype.unwrap_or(Null)
 }
 
 ///|
 pub fn RealmState::get_boolean_proto(self : RealmState) -> Value {
-  match self.boolean_prototype.val {
-    Some(proto) => proto
-    None => Null
-  }
+  self.boolean_prototype.unwrap_or(Null)
 }
 
 ///|
 pub fn RealmState::get_symbol_proto(self : RealmState) -> Value {
-  match self.symbol_prototype.val {
-    Some(proto) => proto
-    None => Null
-  }
+  self.symbol_prototype.unwrap_or(Null)
 }
 
 ///|
 pub fn RealmState::get_array_proto(self : RealmState) -> Value {
-  match self.array_prototype.val {
-    Some(proto) => proto
-    None => Null
-  }
+  self.array_prototype.unwrap_or(Null)
 }
 
 ///|
 pub fn RealmState::get_map_proto(self : RealmState) -> Value {
-  match self.map_prototype.val {
-    Some(proto) => proto
-    None => Null
-  }
+  self.map_prototype.unwrap_or(Null)
 }
 
 ///|
 pub fn RealmState::get_set_proto(self : RealmState) -> Value {
-  match self.set_prototype.val {
-    Some(proto) => proto
-    None => Null
-  }
+  self.set_prototype.unwrap_or(Null)
 }
 
 ///|
 pub fn RealmState::get_promise_proto(self : RealmState) -> Value {
-  match self.promise_prototype.val {
-    Some(proto) => proto
-    None => Null
-  }
+  self.promise_prototype.unwrap_or(Null)
 }
 
 ///|
 pub fn RealmState::get_promise_ctor(self : RealmState) -> Value {
-  match self.promise_constructor.val {
-    Some(ctor) => ctor
-    None => Undefined
-  }
+  self.promise_constructor.unwrap_or(Undefined)
 }
 
 ///|
 pub fn RealmState::get_weakmap_proto(self : RealmState) -> Value {
-  match self.weakmap_prototype.val {
-    Some(proto) => proto
-    None => Null
-  }
+  self.weakmap_prototype.unwrap_or(Null)
 }
 
 ///|
 pub fn RealmState::get_weakset_proto(self : RealmState) -> Value {
-  match self.weakset_prototype.val {
-    Some(proto) => proto
-    None => Null
-  }
+  self.weakset_prototype.unwrap_or(Null)
+}
+
+///|
+pub fn RealmState::get_generator_proto(self : RealmState) -> Value {
+  self.generator_prototype.unwrap_or(Null)
+}
+
+///|
+pub fn RealmState::get_generator_function_proto(self : RealmState) -> Value {
+  self.generator_function_prototype.unwrap_or(Null)
+}
+
+///|
+pub fn RealmState::get_async_function_proto(self : RealmState) -> Value {
+  self.async_function_prototype.unwrap_or(Null)
+}
+
+///|
+pub fn RealmState::get_async_generator_proto(self : RealmState) -> Value {
+  self.async_generator_prototype.unwrap_or(Null)
+}
+
+///|
+pub fn RealmState::get_async_generator_function_proto(
+  self : RealmState,
+) -> Value {
+  self.async_generator_function_prototype.unwrap_or(Null)
 }
 
 ///|
 pub fn RealmState::get_async_iterator_proto(self : RealmState) -> Value {
-  match self.runtime_iterator_prototypes.async_iterator_proto.val {
+  match self.runtime_iterator_prototypes.async_iterator_proto {
     Some(proto) => proto
     None => {
       let proto = make_async_iterator_proto_value(self.well_known_symbols, self)
-      self.runtime_iterator_prototypes.async_iterator_proto.val = Some(proto)
+      self.runtime_iterator_prototypes.async_iterator_proto = Some(proto)
       proto
     }
   }
@@ -287,14 +354,14 @@ pub fn RealmState::get_async_iterator_proto(self : RealmState) -> Value {
 pub fn RealmState::get_async_from_sync_iterator_proto(
   self : RealmState,
 ) -> Value {
-  match self.runtime_iterator_prototypes.async_from_sync_iterator_proto.val {
+  match self.runtime_iterator_prototypes.async_from_sync_iterator_proto {
     Some(proto) => proto
     None => {
       let proto = make_async_from_sync_iterator_proto_value(
         self.well_known_symbols,
         self,
       )
-      self.runtime_iterator_prototypes.async_from_sync_iterator_proto.val = Some(
+      self.runtime_iterator_prototypes.async_from_sync_iterator_proto = Some(
         proto,
       )
       proto
@@ -304,7 +371,7 @@ pub fn RealmState::get_async_from_sync_iterator_proto(
 
 ///|
 pub fn RealmState::get_arraybuffer_proto(self : RealmState) -> Value {
-  self.arraybuffer_prototype.val.unwrap_or(Null)
+  self.arraybuffer_prototype.unwrap_or(Null)
 }
 
 ///|

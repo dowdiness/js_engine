@@ -125,10 +125,10 @@ pub fn Interpreter::new(
     // Patch global object's [[Prototype]] to Object.prototype now that builtins
     // are set up and [[ObjectPrototype]] is defined (§19.1 — global object
     // inherits from %Object.prototype%).
-    match global.bindings.get("[[ObjectPrototype]]") {
-      Some(binding) =>
+    match realm_state.object_prototype {
+      Some(obj_proto) =>
         match global_this {
-          Object(data) => data.prototype = binding.value
+          Object(data) => data.prototype = obj_proto
           _ => ()
         }
       None => ()
@@ -194,16 +194,19 @@ pub fn Interpreter::new(
     setup_generator_function_constructor(
       global,
       global_this,
+      realm_state,
       well_known_symbols=realm_state.well_known_symbols,
     )
     // Set up AsyncFunction constructor
     setup_async_function_constructor(
       global,
+      realm_state,
       well_known_symbols=realm_state.well_known_symbols,
     )
     // Set up AsyncGeneratorFunction constructor and shared %AsyncGeneratorPrototype%
     setup_async_generator_function_constructor(
       global,
+      realm_state,
       well_known_symbols=realm_state.well_known_symbols,
     )
     // Set up test262 harness host functions (print, $262)

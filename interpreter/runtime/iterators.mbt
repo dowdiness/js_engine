@@ -244,11 +244,11 @@ fn make_iterator_proto_value(
 ///|
 /// Get or create the realm-owned %IteratorPrototype%.
 pub fn RealmState::get_iterator_proto(self : RealmState) -> Value {
-  match self.runtime_iterator_prototypes.iterator_proto.val {
+  match self.runtime_iterator_prototypes.iterator_proto {
     Some(proto) => proto
     None => {
       let proto = make_iterator_proto_value(self.well_known_symbols, self)
-      self.runtime_iterator_prototypes.iterator_proto.val = Some(proto)
+      self.runtime_iterator_prototypes.iterator_proto = Some(proto)
       proto
     }
   }
@@ -308,7 +308,7 @@ fn make_array_iterator_proto_value(
 ///|
 /// Get or create the realm-owned %ArrayIteratorPrototype%.
 pub fn RealmState::get_array_iterator_proto(self : RealmState) -> Value {
-  match self.runtime_iterator_prototypes.array_iterator_proto.val {
+  match self.runtime_iterator_prototypes.array_iterator_proto {
     Some(proto) => proto
     None => {
       let proto = make_array_iterator_proto_value(
@@ -316,7 +316,7 @@ pub fn RealmState::get_array_iterator_proto(self : RealmState) -> Value {
         self.get_iterator_proto(),
         self,
       )
-      self.runtime_iterator_prototypes.array_iterator_proto.val = Some(proto)
+      self.runtime_iterator_prototypes.array_iterator_proto = Some(proto)
       proto
     }
   }
@@ -531,7 +531,7 @@ fn make_string_iterator_proto_value(
 ///|
 /// Get or create the realm-owned %StringIteratorPrototype%.
 pub fn RealmState::get_string_iterator_proto(self : RealmState) -> Value {
-  match self.runtime_iterator_prototypes.string_iterator_proto.val {
+  match self.runtime_iterator_prototypes.string_iterator_proto {
     Some(proto) => proto
     None => {
       let proto = make_string_iterator_proto_value(
@@ -539,7 +539,7 @@ pub fn RealmState::get_string_iterator_proto(self : RealmState) -> Value {
         self.get_iterator_proto(),
         self,
       )
-      self.runtime_iterator_prototypes.string_iterator_proto.val = Some(proto)
+      self.runtime_iterator_prototypes.string_iterator_proto = Some(proto)
       proto
     }
   }

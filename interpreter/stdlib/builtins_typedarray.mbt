@@ -447,7 +447,6 @@ fn install_shape_only_bigint_typedarray_constructor(
     _ => ()
   }
   env.def_builtin(type_name, ctor)
-  env.def_builtin("[[\{type_name}Prototype]]", per_proto)
   env.def_builtin("[[\{type_name}Constructor]]", ctor)
 }
 
@@ -927,7 +926,7 @@ pub fn setup_typedarray_builtins(
   well_known_symbols : @runtime.WellKnownSymbols,
   realm_state : @runtime.RealmState,
 ) -> Unit {
-  let obj_proto = env.get("[[ObjectPrototype]]") catch { _ => Null }
+  let obj_proto = realm_state.get_obj_proto()
   let iterator_sym = well_known_symbols.iterator
   let tostringtag_sym = well_known_symbols.to_string_tag
   let array_ctor = env.get("Array") catch { _ => Undefined }
@@ -2829,14 +2828,13 @@ pub fn setup_typedarray_builtins(
     extensible: true,
     arraybuffer_state: None,
   })
-  env.def_builtin("[[TypedArrayPrototype]]", ta_proto)
 
   // --- Create %TypedArray% intrinsic constructor ---
   // Per spec, %TypedArray% is an abstract constructor (not directly exposed as a global).
   // It serves as the [[Prototype]] of all individual TypedArray constructors
   // (e.g., Object.getPrototypeOf(Int8Array) === TypedArray).
   // It is NOT directly constructible.
-  let func_proto = env.get("[[FunctionPrototype]]") catch { _ => Null }
+  let func_proto = realm_state.get_func_proto()
   let ta_ctor_props : Map[String, Value] = Map([])
   ta_ctor_props["prototype"] = ta_proto
   ta_ctor_props["name"] = Value::String_("TypedArray")
@@ -3454,7 +3452,6 @@ pub fn setup_typedarray_builtins(
     }
 
     env.def_builtin(type_name, ctor)
-    env.def_builtin("[[\{type_name}Prototype]]", per_proto)
     // §22.2.4.7 TypedArraySpeciesCreate uses the *intrinsic* TA constructor as
     // its default — independent of the writable global binding. Stash a
     // reference under a name that JS source cannot reach (the `[[…]]`

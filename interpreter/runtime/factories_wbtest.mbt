@@ -200,9 +200,9 @@ test "unmarked callees clear inherited active realm overrides" {
   let override_function_proto = test_proto("override function")
   let override_object_proto = test_proto("override object")
   let override_string_proto = test_proto("override string")
-  realm_state.function_prototype.val = Some(base_function_proto)
-  realm_state.object_prototype.val = Some(base_object_proto)
-  realm_state.string_prototype.val = Some(base_string_proto)
+  realm_state.function_prototype = Some(base_function_proto)
+  realm_state.object_prototype = Some(base_object_proto)
+  realm_state.string_prototype = Some(base_string_proto)
   let failure : Ref[String?] = { val: None, }
   with_active_realm_state_unit(realm_state, fn() {
     apply_active_realm_protos(
@@ -484,8 +484,8 @@ test "nested explicit failures retain the deepest identified callee" {
 test "active override on non-function slot blocks fast path" {
   let realm_state = RealmState()
   let foreign_array_proto = test_proto("foreign array")
-  realm_state.function_prototype.val = Some(test_proto("func proto"))
-  realm_state.object_prototype.val = Some(test_proto("obj proto"))
+  realm_state.function_prototype = Some(test_proto("func proto"))
+  realm_state.object_prototype = Some(test_proto("obj proto"))
   let func = make_native_func(name="fn", realm_state=Some(realm_state), fn(
     _args,
   ) {
@@ -509,7 +509,7 @@ test "apply_active_realm_protos with all-None clears an existing override" {
   let realm_state = RealmState()
   let base_map_proto = test_proto("base map")
   let active_map_proto = test_proto("active map")
-  realm_state.map_prototype.val = Some(base_map_proto)
+  realm_state.map_prototype = Some(base_map_proto)
   // Stamp the func now so Part 2 of realm_fast_path_allowed stays green
   let func = make_native_func(name="fn", realm_state=Some(realm_state), fn(
     _args,
@@ -550,9 +550,9 @@ test "mixed stamp with foreign array proto blocks fast path" {
   let func_proto = test_proto("func proto")
   let obj_proto = test_proto("obj proto")
   let foreign_array_proto = test_proto("foreign array")
-  realm_state.function_prototype.val = Some(func_proto)
-  realm_state.object_prototype.val = Some(obj_proto)
-  realm_state.array_prototype.val = Some(test_proto("realm array"))
+  realm_state.function_prototype = Some(func_proto)
+  realm_state.object_prototype = Some(obj_proto)
+  realm_state.array_prototype = Some(test_proto("realm array"))
   let func = make_native_func(name="fn", realm_state=Some(realm_state), fn(
     _args,
   ) {

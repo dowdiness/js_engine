@@ -330,22 +330,3 @@ fn build_keyed_collection_iterator_proto(
     arraybuffer_state: None,
   })
 }
-
-///|
-fn get_or_create_keyed_collection_iterator_proto(
-  cache : Ref[Value?],
-  realm_state : @runtime.RealmState,
-  iterator_name : String,
-  next_handler : (@runtime.Interpreter, Value) -> Value raise Error,
-) -> Value {
-  match cache.val {
-    Some(proto) => proto
-    None => {
-      let proto = build_keyed_collection_iterator_proto(
-        realm_state, iterator_name, next_handler,
-      )
-      cache.val = Some(proto)
-      proto
-    }
-  }
-}
