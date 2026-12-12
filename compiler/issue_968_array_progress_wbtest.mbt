@@ -189,17 +189,16 @@ test "reverse observes upper index before its native getter" {
     }),
   )
   interp.set_execution_control_observer(
-    Some(args => {
-      match args {
-        [String_("activation")] | [String_("release")] =>
-          return @runtime.Value::Undefined
+    Some(signal => {
+      match signal {
+        @runtime.ExecutionControlSignal::Activation
+        | @runtime.ExecutionControlSignal::Release => return
         _ => ()
       }
       events.val.push("observe")
       if arm.val {
         raise @errors.TypeError(message="upper observation")
       }
-      @runtime.Value::Undefined
     }),
   )
   ignore(
@@ -325,14 +324,13 @@ test "Tree Array order observes before indexed getter work" {
   let trace : Ref[Array[String]] = { val: [], }
   let interp = @interpreter.new_interpreter()
   interp.set_execution_control_observer(
-    Some(args => {
-      match args {
-        [String_("activation")] | [String_("release")] =>
-          return @runtime.Value::Undefined
+    Some(signal => {
+      match signal {
+        @runtime.ExecutionControlSignal::Activation
+        | @runtime.ExecutionControlSignal::Release => return
         _ => ()
       }
       trace.val.push("observe")
-      @runtime.Value::Undefined
     }),
   )
   ignore(
@@ -376,14 +374,13 @@ test "Array holes and early errors keep method-specific semantics" {
   let trace : Ref[Array[String]] = { val: [], }
   let interp = @interpreter.new_interpreter()
   interp.set_execution_control_observer(
-    Some(args => {
-      match args {
-        [String_("activation")] | [String_("release")] =>
-          return @runtime.Value::Undefined
+    Some(signal => {
+      match signal {
+        @runtime.ExecutionControlSignal::Activation
+        | @runtime.ExecutionControlSignal::Release => return
         _ => ()
       }
       trace.val.push("observe")
-      @runtime.Value::Undefined
     }),
   )
   let result = interp.run(

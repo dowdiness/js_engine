@@ -381,7 +381,7 @@ test "runtime abrupt skips catch, runs finalizers, and preserves identity before
   let observed_steps : Ref[Int32] = { val: 0, }
   let runtime_failure : Error = ExecutionControlError(Interrupted)
   interp.set_execution_control_observer(
-    Some(fn(_args) raise {
+    Some(fn(_signal) raise {
       observed_steps.val += 1
       let step = observed_steps.val
       trace.push("step:" + step.to_string())
@@ -389,7 +389,6 @@ test "runtime abrupt skips catch, runs finalizers, and preserves identity before
         trace.push("runtime-abrupt")
         raise runtime_failure
       }
-      Undefined
     }),
   )
   let attempts : Ref[Int32] = { val: 0, }

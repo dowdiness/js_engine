@@ -295,27 +295,14 @@ fn install_one_shot_control_step_failure(
   runtime_failure : Error,
 ) -> Ref[Int32] {
   let calls : Ref[Int32] = { val: 0, }
-  let observer = make_object(
-    Map([]),
-    Null,
-    Some(
-      NonConstructableCallable("[[one-shot-control-observer]]", fn(_) raise {
-        calls.val = calls.val + 1
-        if calls.val == failure_ordinal {
-          raise runtime_failure
-        }
-        Undefined
-      }),
-    ),
-    "Function",
-    Map([]),
-    true,
+  interp.set_execution_control_observer(
+    Some(fn(_) raise {
+      calls.val = calls.val + 1
+      if calls.val == failure_ordinal {
+        raise runtime_failure
+      }
+    }),
   )
-  match observer {
-    Object({ callable: Some(NonConstructableCallable(_, f)), .. }) =>
-      interp.set_execution_control_observer(Some(f))
-    _ => ()
-  }
   calls
 }
 

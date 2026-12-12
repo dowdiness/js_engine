@@ -1,22 +1,14 @@
 ///|
-fn index_of_observation_probe(observations : Ref[Int32]) -> Value {
-  @runtime.make_object(
-    Map([]),
-    Null,
-    Some(
-      NonConstructableCallable("issue-948-index-of-observer", fn(args) {
-        match args {
-          [String_("activation")] | [String_("release")] => return Undefined
-          _ => ()
-        }
-        observations.val += 1
-        Undefined
-      }),
-    ),
-    "Function",
-    Map([]),
-    true,
-  )
+fn index_of_observation_probe(
+  observations : Ref[Int32],
+) -> (@runtime.ExecutionControlSignal) -> Unit raise Error {
+  fn(signal) {
+    match signal {
+      @runtime.ExecutionControlSignal::Activation
+      | @runtime.ExecutionControlSignal::Release => ()
+      _ => observations.val += 1
+    }
+  }
 }
 
 ///|
@@ -26,11 +18,9 @@ fn call_index_of_with_observation_probe(
   observations : Ref[Int32],
 ) -> Value raise Error {
   let interp = @runtime.Interpreter::new()
-  match index_of_observation_probe(observations) {
-    Object({ callable: Some(NonConstructableCallable(_, f)), .. }) =>
-      interp.set_execution_control_observer(Some(f))
-    _ => ()
-  }
+  interp.set_execution_control_observer(
+    Some(index_of_observation_probe(observations)),
+  )
   let index_of = get_string_method(value, "indexOf", interp.realm_state)
   interp.call_value(
     index_of,

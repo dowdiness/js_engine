@@ -606,24 +606,11 @@ fn synthetic_control_outcome_for_wb(
 
 ///|
 fn install_step_limit_observer(interp : Interpreter) -> Unit {
-  let observer : Value = Object({
-    bag: PropertyBag::PropertyBag(),
-    prototype: Null,
-    callable: Some(
-      NonConstructableCallable("[[equivalence-step-limit]]", fn(_args) raise {
-        raise EquivalenceControlSignal(DispatchStepObservation, ExecutionLimit)
-      }),
-    ),
-    class_name: "Function",
-    extensible: true,
-    arraybuffer_state: None,
-  })
-  match observer {
-    @runtime.Value::Object(
-      { callable: Some(@runtime.Callable::NonConstructableCallable(_, f)), .. },
-    ) => interp.set_execution_control_observer(Some(f))
-    _ => ()
-  }
+  interp.set_execution_control_observer(
+    Some(fn(_signal) raise {
+      raise EquivalenceControlSignal(DispatchStepObservation, ExecutionLimit)
+    }),
+  )
 }
 
 ///|

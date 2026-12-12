@@ -64,9 +64,6 @@ pub(all) struct Interpreter {
   // Generator runtime state
   generator_objects : Map[Int32, GeneratorObject] // live generator instances keyed by ID
   gen_id_counter : Ref[Int32] // monotonically increasing ID for new generator instances
-  // Compatibility access to realm_state.symbols for existing runtime/stdlib code.
-  // This is an alias, not a second symbol-state owner.
-  symbols : SymbolState
   // Stdlib dispatch hooks — populated by the wiring layer in the root package
   mut stdlib_hooks : StdlibHooks
   // §19.2.1.3 (#A.6): true while the current function frame is evaluating
@@ -83,29 +80,18 @@ pub(all) struct Interpreter {
   // The stable runtime stores only this neutral interface; compiler-owned
   // candidate representations never cross this package boundary.
   mut active_function_materializer : FunctionMaterializer?
-  mut hosted_execution_control : ExecutionControl?
 }
 
 ///|
 pub fn Interpreter::new(
   annex_b~ : Bool = false,
   agent~ : AgentState = AgentState::new(),
-  setup_builtins~ : (Environment, Array[String], RealmState, Bool) -> Unit = fn(
-    _,
-    _,
-    _,
-    _,
-  ) {
-
-  },
-  setup_harness~ : (Environment, Array[String], Value) -> Unit = fn(_, _, _) {
-
-  },
+  setup_builtins~ : (Environment, RealmState, Bool) -> Unit = fn(_, _, _) {  },
+  setup_harness~ : (Environment, Value) -> Unit = fn(_, _) {  },
   stdlib_hooks~ : StdlibHooks = default_stdlib_hooks(),
 ) -> Interpreter {
   let global = Environment::new()
   global.is_var_scope = true
-  let output : Array[String] = []
   // Create global object for 'this' in global context
   let global_this : Value = Object({
     bag: PropertyBag(),
@@ -117,7 +103,6 @@ pub fn Interpreter::new(
   })
   let realm_state = RealmState()
   global.realm_state = Some(realm_state)
-  let symbols = realm_state.symbols
   let interp : Interpreter = {
     agent,
     global,
@@ -129,16 +114,14 @@ pub fn Interpreter::new(
     module_export_bindings: [],
     generator_objects: Map([]),
     gen_id_counter: { val: 0, },
-    symbols,
     stdlib_hooks,
     in_nonarrow_param_default_eval: false,
     param_default_eval_var_conflicts: None,
     active_function_materializer: None,
-    hosted_execution_control: None,
   }
   global.interpreter_context = Some(interp)
   with_cleared_active_callee_realm_unit(realm_state, fn() {
-    setup_builtins(global, output, realm_state, annex_b)
+    setup_builtins(global, realm_state, annex_b)
     // Patch global object's [[Prototype]] to Object.prototype now that builtins
     // are set up and [[ObjectPrototype]] is defined (§19.1 — global object
     // inherits from %Object.prototype%).
@@ -224,7 +207,7 @@ pub fn Interpreter::new(
       well_known_symbols=realm_state.well_known_symbols,
     )
     // Set up test262 harness host functions (print, $262)
-    setup_harness(global, output, global_this)
+    setup_harness(global, global_this)
   })
   interp
 }

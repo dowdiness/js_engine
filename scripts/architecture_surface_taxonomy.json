@@ -559,6 +559,18 @@
     },
     {
       "package": "dowdiness/js_engine",
+      "symbol": "CallContext::create_realm",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "CallContext::eval",
+      "reason": "ECMA-262 root embedding API",
+      "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
       "symbol": "CallContext::call_method",
       "reason": "ECMA-262 root embedding API",
       "category": "public_api"

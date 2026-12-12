@@ -2,8 +2,8 @@
 
 ///|
 fn make_borrowed_builtin_realm_interp() -> @runtime.Interpreter {
-  @runtime.Interpreter::new(setup_builtins=fn(env, args, rs, ab) {
-    setup_builtins_with_realm_state(env, args, rs, annex_b=ab)
+  @runtime.Interpreter::new(setup_builtins=fn(env, rs, ab) {
+    setup_builtins_with_realm_state(env, rs, annex_b=ab)
   })
 }
 

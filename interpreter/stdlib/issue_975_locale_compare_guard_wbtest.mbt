@@ -1,22 +1,14 @@
 ///|
-fn locale_compare_observation_probe(observations : Ref[Int32]) -> Value {
-  @runtime.make_object(
-    Map([]),
-    Null,
-    Some(
-      NonConstructableCallable("issue-975-locale-compare-observer", fn(args) {
-        match args {
-          [String_("activation")] | [String_("release")] => return Undefined
-          _ => ()
-        }
-        observations.val += 1
-        Undefined
-      }),
-    ),
-    "Function",
-    Map([]),
-    true,
-  )
+fn locale_compare_observation_probe(
+  observations : Ref[Int32],
+) -> (@runtime.ExecutionControlSignal) -> Unit raise Error {
+  fn(signal) {
+    match signal {
+      @runtime.ExecutionControlSignal::Activation
+      | @runtime.ExecutionControlSignal::Release => ()
+      _ => observations.val += 1
+    }
+  }
 }
 
 ///|
@@ -26,11 +18,9 @@ fn call_locale_compare_with_observation_probe(
   observations : Ref[Int32],
 ) -> Value raise Error {
   let interp = @runtime.Interpreter::new()
-  match locale_compare_observation_probe(observations) {
-    Object({ callable: Some(NonConstructableCallable(_, f)), .. }) =>
-      interp.set_execution_control_observer(Some(f))
-    _ => ()
-  }
+  interp.set_execution_control_observer(
+    Some(locale_compare_observation_probe(observations)),
+  )
   let locale_compare = get_string_method(
     value,
     "localeCompare",
@@ -58,11 +48,9 @@ test "String.localeCompare observes before opaque comparison" {
 test "String.normalize uses the normalization library" {
   let observations : Ref[Int32] = { val: 0, }
   let interp = @runtime.Interpreter::new()
-  match locale_compare_observation_probe(observations) {
-    Object({ callable: Some(NonConstructableCallable(_, f)), .. }) =>
-      interp.set_execution_control_observer(Some(f))
-    _ => ()
-  }
+  interp.set_execution_control_observer(
+    Some(locale_compare_observation_probe(observations)),
+  )
   let normalize = get_string_method("abc", "normalize", interp.realm_state)
   match
     interp.call_value(normalize, String_("abc"), [], @token.Loc::default()) {

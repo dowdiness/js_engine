@@ -1,12 +1,11 @@
 ///|
 pub fn setup_builtins(
   env : Environment,
-  output : Array[String],
   symbols : SymbolState,
   annex_b~ : Bool = false,
 ) -> @runtime.RealmState {
   let realm_state = @runtime.RealmState::from_symbols(symbols)
-  setup_builtins_with_realm_state(env, output, realm_state, annex_b~)
+  setup_builtins_with_realm_state(env, realm_state, annex_b~)
   realm_state
 }
 
@@ -244,25 +243,22 @@ fn stamp_realm_functions_from_env(
 ///|
 pub fn setup_builtins_with_realm_state(
   env : Environment,
-  output : Array[String],
   realm_state : @runtime.RealmState,
   annex_b~ : Bool = false,
 ) -> Unit {
   env.realm_state = Some(realm_state)
   @runtime.with_active_realm_state_unit(realm_state, fn() {
-    setup_builtins_with_realm_state_active(env, output, realm_state, annex_b)
+    setup_builtins_with_realm_state_active(env, realm_state, annex_b)
   })
 }
 
 ///|
 fn setup_builtins_with_realm_state_active(
   env : Environment,
-  output : Array[String],
   realm_state : @runtime.RealmState,
   annex_b : Bool,
   profile? : BuiltinSetupProfiler,
 ) -> Unit {
-  let _ = output
   let well_known_symbols = realm_state.well_known_symbols
   // Global constants
   env.def_builtin("NaN", Value::Number(0.0 / 0.0))
@@ -1968,11 +1964,7 @@ fn make_realm_dollar262(ri : Interpreter) -> Value raise Error {
 /// Set up test262 harness functions that require host-level support.
 /// These are functions the test262 test suite expects the host environment
 /// to provide. Unsupported operations throw TypeError with a descriptive message.
-pub fn setup_harness_builtins(
-  env : Environment,
-  output : Array[String],
-  global_this : Value,
-) -> Unit {
+pub fn setup_harness_builtins(env : Environment, global_this : Value) -> Unit {
   let realm_state = match env.realm_state {
     Some(state) => state
     None => {
@@ -1981,16 +1973,11 @@ pub fn setup_harness_builtins(
       state
     }
   }
-  // print() - host-provided print function for test262 harness compatibility.
-  // Joins arguments with spaces and appends to output (like console.log).
+  // print() - host-provided print function stub for test262 harness compatibility.
   let print_func = @runtime.make_native_func(
     name="print",
     realm_state=Some(realm_state),
-    fn(args) {
-      let parts : Array[String] = args.map(fn(a) { a.to_string() })
-      output.push(parts.join(" "))
-      Undefined
-    },
+    fn(_args) { Undefined },
   )
   env.def_builtin("print", print_func)
 

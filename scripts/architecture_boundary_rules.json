@@ -435,54 +435,6 @@
       "reason": "benchmark executable re-exports canonical workload sources"
     },
     {
-      "from": "shell",
-      "to": "parser",
-      "scope": "prod",
-      "reason": "shell parses scripts and loaded sources through the frontend"
-    },
-    {
-      "from": "shell",
-      "to": "interpreter",
-      "scope": "prod",
-      "reason": "shell instantiates and runs interpreter realms"
-    },
-    {
-      "from": "shell",
-      "to": "interpreter/runtime",
-      "scope": "prod",
-      "reason": "shell registers host globals, arguments, and runs module graphs"
-    },
-    {
-      "from": "shell",
-      "to": "interpreter/stdlib",
-      "scope": "prod",
-      "reason": "shell converts host-owned byte reads into standard ArrayBuffer values"
-    },
-    {
-      "from": "shell",
-      "to": "compiler",
-      "scope": "prod",
-      "reason": "shell respects candidate-mode evaluation when enabled"
-    },
-    {
-      "from": "shell",
-      "to": "internal/engine_candidate_mode",
-      "scope": "prod",
-      "reason": "shell checks build-time candidate-mode policy"
-    },
-    {
-      "from": "shell",
-      "to": "errors",
-      "scope": "prod",
-      "reason": "shell classifies JavaScript errors and raises host errors"
-    },
-    {
-      "from": "shell",
-      "to": "token",
-      "scope": "prod",
-      "reason": "shell supplies parse goals and host call locations"
-    },
-    {
       "from": ".",
       "to": "ast",
       "scope": "prod",
@@ -541,6 +493,18 @@
       "to": "web_apis",
       "scope": "test",
       "reason": "candidate external consumer tests exercise public web_apis alongside root facade"
+    },
+    {
+      "from": "shell",
+      "to": ".",
+      "scope": "prod",
+      "reason": "CLI shell host builds strictly on the public ECMA-262 root facade"
+    },
+    {
+      "from": "shell",
+      "to": "web_apis",
+      "scope": "prod",
+      "reason": "CLI shell host reuses the public WHATWG Web APIs layer without duplicating console, timers, or queueMicrotask"
     }
   ],
   "allowlisted_import_debt": [

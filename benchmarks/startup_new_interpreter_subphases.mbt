@@ -20,7 +20,6 @@ using @runtime {
 priv struct StartupInterpreterCore {
   interp : Interpreter
   global : Environment
-  output : Array[String]
   global_this : Value
   realm_state : RealmState
 }
@@ -101,11 +100,9 @@ fn make_startup_global_object() -> Value {
 fn make_startup_interpreter_core() -> StartupInterpreterCore {
   let global = Environment::new()
   global.is_var_scope = true
-  let output : Array[String] = []
   let global_this = make_startup_global_object()
   let realm_state = RealmState()
   global.realm_state = Some(realm_state)
-  let symbols = realm_state.symbols
   let agent = @runtime.AgentState::new()
   let interp : Interpreter = {
     agent,
@@ -118,15 +115,13 @@ fn make_startup_interpreter_core() -> StartupInterpreterCore {
     module_export_bindings: [],
     generator_objects: Map([]),
     gen_id_counter: { val: 0, },
-    symbols,
     stdlib_hooks: make_startup_stdlib_hooks(),
     in_nonarrow_param_default_eval: false,
     param_default_eval_var_conflicts: None,
     active_function_materializer: None,
-    hosted_execution_control: None,
   }
   global.interpreter_context = Some(interp)
-  { interp, global, output, global_this, realm_state, }
+  { interp, global, global_this, realm_state, }
 }
 
 ///|
@@ -207,14 +202,10 @@ fn setup_startup_generator_async_constructors(
 fn profiled_startup_new_interpreter() -> Interpreter {
   let core = make_startup_interpreter_core()
   @runtime.with_active_realm_state_unit(core.realm_state, fn() {
-    @stdlib.setup_builtins_with_realm_state(
-      core.global,
-      core.output,
-      core.realm_state,
-    )
+    @stdlib.setup_builtins_with_realm_state(core.global, core.realm_state)
     setup_startup_global_mirroring(core)
     setup_startup_generator_async_constructors(core)
-    @stdlib.setup_harness_builtins(core.global, core.output, core.global_this)
+    @stdlib.setup_harness_builtins(core.global, core.global_this)
   })
   core.interp
 }
@@ -440,11 +431,7 @@ fn startup_stamp_realm_functions_from_env(
 fn prepare_startup_core_before_harness() -> StartupInterpreterCore {
   let core = make_startup_interpreter_core()
   @runtime.with_active_realm_state_unit(core.realm_state, fn() {
-    @stdlib.setup_builtins_with_realm_state(
-      core.global,
-      core.output,
-      core.realm_state,
-    )
+    @stdlib.setup_builtins_with_realm_state(core.global, core.realm_state)
     setup_startup_global_mirroring(core)
     setup_startup_generator_async_constructors(core)
   })
@@ -455,11 +442,7 @@ fn prepare_startup_core_before_harness() -> StartupInterpreterCore {
 fn prepare_startup_core_after_setup_builtins() -> StartupInterpreterCore {
   let core = make_startup_interpreter_core()
   @runtime.with_active_realm_state_unit(core.realm_state, fn() {
-    @stdlib.setup_builtins_with_realm_state(
-      core.global,
-      core.output,
-      core.realm_state,
-    )
+    @stdlib.setup_builtins_with_realm_state(core.global, core.realm_state)
   })
   core
 }
@@ -469,11 +452,7 @@ fn make_startup_harness_print_func(core : StartupInterpreterCore) -> Value {
   let print_func = @runtime.make_native_func(
     name="print",
     realm_state=Some(core.realm_state),
-    fn(args) {
-      let parts : Array[String] = args.map(fn(a) { a.to_string() })
-      core.output.push(parts.join(" "))
-      Value::Undefined
-    },
+    fn(_args) { Value::Undefined },
   )
   core.global.def_builtin("print", print_func)
   print_func
@@ -636,10 +615,9 @@ fn time_global_environment_and_object() -> Double {
   let t0 = now_ms()
   let global = Environment::new()
   global.is_var_scope = true
-  let output : Array[String] = []
   let global_this = make_startup_global_object()
   let t1 = now_ms()
-  if !global.is_var_scope || output.length() != 0 {
+  if !global.is_var_scope {
     abort("startup subphase precondition failed: invalid global setup")
   }
   match global_this {
@@ -665,11 +643,7 @@ fn time_stdlib_hooks_module_loader_host() -> Double {
 fn time_setup_builtins_with_realm_state() -> Double {
   let core = make_startup_interpreter_core()
   let elapsed = measure_active_unit(core.realm_state, fn() {
-    @stdlib.setup_builtins_with_realm_state(
-      core.global,
-      core.output,
-      core.realm_state,
-    )
+    @stdlib.setup_builtins_with_realm_state(core.global, core.realm_state)
   })
   keep_global_binding(core.global, "Array")
   elapsed
@@ -679,11 +653,7 @@ fn time_setup_builtins_with_realm_state() -> Double {
 fn time_global_global_this_mirroring() -> Double {
   let core = make_startup_interpreter_core()
   @runtime.with_active_realm_state_unit(core.realm_state, fn() {
-    @stdlib.setup_builtins_with_realm_state(
-      core.global,
-      core.output,
-      core.realm_state,
-    )
+    @stdlib.setup_builtins_with_realm_state(core.global, core.realm_state)
   })
   let elapsed = measure_active_unit(core.realm_state, fn() {
     setup_startup_global_mirroring(core)
@@ -697,11 +667,7 @@ fn time_global_global_this_mirroring() -> Double {
 fn time_generator_async_constructors() -> Double {
   let core = make_startup_interpreter_core()
   @runtime.with_active_realm_state_unit(core.realm_state, fn() {
-    @stdlib.setup_builtins_with_realm_state(
-      core.global,
-      core.output,
-      core.realm_state,
-    )
+    @stdlib.setup_builtins_with_realm_state(core.global, core.realm_state)
     setup_startup_global_mirroring(core)
   })
   let elapsed = measure_active_unit(core.realm_state, fn() {
@@ -717,7 +683,7 @@ fn time_generator_async_constructors() -> Double {
 fn time_test262_harness_setup() -> Double {
   let core = prepare_startup_core_before_harness()
   let elapsed = measure_active_unit(core.realm_state, fn() {
-    @stdlib.setup_harness_builtins(core.global, core.output, core.global_this)
+    @stdlib.setup_harness_builtins(core.global, core.global_this)
   })
   keep_global_binding(core.global, "$262")
   elapsed
@@ -987,7 +953,6 @@ fn profile_startup_builtin_setup_once() -> Array[(String, Double)] {
   let core = make_startup_interpreter_core()
   let rows = @stdlib.profile_setup_builtins_with_realm_state(
     core.global,
-    core.output,
     core.realm_state,
   )
   keep_global_binding(core.global, "Array")

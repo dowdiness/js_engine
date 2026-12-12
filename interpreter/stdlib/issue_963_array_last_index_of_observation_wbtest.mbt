@@ -2,29 +2,18 @@
 fn array_last_index_of_observation_probe_963(
   trace : Ref[Array[String]],
   raises : Bool,
-) -> Value {
-  @runtime.make_object(
-    Map([]),
-    Null,
-    Some(
-      NonConstructableCallable("issue-963-array-last-index-of-observer", fn(
-        _args,
-      ) raise {
-        match _args {
-          [String_("activation")] | [String_("release")] => return Undefined
-          _ => ()
-        }
-        trace.val.push("observe")
-        if raises {
-          raise @errors.TypeError(message="issue-963 observer interrupted")
-        }
-        Undefined
-      }),
-    ),
-    "Function",
-    Map([]),
-    true,
-  )
+) -> (@runtime.ExecutionControlSignal) -> Unit raise Error {
+  fn(signal) raise {
+    match signal {
+      @runtime.ExecutionControlSignal::Activation
+      | @runtime.ExecutionControlSignal::Release => return
+      _ => ()
+    }
+    trace.val.push("observe")
+    if raises {
+      raise @errors.TypeError(message="issue-963 observer interrupted")
+    }
+  }
 }
 
 ///|
@@ -35,14 +24,12 @@ fn call_array_last_index_of_with_observation_probe_963(
   trace : Ref[Array[String]],
   raises : Bool,
 ) -> Value raise Error {
-  let interp = @runtime.Interpreter::new(setup_builtins=fn(env, args, rs, ab) {
-    setup_builtins_with_realm_state(env, args, rs, annex_b=ab)
+  let interp = @runtime.Interpreter::new(setup_builtins=fn(env, rs, ab) {
+    setup_builtins_with_realm_state(env, rs, annex_b=ab)
   })
-  match array_last_index_of_observation_probe_963(trace, raises) {
-    Object({ callable: Some(NonConstructableCallable(_, f)), .. }) =>
-      interp.set_execution_control_observer(Some(f))
-    _ => ()
-  }
+  interp.set_execution_control_observer(
+    Some(array_last_index_of_observation_probe_963(trace, raises)),
+  )
   let last_index_of = interp.get_property(
     array,
     "lastIndexOf",
@@ -158,8 +145,8 @@ test "Array.lastIndexOf observation interrupts before Proxy has and get" {
   let trace : Ref[Array[String]] = { val: [], }
   let has_calls : Ref[Int32] = { val: 0, }
   let get_calls : Ref[Int32] = { val: 0, }
-  let interp = @runtime.Interpreter::new(setup_builtins=fn(env, args, rs, ab) {
-    setup_builtins_with_realm_state(env, args, rs, annex_b=ab)
+  let interp = @runtime.Interpreter::new(setup_builtins=fn(env, rs, ab) {
+    setup_builtins_with_realm_state(env, rs, annex_b=ab)
   })
   let target = @runtime.make_array([Number(1.0), Number(2.0)])
   let get_trap = @runtime.make_object(
@@ -223,11 +210,9 @@ test "Array.lastIndexOf observation interrupts before Proxy has and get" {
     "lastIndexOf",
     @token.Loc::default(),
   )
-  match array_last_index_of_observation_probe_963(trace, true) {
-    Object({ callable: Some(NonConstructableCallable(_, f)), .. }) =>
-      interp.set_execution_control_observer(Some(f))
-    _ => ()
-  }
+  interp.set_execution_control_observer(
+    Some(array_last_index_of_observation_probe_963(trace, true)),
+  )
   let completion : Error? = try {
     ignore(
       interp.call_value(

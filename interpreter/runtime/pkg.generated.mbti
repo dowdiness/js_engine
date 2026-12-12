@@ -594,7 +594,8 @@ pub suberror YieldSignal {
 pub(all) struct AgentState {
   job_queue : Array[Microtask]
   host_hooks : RuntimeHostHooks
-  mut execution_control_observer : ((Array[Value]) -> Value raise)?
+  mut execution_control_observer : ((ExecutionControlSignal) -> Unit raise)?
+  mut hosted_execution_control : ExecutionControl?
 }
 pub fn AgentState::check_execution_step(Self) -> Unit raise
 pub fn AgentState::drain_jobs_observed(Self, on_enter_realm? : (Interpreter) -> Unit) -> Result[Unit, MicrotaskRunFailure] raise
@@ -769,6 +770,13 @@ pub(all) struct ExecContext {
 
 pub(all) struct ExecutionControl {
   // private fields
+}
+
+pub(all) enum ExecutionControlSignal {
+  Step
+  Activation
+  Release
+  UnobservedNativeProgress
 }
 
 pub(all) struct ExecutionPolicy {
@@ -1174,12 +1182,10 @@ pub(all) struct Interpreter {
   mut module_export_bindings : Array[(String, String)]
   generator_objects : Map[Int32, GeneratorObject]
   gen_id_counter : @ref.Ref[Int32]
-  symbols : SymbolState
   mut stdlib_hooks : StdlibHooks
   mut in_nonarrow_param_default_eval : Bool
   mut param_default_eval_var_conflicts : @set.Set[String]?
   mut active_function_materializer : FunctionMaterializer?
-  mut hosted_execution_control : ExecutionControl?
 }
 pub fn Interpreter::agent(Self) -> AgentState
 pub fn Interpreter::array_define_own_property(Self, ArrayData, Value, PartialDescriptor, @token.Loc) -> Bool raise
@@ -1226,7 +1232,7 @@ pub fn Interpreter::iterator_result_value(Self, Value, @token.Loc) -> Value rais
 pub fn Interpreter::iterator_step_result(Self, Value, Value, @token.Loc) -> Value? raise
 pub fn Interpreter::iterator_step_value(Self, Value, Value, @token.Loc) -> Value? raise
 pub fn Interpreter::mark_promise_handled(Self, PromiseData) -> Unit
-pub fn Interpreter::new(annex_b? : Bool, agent? : AgentState, setup_builtins? : (Environment, Array[String], RealmState, Bool) -> Unit, setup_harness? : (Environment, Array[String], Value) -> Unit, stdlib_hooks? : StdlibHooks) -> Self
+pub fn Interpreter::new(annex_b? : Bool, agent? : AgentState, setup_builtins? : (Environment, RealmState, Bool) -> Unit, setup_harness? : (Environment, Value) -> Unit, stdlib_hooks? : StdlibHooks) -> Self
 pub fn Interpreter::observe_execution_step(Self) -> Unit raise
 pub fn Interpreter::ordinary_define_own_property(Self, Value, Value, PartialDescriptor, @token.Loc) -> Bool raise
 pub fn Interpreter::own_property_keys(Self, Value) -> Array[Value] raise
@@ -1245,7 +1251,7 @@ pub fn Interpreter::run_modules(Self, Array[(String, String)]) -> Map[String, Va
 pub fn Interpreter::run_prepared_compiled_script(Self, CompiledScriptPreparation, (ExecContext, Environment) -> Value raise) -> Value raise
 pub fn Interpreter::run_with_function_materializer(Self, Array[@ast.Stmt], FunctionMaterializer) -> Value raise
 pub fn Interpreter::set_computed_property(Self, Value, Value, Value, @token.Loc, strict? : Bool, receiver? : Value) -> Value raise
-pub fn Interpreter::set_execution_control_observer(Self, ((Array[Value]) -> Value raise)?) -> Unit
+pub fn Interpreter::set_execution_control_observer(Self, ((ExecutionControlSignal) -> Unit raise)?) -> Unit
 pub fn Interpreter::set_property(Self, Value, String, Value, @token.Loc, strict? : Bool, receiver? : Value) -> Value raise
 pub fn Interpreter::spread_iterable(Self, Value, @token.Loc) -> Array[Value] raise
 pub fn Interpreter::terminate_hosted_execution(Self, Error) -> Unit raise

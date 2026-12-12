@@ -57,6 +57,8 @@ type CallContext
 pub fn CallContext::call(Self, Value, ArrayView[&IntoValue], this? : Value) -> Value raise EngineError
 pub fn CallContext::call_method(Self, Value, String, ArrayView[&IntoValue]) -> Value raise EngineError
 pub fn CallContext::construct(Self, Value, ArrayView[&IntoValue]) -> Value raise EngineError
+pub fn CallContext::create_realm(Self) -> Realm raise EngineError
+pub fn CallContext::eval(Self, String, realm? : Realm) -> Value raise EngineError
 pub fn CallContext::get(Self, Value, String) -> Value raise EngineError
 pub fn CallContext::realm(Self) -> Realm raise EngineError
 pub fn[T : IntoValue] CallContext::set(Self, Value, String, T) -> Unit raise EngineError

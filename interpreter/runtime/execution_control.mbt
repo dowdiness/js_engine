@@ -165,13 +165,13 @@ fn reduce_execution_control(
 }
 
 ///|
-const EXECUTION_CONTROL_ACTIVATION = "activation"
-
-///|
-const EXECUTION_CONTROL_RELEASE = "release"
-
-///|
-const EXECUTION_CONTROL_UNOBSERVED_NATIVE_PROGRESS = "unobserved-native-progress"
+/// Typed signal delivered to the active execution-control observer.
+pub(all) enum ExecutionControlSignal {
+  Step
+  Activation
+  Release
+  UnobservedNativeProgress
+}
 
 ///|
 const STACK_DEPTH_LIMIT_MESSAGE = "Maximum call stack size exceeded"
@@ -271,27 +271,16 @@ fn ExecutionControl::observe_step(
 ///|
 fn execution_control_observer(
   control : ExecutionControl,
-) -> (Array[Value]) -> Value raise Error {
-  fn(args) raise {
-    match args {
-      [String_(operation)] if operation == EXECUTION_CONTROL_ACTIVATION => {
-        control.observe_hosted(EXECUTION_CONTROL_ACTIVATION)
-        Undefined
-      }
-      [String_(operation)] if operation == EXECUTION_CONTROL_RELEASE =>
+) -> (ExecutionControlSignal) -> Unit raise Error {
+  fn(signal) raise {
+    match signal {
+      Release =>
         match control.release_activation() {
-          Ok(_) => Undefined
+          Ok(_) => ()
           Err(failure) => raise ExecutionControlError(failure)
         }
-      [String_(operation)] if operation ==
-        EXECUTION_CONTROL_UNOBSERVED_NATIVE_PROGRESS => {
-        control.observe_hosted(EXECUTION_CONTROL_UNOBSERVED_NATIVE_PROGRESS)
-        Undefined
-      }
-      _ => {
-        control.observe_hosted("")
-        Undefined
-      }
+      Step | Activation | UnobservedNativeProgress =>
+        control.observe_hosted(signal)
     }
   }
 }
@@ -323,13 +312,13 @@ fn ExecutionControl::check_terminal(
 ///|
 fn ExecutionControl::observe_hosted(
   self : ExecutionControl,
-  operation : String,
+  signal : ExecutionControlSignal,
 ) -> Unit raise Error {
   self.check_terminal()
-  let result : Result[Unit, ExecutionControlFailure] = match operation {
-    "activation" => self.observe_activation()
-    "unobserved-native-progress" => self.reject_unobserved_native_progress()
-    _ => self.observe_step()
+  let result : Result[Unit, ExecutionControlFailure] = match signal {
+    Activation => self.observe_activation()
+    UnobservedNativeProgress => self.reject_unobserved_native_progress()
+    Step | Release => self.observe_step()
   }
   match result {
     Ok(_) => ()
@@ -346,7 +335,7 @@ fn ExecutionControl::observe_hosted(
 ///|
 pub fn AgentState::check_execution_step(self : AgentState) -> Unit raise Error {
   if self.execution_control_observer is Some(observe) {
-    let _ = observe([])
+    observe(Step)
   }
 }
 
@@ -373,7 +362,7 @@ pub fn Interpreter::has_execution_control(self : Interpreter) -> Bool {
 ///|
 pub fn Interpreter::set_execution_control_observer(
   self : Interpreter,
-  observer : ((Array[Value]) -> Value raise Error)?,
+  observer : ((ExecutionControlSignal) -> Unit raise Error)?,
 ) -> Unit {
   self.agent.execution_control_observer = observer
 }
@@ -383,7 +372,7 @@ pub fn Interpreter::observe_execution_step(
   self : Interpreter,
 ) -> Unit raise Error {
   if self.agent.execution_control_observer is Some(observe) {
-    let _ = observe([])
+    observe(Step)
   }
 }
 
@@ -395,7 +384,7 @@ pub fn Interpreter::reject_unobserved_native_progress(
   self : Interpreter,
 ) -> Unit raise Error {
   if self.agent.execution_control_observer is Some(observe) {
-    let _ = observe([String_(EXECUTION_CONTROL_UNOBSERVED_NATIVE_PROGRESS)])
+    observe(UnobservedNativeProgress)
   }
 }
 
@@ -404,7 +393,7 @@ fn Interpreter::observe_execution_activation(
   self : Interpreter,
 ) -> Unit raise Error {
   if self.agent.execution_control_observer is Some(observe) {
-    let _ = observe([String_(EXECUTION_CONTROL_ACTIVATION)])
+    observe(Activation)
   }
 }
 
@@ -414,9 +403,7 @@ fn Interpreter::observe_execution_activation(
 // release without mutating state.
 fn Interpreter::release_execution_activation(self : Interpreter) -> Unit {
   if self.agent.execution_control_observer is Some(observe) {
-    try {
-      let _ = observe([String_(EXECUTION_CONTROL_RELEASE)])
-    } catch {
+    observe(Release) catch {
       _ => ()
     }
   }

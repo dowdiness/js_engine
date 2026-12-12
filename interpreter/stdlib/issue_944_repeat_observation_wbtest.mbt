@@ -1,22 +1,14 @@
 ///|
-fn repeat_observation_probe(observations : Ref[Int32]) -> Value {
-  @runtime.make_object(
-    Map([]),
-    Null,
-    Some(
-      NonConstructableCallable("issue-944-repeat-observer", fn(args) {
-        match args {
-          [String_("activation")] | [String_("release")] => return Undefined
-          _ => ()
-        }
-        observations.val += 1
-        Undefined
-      }),
-    ),
-    "Function",
-    Map([]),
-    true,
-  )
+fn repeat_observation_probe(
+  observations : Ref[Int32],
+) -> (@runtime.ExecutionControlSignal) -> Unit raise Error {
+  fn(signal) {
+    match signal {
+      @runtime.ExecutionControlSignal::Activation
+      | @runtime.ExecutionControlSignal::Release => ()
+      _ => observations.val += 1
+    }
+  }
 }
 
 ///|
@@ -25,11 +17,9 @@ fn call_repeat_with_observation_probe(
   observations : Ref[Int32],
 ) -> Value raise Error {
   let interp = @runtime.Interpreter::new()
-  match repeat_observation_probe(observations) {
-    Object({ callable: Some(NonConstructableCallable(_, f)), .. }) =>
-      interp.set_execution_control_observer(Some(f))
-    _ => ()
-  }
+  interp.set_execution_control_observer(
+    Some(repeat_observation_probe(observations)),
+  )
   let repeat = get_string_method("x", "repeat", interp.realm_state)
   interp.call_value(
     repeat,

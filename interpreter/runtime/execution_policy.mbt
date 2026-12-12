@@ -169,7 +169,7 @@ pub fn[T] Interpreter::with_execution_policy(
 pub fn Interpreter::check_hosted_execution(
   self : Interpreter,
 ) -> Unit raise Error {
-  match self.hosted_execution_control {
+  match self.agent.hosted_execution_control {
     Some(control) => {
       control.check_terminal()
       if control.interruption.is_requested() {
@@ -187,7 +187,7 @@ pub fn Interpreter::terminate_hosted_execution(
   self : Interpreter,
   cause : Error,
 ) -> Unit raise Error {
-  match self.hosted_execution_control {
+  match self.agent.hosted_execution_control {
     Some(control) =>
       raise HostedExecutionTerminal(control.latch_terminal(cause))
     None => raise HostedExecutionTerminal(cause)
@@ -210,7 +210,7 @@ pub fn[T] Interpreter::with_hosted_execution_policy(
   policy : ExecutionPolicy,
   action : () -> T raise Error,
 ) -> T raise Error {
-  match self.hosted_execution_control {
+  match self.agent.hosted_execution_control {
     Some(_) => {
       self.check_hosted_execution()
       let result = action()
@@ -219,20 +219,17 @@ pub fn[T] Interpreter::with_hosted_execution_policy(
     }
     None => {
       let control = policy.to_execution_control(strict_hosted=true)
-      let previous = self.hosted_execution_control
-      self.hosted_execution_control = Some(control)
-      errdefer {
-        self.hosted_execution_control = previous
-        ()
+      let previous = self.agent.hosted_execution_control
+      self.agent.hosted_execution_control = Some(control)
+      defer {
+        self.agent.hosted_execution_control = previous
       }
-      let result = self.with_execution_control(control, () => {
+      self.with_execution_control(control, () => {
         self.check_hosted_execution()
         let result = action()
         self.check_hosted_execution()
         result
       })
-      self.hosted_execution_control = previous
-      result
     }
   }
 }

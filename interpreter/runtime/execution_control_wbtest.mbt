@@ -568,14 +568,17 @@ test "R5 hosted nested unwind releases depth without refund or policy replacemen
   let retained : Ref[ExecutionControl?] = Ref(None)
   let stopped = try {
     interp.with_hosted_execution_policy(outer, () => {
-      let control = interp.hosted_execution_control.unwrap()
+      let control = interp.agent.hosted_execution_control.unwrap()
       retained.val = Some(control)
       interp.observe_execution_step()
       interp.observe_execution_activation()
       let guest = try {
         interp.with_hosted_execution_policy(replacement, () => {
           assert_true(
-            physical_equal(control, interp.hosted_execution_control.unwrap()),
+            physical_equal(
+              control,
+              interp.agent.hosted_execution_control.unwrap(),
+            ),
           )
           interp.observe_execution_activation()
           errdefer interp.release_execution_activation()
@@ -599,7 +602,10 @@ test "R5 hosted nested unwind releases depth without refund or policy replacemen
       assert_eq(control.remaining_steps(), 0L)
       interp.with_hosted_execution_policy(outer, () => {
         assert_true(
-          physical_equal(control, interp.hosted_execution_control.unwrap()),
+          physical_equal(
+            control,
+            interp.agent.hosted_execution_control.unwrap(),
+          ),
         )
         interp.observe_execution_activation()
       })
@@ -615,5 +621,5 @@ test "R5 hosted nested unwind releases depth without refund or policy replacemen
   assert_true(stopped)
   assert_eq(retained.val.unwrap().remaining_steps(), 0L)
   assert_eq(retained.val.unwrap().active_depth(), 0L)
-  assert_true(interp.hosted_execution_control is None)
+  assert_true(interp.agent.hosted_execution_control is None)
 }

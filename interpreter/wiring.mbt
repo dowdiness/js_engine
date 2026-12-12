@@ -15,17 +15,12 @@ pub fn new_interpreter(
   @runtime.Interpreter::new(
     annex_b~,
     agent~,
-    setup_builtins=fn(env, output, realm_state, ab) {
-      @stdlib.setup_builtins_with_realm_state(
-        env,
-        output,
-        realm_state,
-        annex_b=ab,
-      )
+    setup_builtins=fn(env, realm_state, ab) {
+      @stdlib.setup_builtins_with_realm_state(env, realm_state, annex_b=ab)
     },
-    setup_harness=fn(env, output, global_this) {
+    setup_harness=fn(env, global_this) {
       if setup_test262_harness {
-        @stdlib.setup_harness_builtins(env, output, global_this)
+        @stdlib.setup_harness_builtins(env, global_this)
       }
     },
     stdlib_hooks=make_stdlib_hooks(agent),

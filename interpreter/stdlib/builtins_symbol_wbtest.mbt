@@ -3,9 +3,8 @@
 ///|
 test "setup_builtins reserves well-known symbols in provided SymbolState" {
   let env = @runtime.Environment::new()
-  let output : Array[String] = []
   let symbols = @runtime.SymbolState::new()
-  let realm_state = setup_builtins(env, output, symbols)
+  let realm_state = setup_builtins(env, symbols)
   let well_known_symbols = symbols.well_known_symbols()
   if realm_state.well_known_symbols.iterator.id !=
     well_known_symbols.iterator.id {
@@ -28,9 +27,8 @@ test "setup_builtins reserves well-known symbols in provided SymbolState" {
 ///|
 test "standalone setup_builtins_with_realm_state activates provided realm" {
   let env = @runtime.Environment::new()
-  let output : Array[String] = []
   let realm_state = @runtime.RealmState()
-  setup_builtins_with_realm_state(env, output, realm_state)
+  setup_builtins_with_realm_state(env, realm_state)
   let object_proto = realm_state.get_obj_proto()
   let object_ctor = env.get("Object") catch {
     err => fail("expected Object constructor: " + err.to_string())

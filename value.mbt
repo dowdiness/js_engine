@@ -136,8 +136,8 @@ pub impl[T : IntoValue] IntoValue for Array[T] with fn into_value(self, realm) r
     realm.agent.require_same_agent(val)
     elements.push(val.raw)
   }
-  let proto = match realm.interp.global.bindings.get("[[ArrayPrototype]]") {
-    Some(binding) => binding.value
+  let proto = match realm.interp.realm_state.array_prototype.val {
+    Some(proto) => proto
     None => @runtime.Null
   }
   { realm, raw: @runtime.make_array_with_prototype(elements, proto), }
@@ -627,6 +627,64 @@ pub fn[T : IntoValue] CallContext::set(
         )
     },
   )
+}
+
+///|
+/// Create a new isolated Realm belonging to the active Agent inside a host callback.
+pub fn CallContext::create_realm(self : CallContext) -> Realm raise EngineError {
+  let realm = self.require_active(Operation::CreateRealm)
+  let interp = @interpreter.new_interpreter(
+    annex_b=realm.agent.annex_b,
+    agent=realm.agent.runtime_agent,
+    setup_test262_harness=false,
+  )
+  { agent: realm.agent, interp, }
+}
+
+///|
+/// Re-entrantly parse and evaluate classic JavaScript source inside an active
+/// host callback, optionally targeting another Realm belonging to the same Agent.
+pub fn CallContext::eval(
+  self : CallContext,
+  source : String,
+  realm? : Realm,
+) -> Value raise EngineError {
+  let active = self.require_active(Operation::EvaluateScript)
+  let target = match realm {
+    Some(r) => {
+      guard physical_equal(r.agent, active.agent) else { raise ForeignValue }
+      r
+    }
+    None => active
+  }
+  let program = match @parser.parse_diagnostic(source, goal=@token.Script) {
+    Ok(program) => program
+    Err(failure) =>
+      raise ParseFailed(
+        make_diagnostic(
+          kind=FailureKind::ParseError,
+          message=failure.message(),
+          operation=Operation::ParseScript,
+          phase=Phase::Parse,
+          source_name=None,
+          location=parse_failure_location(failure),
+          integrity=EngineIntegrity::Reusable,
+          retained_effects=RetainedEffects::None,
+          pending_jobs=target.agent.pending_jobs_snapshot(),
+        ),
+      )
+  }
+  let raw = target.exec_stmts(program.stmts) catch {
+    err =>
+      raise target.agent.classify_error(
+        Some(target),
+        err,
+        operation=Operation::EvaluateScript,
+        phase=Phase::Callback,
+        source_name=None,
+      )
+  }
+  { realm: target, raw, }
 }
 
 ///|
