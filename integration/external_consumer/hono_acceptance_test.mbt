@@ -84,7 +84,7 @@ const HONO_ACCEPTANCE_SCENARIO =
 
 ///|
 test "stable facade runs default Hono core across targets" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(WEB_SHIM)
   engine.eval(HONO_4_12_31_BUNDLE)
   engine.eval(HONO_ACCEPTANCE_SCENARIO)

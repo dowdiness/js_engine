@@ -15,7 +15,7 @@ fn typedarray_guardrail_policy_971(
 
 ///|
 fn expect_default_typedarray_guard_971(
-  engine : @js_engine.Engine,
+  engine : TestHost,
   function_name : String,
 ) -> Unit raise Error {
   match
@@ -29,7 +29,7 @@ fn expect_default_typedarray_guard_971(
     Ok(_) => fail("expected default TypedArray native work to fail closed")
     Err(diagnostic) => {
       inspect(diagnostic.kind, content="execution-limit")
-      inspect(diagnostic.operation, content="call-json")
+      inspect(diagnostic.operation, content="call")
       inspect(diagnostic.phase, content="execute")
       assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
@@ -38,7 +38,7 @@ fn expect_default_typedarray_guard_971(
 
 ///|
 test "default TypedArray complex guards reject before native work" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     (
       #|var large = new Uint8Array(100000);
@@ -76,7 +76,7 @@ test "default TypedArray complex guards reject before native work" {
 
 ///|
 test "default TypedArray guards preserve unbounded same-Engine reuse" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var large = new Uint8Array(100000); " +
     "function sortLarge() { large.sort(); return large.length; }",
@@ -93,7 +93,7 @@ test "default TypedArray guards preserve unbounded same-Engine reuse" {
 
 ///|
 test "default TypedArray sort validates comparefn before the guard" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "function invalidCompare() { " +
     "  var x = new Uint8Array(100000); " +
@@ -116,7 +116,7 @@ test "default TypedArray sort validates comparefn before the guard" {
 
 ///|
 test "default TypedArray empty sort paths do not guard" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "function emptySorts() { " +
     "  return [new Uint8Array(0).sort().length, " +
@@ -138,7 +138,7 @@ test "default TypedArray empty sort paths do not guard" {
 
 ///|
 test "default TypedArray iterator construction observes newTarget prototype before guard" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     (
       #|var events = [];
@@ -189,7 +189,7 @@ test "default TypedArray iterator construction observes newTarget prototype befo
 
 ///|
 test "default TypedArray complex consumers preserve unbounded results" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     (
       #|function results() {

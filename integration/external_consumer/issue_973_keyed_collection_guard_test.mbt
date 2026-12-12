@@ -15,7 +15,7 @@ fn keyed_collection_guardrail_policy_973(
 
 ///|
 test "default Map constructor rejects unobserved iterable progress" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var source = new Array(2000); " +
     "for (var i = 0; i < source.length; i += 1) source[i] = [0, 0]; " +
@@ -36,7 +36,7 @@ test "default Map constructor rejects unobserved iterable progress" {
 
 ///|
 fn expect_keyed_collection_guard_973(
-  engine : @js_engine.Engine,
+  engine : TestHost,
   function_name : String,
 ) -> Unit raise Error {
   match
@@ -54,7 +54,7 @@ fn expect_keyed_collection_guard_973(
 
 ///|
 test "default keyed collection guards cover frozen consumers" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     (
       #|var pairSource = new Array(2000);
@@ -116,7 +116,7 @@ test "default keyed collection guards cover frozen consumers" {
 
 ///|
 test "default keyed collection guards preserve prelude and reuse" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     (
       #|var iteratorNext = 0;
@@ -179,7 +179,7 @@ test "default keyed collection guards preserve prelude and reuse" {
 
 ///|
 test "default keyed collection consumers preserve unbounded results" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "function keyedResults() { " +
     "var a = new Set([1, 2, 3]); " +
@@ -203,7 +203,7 @@ test "default keyed collection consumers preserve unbounded results" {
 
 ///|
 test "default keyed collection prelude and empty decisions precede guards" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     (
       #|var badIterable = {};

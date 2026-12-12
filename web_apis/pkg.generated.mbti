@@ -2,21 +2,57 @@
 package "dowdiness/js_engine/web_apis"
 
 import {
+  "dowdiness/js_engine",
   "dowdiness/js_engine/interpreter/runtime",
+  "moonbitlang/core/debug",
 }
 
 // Values
-pub fn install_all(@runtime.Interpreter, console? : Bool, timers? : Bool, queue_microtask? : Bool) -> Unit
+pub fn install_all(@js_engine.Realm, console_mode? : ConsoleMode) -> (Console, Timers) raise @js_engine.EngineError
 
-pub fn install_console(@runtime.Interpreter) -> Unit
+pub fn install_console(@js_engine.Realm, mode? : ConsoleMode) -> Console raise @js_engine.EngineError
 
-pub fn install_queue_microtask(@runtime.Interpreter) -> Unit
+pub fn install_queue_microtask(@js_engine.Realm) -> Unit raise @js_engine.EngineError
 
-pub fn install_timers(@runtime.Interpreter) -> Unit
+pub fn install_timers(@js_engine.Realm) -> Timers raise @js_engine.EngineError
 
 // Errors
 
 // Types and methods
+type Console
+pub fn Console::clear(Self) -> Unit
+pub fn Console::output(Self) -> Array[String]
+pub fn Console::take_entries(Self) -> Array[ConsoleOutput]
+pub fn Console::take_output(Self) -> Array[String]
+
+pub(all) enum ConsoleMode {
+  Capture
+  Sink((ConsoleOutputKind, String) -> Unit raise)
+}
+
+#derive(Eq, @debug.Debug)
+pub struct ConsoleOutput {
+  kind : ConsoleOutputKind
+  text : String
+}
+pub impl Show for ConsoleOutput
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ConsoleOutputKind {
+  Log
+  Debug
+  Info
+  Warn
+  Error
+}
+pub impl Show for ConsoleOutputKind
+
+type Timers
+pub fn Timers::clear(Self) -> Unit
+pub fn Timers::has_pending(Self) -> Bool
+pub fn Timers::pending_count(Self) -> Int32
+pub fn Timers::run_all(Self, policy? : @runtime.ExecutionPolicy) -> Unit raise @js_engine.EngineError
+pub fn Timers::run_next(Self, policy? : @runtime.ExecutionPolicy) -> Bool raise @js_engine.EngineError
 
 // Type aliases
 

@@ -31,7 +31,7 @@ fn expect_includes_result(
 
 ///|
 test "candidate String.includes observes the bounded execution budget" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var large = \"x\".repeat(100000); " +
     "function includesMissing() { return large.includes(\"z\"); }",
@@ -47,7 +47,7 @@ test "candidate String.includes observes the bounded execution budget" {
     Ok(_) => fail("expected String.includes to exhaust the execution budget")
     Err(diagnostic) => {
       inspect(diagnostic.kind, content="execution-limit")
-      inspect(diagnostic.operation, content="call-json")
+      inspect(diagnostic.operation, content="call")
       inspect(diagnostic.phase, content="execute")
       assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
@@ -56,7 +56,7 @@ test "candidate String.includes observes the bounded execution budget" {
 
 ///|
 test "candidate String.includes preserves coercion and error precedence" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     (
       #|var events = "";
@@ -103,7 +103,7 @@ test "candidate String.includes preserves coercion and error precedence" {
 
 ///|
 test "candidate String.includes preserves normal search boundaries" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "function firstHit() { return \"abc\".includes(\"a\"); } " +
     "function nearEndHit() { return \"abc\".includes(\"bc\"); } " +
@@ -161,7 +161,7 @@ test "candidate String.includes preserves normal search boundaries" {
 
 ///|
 test "candidate String.includes observes a late long-needle mismatch" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var haystack = \"x\".repeat(1000) + \"y\"; " +
     "var needle = \"x\".repeat(1000) + \"z\"; " +
@@ -185,7 +185,7 @@ test "candidate String.includes observes a late long-needle mismatch" {
 
 ///|
 test "candidate String.includes remains reusable after exhaustion" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var large = \"x\".repeat(100000); " +
     "function includesMissing() { return large.includes(\"z\"); } " +

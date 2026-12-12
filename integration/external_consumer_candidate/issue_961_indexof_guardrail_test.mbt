@@ -26,7 +26,7 @@ fn expect_candidate_array_index_result_961(
 
 ///|
 test "candidate Array.indexOf observes sparse traversal budget" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var sparse = Array(100000); " +
     "function missing() { return sparse.indexOf(1); }",
@@ -42,7 +42,7 @@ test "candidate Array.indexOf observes sparse traversal budget" {
     Ok(_) => fail("expected candidate Array.indexOf to exhaust the budget")
     Err(diagnostic) => {
       inspect(diagnostic.kind, content="execution-limit")
-      inspect(diagnostic.operation, content="call-json")
+      inspect(diagnostic.operation, content="call")
       inspect(diagnostic.phase, content="execute")
       assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
@@ -52,7 +52,7 @@ test "candidate Array.indexOf observes sparse traversal budget" {
 
 ///|
 test "candidate Array.indexOf preserves strict equality and fromIndex" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     (
       #|function boundaries() {
@@ -84,7 +84,7 @@ test "candidate Array.indexOf preserves strict equality and fromIndex" {
 
 ///|
 test "candidate Array.indexOf preserves generic inherited and proxy semantics" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     (
       #|var proto = { 0: "found" };
@@ -155,7 +155,7 @@ test "candidate Array.indexOf preserves generic inherited and proxy semantics" {
 
 ///|
 test "candidate Array.indexOf reuses the Engine after budget exhaustion" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var sparse = Array(100000); " +
     "function missing() { return sparse.indexOf(1); } " +

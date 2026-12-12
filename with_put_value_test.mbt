@@ -1,6 +1,7 @@
 ///|
 test "issue 423 with-statement compound assignment PutValue targets scope object" {
-  let engine = @js_engine.Engine()
+  let agent = @js_engine.Agent()
+  let realm = agent.create_realm()
   let source =
     #|function testFunction() {
     #|  var x = 0;
@@ -10,12 +11,13 @@ test "issue 423 with-statement compound assignment PutValue targets scope object
     #|  if (x !== 0) throw new Error('outer x === ' + x);
     #|}
     #|testFunction();
-  let _ = engine.eval(source)
+  let _ = realm.eval(source)
 }
 
 ///|
 test "issue 423 with-statement all compound assignment operators with self-deleting getter" {
-  let engine = @js_engine.Engine()
+  let agent = @js_engine.Agent()
+  let realm = agent.create_realm()
   let source =
     #|function checkDirect(label, op, rhs, expected) {
     #|  var x = 100;
@@ -58,12 +60,13 @@ test "issue 423 with-statement all compound assignment operators with self-delet
     #|  var r3 = f();
     #|  if (r3 !== 6 || s3.x !== 6 || x !== 0) throw new Error('closure *= failed');
     #|})();
-  let _ = engine.eval(source)
+  let _ = realm.eval(source)
 }
 
 ///|
 test "issue 423 with-statement logical compound assignment PutValue targets scope object" {
-  let engine = @js_engine.Engine()
+  let agent = @js_engine.Agent()
+  let realm = agent.create_realm()
   let source =
     #|(function() {
     #|  var x = 99;
@@ -83,12 +86,13 @@ test "issue 423 with-statement logical compound assignment PutValue targets scop
     #|  with (s4) { var r4 = (x ??= 13); }
     #|  if (r4 !== 13 || s4.x !== 13 || x !== 99) throw new Error('??= assign failed');
     #|})();
-  let _ = engine.eval(source)
+  let _ = realm.eval(source)
 }
 
 ///|
 test "issue 423 with-statement prefix and postfix update PutValue targets scope object" {
-  let engine = @js_engine.Engine()
+  let agent = @js_engine.Agent()
+  let realm = agent.create_realm()
   let source =
     #|(function() {
     #|  var x = 0;
@@ -112,12 +116,13 @@ test "issue 423 with-statement prefix and postfix update PutValue targets scope 
     #|  with (s5) { var r5 = ++x; }
     #|  if (r5 !== 6 || s5.x !== 6 || x !== 0) throw new Error('valueOf delete ++x failed');
     #|})();
-  let _ = engine.eval(source)
+  let _ = realm.eval(source)
 }
 
 ///|
 test "issue 423 with-statement strict mode and non-writable PutValue semantics" {
-  let engine = @js_engine.Engine()
+  let agent = @js_engine.Agent()
+  let realm = agent.create_realm()
   let source =
     #|function assertThrows(label, ctor, fn) {
     #|  var threw = false;
@@ -183,12 +188,13 @@ test "issue 423 with-statement strict mode and non-writable PutValue semantics" 
     #|  with (scope) { f = function() { 'use strict'; x *= 3; }; }
     #|  assertThrows('strict getter-only', TypeError, f);
     #|})();
-  let _ = engine.eval(source)
+  let _ = realm.eval(source)
 }
 
 ///|
 test "issue 423 with-statement unscopables outer fallback and shadowed immutable globals" {
-  let engine = @js_engine.Engine()
+  let agent = @js_engine.Agent()
+  let realm = agent.create_realm()
   let source =
     #|// Symbol.unscopables blocks scope binding -> falls back to outer
     #|(function() {
@@ -259,12 +265,13 @@ test "issue 423 with-statement unscopables outer fallback and shadowed immutable
     #|  var expected = 'has:x,get:unscopables,has:x,get:x,has:x,set:x=12';
     #|  if (log.join(',') !== expected) throw new Error('proxy log: ' + log.join(','));
     #|})();
-  let _ = engine.eval(source)
+  let _ = realm.eval(source)
 }
 
 ///|
 test "issue 423 with-statement destructuring assignment PutValue targets scope object" {
-  let engine = @js_engine.Engine()
+  let agent = @js_engine.Agent()
+  let realm = agent.create_realm()
   let source =
     #|function assertThrows(label, ctor, fn) {
     #|  var threw = false;
@@ -361,12 +368,13 @@ test "issue 423 with-statement destructuring assignment PutValue targets scope o
     #|  assertThrows('strict destructure deleted', ReferenceError, f);
     #|  if (x !== 0 || ('x' in scope)) throw new Error('strict destructure mutated');
     #|})();
-  let _ = engine.eval(source)
+  let _ = realm.eval(source)
 }
 
 ///|
 test "issue 423 with-statement proxy traps and strict function edge cases" {
-  let engine = @js_engine.Engine()
+  let agent = @js_engine.Agent()
+  let realm = agent.create_realm()
   let source =
     #|function assertThrows(label, ctor, fn) {
     #|  var threw = false;
@@ -498,12 +506,13 @@ test "issue 423 with-statement proxy traps and strict function edge cases" {
     #|  assertThrows('strict ??= deleted', ReferenceError, f3);
     #|  if (x !== 0 || ('x' in s3)) throw new Error('strict ??= mutated');
     #|})();
-  let _ = engine.eval(source)
+  let _ = realm.eval(source)
 }
 
 ///|
 test "issue 423: array rest destructuring skips IteratorClose when iterator throws" {
-  let engine = @js_engine.Engine()
+  let agent = @js_engine.Agent()
+  let realm = agent.create_realm()
   let source =
     #|function makeThrowingIter(throwOnValue) {
     #|  var closed = false;
@@ -538,5 +547,5 @@ test "issue 423: array rest destructuring skips IteratorClose when iterator thro
     #|    throw new Error('member rest should skip IteratorClose on throw');
     #|  }
     #|}
-  let _ = engine.eval(source)
+  let _ = realm.eval(source)
 }

@@ -9,7 +9,7 @@ fn as_bool(actual : Bool, expected : Bool, label : String) -> Unit raise Error {
 // Candidate-mode external consumers use the same stable facade as default
 // consumers. The virtual package only changes build-time candidate routing.
 test "candidate override fixture uses the stable Engine contract" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval("function answer() { return 42; }")
   json_inspect(engine.call_json("answer", []), content=42)
   json_inspect(engine.call_json("answer", []), content=42)
@@ -31,7 +31,7 @@ test "candidate override fixture uses the stable Engine contract" {
 
 ///|
 test "candidate external Engine iterable spread remains reusable" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "function arraySpread() { return [0, ...[1, 2], 3].join(','); } " +
     "function callSpread(left, right) { " +
@@ -51,7 +51,7 @@ test "candidate external Engine iterable spread remains reusable" {
 
 ///|
 test "candidate Engine iterable spread preserves deep guest re-entry and queue" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     (
       #|var events = [];
@@ -88,7 +88,7 @@ test "candidate Engine iterable spread preserves deep guest re-entry and queue" 
 
 ///|
 test "candidate Engine iterable spread observes inherited iterator overrides" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   let source =
     #|function prototypeIteratorMatrix() {
     #|  var result = {};
@@ -137,7 +137,7 @@ test "candidate Engine iterable spread observes inherited iterator overrides" {
 
 ///|
 test "candidate Engine iterable spread does not probe replaced array prototypes" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   let source =
     #|function replacedArrayPrototypeMatrix() {
     #|  var result = {};
@@ -181,7 +181,7 @@ test "candidate Engine iterable spread does not probe replaced array prototypes"
 
 ///|
 test "candidate Engine iterable spread honors deep prototype accessors" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     (
       #|var result = {};
@@ -256,7 +256,7 @@ test "candidate Engine iterable spread honors deep prototype accessors" {
 
 ///|
 test "candidate Engine iterable spread accepts callable Proxy iterator methods" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   let source =
     #|var iterable = {};
     #|var calls = 0;
@@ -318,7 +318,7 @@ test "candidate Engine iterable spread accepts callable Proxy iterator methods" 
 
 ///|
 test "candidate minimal Map iterator prototype probe" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   let source =
     #|var map = new Map();
     #|var proto = {};
@@ -337,7 +337,7 @@ test "candidate minimal Map iterator prototype probe" {
 
 ///|
 test "candidate minimal Set iterator prototype probe" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   let source =
     #|var set = new Set();
     #|var proto = {};
@@ -356,7 +356,7 @@ test "candidate minimal Set iterator prototype probe" {
 
 ///|
 test "candidate minimal Map getter iterator prototype probe" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   let source =
     #|var map = new Map();
     #|var proto = {};
@@ -373,7 +373,7 @@ test "candidate minimal Map getter iterator prototype probe" {
 
 ///|
 test "candidate inherited Map and Set undefined iterators remain errors" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   let source =
     #|function probe() {
     #|  var result = {};
@@ -394,7 +394,7 @@ test "candidate inherited Map and Set undefined iterators remain errors" {
 
 ///|
 test "candidate inherited Map iterator getter propagates once" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   let source =
     #|var gets = 0;
     #|Object.defineProperty(Map.prototype, Symbol.iterator, { get: function() {
@@ -411,7 +411,7 @@ test "candidate inherited Map iterator getter propagates once" {
 
 ///|
 test "candidate inherited Set iterator getter propagates once" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   let source =
     #|var gets = 0;
     #|Object.defineProperty(Set.prototype, Symbol.iterator, { get: function() {
@@ -428,7 +428,7 @@ test "candidate inherited Set iterator getter propagates once" {
 
 ///|
 test "candidate getterless Object iterator accessor shadows its prototype" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   let source =
     #|var inherited = {};
     #|Object.defineProperty(inherited, Symbol.iterator, { value: function() {
@@ -444,7 +444,7 @@ test "candidate getterless Object iterator accessor shadows its prototype" {
 
 ///|
 test "candidate getterless Array iterator accessor shadows its intrinsic" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   let source =
     #|var array = [1, 2];
     #|Object.defineProperty(array, Symbol.iterator, { get: undefined });
@@ -455,7 +455,7 @@ test "candidate getterless Array iterator accessor shadows its intrinsic" {
 
 ///|
 test "candidate getterless Map iterator accessor shadows its intrinsic" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   let source =
     #|var map = new Map();
     #|Object.defineProperty(map, Symbol.iterator, { set: function(value) {} });
@@ -466,7 +466,7 @@ test "candidate getterless Map iterator accessor shadows its intrinsic" {
 
 ///|
 test "candidate getterless Set iterator accessor shadows its intrinsic" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   let source =
     #|var set = new Set();
     #|Object.defineProperty(set, Symbol.iterator, { get: undefined });
@@ -477,7 +477,7 @@ test "candidate getterless Set iterator accessor shadows its intrinsic" {
 
 ///|
 test "candidate Engine routes plain addition coercion and remains reusable" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval("function add(left, right) { return left + right; }")
   json_inspect(engine.call_json("add", [2, 3]), content=5)
   engine.eval(
@@ -511,7 +511,7 @@ test "candidate Engine routes plain addition coercion and remains reusable" {
 
 ///|
 test "candidate Engine plain subtraction preserves queue state and reuse" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var events = ''; " +
     "var left = {}; " +
@@ -578,7 +578,7 @@ test "candidate Engine plain subtraction preserves queue state and reuse" {
 
 ///|
 test "candidate Engine Array valueOf participates in addition" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var a = [1]; " +
     "a.valueOf = function() { return 2; }; " +
@@ -589,7 +589,7 @@ test "candidate Engine Array valueOf participates in addition" {
 
 ///|
 test "candidate Engine Array Symbol.toPrimitive keeps hint and receiver" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var a = [1]; " +
     "var seen = ''; " +
@@ -604,7 +604,7 @@ test "candidate Engine Array Symbol.toPrimitive keeps hint and receiver" {
 
 ///|
 test "candidate Engine Array toString participates in addition" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var a = [1]; " +
     "a.toString = function() { return 'custom'; }; " +
@@ -615,7 +615,7 @@ test "candidate Engine Array toString participates in addition" {
 
 ///|
 test "candidate Engine Array coercion hook matrix preserves parity" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var events = ''; " +
     "var symbolArray = [1]; " +
@@ -655,7 +655,7 @@ test "candidate Engine Array coercion hook matrix preserves parity" {
 
 ///|
 test "candidate mode routes each mixed child independently" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   let source =
     #|function bytecodeParent() {
     #|  function treeChild() {
@@ -676,7 +676,7 @@ test "candidate mode routes each mixed child independently" {
 
 ///|
 test "candidate mode keeps same-name siblings tied to their source identities" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   let source =
     #|function firstFactory() {
     #|  function same() { return 11; }
@@ -698,7 +698,7 @@ test "candidate mode keeps same-name siblings tied to their source identities" {
 
 ///|
 test "candidate mode retains function values after later eval" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval("function oldFunction() { return 41; }")
   engine.eval("function anotherFunction() { return 42; }")
   json_inspect(engine.call_json("oldFunction", []), content=41)
@@ -708,7 +708,7 @@ test "candidate mode retains function values after later eval" {
 
 ///|
 test "candidate mode starts a fresh activation for repeated script calls" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   let source =
     #|function repeatedAnswer() { return 42; }
     #|var repeatedResults = [repeatedAnswer(), repeatedAnswer()];
@@ -719,7 +719,7 @@ test "candidate mode starts a fresh activation for repeated script calls" {
 
 ///|
 test "candidate mode starts a fresh activation for recursive calls" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   let source =
     #|function recursiveAnswer(reenter) {
     #|  if (reenter) return recursiveAnswer();
@@ -733,7 +733,7 @@ test "candidate mode starts a fresh activation for recursive calls" {
 
 ///|
 test "candidate mode materializes function expressions arrows and methods" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   let source =
     #|function allForms(value) {
     #|  let object = {
@@ -751,7 +751,7 @@ test "candidate mode materializes function expressions arrows and methods" {
 
 ///|
 test "candidate mode keeps computed class methods independent" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   let source =
     #|function classForms(value) {
     #|  class Example {
@@ -767,14 +767,14 @@ test "candidate mode keeps computed class methods independent" {
 
 ///|
 test "candidate mode completes unsupported root before observable effects" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval("for (var value of [1]) {}; console.log(\"tree\");")
   json_inspect(engine.take_output(), content=["tree"])
 }
 
 ///|
 test "candidate mode guest throw leaves Engine reusable" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval("function failGuest() { throw \"boom\"; }")
   let failed = try {
     ignore(engine.call_json("failGuest", []))
@@ -789,7 +789,7 @@ test "candidate mode guest throw leaves Engine reusable" {
 
 ///|
 test "candidate mode reuses an eligible function after abrupt completion" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "function maybeFail(shouldFail) { " +
     "if (shouldFail) throw \"boom\"; return 7; }",
@@ -806,7 +806,7 @@ test "candidate mode reuses an eligible function after abrupt completion" {
 
 ///|
 test "candidate Engine object spread abrupt queue checkpoint and reuse" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     (
       #|var events = [];

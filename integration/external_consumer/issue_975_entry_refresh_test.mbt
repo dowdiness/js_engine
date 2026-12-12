@@ -15,7 +15,7 @@ fn locale_compare_guardrail_policy(
 
 ///|
 test "default String.localeCompare fails closed before opaque comparison" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var localeLeft = 'a'.repeat(2000) + 'b'; " +
     "var localeRight = 'a'.repeat(2000) + 'c'; " +
@@ -36,7 +36,7 @@ test "default String.localeCompare fails closed before opaque comparison" {
     Ok(_) => fail("localeCompare must fail closed before opaque comparison")
     Err(diagnostic) => {
       inspect(diagnostic.kind, content="execution-limit")
-      inspect(diagnostic.operation, content="call-json")
+      inspect(diagnostic.operation, content="call")
       inspect(diagnostic.phase, content="execute")
       assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
@@ -45,7 +45,7 @@ test "default String.localeCompare fails closed before opaque comparison" {
 
 ///|
 test "default String.localeCompare preserves unbounded ordering" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "function compareLocaleValues() { return [" +
     "'a'.localeCompare('b'), " +
@@ -58,7 +58,7 @@ test "default String.localeCompare preserves unbounded ordering" {
 
 ///|
 test "default String.localeCompare leaves the Engine reusable after rejection" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var localeLeft = 'a'.repeat(2000) + 'b'; " +
     "var localeRight = 'a'.repeat(2000) + 'c'; " +
@@ -84,7 +84,7 @@ test "default String.localeCompare leaves the Engine reusable after rejection" {
 
 ///|
 test "default String.localeCompare coerces receiver and argument before guard" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var events = ''; " +
     "var receiver = { toString() { events += 'r'; return 'a'; } }; " +
@@ -109,7 +109,7 @@ test "default String.localeCompare coerces receiver and argument before guard" {
 
 ///|
 test "default String.localeCompare conversion throws precede the guard" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var receiver = { toString() { throw 'receiver-conversion'; } }; " +
     "var argument = { toString() { throw 'argument-conversion'; } }; " +
@@ -136,7 +136,7 @@ test "default String.localeCompare conversion throws precede the guard" {
 
 ///|
 test "default String.normalize rejects unobserved native progress" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "function normalizeValue() { return ('a'.repeat(2000) + '\\u0301').normalize(); }",
   )
@@ -158,7 +158,7 @@ test "default String.normalize rejects unobserved native progress" {
 
 ///|
 test "default String.normalize validates form before bounded guard" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval("function normalizeValue() { return 'abc'.normalize('BAD'); }")
   match
     catch_engine_error(() => {
@@ -175,7 +175,7 @@ test "default String.normalize validates form before bounded guard" {
 
 ///|
 test "default String.normalize receiver coercion precedes bounded guard" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var events = ''; " +
     "var receiver = { toString() { events += 'r'; return 'abc'; } }; " +
@@ -198,7 +198,7 @@ test "default String.normalize receiver coercion precedes bounded guard" {
 
 ///|
 test "default String RegExp symbol protocols remain custom-dispatchable" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var custom = {}; " +
     "custom[Symbol.matchAll] = function(value) { return 'custom:' + value; }; " +

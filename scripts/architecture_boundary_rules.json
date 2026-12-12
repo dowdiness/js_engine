@@ -352,12 +352,6 @@
     },
     {
       "from": "interpreter",
-      "to": "errors",
-      "scope": "test",
-      "reason": "interpreter tests inspect shared error values"
-    },
-    {
-      "from": "interpreter",
       "to": "parser",
       "scope": "test",
       "reason": "interpreter tests parse fixture source"
@@ -367,12 +361,6 @@
       "to": "token",
       "scope": "test",
       "reason": "interpreter tests inspect token-classified behavior"
-    },
-    {
-      "from": "interpreter",
-      "to": "errors",
-      "scope": "wbtest",
-      "reason": "interpreter white-box tests inspect shared error values"
     },
     {
       "from": "interpreter",
@@ -495,40 +483,58 @@
       "reason": "shell supplies parse goals and host call locations"
     },
     {
-      "from": "web_apis",
-      "to": "interpreter/runtime",
+      "from": ".",
+      "to": "ast",
       "scope": "prod",
-      "reason": "WHATWG Web APIs install host globals on runtime realms"
+      "reason": "root facade stores parsed AST programs in Script and Module handles"
     },
     {
       "from": "web_apis",
-      "to": "errors",
+      "to": ".",
       "scope": "prod",
-      "reason": "WHATWG Web APIs raise standard JavaScript TypeErrors on invalid arguments"
-    },
-    {
-      "from": "web_apis",
-      "to": "interpreter",
-      "scope": "test",
-      "reason": "web_apis tests verify pure-ECMA and selective-install realms"
-    },
-    {
-      "from": "web_apis",
-      "to": "parser",
-      "scope": "test",
-      "reason": "web_apis tests parse fixture scripts"
-    },
-    {
-      "from": "web_apis",
-      "to": "token",
-      "scope": "test",
-      "reason": "web_apis tests specify Script parse goals"
+      "reason": "public WHATWG web_apis layer builds strictly on the public ECMA-262 root facade"
     },
     {
       "from": "interpreter",
+      "to": "errors",
+      "scope": "prod",
+      "reason": "internal interpreter host builtins raise standard JS errors"
+    },
+    {
+      "from": "playground/bridge",
       "to": "web_apis",
       "scope": "prod",
-      "reason": "wiring layer optionally installs WHATWG Web APIs when requested"
+      "reason": "Web playground installs public console and timer web_apis onto its Realm"
+    },
+    {
+      "from": "benchmarks",
+      "to": "web_apis",
+      "scope": "prod",
+      "reason": "benchmarks install public console and timer web_apis for web-API workloads"
+    },
+    {
+      "from": "integration/diago_readiness",
+      "to": "web_apis",
+      "scope": "test",
+      "reason": "Diago readiness fixture installs public console and timer web_apis"
+    },
+    {
+      "from": "integration/diago_readiness/candidate",
+      "to": "web_apis",
+      "scope": "test",
+      "reason": "Diago candidate readiness fixture installs public console and timer web_apis"
+    },
+    {
+      "from": "integration/external_consumer",
+      "to": "web_apis",
+      "scope": "test",
+      "reason": "external consumer tests exercise public web_apis alongside root facade"
+    },
+    {
+      "from": "integration/external_consumer_candidate",
+      "to": "web_apis",
+      "scope": "test",
+      "reason": "candidate external consumer tests exercise public web_apis alongside root facade"
     }
   ],
   "allowlisted_import_debt": [

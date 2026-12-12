@@ -31,7 +31,7 @@ fn expect_ends_with_result(
 
 ///|
 test "default String.endsWith search reaches execution limit" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var large = \"a\".repeat(100000) + \"b\"; " +
     "var needle = \"a\".repeat(100000) + \"c\"; " +
@@ -52,7 +52,7 @@ test "default String.endsWith search reaches execution limit" {
 
 ///|
 test "default String.endsWith preserves comparison boundaries" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "function firstHit() { return \"abc\".endsWith(\"c\"); } " +
     "function fullMatch() { return \"abc\".endsWith(\"abc\"); } " +
@@ -132,7 +132,7 @@ test "default String.endsWith preserves comparison boundaries" {
 
 ///|
 test "default String.endsWith completes with sufficient budget" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var large = \"a\".repeat(100000) + \"b\"; " +
     "var needle = \"a\".repeat(100000) + \"c\"; " +
@@ -152,7 +152,7 @@ test "default String.endsWith completes with sufficient budget" {
 
 ///|
 test "default String.endsWith remains reusable after exhaustion" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var large = \"a\".repeat(100000) + \"b\"; " +
     "var needle = \"a\".repeat(100000) + \"c\"; " +

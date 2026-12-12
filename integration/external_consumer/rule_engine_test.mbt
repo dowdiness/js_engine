@@ -13,8 +13,8 @@ fn request(role : String, action : String) -> Json {
 }
 
 ///|
-fn load_rule_engine() -> @js_engine.Engine raise @js_engine.EngineError {
-  let engine = @js_engine.Engine()
+fn load_rule_engine() -> TestHost raise @js_engine.EngineError {
+  let engine = TestHost::new()
   engine.eval(RULE_SOURCE)
   engine
 }
@@ -25,7 +25,6 @@ fn diagnostic_integrity_code(value : @js_engine.EngineIntegrity) -> String {
     @js_engine.EngineIntegrity::Reusable => "reusable"
     @js_engine.EngineIntegrity::Discard => "discard"
     @js_engine.EngineIntegrity::Unknown => "unknown"
-    @js_engine.EngineIntegrity::NotApplicable => "not-applicable"
   }
 }
 
@@ -43,14 +42,13 @@ fn diagnostic_jobs_code(value : @js_engine.PendingJobs) -> String {
   match value {
     @js_engine.PendingJobs::None => "none"
     @js_engine.PendingJobs::Present => "present"
-    @js_engine.PendingJobs::Unknown => "unknown"
   }
 }
 
 ///|
 fn portable_code_or_fallback(code : String) -> String {
   match code {
-    "parse-error" | "eval" | "parse" => code
+    "parse-error" | "parse-script" | "evaluate-script" | "parse" => code
     _ => "other"
   }
 }
@@ -94,7 +92,7 @@ test "stable facade supports a persistent portable rule engine" {
 
 ///|
 test "stable facade injects host-owned policy without runtime values" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   let policy = Json::object({
     "adminRole": Json::string("admin"),
     "readAction": Json::string("read"),
@@ -119,7 +117,7 @@ test "stable facade injects host-owned policy without runtime values" {
 
 ///|
 test "external consumer can inspect opaque structured diagnostics" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   match
     catch_engine_error(() => {
       engine.eval("let =", source_name="consumer-input.js")
@@ -132,7 +130,7 @@ test "external consumer can inspect opaque structured diagnostics" {
       )
       inspect(
         portable_code_or_fallback(diagnostic.operation.to_string()),
-        content="eval",
+        content="parse-script",
       )
       inspect(
         portable_code_or_fallback(diagnostic.phase.to_string()),

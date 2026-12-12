@@ -47,6 +47,7 @@ pub(all) struct ExecContext {
 pub(all) struct Microtask {
   callback : Value // The function to call
   args : Array[Value] // Arguments to pass (Promise jobs pass one, queueMicrotask passes none)
+  interp : Interpreter? // Realm Interpreter that enqueued this microtask
 }
 
 ///|

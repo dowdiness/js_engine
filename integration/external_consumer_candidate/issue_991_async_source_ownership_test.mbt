@@ -1,6 +1,6 @@
 ///|
 test "candidate root does not lend its materializer to retained async work" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     (
       #|1 ** 2;
@@ -32,7 +32,7 @@ test "candidate root does not lend its materializer to retained async work" {
 
 ///|
 test "candidate root does not lend its materializer to extended async work" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     (
       #|1 ** 2;

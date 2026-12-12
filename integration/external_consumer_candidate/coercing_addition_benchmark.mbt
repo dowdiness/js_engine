@@ -1,5 +1,5 @@
 // Issue #886 candidate-route benchmark. The timed region only repeats a
-// stable Engine call; source generation, parsing, candidate preparation, and
+// stable Realm call; source generation, parsing, candidate preparation, and
 // the correctness check all happen before b.bench starts.
 
 ///|
@@ -27,11 +27,10 @@ fn issue886_source(name : String, initial : String, call : String) -> String {
 
 ///|
 fn issue886_call(
-  engine : @js_engine.Engine,
-  name : String,
-  args : Array[Json],
+  func : @js_engine.Value,
+  args : Array[&@js_engine.IntoValue],
 ) -> Json {
-  engine.call_json(name, args) catch {
+  func.call(args).to_json() catch {
     error => abort("issue-886 candidate call failed: " + error.to_string())
   }
 }
@@ -40,12 +39,14 @@ fn issue886_call(
 test "issue-886/candidate-engine/primitive-number-addition" (b : @bench.T) {
   let name = "issue886NumberAdd"
   let source = issue886_source(name, "0", "(1, 2)")
-  let engine = @js_engine.Engine()
-  engine.eval(source)
-  json_inspect(issue886_call(engine, name, [1, 2]), content=3)
+  let agent = @js_engine.Agent()
+  let realm = agent.create_realm()
+  ignore(realm.eval(source))
+  let func = realm[name]
+  json_inspect(issue886_call(func, [1, 2]), content=3)
   b.bench(
     name="number+number",
-    fn() { b.keep(issue886_call(engine, name, [1, 2])) },
+    fn() { b.keep(issue886_call(func, [1, 2])) },
     count=5,
   )
 }
@@ -54,12 +55,14 @@ test "issue-886/candidate-engine/primitive-number-addition" (b : @bench.T) {
 test "issue-886/candidate-engine/primitive-string-addition" (b : @bench.T) {
   let name = "issue886StringAdd"
   let source = issue886_source(name, "\"\"", "(\"x\", \"y\")")
-  let engine = @js_engine.Engine()
-  engine.eval(source)
-  json_inspect(issue886_call(engine, name, ["x", "y"]), content="xy")
+  let agent = @js_engine.Agent()
+  let realm = agent.create_realm()
+  ignore(realm.eval(source))
+  let func = realm[name]
+  json_inspect(issue886_call(func, ["x", "y"]), content="xy")
   b.bench(
     name="string+string",
-    fn() { b.keep(issue886_call(engine, name, ["x", "y"])) },
+    fn() { b.keep(issue886_call(func, ["x", "y"])) },
     count=5,
   )
 }

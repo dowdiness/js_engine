@@ -1,11 +1,12 @@
 ///|
 test "own-key materialization respects the bounded call budget" {
-  let engine = @js_engine.Engine()
+  let agent = @js_engine.Agent()
+  let realm = agent.create_realm()
   let source =
     #|var source = {};
     #|for (var i = 0; i < 5000; i++) source["key" + i] = i;
     #|function enumerate() { return Reflect.ownKeys(source).length; }
-  engine.eval(source)
+  let _ = realm.eval(source)
   let policy = match
     @js_engine.ExecutionPolicy::new(
       1000L,
@@ -16,14 +17,21 @@ test "own-key materialization respects the bounded call budget" {
     Err(_) => fail("expected a valid bounded policy")
   }
   try {
-    let result = engine.call_json("enumerate", [], policy~)
+    let result = realm["enumerate"].call([], policy~).to_json()
     fail("own-key materialization completed: " + result.stringify())
   } catch {
-    @js_engine.EngineError(diagnostic) => {
+    err => {
+      let diagnostic = match err {
+        @js_engine.EngineError::Terminated(_, d)
+        | @js_engine.EngineError::Thrown(_, d)
+        | @js_engine.EngineError::ParseFailed(d)
+        | @js_engine.EngineError::HostFailed(_, d)
+        | @js_engine.EngineError::InvalidState(_, d) => d
+        _ => raise err
+      }
       assert_eq(diagnostic.kind, @js_engine.FailureKind::ExecutionLimit)
       assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
-    err => raise err
   }
 }
 
@@ -42,8 +50,9 @@ fn own_key_consumer_policy() -> @js_engine.ExecutionPolicy raise Error {
 
 ///|
 test "public own-key consumers expose bounded progress across prepared sources" {
-  let engine = @js_engine.Engine()
-  engine.eval(
+  let agent = @js_engine.Agent()
+  let realm = agent.create_realm()
+  let _ = realm.eval(
     (
       #|function makeLargeObject() {
       #|  var result = {};
@@ -116,7 +125,7 @@ test "public own-key consumers expose bounded progress across prepared sources" 
       #|function afterOwnKeyLimit() { return 1; }
     ),
   )
-  json_inspect(engine.call_json("enumerateLarge", []), content=5000)
+  json_inspect(realm["enumerateLarge"].call([]).to_json(), content=5000)
   let cases = [
     ("keys", "keysLarge"),
     ("values", "valuesLarge"),
@@ -142,14 +151,20 @@ test "public own-key consumers expose bounded progress across prepared sources" 
   for case in cases {
     let (label, function_name) = case
     let outcome = try {
-      let value = engine.call_json(
-        function_name,
-        [],
-        policy=own_key_consumer_policy(),
-      )
+      let value = realm[function_name]
+        .call([], policy=own_key_consumer_policy())
+        .to_json()
       label + "=completed:" + value.stringify()
     } catch {
-      @js_engine.EngineError(diagnostic) => {
+      err => {
+        let diagnostic = match err {
+          @js_engine.EngineError::Terminated(_, d)
+          | @js_engine.EngineError::Thrown(_, d)
+          | @js_engine.EngineError::ParseFailed(d)
+          | @js_engine.EngineError::HostFailed(_, d)
+          | @js_engine.EngineError::InvalidState(_, d) => d
+          _ => raise err
+        }
         let pending = if diagnostic.pending_jobs is @js_engine.PendingJobs::None {
           "none"
         } else {
@@ -157,19 +172,20 @@ test "public own-key consumers expose bounded progress across prepared sources" 
         }
         label + "=" + diagnostic.kind.to_string() + ":" + pending
       }
-      err => raise err
     }
     outcomes.push(outcome)
   }
   let reuse = try {
-    let value = engine.call_json(
-      "afterOwnKeyLimit",
-      [],
-      policy=own_key_consumer_policy(),
-    )
+    let value = realm["afterOwnKeyLimit"]
+      .call([], policy=own_key_consumer_policy())
+      .to_json()
     "reuse=" + value.stringify()
   } catch {
-    @js_engine.EngineError(diagnostic) =>
+    @js_engine.EngineError::Terminated(_, diagnostic)
+    | @js_engine.EngineError::Thrown(_, diagnostic)
+    | @js_engine.EngineError::ParseFailed(diagnostic)
+    | @js_engine.EngineError::HostFailed(_, diagnostic)
+    | @js_engine.EngineError::InvalidState(_, diagnostic) =>
       "reuse-error=" + diagnostic.kind.to_string()
     err => raise err
   }
@@ -181,30 +197,34 @@ test "public own-key consumers expose bounded progress across prepared sources" 
 
 ///|
 test "Object.assign charges each source argument before conversion" {
-  let engine = @js_engine.Engine()
-  engine.eval("var assignNative = Object.assign;")
-  let args : Array[Json] = [Json::object({})]
+  let agent = @js_engine.Agent()
+  let realm = agent.create_realm()
+  let _ = realm.eval("var assignNative = Object.assign;")
+  let args : Array[&@js_engine.IntoValue] = [Json::object({})]
   for _ in 0..<5000 {
     args.push(Json::null())
   }
   try {
-    let value = engine.call_json(
-      "assignNative",
-      args,
-      policy=own_key_consumer_policy(),
-    )
+    let value = realm["assignNative"]
+      .call(args, policy=own_key_consumer_policy())
+      .to_json()
     fail("Object.assign source traversal completed: " + value.stringify())
   } catch {
-    @js_engine.EngineError(diagnostic) => {
+    err => {
+      let diagnostic = match err {
+        @js_engine.EngineError::Terminated(_, d)
+        | @js_engine.EngineError::Thrown(_, d)
+        | @js_engine.EngineError::ParseFailed(d)
+        | @js_engine.EngineError::HostFailed(_, d)
+        | @js_engine.EngineError::InvalidState(_, d) => d
+        _ => raise err
+      }
       assert_eq(diagnostic.kind, @js_engine.FailureKind::ExecutionLimit)
       assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
-    err => raise err
   }
-  let value = engine.call_json(
-    "assignNative",
-    [Json::object({}), Json::null()],
-    policy=own_key_consumer_policy(),
-  )
+  let value = realm["assignNative"]
+    .call([Json::object({}), Json::null()], policy=own_key_consumer_policy())
+    .to_json()
   json_inspect(value, content={})
 }

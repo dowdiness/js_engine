@@ -40,10 +40,11 @@ fn embedding_request() -> Json {
 }
 
 ///|
-fn load_embedding_engine() -> @lib.Engine raise @lib.EngineError {
-  let engine = @lib.Engine()
-  engine.eval(EMBEDDING_RULE_SOURCE)
-  engine
+fn load_embedding_realm() -> @lib.Realm raise @lib.EngineError {
+  let agent = @lib.Agent()
+  let realm = agent.create_realm()
+  ignore(realm.eval(EMBEDDING_RULE_SOURCE))
+  realm
 }
 
 ///|
@@ -62,7 +63,7 @@ fn expect_embedding_json(name : String, got : Json, want : String) -> Unit {
 /// Includes fresh runtime construction, builtin setup, parse, evaluation, and
 /// display-string conversion. Excludes MoonBit process startup.
 test "embedding/one_shot/run_rule" (b : @bench.T) {
-  let (_, got) = @lib.run(EMBEDDING_ONE_SHOT_SOURCE) catch {
+  let (_, got) = bench_run(EMBEDDING_ONE_SHOT_SOURCE) catch {
     _ => abort("one-shot embedding precheck raised")
   }
   guard got == "1" else {
@@ -72,7 +73,7 @@ test "embedding/one_shot/run_rule" (b : @bench.T) {
   }
   b.bench(
     fn() {
-      let (_, result) = @lib.run(EMBEDDING_ONE_SHOT_SOURCE) catch {
+      let (_, result) = bench_run(EMBEDDING_ONE_SHOT_SOURCE) catch {
         _ => abort("one-shot embedding baseline raised")
       }
       b.keep(result)
@@ -89,24 +90,27 @@ test "embedding/one_shot/run_rule" (b : @bench.T) {
 /// calls the synchronous rule, mutates Engine-owned state, and converts the
 /// plain-object result back to Json.
 test "embedding/persistent/call_json_rule" (b : @bench.T) {
-  let precheck = load_embedding_engine() catch {
+  let precheck = load_embedding_realm() catch {
     _ => abort("persistent embedding setup precheck raised")
   }
   let request = embedding_request()
-  let first = precheck.call_json("allow", [request]) catch {
-    _ => abort("persistent embedding precheck call raised")
-  }
+  let first = precheck["allow"].call([request]).to_json() catch {
+      _ => abort("persistent embedding precheck call raised")
+    }
   expect_embedding_json(
     "embedding/persistent/call_json_rule", first, "{\"allowed\":true,\"evaluationCount\":1}",
   )
-  let engine = load_embedding_engine() catch {
+  let realm = load_embedding_realm() catch {
     _ => abort("persistent embedding measured setup raised")
   }
+  let allow = realm["allow"] catch {
+      _ => abort("persistent embedding lookup raised")
+    }
   b.bench(
     fn() {
-      let result = engine.call_json("allow", [request]) catch {
-        _ => abort("persistent embedding baseline raised")
-      }
+      let result = allow.call([request]).to_json() catch {
+          _ => abort("persistent embedding baseline raised")
+        }
       b.keep(result)
     },
     count=10,

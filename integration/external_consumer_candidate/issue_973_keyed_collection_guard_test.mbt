@@ -15,7 +15,7 @@ fn candidate_keyed_collection_policy_973(
 
 ///|
 fn expect_candidate_keyed_collection_guard_973(
-  engine : @js_engine.Engine,
+  engine : TestHost,
   function_name : String,
 ) -> Unit raise Error {
   match
@@ -33,7 +33,7 @@ fn expect_candidate_keyed_collection_guard_973(
 
 ///|
 test "candidate keyed collection guards cover frozen consumers" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     (
       #|var pairSource = new Array(2000);
@@ -101,7 +101,7 @@ test "candidate keyed collection guards cover frozen consumers" {
 
 ///|
 test "candidate keyed collection consumers preserve unbounded results" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "function keyedResults() { " +
     "var a = new Set([1, 2, 3]); " +

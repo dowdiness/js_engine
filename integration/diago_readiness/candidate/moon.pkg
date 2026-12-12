@@ -1,5 +1,6 @@
 import {
   "dowdiness/js_engine",
+  "dowdiness/js_engine/web_apis",
 } for "test"
 
 options(

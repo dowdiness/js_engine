@@ -1,6 +1,6 @@
 ///|
 /// Wiring layer: connects the execution engine (runtime) with the
-/// standard library implementations (stdlib) and optional WHATWG Web APIs.
+/// standard library implementations (stdlib) and optional internal host builtins.
 /// Creates a fully-configured interpreter that has all built-in methods hooked up.
 
 ///|
@@ -37,7 +37,7 @@ pub fn new_interpreter(
     },
     stdlib_hooks=make_stdlib_hooks(agent),
   )
-  @web_apis.install_all(
+  install_all(
     interp,
     console=console_enabled,
     timers=timers_enabled,

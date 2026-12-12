@@ -62,6 +62,7 @@ pub(all) struct RealmState {
   // Managed execution compares identity against this private per-realm
   // capability rather than the mutable property currently exposed to JS.
   priv canonical_array_for_each : Ref[Value?]
+  priv canonical_array_map : Ref[Value?]
   // Resolve the private execution-control carrier once on the unbounded hot
   // path. Scoped bounded execution replaces and restores this cache together
   // with the reserved environment binding.
@@ -124,6 +125,7 @@ pub fn RealmState::from_symbols(symbols : SymbolState) -> RealmState {
     constructor_prototype_registry,
     canonical_proxy_constructor: { val: None, },
     canonical_array_for_each: { val: None, },
+    canonical_array_map: { val: None, },
     execution_control_carrier_cache: { val: UnresolvedExecutionControlCarrier, },
     observing_source_failure: { val: false, },
     observed_source_failure: { val: None, },

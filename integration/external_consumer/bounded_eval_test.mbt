@@ -3,7 +3,13 @@ fn[T] catch_engine_error(
   action : () -> T raise Error,
 ) -> Result[T, @js_engine.Diagnostic] raise Error {
   Ok(action()) catch {
-    @js_engine.EngineError(diagnostic) => Err(diagnostic)
+    @js_engine.EngineError::ParseFailed(diagnostic)
+    | @js_engine.EngineError::Thrown(_, diagnostic)
+    | @js_engine.EngineError::Terminated(_, diagnostic)
+    | @js_engine.EngineError::HostFailed(_, diagnostic)
+    | @js_engine.EngineError::InvalidState(_, diagnostic)
+    | @js_engine.EngineError::ConversionFailed(diagnostic)
+    | @js_engine.EngineError::GlobalConflict(diagnostic) => Err(diagnostic)
     err => raise err
   }
 }
@@ -54,7 +60,7 @@ fn expect_guardrail(
     Ok(_) => fail("expected bounded evaluation to reject")
     Err(diagnostic) => {
       inspect(diagnostic.kind, content=kind)
-      inspect(diagnostic.operation, content="eval")
+      inspect(diagnostic.operation, content="evaluate-script")
       inspect(diagnostic.phase, content="execute")
       assert_true(diagnostic.source_name == Some(source_id))
       assert_true(
@@ -70,7 +76,7 @@ fn expect_guardrail(
 test "external consumer can call the bounded eval facade" {
   let interruption = @js_engine.InterruptionHandle()
   let policy = policy(256L, 1L, interruption)
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   assert_true(
     catch_engine_error(() => {
       engine.eval("1;", policy~, source_name="bounded.js")
@@ -81,7 +87,7 @@ test "external consumer can call the bounded eval facade" {
 
 ///|
 test "bounded eval preserves parser source ranges" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   let result = catch_engine_error(() => {
     engine.eval(
       "let =",
@@ -109,7 +115,7 @@ test "bounded eval preserves parser source ranges" {
 
 ///|
 test "bounded eval preserves a finite exact result below the depth limit" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   let interruption = @js_engine.InterruptionHandle()
   assert_true(
     catch_engine_error(() => {
@@ -127,7 +133,7 @@ test "bounded eval preserves a finite exact result below the depth limit" {
 
 ///|
 test "bounded eval reports direct depth exhaustion with source identity" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   let diagnostic = expect_guardrail(
     catch_engine_error(() => {
       engine.eval(
@@ -144,7 +150,7 @@ test "bounded eval reports direct depth exhaustion with source identity" {
 
 ///|
 test "bounded getter rejection leaves the child body unstarted" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   let diagnostic = expect_guardrail(
     catch_engine_error(() => {
       engine.eval(
@@ -163,7 +169,7 @@ test "bounded getter rejection leaves the child body unstarted" {
 
 ///|
 test "zero budget rejects before the first guest effect" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval("let touched=0;function readTouched(){return touched;}")
   let diagnostic = expect_guardrail(
     catch_engine_error(() => {
@@ -184,7 +190,7 @@ test "zero budget rejects before the first guest effect" {
 
 ///|
 test "pre-requested interruption wins over budget and depth" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval("let touched=0;function readTouched(){return touched;}")
   let interruption = @js_engine.InterruptionHandle()
   interruption.request()
@@ -206,7 +212,7 @@ test "pre-requested interruption wins over budget and depth" {
 
 ///|
 test "bounded rejection preserves pending jobs in its diagnostic" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval("queueMicrotask(() => {});")
   let diagnostic = expect_guardrail(
     catch_engine_error(() => {
@@ -224,7 +230,7 @@ test "bounded rejection preserves pending jobs in its diagnostic" {
 
 ///|
 test "guest lookalike remains a JavaScript exception while caught depth succeeds" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   match
     catch_engine_error(() => {
       engine.eval(

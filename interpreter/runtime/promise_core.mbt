@@ -35,7 +35,11 @@ pub fn Interpreter::enqueue_microtask(
   callback : Value,
   args : Array[Value],
 ) -> Unit {
-  microtask_policy_enqueue(self.agent.job_queue, { callback, args, })
+  microtask_policy_enqueue(self.agent.job_queue, {
+    callback,
+    args,
+    interp: Some(self),
+  })
 }
 
 ///|
@@ -43,14 +47,16 @@ pub fn Interpreter::enqueue_microtask(
 pub struct MicrotaskRunFailure {
   cause_ : Error
   source_identity_ : String?
+  interp_ : Interpreter?
 }
 
 ///|
 fn MicrotaskRunFailure::MicrotaskRunFailure(
   cause : Error,
   source_identity : String?,
+  interp : Interpreter?,
 ) -> MicrotaskRunFailure {
-  { cause_: cause, source_identity_: source_identity, }
+  { cause_: cause, source_identity_: source_identity, interp_: interp, }
 }
 
 ///|
@@ -66,56 +72,99 @@ pub fn MicrotaskRunFailure::source_identity(
 }
 
 ///|
+pub fn MicrotaskRunFailure::interp(self : MicrotaskRunFailure) -> Interpreter? {
+  self.interp_
+}
+
+///|
+fn drain_jobs_observed_impl(
+  agent : AgentState,
+  fallback_interp : Interpreter?,
+  on_enter_realm : ((Interpreter) -> Unit)?,
+) -> Result[Unit, MicrotaskRunFailure] raise Error {
+  let policy = MicrotaskQueuePolicy(agent.job_queue)
+  while true {
+    match policy.readiness() {
+      MicrotaskQueueEmpty => break
+      MicrotaskObservationRequired => ()
+    }
+    errdefer policy.reject_dispatch_observation()
+    match fallback_interp {
+      Some(interp) => interp.observe_execution_step()
+      None => agent.check_execution_step()
+    }
+    let task = match policy.select_next() {
+      Some(task) => task
+      None => fail("microtask queue readiness changed before selection")
+    }
+    // Call the callback with queued arguments. Applicable activation
+    // observation belongs to call_value; queue dispatch must not charge it a
+    // second time.
+    match task.callback {
+      Object(obj_data) =>
+        match obj_data.callable {
+          Some(_) =>
+            match (task.interp, fallback_interp) {
+              (Some(interp), _) | (None, Some(interp)) => {
+                if on_enter_realm is Some(enter) {
+                  enter(interp)
+                }
+                let loc = @token.Loc::default()
+                let call_result = with_cleared_active_callee_realm(
+                  interp.realm_state,
+                  fn() {
+                    observe_source_failure(interp.realm_state, fn() raise {
+                      interp.call_value(
+                        task.callback,
+                        Undefined,
+                        task.args,
+                        loc,
+                      )
+                    })
+                  },
+                )
+                match call_result {
+                  Ok(_) => ()
+                  Err(failure) => {
+                    policy.fail_selected()
+                    return Err(
+                      MicrotaskRunFailure(
+                        failure.cause(),
+                        failure.source_identity(),
+                        Some(interp),
+                      ),
+                    )
+                  }
+                }
+              }
+              (None, None) => ()
+            }
+          None => ()
+        }
+      _ => ()
+    }
+    policy.complete_selected()
+  }
+  policy.complete_drain()
+  Ok(())
+}
+
+///|
+/// Run all pending microtasks on this Agent's Job Queue while retaining
+/// callback provenance and executing Realm on failure.
+pub fn AgentState::drain_jobs_observed(
+  self : AgentState,
+  on_enter_realm? : (Interpreter) -> Unit,
+) -> Result[Unit, MicrotaskRunFailure] raise Error {
+  drain_jobs_observed_impl(self, None, on_enter_realm)
+}
+
+///|
 /// Run all pending microtasks while retaining callback provenance on failure.
 pub fn Interpreter::drain_jobs_observed(
   self : Interpreter,
 ) -> Result[Unit, MicrotaskRunFailure] raise Error {
-  with_cleared_active_callee_realm(self.realm_state, fn() raise {
-    let policy = MicrotaskQueuePolicy(self.agent.job_queue)
-    while true {
-      match policy.readiness() {
-        MicrotaskQueueEmpty => break
-        MicrotaskObservationRequired => ()
-      }
-      errdefer policy.reject_dispatch_observation()
-      self.observe_execution_step()
-      let task = match policy.select_next() {
-        Some(task) => task
-        None => fail("microtask queue readiness changed before selection")
-      }
-      // Call the callback with queued arguments. Applicable activation
-      // observation belongs to call_value; queue dispatch must not charge it a
-      // second time.
-      match task.callback {
-        Object(obj_data) =>
-          match obj_data.callable {
-            Some(_) => {
-              let loc = @token.Loc::default()
-              let call_result = observe_source_failure(self.realm_state, fn() raise {
-                self.call_value(task.callback, Undefined, task.args, loc)
-              })
-              match call_result {
-                Ok(_) => ()
-                Err(failure) => {
-                  policy.fail_selected()
-                  return Err(
-                    MicrotaskRunFailure(
-                      failure.cause(),
-                      failure.source_identity(),
-                    ),
-                  )
-                }
-              }
-            }
-            None => ()
-          }
-        _ => ()
-      }
-      policy.complete_selected()
-    }
-    policy.complete_drain()
-    Ok(())
-  })
+  drain_jobs_observed_impl(self.agent, Some(self), None)
 }
 
 ///|

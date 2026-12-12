@@ -1,6 +1,6 @@
 ///|
 test "candidate retained class field uses its defining source plan" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "globalThis.Issue989Holder = class _Issue989Holder { " +
     "field = () => 42; };",

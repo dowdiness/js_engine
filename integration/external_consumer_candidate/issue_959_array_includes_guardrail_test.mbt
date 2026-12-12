@@ -26,7 +26,7 @@ fn expect_candidate_array_result(
 
 ///|
 test "candidate Array.includes observes sparse traversal budget" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var sparse = Array(100000); " +
     "function missing() { return sparse.includes(1); }",
@@ -42,7 +42,7 @@ test "candidate Array.includes observes sparse traversal budget" {
     Ok(_) => fail("expected Array.includes to exhaust the execution budget")
     Err(diagnostic) => {
       inspect(diagnostic.kind, content="execution-limit")
-      inspect(diagnostic.operation, content="call-json")
+      inspect(diagnostic.operation, content="call")
       inspect(diagnostic.phase, content="execute")
       assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
@@ -52,7 +52,7 @@ test "candidate Array.includes observes sparse traversal budget" {
 
 ///|
 test "candidate Array.includes preserves SameValueZero and fromIndex semantics" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     (
       #|var fromIndexObject = { valueOf() { return 1; } };
@@ -86,7 +86,7 @@ test "candidate Array.includes preserves SameValueZero and fromIndex semantics" 
 
 ///|
 test "candidate Array.includes preserves generic getter and length semantics" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     (
       #|var later = { length: 2, 0: 0, 1: 0 };

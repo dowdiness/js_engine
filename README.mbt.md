@@ -47,21 +47,23 @@ More sample programs live in [`example/`](example/).
 ```mbt check
 ///|
 test "README stateful rule engine" {
-  let engine = @js_engine.Engine()
+  let agent = @js_engine.Agent()
+  let realm = agent.create_realm()
   let source =
     #|let evaluations = 0;
     #|function allow(request) {
     #|  evaluations += 1;
     #|  return { allowed: request.role === "admin", evaluations };
     #|}
-  engine.eval(source)
+  ignore(realm.eval(source))
+  let allow = realm["allow"]
   let admin = Json::object({ "role": Json::string("admin") })
   let member_request = Json::object({ "role": Json::string("member") })
-  json_inspect(engine.call_json("allow", [admin]), content={
+  json_inspect(allow.call([admin]).to_json(), content={
     "allowed": true,
     "evaluations": 1,
   })
-  json_inspect(engine.call_json("allow", [member_request]), content={
+  json_inspect(allow.call([member_request]).to_json(), content={
     "allowed": false,
     "evaluations": 2,
   })
@@ -86,9 +88,10 @@ For one-shot evaluation, the existing facade remains available:
 
 ```mbt check
 ///|
-test "README one-shot facade" {
-  let (output, _) = @js_engine.run("console.log(1 + 2)")
-  json_inspect(output, content=["3"])
+test "README quick eval" {
+  let agent = @js_engine.Agent()
+  let realm = agent.create_realm()
+  assert_eq(realm.eval("1 + 2").as_int(), 3)
 }
 ```
 

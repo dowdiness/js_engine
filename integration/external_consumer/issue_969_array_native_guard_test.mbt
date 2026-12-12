@@ -15,7 +15,7 @@ fn array_complex_guardrail_policy_969(
 
 ///|
 test "default Array.sort rejects unobserved collection progress" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var sparse = Array(100000); " +
     "function sortLarge() { sparse.sort(); return 1; }",
@@ -35,7 +35,7 @@ test "default Array.sort rejects unobserved collection progress" {
 
 ///|
 test "default Array.toSorted rejects unobserved collection progress" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var sparse = Array(100000); " +
     "function toSortLarge() { return sparse.toSorted().length; }",
@@ -55,7 +55,7 @@ test "default Array.toSorted rejects unobserved collection progress" {
 
 ///|
 test "default Array.flat rejects unobserved collection progress" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var sparse = Array(100000); " +
     "function flattenLarge() { return sparse.flat().length; }",
@@ -75,7 +75,7 @@ test "default Array.flat rejects unobserved collection progress" {
 
 ///|
 test "default Array.flatMap rejects unobserved collection progress" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var sparse = Array(100000); " +
     "function flatMapLarge() { return sparse.flatMap(Array).length; }",
@@ -95,7 +95,7 @@ test "default Array.flatMap rejects unobserved collection progress" {
 
 ///|
 test "default Array.from rejects before the first iterator step" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     (
       #|var nextCalls = 0;
@@ -132,7 +132,7 @@ test "default Array.from rejects before the first iterator step" {
 
 ///|
 test "default Array.from keeps constructor and iterator acquisition effects" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     (
       #|var constructorCalls = 0;
@@ -175,7 +175,7 @@ test "default Array.from keeps constructor and iterator acquisition effects" {
 
 ///|
 test "default Array ordering guards precede comparator calls" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     (
       #|var sparse = Array(100000);
@@ -213,7 +213,7 @@ test "default Array ordering guards precede comparator calls" {
 
 ///|
 test "default Array.flatMap guard precedes callback and source Get" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     (
       #|var sparse = Array(100000);
@@ -239,7 +239,7 @@ test "default Array.flatMap guard precedes callback and source Get" {
 
 ///|
 test "default Array complex consumers preserve unbounded results" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     (
       #|function results() {
@@ -259,7 +259,7 @@ test "default Array complex consumers preserve unbounded results" {
 
 ///|
 test "default Array complex consumers keep zero-length fast returns" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     (
       #|function emptyResults() {
@@ -282,7 +282,7 @@ test "default Array complex consumers keep zero-length fast returns" {
 
 ///|
 test "default Array complex guards preserve prelude error precedence" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     (
       #|var source = [1, 2];
@@ -326,7 +326,7 @@ test "default Array complex guards preserve prelude error precedence" {
 
 ///|
 test "default Array.flat snapshots generic length once" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     (
       #|var lengthReads = 0;
@@ -344,7 +344,7 @@ test "default Array.flat snapshots generic length once" {
 
 ///|
 test "default Array.flat retains species effects before the guard" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     (
       #|var speciesCalls = 0;

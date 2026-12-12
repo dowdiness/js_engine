@@ -1,6 +1,6 @@
 ///|
 test "external consumer traverses changing receivers without host stack growth" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     (
       #|function Link(next) { this.next = next; }

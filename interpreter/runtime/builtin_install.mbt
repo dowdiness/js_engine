@@ -179,10 +179,12 @@ fn remember_array_for_each_intrinsic(
   match env.realm_state {
     Some(realm_state) =>
       match proto {
-        Object(data) =>
+        Object(data) => {
           realm_state.canonical_array_for_each.val = data.bag.properties.get(
             "forEach",
           )
+          realm_state.canonical_array_map.val = data.bag.properties.get("map")
+        }
         _ => ()
       }
     None => ()

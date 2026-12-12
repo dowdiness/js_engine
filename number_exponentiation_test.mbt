@@ -1,6 +1,7 @@
 ///|
 test "Math.pow and exponentiation preserve JavaScript number semantics" {
-  let engine = @js_engine.Engine()
+  let agent = @js_engine.Agent()
+  let realm = agent.create_realm()
   let source =
     #|function exponentiate(base, exponent) { return base ** exponent; }
     #|var cases = [
@@ -19,5 +20,5 @@ test "Math.pow and exponentiation preserve JavaScript number semantics" {
     #|  if (!Object.is(exponentiate(c[0], c[1]), c[2]))
     #|    throw new Error('exponentiation case ' + i);
     #|}
-  engine.eval(source)
+  ignore(realm.eval(source))
 }

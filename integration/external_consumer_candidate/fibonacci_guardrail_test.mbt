@@ -3,7 +3,13 @@ fn[T] catch_engine_error(
   action : () -> T raise Error,
 ) -> Result[T, @js_engine.Diagnostic] raise Error {
   Ok(action()) catch {
-    @js_engine.EngineError(diagnostic) => Err(diagnostic)
+    @js_engine.EngineError::ParseFailed(diagnostic)
+    | @js_engine.EngineError::Thrown(_, diagnostic)
+    | @js_engine.EngineError::Terminated(_, diagnostic)
+    | @js_engine.EngineError::HostFailed(_, diagnostic)
+    | @js_engine.EngineError::InvalidState(_, diagnostic)
+    | @js_engine.EngineError::ConversionFailed(diagnostic)
+    | @js_engine.EngineError::GlobalConflict(diagnostic) => Err(diagnostic)
     err => raise err
   }
 }
@@ -25,7 +31,7 @@ fn fibonacci_guardrail_policy(
 
 ///|
 test "candidate Fibonacci observes the bounded execution budget" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     (
       #|function fib(n) {
@@ -45,7 +51,7 @@ test "candidate Fibonacci observes the bounded execution budget" {
     Ok(_) => fail("expected Fibonacci to exhaust the execution budget")
     Err(diagnostic) => {
       inspect(diagnostic.kind, content="execution-limit")
-      inspect(diagnostic.operation, content="call-json")
+      inspect(diagnostic.operation, content="call")
       inspect(diagnostic.phase, content="execute")
       assert_true(diagnostic.integrity is @js_engine.EngineIntegrity::Unknown)
       assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)

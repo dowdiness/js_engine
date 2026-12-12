@@ -15,7 +15,7 @@ fn candidate_promise_guardrail_policy_977(
 
 ///|
 test "candidate Promise combinators fail closed before native iteration" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var issue977CandidateLargeArray = new Array(100000); " +
     "function issue977CandidateAllLarge() { " +
@@ -51,7 +51,7 @@ test "candidate Promise combinators fail closed before native iteration" {
 
 ///|
 test "candidate Promise combinators close each acquired iterator once" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var issue977CandidateNextCalls = 0; " +
     "var issue977CandidateCloseCalls = 0; " +

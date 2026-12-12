@@ -666,7 +666,7 @@ pub fn executor_activation_property_get(
       key=ExecutorStringPropertyGetKey(property_name),
       receiver=target,
       loc~,
-      manage_proxy=false,
+      manage_proxy=true,
     ),
   )
 }
@@ -1985,7 +1985,7 @@ priv struct ExecutorActivationCleanup {
 ///|
 priv enum ExecutorChildCompletion {
   ExecutorChildCall(ExecutorCallableKind)
-  ExecutorChildArrayForEach
+  ExecutorChildArrayIteration
   ExecutorChildConstruct(Value)
   ExecutorChildPropertyGet
   ExecutorChildPropertyKey
@@ -2556,7 +2556,8 @@ fn Interpreter::complete_executor_step(
   let completion = match stack[stack.length() - 1].completion {
     Some(ExecutorChildCall(kind)) =>
       ExecutorActivationCompletionNormal(executor_call_completion(kind, step))
-    Some(ExecutorChildArrayForEach) => executor_array_for_each_completion(step)
+    Some(ExecutorChildArrayIteration) =>
+      executor_array_iteration_completion(step)
     Some(ExecutorChildConstruct(instance)) =>
       ExecutorActivationCompletionNormal(
         executor_construct_completion(step, instance),
@@ -2597,15 +2598,17 @@ fn Interpreter::complete_executor_step(
 }
 
 ///|
-fn executor_array_for_each_completion(
+fn executor_array_iteration_completion(
   step : ExecutorCompletedStep,
 ) -> ExecutorActivationCompletion {
   match step {
-    ExecutorCompletedNormal(_) | ExecutorCompletedReturn(_) =>
-      ExecutorActivationCompletionNormal(Undefined)
+    ExecutorCompletedNormal(value) | ExecutorCompletedReturn(value) =>
+      ExecutorActivationCompletionNormal(value)
     ExecutorCompletedReference(_) =>
       ExecutorActivationCompletionAbrupt(
-        @errors.InternalError(message="forEach frame completed without a value"),
+        @errors.InternalError(
+          message="array iteration frame completed without a value",
+        ),
       )
   }
 }
@@ -3063,7 +3066,7 @@ fn Interpreter::handle_executor_activation_step(
             request.args,
           )
           match
-            executor_array_for_each_request(
+            executor_array_iteration_request(
               self,
               forwarded_callee,
               forwarded_this_value,
@@ -3071,10 +3074,10 @@ fn Interpreter::handle_executor_activation_step(
               request.loc,
             ) {
             Some(array_request) => {
-              let array_frame = ExecutorArrayForEachFrame(array_request)
+              let array_frame = ExecutorArrayIterationFrame(array_request)
               stack.push({
                 frame: array_frame as &ExecutorActivationFrame,
-                completion: Some(ExecutorChildArrayForEach),
+                completion: Some(ExecutorChildArrayIteration),
                 cleanup: None,
                 graph_cursor: None,
               })
@@ -3312,7 +3315,8 @@ fn Interpreter::handle_executor_activation_step(
               ExecutorActivationRequestValue(
                 match request.key {
                   ExecutorStringPropertyGetKey(property_name) =>
-                    if request.manage_proxy {
+                    if request.manage_proxy &&
+                      !strict_equal(request.target, request.receiver) {
                       self.get_property_key_with_receiver(
                         request.target,
                         String_(property_name),
@@ -3327,7 +3331,8 @@ fn Interpreter::handle_executor_activation_step(
                       )
                     }
                   ExecutorSymbolPropertyGetKey(symbol) =>
-                    if request.manage_proxy {
+                    if request.manage_proxy &&
+                      !strict_equal(request.target, request.receiver) {
                       self.get_property_key_with_receiver(
                         request.target,
                         Symbol(symbol),

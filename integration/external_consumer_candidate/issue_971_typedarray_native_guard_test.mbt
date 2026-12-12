@@ -15,7 +15,7 @@ fn typedarray_native_guardrail_policy_971(
 
 ///|
 fn expect_candidate_typedarray_guard_971(
-  engine : @js_engine.Engine,
+  engine : TestHost,
   function_name : String,
 ) -> Unit raise Error {
   match
@@ -29,7 +29,7 @@ fn expect_candidate_typedarray_guard_971(
     Ok(_) => fail("expected candidate TypedArray native work to fail closed")
     Err(diagnostic) => {
       inspect(diagnostic.kind, content="execution-limit")
-      inspect(diagnostic.operation, content="call-json")
+      inspect(diagnostic.operation, content="call")
       inspect(diagnostic.phase, content="execute")
       assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
@@ -38,7 +38,7 @@ fn expect_candidate_typedarray_guard_971(
 
 ///|
 test "candidate TypedArray complex guards reject before native work" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     (
       #|var large = new Uint8Array(100000);
@@ -76,7 +76,7 @@ test "candidate TypedArray complex guards reject before native work" {
 
 ///|
 test "candidate TypedArray complex consumers preserve unbounded results" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     (
       #|function results() {
@@ -99,7 +99,7 @@ test "candidate TypedArray complex consumers preserve unbounded results" {
 
 ///|
 test "candidate TypedArray guards preserve unbounded same-Engine reuse" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     "var large = new Uint8Array(100000); " +
     "function sortLarge() { large.sort(); return large.length; }",

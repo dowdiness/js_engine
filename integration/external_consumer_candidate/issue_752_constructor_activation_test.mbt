@@ -23,7 +23,7 @@ fn assert_candidate_issue_752_depth_limit(
     Ok(_) => fail("expected " + label + " to hit stack-depth-limit")
     Err(diagnostic) => {
       inspect(diagnostic.kind, content="stack-depth-limit")
-      inspect(diagnostic.operation, content="call-json")
+      inspect(diagnostic.operation, content="call")
       inspect(diagnostic.phase, content="execute")
       assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
@@ -32,7 +32,7 @@ fn assert_candidate_issue_752_depth_limit(
 
 ///|
 test "candidate constructor activations enforce stack-depth-limit without double-counting forwarding" {
-  let engine = @js_engine.Engine()
+  let engine = TestHost::new()
   engine.eval(
     (
       #|var ctorEntered = 0;

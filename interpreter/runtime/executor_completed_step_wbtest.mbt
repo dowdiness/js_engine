@@ -186,7 +186,10 @@ test "completed step value operations deliver invalid references without raising
   let reference = completed_step_test_reference()
   for
     case in [
-      (ExecutorChildArrayForEach, "forEach frame completed without a value"),
+      (
+        ExecutorChildArrayIteration,
+        "array iteration frame completed without a value",
+      ),
       (
         ExecutorChildPropertyGet,
         "value operation completed with a pending activation step",

@@ -360,16 +360,75 @@ fn ExecutionControl::observe_hosted(
 
 ///|
 fn Interpreter::execution_control_carrier(self : Interpreter) -> Binding? {
-  match self.realm_state.execution_control_carrier_cache.val {
-    ResolvedExecutionControlCarrier(binding) => binding
-    UnresolvedExecutionControlCarrier => {
-      let binding = self.global.bindings.get(EXECUTION_CONTROL_BINDING)
-      self.realm_state.execution_control_carrier_cache.val = ResolvedExecutionControlCarrier(
-        binding,
-      )
-      binding
-    }
+  match self.agent.execution_control_carrier {
+    Some(binding) => Some(binding)
+    None =>
+      match self.realm_state.execution_control_carrier_cache.val {
+        ResolvedExecutionControlCarrier(binding) => binding
+        UnresolvedExecutionControlCarrier => {
+          let binding = self.global.bindings.get(EXECUTION_CONTROL_BINDING)
+          self.realm_state.execution_control_carrier_cache.val = ResolvedExecutionControlCarrier(
+            binding,
+          )
+          binding
+        }
+      }
   }
+}
+
+///|
+fn Interpreter::active_execution_control_carrier(
+  self : Interpreter,
+) -> Binding? {
+  match self.agent.execution_control_carrier {
+    Some(binding) => Some(binding)
+    None => self.global.bindings.get(EXECUTION_CONTROL_BINDING)
+  }
+}
+
+///|
+fn observe_execution_step_carrier(carrier : Binding?) -> Unit raise Error {
+  match carrier {
+    Some(binding) =>
+      match binding.value {
+        Object(data) =>
+          match data.callable {
+            Some(NonConstructableCallable(_, observe)) => {
+              let _ = observe([])
+            }
+            _ => ()
+          }
+        _ => ()
+      }
+    None => ()
+  }
+}
+
+///|
+pub fn AgentState::check_execution_step(self : AgentState) -> Unit raise Error {
+  observe_execution_step_carrier(self.execution_control_carrier)
+}
+
+///|
+pub fn[T] AgentState::with_execution_policy(
+  self : AgentState,
+  policy : ExecutionPolicy,
+  action : () -> T raise Error,
+) -> T raise Error {
+  let control = policy.to_execution_control()
+  let prev = self.execution_control_carrier
+  let binding : Binding = {
+    value: execution_control_observer(control),
+    kind: VarBinding,
+    initialized: true,
+    annex_b_hoisted: false,
+    is_parameter: false,
+  }
+  self.execution_control_carrier = Some(binding)
+  defer {
+    self.execution_control_carrier = prev
+  }
+  action()
 }
 
 ///|
@@ -391,20 +450,7 @@ fn restore_execution_control_binding(
 pub fn Interpreter::observe_execution_step(
   self : Interpreter,
 ) -> Unit raise Error {
-  match self.execution_control_carrier() {
-    Some(binding) =>
-      match binding.value {
-        Object(data) =>
-          match data.callable {
-            Some(NonConstructableCallable(_, observe)) => {
-              let _ = observe([])
-            }
-            _ => ()
-          }
-        _ => ()
-      }
-    None => ()
-  }
+  observe_execution_step_carrier(self.execution_control_carrier())
 }
 
 ///|
@@ -415,7 +461,7 @@ pub fn Interpreter::observe_execution_step(
 pub fn Interpreter::reject_unobserved_native_progress(
   self : Interpreter,
 ) -> Unit raise Error {
-  match self.global.bindings.get(EXECUTION_CONTROL_BINDING) {
+  match self.active_execution_control_carrier() {
     Some(binding) =>
       match binding.value {
         Object(data) =>
@@ -437,7 +483,7 @@ pub fn Interpreter::reject_unobserved_native_progress(
 fn Interpreter::observe_execution_activation(
   self : Interpreter,
 ) -> Unit raise Error {
-  match self.global.bindings.get(EXECUTION_CONTROL_BINDING) {
+  match self.active_execution_control_carrier() {
     Some(binding) =>
       match binding.value {
         Object(data) =>
@@ -458,7 +504,7 @@ fn Interpreter::observe_execution_activation(
 // always releases an acquired unit; the reducer rejects a stale zero-depth
 // release without mutating state.
 fn Interpreter::release_execution_activation(self : Interpreter) -> Unit {
-  match self.global.bindings.get(EXECUTION_CONTROL_BINDING) {
+  match self.active_execution_control_carrier() {
     Some(binding) =>
       match binding.value {
         Object(data) =>
@@ -482,7 +528,7 @@ fn[T] Interpreter::with_observed_activation(
   self : Interpreter,
   thunk : () -> T raise Error,
 ) -> T raise Error {
-  let observe = self.global.bindings.get(EXECUTION_CONTROL_BINDING) is Some(_)
+  let observe = self.active_execution_control_carrier() is Some(_)
   if observe {
     self.observe_execution_activation()
   }

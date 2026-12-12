@@ -12,7 +12,7 @@ test "regexp/retained_matcher" (b : @bench.T) {
   expect("regexp/retained_matcher", REGEXP_RETAINED_MATCHER_SRC, "512")
   b.bench(fn() {
     try {
-      let (_, value) = @lib.run(REGEXP_RETAINED_MATCHER_SRC)
+      let (_, value) = bench_run(REGEXP_RETAINED_MATCHER_SRC)
       b.keep(value)
     } catch {
       _ => abort("regexp/retained_matcher: run raised")
