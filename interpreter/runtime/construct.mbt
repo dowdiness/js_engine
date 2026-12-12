@@ -589,11 +589,7 @@ pub fn Interpreter::define_simple_arguments_object(
   if params_include_arguments(params, None) {
     return
   }
-  let tte : Value? = if env.has("[[ThrowTypeError]]") {
-    Some(env.get("[[ThrowTypeError]]"))
-  } else {
-    None
-  }
+  let tte : Value? = self.realm_state.throw_type_error
   env.def(
     "arguments",
     make_arguments_object(
@@ -618,11 +614,7 @@ pub fn Interpreter::define_unmapped_arguments_object(
   callee : Value,
   strict : Bool,
 ) -> Unit raise Error {
-  let tte : Value? = if env.has("[[ThrowTypeError]]") {
-    Some(env.get("[[ThrowTypeError]]"))
-  } else {
-    None
-  }
+  let tte : Value? = self.realm_state.throw_type_error
   env.def(
     "arguments",
     make_arguments_object(
@@ -866,11 +858,7 @@ fn Interpreter::bind_class_ctor_params_and_exec_body_signal(
   param_env : Environment,
   ctx : ExecContext,
 ) -> Signal raise Error {
-  let tte : Value? = if param_env.has("[[ThrowTypeError]]") {
-    Some(param_env.get("[[ThrowTypeError]]"))
-  } else {
-    None
-  }
+  let tte : Value? = self.realm_state.throw_type_error
   param_env.def(
     "arguments",
     make_arguments_object(
@@ -1055,11 +1043,7 @@ fn Interpreter::construct_user_func(
     }
   }
   if !params_include_arguments(data.params, None) {
-    let tte : Value? = if func_env.has("[[ThrowTypeError]]") {
-      Some(func_env.get("[[ThrowTypeError]]"))
-    } else {
-      None
-    }
+    let tte : Value? = self.realm_state.throw_type_error
     func_env.def(
       "arguments",
       make_arguments_object(
@@ -1151,11 +1135,7 @@ fn Interpreter::construct_user_func_ext(
   if !ext_params_include_arguments(data.params, data.rest_param) {
     // Create arguments object before binding params so defaults can reference it,
     // unless a formal parameter is named `arguments`.
-    let tte2 : Value? = if param_env.has("[[ThrowTypeError]]") {
-      Some(param_env.get("[[ThrowTypeError]]"))
-    } else {
-      None
-    }
+    let tte2 : Value? = self.realm_state.throw_type_error
     param_env.def(
       "arguments",
       make_arguments_object(

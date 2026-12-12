@@ -123,7 +123,16 @@ fn numeric_recursion_existing_binding_snapshot(
 fn numeric_recursion_callback_free_throw_type_error(
   env : Environment,
 ) -> CallbackFreeBindingSnapshot {
-  callback_free_binding_snapshot(env, "[[ThrowTypeError]]")
+  match env.realm_state {
+    None => CallbackFreeBindingMissing
+    Some(realm_state) =>
+      match realm_state.throw_type_error {
+        None => CallbackFreeBindingMissing
+        Some(value) if callback_free_binding_value_is_unsafe(value) =>
+          CallbackFreeBindingUnsafe
+        Some(value) => CallbackFreeBindingPresent(value)
+      }
+  }
 }
 
 ///|
@@ -246,7 +255,7 @@ fn Interpreter::preflight_numeric_recursion_program(
       expected_realm_protos=function_realm_protos_from_realm_state(
         self.realm_state,
       ),
-      expected_source_identity=self.realm_state.active_source_identity.val,
+      expected_source_identity=self.realm_state.active_source_identity,
     ),
   )
 }

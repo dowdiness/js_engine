@@ -245,7 +245,7 @@ test "numeric recursion trust preflight rejects a ModuleExportCell without calli
     extensible: false,
     arraybuffer_state: None,
   })
-  interp.global.def_builtin("[[ThrowTypeError]]", cell)
+  interp.realm_state.throw_type_error = Some(cell)
   let (_, plan) = numeric_recursion_trust_test_plan(
     "function f(n){if(n===0)return 0;return 1+f(n-1);}f(256);",
   )
@@ -553,7 +553,7 @@ test "numeric recursion trust rejects post-seal FuncData array mutation" {
 ///|
 test "numeric recursion trust rejects retained-parameter and source drift" {
   let interp = Interpreter::new()
-  interp.realm_state.active_source_identity.val = Some("retained source")
+  interp.realm_state.active_source_identity = Some("retained source")
   let (stmts, plan) = numeric_recursion_trust_test_plan(
     numeric_expression_retained_argument_source(),
   )
@@ -876,7 +876,7 @@ test "numeric recursion trust rejects foreign realm metadata after context resto
 ///|
 test "numeric recursion trust rejects source identity drift with stable realm metadata" {
   let interp = Interpreter::new()
-  interp.realm_state.active_source_identity.val = Some("preflight source")
+  interp.realm_state.active_source_identity = Some("preflight source")
   let (stmts, plan) = numeric_recursion_trust_test_plan(
     "function f(n){if(n===0)return 0;return 1+f(n-1);}f(256);",
   )
@@ -884,9 +884,9 @@ test "numeric recursion trust rejects source identity drift with stable realm me
     Some(found) => found
     None => fail("expected callback-free preflight")
   }
-  interp.realm_state.active_source_identity.val = Some("hoist source")
+  interp.realm_state.active_source_identity = Some("hoist source")
   interp.prepare_root_program_execution(stmts, interp.global, false)
-  interp.realm_state.active_source_identity.val = Some("preflight source")
+  interp.realm_state.active_source_identity = Some("preflight source")
   guard interp.global.bindings.get("f") is Some({ value: callee, .. }) else {
     fail("expected the hoisted function binding")
   }
@@ -917,7 +917,7 @@ test "numeric recursion trust rejects source identity drift with stable realm me
 ///|
 test "numeric recursion trust rejects post-seal source identity drift on named lookup" {
   let interp = Interpreter::new()
-  interp.realm_state.active_source_identity.val = Some("sealed source")
+  interp.realm_state.active_source_identity = Some("sealed source")
   let (stmts, plan) = numeric_recursion_trust_test_plan(
     "function f(n){if(n===0)return 0;return 1+f(n-1);}f(256);",
   )
@@ -1044,7 +1044,7 @@ test "numeric recursion trust preserves the exact ThrowTypeError identity" {
     throw_calls.val += 1
     Undefined
   })
-  interp.global.def_builtin("[[ThrowTypeError]]", throw_type_error)
+  interp.realm_state.throw_type_error = Some(throw_type_error)
   let (stmts, plan) = numeric_recursion_trust_test_plan(
     "function f(n){if(n===0)return 0;return 1+f(n-1);}f(256);",
   )
@@ -1072,7 +1072,7 @@ test "numeric recursion trust rejects ThrowTypeError identity drift" {
   let replacement = make_native_func(name="replacement ThrowTypeError", _args => {
     Undefined
   })
-  interp.global.def_builtin("[[ThrowTypeError]]", original)
+  interp.realm_state.throw_type_error = Some(original)
   let (stmts, plan) = numeric_recursion_trust_test_plan(
     "function f(n){if(n===0)return 0;return 1+f(n-1);}f(256);",
   )
@@ -1080,10 +1080,7 @@ test "numeric recursion trust rejects ThrowTypeError identity drift" {
     Some(found) => found
     None => fail("expected callback-free preflight")
   }
-  guard interp.global.bindings.get("[[ThrowTypeError]]") is Some(binding) else {
-    fail("expected direct ThrowTypeError binding")
-  }
-  binding.value = replacement
+  interp.realm_state.throw_type_error = Some(replacement)
   interp.prepare_root_program_execution(stmts, interp.global, false)
   let result = try {
     let _ = interp.seal_numeric_recursion_registry(preflight, stmts)

@@ -353,16 +353,13 @@ test "Proxy get trust rejects ThrowTypeError drift before sealing" {
   let replacement = make_native_func(name="replacement ThrowTypeError", _args => {
     Undefined
   })
-  interp.global.def_builtin("[[ThrowTypeError]]", original)
+  interp.realm_state.throw_type_error = Some(original)
   let (stmts, plan) = proxy_get_recursion_trust_test_plan()
   let preflight = match interp.preflight_proxy_get_recursion_program(plan) {
     Some(found) => found
     None => fail("expected callback-free Proxy get preflight")
   }
-  guard interp.global.bindings.get("[[ThrowTypeError]]") is Some(binding) else {
-    fail("expected the direct ThrowTypeError binding")
-  }
-  binding.value = replacement
+  interp.realm_state.throw_type_error = Some(replacement)
   proxy_get_recursion_trust_execute_root_setup(interp, stmts)
   let result = try {
     let _ = interp.seal_proxy_get_recursion_registry(preflight, stmts)
@@ -376,7 +373,7 @@ test "Proxy get trust rejects ThrowTypeError drift before sealing" {
 ///|
 test "Proxy get trust rejects post-seal trap source identity drift" {
   let interp = proxy_get_recursion_trust_test_interpreter()
-  interp.realm_state.active_source_identity.val = Some("sealed source")
+  interp.realm_state.active_source_identity = Some("sealed source")
   let (stmts, plan) = proxy_get_recursion_trust_test_plan()
   let registry = proxy_get_recursion_trust_test_registry(interp, stmts, plan)
   let proxy = registry.require_proxy(interp)

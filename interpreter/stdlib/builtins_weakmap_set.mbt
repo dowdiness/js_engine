@@ -503,8 +503,8 @@ fn setup_weakmap_builtins(
         raise @errors.TypeError(message="Constructor WeakMap requires 'new'")
       }
       // Create new WeakMap instance
-      let id = realm_state.weakmap_id_counter.val
-      realm_state.weakmap_id_counter.val = id + 1
+      let id = realm_state.weakmap_id_counter
+      realm_state.weakmap_id_counter = id + 1
       let entries : Array[(Value, Value)] = []
       realm_state.weakmap_storage[id] = entries
       let wm_data : ObjectData = {
@@ -757,8 +757,8 @@ fn setup_weakset_builtins(
         raise @errors.TypeError(message="Constructor WeakSet requires 'new'")
       }
       // Create new WeakSet instance
-      let id = realm_state.weakset_id_counter.val
-      realm_state.weakset_id_counter.val = id + 1
+      let id = realm_state.weakset_id_counter
+      realm_state.weakset_id_counter = id + 1
       let values : Array[Value] = []
       realm_state.weakset_storage[id] = values
       let ws_data : ObjectData = {

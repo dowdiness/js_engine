@@ -1192,7 +1192,7 @@ fn array_map_existing_forward_binding_is_compatible(
               )
               is Some(_) &&
               function_source_identity(binding.value) ==
-              interp.realm_state.active_source_identity.val
+              interp.realm_state.active_source_identity
             _ => false
           }
         _ => false
@@ -1250,7 +1250,7 @@ fn array_map_existing_step_binding_is_compatible(
                   )
                   is Some(_) &&
                   function_source_identity(binding.value) ==
-                  interp.realm_state.active_source_identity.val
+                  interp.realm_state.active_source_identity
               }
             }
             _ => false
@@ -1305,7 +1305,7 @@ fn Interpreter::preflight_array_map_recursion_program(
       expected_map_method=map_method,
       expected_map_method_descriptor=map_method_descriptor,
       expected_species~,
-      expected_source_identity=self.realm_state.active_source_identity.val,
+      expected_source_identity=self.realm_state.active_source_identity,
     ),
   )
 }

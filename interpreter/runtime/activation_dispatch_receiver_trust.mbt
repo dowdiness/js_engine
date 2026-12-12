@@ -309,7 +309,7 @@ fn Interpreter::preflight_receiver_recursion_program(
       expected_global_object~,
       expected_object_prototype~,
       expected_realm_protos~,
-      expected_source_identity=self.realm_state.active_source_identity.val,
+      expected_source_identity=self.realm_state.active_source_identity,
     ),
   )
 }

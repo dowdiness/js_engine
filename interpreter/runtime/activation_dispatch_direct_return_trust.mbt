@@ -724,7 +724,7 @@ fn Interpreter::preflight_direct_return_recursion_program(
       expected_realm_protos=function_realm_protos_from_realm_state(
         self.realm_state,
       ),
-      expected_source_identity=self.realm_state.active_source_identity.val,
+      expected_source_identity=self.realm_state.active_source_identity,
     ),
   )
 }

@@ -1456,12 +1456,13 @@ pub(all) struct RealmState {
   symbols : SymbolState
   well_known_symbols : WellKnownSymbols
   runtime_iterator_prototypes : RuntimeIteratorPrototypeCaches
-  active_overrides : @ref.Ref[FunctionRealmProtos?]
-  active_source_identity : @ref.Ref[String?]
+  mut active_overrides : FunctionRealmProtos?
+  mut active_source_identity : String?
   constructor_prototype_registry : Value
-  observing_source_failure : @ref.Ref[Bool]
-  observed_source_failure : @ref.Ref[Error?]
-  observed_source_identity : @ref.Ref[String?]
+  mut observing_source_failure : Bool
+  mut observed_source_failure : Error?
+  mut observed_source_identity : String?
+  mut throw_type_error : Value?
   mut object_prototype : Value?
   mut function_prototype : Value?
   mut string_prototype : Value?
@@ -1482,11 +1483,12 @@ pub(all) struct RealmState {
   mut async_function_prototype : Value?
   mut async_generator_prototype : Value?
   mut async_generator_function_prototype : Value?
+  typedarray_constructors : Map[String, Value]
   arraybuffer_state : ArrayBufferState
-  weakmap_id_counter : @ref.Ref[Int32]
+  mut weakmap_id_counter : Int32
   weakmap_storage : Map[Int32, Array[(Value, Value)]]
   weakmap_id_table : Array[(ObjectData, Int32)]
-  weakset_id_counter : @ref.Ref[Int32]
+  mut weakset_id_counter : Int32
   weakset_storage : Map[Int32, Array[Value]]
   weakset_id_table : Array[(ObjectData, Int32)]
   // private fields
@@ -1518,6 +1520,7 @@ pub fn RealmState::get_set_proto(Self) -> Value
 pub fn RealmState::get_string_iterator_proto(Self) -> Value
 pub fn RealmState::get_string_proto(Self) -> Value
 pub fn RealmState::get_symbol_proto(Self) -> Value
+pub fn RealmState::get_typedarray_ctor(Self, String) -> Value
 pub fn RealmState::get_weakmap_proto(Self) -> Value
 pub fn RealmState::get_weakset_proto(Self) -> Value
 pub fn RealmState::make_array_entries_iterator_value(Self, Value) -> Value raise

@@ -234,28 +234,32 @@ test "simple UserFunc successful call restores parameter gate" {
 }
 
 ///|
-test "simple UserFunc setup failure preserves error and restores parameter gate" {
+test "simple UserFunc setup does not leak ThrowTypeError to with-Proxy and restores parameter gate" {
   let interp = Interpreter::new()
   let has_calls : Ref[Int32] = { val: 0, }
   let get_calls : Ref[Int32] = { val: 0, }
   let body_calls : Ref[Int32] = { val: 0, }
-  let sentinel : Error = @errors.TypeError(message="setup sentinel")
   let has_trap = make_native_func(
     name="has trap",
     realm_state=Some(interp.realm_state),
-    fn(_args) {
-      has_calls.val += 1
-      Bool(true)
+    fn(args) {
+      match args[1] {
+        String_("[[ThrowTypeError]]") => {
+          has_calls.val += 1
+          Bool(true)
+        }
+        _ => Bool(false)
+      }
     },
   )
   let get_trap = make_native_func(
     name="get trap",
     realm_state=Some(interp.realm_state),
-    fn(args) raise {
+    fn(args) {
       match args[1] {
         String_("[[ThrowTypeError]]") => {
           get_calls.val += 1
-          raise sentinel
+          Undefined
         }
         _ => Undefined
       }
@@ -276,24 +280,15 @@ test "simple UserFunc setup failure preserves error and restores parameter gate"
   interp.in_nonarrow_param_default_eval = true
   interp.param_default_eval_var_conflicts = Some(saved_conflicts)
 
-  let caught : Error? = try {
-    let _ = interp.call_value(
-      callee,
-      Undefined,
-      [Number(1.0)],
-      @token.Loc::default(),
-    )
-    None
-  } catch {
-    error => Some(error)
-  }
-  match caught {
-    Some(error) => inspect(physical_equal(error, sentinel), content="true")
-    None => fail("expected setup to raise")
-  }
-  inspect(has_calls.val, content="3")
-  inspect(get_calls.val, content="1")
-  inspect(body_calls.val, content="0")
+  let _ = interp.call_value(
+    callee,
+    Undefined,
+    [Number(1.0)],
+    @token.Loc::default(),
+  )
+  inspect(has_calls.val, content="0")
+  inspect(get_calls.val, content="0")
+  inspect(body_calls.val, content="1")
   assert_user_func_call_test_gate_restored(interp, saved_conflicts)
 }
 

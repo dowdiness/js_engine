@@ -26,7 +26,7 @@ fn ActivationRealmProbe::check(
       self.prototype,
     ),
   )
-  assert_eq(interp.realm_state.active_source_identity.val, Some("callee.js"))
+  assert_eq(interp.realm_state.active_source_identity, Some("callee.js"))
   if self.failure_phase == phase {
     raise self.failure
   }
@@ -58,7 +58,7 @@ test "activation restores caller realm and source after return or failure" {
     let interp = Interpreter::new()
     let thrown : Error = @errors.RangeError(message="realm probe")
     let prototype = make_object(Map([]), Null, None, "Object", Map([]), true)
-    interp.realm_state.active_source_identity.val = Some("callee.js")
+    interp.realm_state.active_source_identity = Some("callee.js")
     let callee = stamp_function_realm_with_protos(
       make_executor_function(
         Some("realm probe"),
@@ -72,16 +72,13 @@ test "activation restores caller realm and source after return or failure" {
       false,
     )
     dispatch_shell_test_install_realm_sentinel(interp, 71)
-    interp.realm_state.active_source_identity.val = Some("caller.js")
+    interp.realm_state.active_source_identity = Some("caller.js")
     let events : Array[String] = []
     // Both observation boundaries must see the caller, not merely any realm.
     interp.set_execution_control_observer(
       Some(signal => {
         dispatch_shell_test_expect_realm_sentinel(interp, 71)
-        assert_eq(
-          interp.realm_state.active_source_identity.val,
-          Some("caller.js"),
-        )
+        assert_eq(interp.realm_state.active_source_identity, Some("caller.js"))
         match signal {
           Activation => events.push("activation")
           Release => events.push("release")
@@ -100,10 +97,7 @@ test "activation restores caller realm and source after return or failure" {
       // Check before source observation performs its own outer restoration.
       defer {
         dispatch_shell_test_expect_realm_sentinel(interp, 71)
-        assert_eq(
-          interp.realm_state.active_source_identity.val,
-          Some("caller.js"),
-        )
+        assert_eq(interp.realm_state.active_source_identity, Some("caller.js"))
       }
       interp.run_executor_activation_coordinator(root)
     })
@@ -954,7 +948,7 @@ fn install_executor_activation_probe(
     Some(signal => {
       match signal {
         Activation => {
-          let realm = if interp.realm_state.active_overrides.val is None {
+          let realm = if interp.realm_state.active_overrides is None {
             "cleared"
           } else {
             "outer"
@@ -974,7 +968,7 @@ fn install_executor_activation_probe(
           }
         }
         Release => {
-          let realm = if interp.realm_state.active_overrides.val is None {
+          let realm = if interp.realm_state.active_overrides is None {
             "cleared"
           } else {
             "outer"
@@ -2348,7 +2342,7 @@ test "nested abrupt delivery rethrows after managed cleanup and permits reuse" {
     "attempt:cleared", "attempt:outer", "release:outer", "release:cleared",
   ])
   inspect(control.active_depth(), content="0")
-  assert_true(interp.realm_state.active_overrides.val is None)
+  assert_true(interp.realm_state.active_overrides is None)
   match control.with_activation(() => Number(1.0)) {
     Ok(Number(value)) => inspect(value, content="1")
     _ => fail("execution control must permit reuse after nested unwind")
@@ -2473,7 +2467,7 @@ test "cleanup failure still releases every remaining owned activation" {
     "release:cleared",
   ])
   assert_eq(control.active_depth(), 0L)
-  assert_true(interp.realm_state.active_overrides.val is None)
+  assert_true(interp.realm_state.active_overrides is None)
 }
 
 ///|
@@ -3383,7 +3377,7 @@ test "result-fed inner abrupt completion preserves identity and cleanup" {
     "attempt:cleared", "attempt:outer", "release:outer", "release:cleared",
   ])
   inspect(control.active_depth(), content="0")
-  assert_true(interp.realm_state.active_overrides.val is None)
+  assert_true(interp.realm_state.active_overrides is None)
   match control.with_activation(() => Number(1.0)) {
     Ok(Number(value)) => inspect(value, content="1")
     _ => fail("execution control must permit reuse after inner abrupt unwind")
@@ -3442,7 +3436,7 @@ test "result-fed outer abrupt completion preserves identity and cleanup" {
     "release:cleared",
   ])
   inspect(control.active_depth(), content="0")
-  assert_true(interp.realm_state.active_overrides.val is None)
+  assert_true(interp.realm_state.active_overrides is None)
   match control.with_activation(() => Number(1.0)) {
     Ok(Number(value)) => inspect(value, content="1")
     _ => fail("execution control must permit reuse after outer abrupt unwind")

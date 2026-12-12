@@ -36,32 +36,32 @@ pub(all) struct RealmState {
   symbols : SymbolState
   well_known_symbols : WellKnownSymbols
   runtime_iterator_prototypes : RuntimeIteratorPrototypeCaches
-  // Single Ref holds all active cross-realm prototype/registry overrides.
+  // Holds all active cross-realm prototype/registry overrides.
   // None means no cross-realm context is active; Some(protos) means at least
-  // one override is set. Collapsing the individual values into one means the
-  // "any active?" check is `active_overrides.val is Some(_)` — one Ref read —
-  // with no separate Bool cache that could become stale.
-  active_overrides : Ref[FunctionRealmProtos?]
+  // one override is set.
+  mut active_overrides : FunctionRealmProtos?
   // Source identity active while evaluating or invoking attributable code.
   // Function factories copy this into engine-private function metadata.
-  active_source_identity : Ref[String?]
+  mut active_source_identity : String?
   // Shared, engine-private lookup table for this realm's intrinsic constructor
   // prototypes. Function metadata retains this object so GetFunctionRealm-style
   // fallback can recover `%Name.prototype%` without another realm environment.
   constructor_prototype_registry : Value
   // Exact native Proxy constructor registered by the runtime factory. Managed
   // execution compares identity against this private per-realm capability.
-  priv canonical_proxy_constructor : Ref[Value?]
-  // Exact Array.prototype.forEach function captured before user mutation.
+  priv mut canonical_proxy_constructor : Value?
+  // Exact Array.prototype.forEach / map functions captured before user mutation.
   // Managed execution compares identity against this private per-realm
   // capability rather than the mutable property currently exposed to JS.
-  priv canonical_array_for_each : Ref[Value?]
-  priv canonical_array_map : Ref[Value?]
+  priv mut canonical_array_for_each : Value?
+  priv mut canonical_array_map : Value?
   // Detailed operations enable this only while atomically observing a failure.
   // The error object distinguishes unhandled propagation from a later throw.
-  observing_source_failure : Ref[Bool]
-  observed_source_failure : Ref[Error?]
-  observed_source_identity : Ref[String?]
+  mut observing_source_failure : Bool
+  mut observed_source_failure : Error?
+  mut observed_source_identity : String?
+  // Intrinsic %ThrowTypeError% function (ECMA-262 §10.2.4) owned by this realm.
+  mut throw_type_error : Value?
   mut object_prototype : Value?
   mut function_prototype : Value?
   mut string_prototype : Value?
@@ -82,11 +82,12 @@ pub(all) struct RealmState {
   mut async_function_prototype : Value?
   mut async_generator_prototype : Value?
   mut async_generator_function_prototype : Value?
+  typedarray_constructors : Map[String, Value]
   arraybuffer_state : ArrayBufferState
-  weakmap_id_counter : Ref[Int32]
+  mut weakmap_id_counter : Int32
   weakmap_storage : Map[Int32, Array[(Value, Value)]]
   weakmap_id_table : Array[(ObjectData, Int32)]
-  weakset_id_counter : Ref[Int32]
+  mut weakset_id_counter : Int32
   weakset_storage : Map[Int32, Array[Value]]
   weakset_id_table : Array[(ObjectData, Int32)]
 }
@@ -113,15 +114,16 @@ pub fn RealmState::from_symbols(symbols : SymbolState) -> RealmState {
     symbols,
     well_known_symbols: symbols.well_known_symbols(),
     runtime_iterator_prototypes: RuntimeIteratorPrototypeCaches(),
-    active_overrides: { val: None, },
-    active_source_identity: { val: None, },
+    active_overrides: None,
+    active_source_identity: None,
     constructor_prototype_registry,
-    canonical_proxy_constructor: { val: None, },
-    canonical_array_for_each: { val: None, },
-    canonical_array_map: { val: None, },
-    observing_source_failure: { val: false, },
-    observed_source_failure: { val: None, },
-    observed_source_identity: { val: None, },
+    canonical_proxy_constructor: None,
+    canonical_array_for_each: None,
+    canonical_array_map: None,
+    observing_source_failure: false,
+    observed_source_failure: None,
+    observed_source_identity: None,
+    throw_type_error: None,
     object_prototype: None,
     function_prototype: None,
     string_prototype: None,
@@ -142,11 +144,12 @@ pub fn RealmState::from_symbols(symbols : SymbolState) -> RealmState {
     async_function_prototype: None,
     async_generator_prototype: None,
     async_generator_function_prototype: None,
+    typedarray_constructors: Map([]),
     arraybuffer_state,
-    weakmap_id_counter: { val: 0, },
+    weakmap_id_counter: 0,
     weakmap_storage: Map([]),
     weakmap_id_table: [],
-    weakset_id_counter: { val: 0, },
+    weakset_id_counter: 0,
     weakset_storage: Map([]),
     weakset_id_table: [],
   }
@@ -239,11 +242,21 @@ pub fn RealmState::for_each_intrinsic_prototype(
       self.async_generator_prototype,
       self.async_generator_function_prototype,
       self.runtime_iterator_prototypes.async_iterator_proto,
+      self.throw_type_error,
     ] {
     if proto is Some(value) {
       f(value)
     }
   }
+  self.typedarray_constructors.each(fn(_name, ctor) { f(ctor) })
+}
+
+///|
+pub fn RealmState::get_typedarray_ctor(
+  self : RealmState,
+  name : String,
+) -> Value {
+  self.typedarray_constructors.get(name).unwrap_or(Undefined)
 }
 
 ///|
