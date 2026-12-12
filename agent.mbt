@@ -366,7 +366,7 @@ pub fn[T] Agent::with_policy(
 pub fn Agent::check_budget(self : Agent) -> Unit raise EngineError {
   self.require_live(Operation::Call)
   self.run_turn(operation=Operation::Call, phase=Phase::Execute, policy=None, fn() raise {
-    self.runtime_agent.observe_execution_step()
+    self.runtime_agent.check_execution_step()
   })
 }
 

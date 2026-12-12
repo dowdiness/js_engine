@@ -405,9 +405,7 @@ fn observe_execution_step_carrier(carrier : Binding?) -> Unit raise Error {
 }
 
 ///|
-pub fn AgentState::observe_execution_step(
-  self : AgentState,
-) -> Unit raise Error {
+pub fn AgentState::check_execution_step(self : AgentState) -> Unit raise Error {
   observe_execution_step_carrier(self.execution_control_carrier)
 }
 

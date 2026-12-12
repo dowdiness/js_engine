@@ -597,12 +597,12 @@ pub(all) struct AgentState {
   host_hooks : RuntimeHostHooks
   mut execution_control_carrier : Binding?
 }
+pub fn AgentState::check_execution_step(Self) -> Unit raise
 pub fn AgentState::drain_jobs_observed(Self, on_enter_realm? : (Interpreter) -> Unit) -> Result[Unit, MicrotaskRunFailure] raise
 pub fn AgentState::ensure_can_compile_strings(Self) -> Unit raise
 pub fn AgentState::has_pending_jobs(Self) -> Bool
 pub fn AgentState::new(host_hooks? : RuntimeHostHooks) -> Self
 pub fn AgentState::notify_promise_rejection(Self, Value, RejectionOperation) -> Unit
-pub fn AgentState::observe_execution_step(Self) -> Unit raise
 pub fn[T] AgentState::with_execution_policy(Self, ExecutionPolicy, () -> T raise) -> T raise
 
 pub(all) struct ArrayBufferState {

@@ -91,7 +91,7 @@ fn drain_jobs_observed_impl(
     errdefer policy.reject_dispatch_observation()
     match fallback_interp {
       Some(interp) => interp.observe_execution_step()
-      None => agent.observe_execution_step()
+      None => agent.check_execution_step()
     }
     let task = match policy.select_next() {
       Some(task) => task
