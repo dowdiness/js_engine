@@ -471,7 +471,7 @@ fn Interpreter::get_property_of_object(
             if !func_proto_checked {
               match data.callable {
                 Some(_) =>
-                  match self.realm_state.function_prototype.val {
+                  match self.realm_state.function_prototype {
                     Some(fp) => {
                       func_proto_checked = true
                       current = fp

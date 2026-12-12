@@ -322,10 +322,10 @@ fn setup_symbol_builtins(
     extensible: true,
     arraybuffer_state: None,
   })
-  env.def_builtin("[[SymbolPrototype]]", symbol_proto)
   @runtime.install_realm_pinned_builtin_constructor(
     env,
-    realm_state.symbol_prototype,
+    realm_state,
+    @runtime.IntrinsicPrototype::SymbolProto,
     "Symbol",
     symbol_ctor,
     symbol_proto,

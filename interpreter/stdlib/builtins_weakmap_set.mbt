@@ -104,7 +104,7 @@ pub fn get_weakmap_method(
   prop : String,
   realm_state : @runtime.RealmState,
 ) -> Value {
-  match realm_state.weakmap_prototype.val {
+  match realm_state.weakmap_prototype {
     Some(proto) =>
       match proto {
         Object(proto_data) =>
@@ -129,7 +129,7 @@ pub fn get_weakset_method(
   prop : String,
   realm_state : @runtime.RealmState,
 ) -> Value {
-  match realm_state.weakset_prototype.val {
+  match realm_state.weakset_prototype {
     Some(proto) =>
       match proto {
         Object(proto_data) =>
@@ -588,7 +588,8 @@ fn setup_weakmap_builtins(
   )
   @runtime.install_realm_pinned_builtin_constructor(
     env,
-    realm_state.weakmap_prototype,
+    realm_state,
+    @runtime.IntrinsicPrototype::WeakMapProto,
     "WeakMap",
     wm_ctor,
     wm_proto,
@@ -830,7 +831,8 @@ fn setup_weakset_builtins(
   )
   @runtime.install_realm_pinned_builtin_constructor(
     env,
-    realm_state.weakset_prototype,
+    realm_state,
+    @runtime.IntrinsicPrototype::WeakSetProto,
     "WeakSet",
     ws_ctor,
     ws_proto,

@@ -79,14 +79,19 @@ fn pinned_assert_distinct_object(
 ///|
 test "install_realm_pinned_builtin_constructor aligns cache and ctor prototype" {
   let env = Environment::new()
-  let cache : Ref[Value?] = { val: None, }
+  let realm_state = RealmState()
   let proto = pinned_install_proto("PinnedProto")
   let ctor = pinned_install_ctor("PinnedCtor")
   install_realm_pinned_builtin_constructor(
-    env, cache, "PinnedCtor", ctor, proto,
+    env,
+    realm_state,
+    MapProto,
+    "PinnedCtor",
+    ctor,
+    proto,
   )
 
-  match cache.val {
+  match realm_state.map_prototype {
     Some(cached) => pinned_assert_same_object("realm cache", cached, proto)
     None => fail("realm proto cache must be populated")
   }
@@ -108,12 +113,13 @@ test "install_realm_pinned_builtin_constructor aligns cache and ctor prototype" 
 ///|
 test "install_realm_pinned_builtin_constructor_with_proto_constructor wires proto.constructor" {
   let env = Environment::new()
-  let cache : Ref[Value?] = { val: None, }
+  let realm_state = RealmState()
   let proto = pinned_install_proto("LinkedProto")
   let ctor = pinned_install_ctor("LinkedCtor")
   install_realm_pinned_builtin_constructor(
     env,
-    cache,
+    realm_state,
+    SetProto,
     "LinkedCtor",
     ctor,
     proto,
@@ -129,7 +135,7 @@ test "install_realm_pinned_builtin_constructor_with_proto_constructor wires prot
     pinned_proto_constructor(proto),
     installed_ctor,
   )
-  match cache.val {
+  match realm_state.set_prototype {
     Some(cached) => pinned_assert_same_object("realm cache", cached, proto)
     None => fail("realm proto cache must be populated")
   }
@@ -139,15 +145,16 @@ test "install_realm_pinned_builtin_constructor_with_proto_constructor wires prot
 test "pinned install is isolated per env and cache ref" {
   let env_a = Environment::new()
   let env_b = Environment::new()
-  let cache_a : Ref[Value?] = { val: None, }
-  let cache_b : Ref[Value?] = { val: None, }
+  let realm_a = RealmState()
+  let realm_b = RealmState()
   let proto_a = pinned_install_proto("RealmA")
   let proto_b = pinned_install_proto("RealmB")
   let ctor_a = pinned_install_ctor("CtorA")
   let ctor_b = pinned_install_ctor("CtorB")
   install_realm_pinned_builtin_constructor(
     env_a,
-    cache_a,
+    realm_a,
+    MapProto,
     "CtorA",
     ctor_a,
     proto_a,
@@ -155,14 +162,15 @@ test "pinned install is isolated per env and cache ref" {
   )
   install_realm_pinned_builtin_constructor(
     env_b,
-    cache_b,
+    realm_b,
+    MapProto,
     "CtorB",
     ctor_b,
     proto_b,
     wire_proto_constructor=true,
   )
 
-  match (cache_a.val, cache_b.val) {
+  match (realm_a.map_prototype, realm_b.map_prototype) {
     (Some(a), Some(b)) => pinned_assert_distinct_object("realm caches", a, b)
     _ => fail("each realm cache must hold its own prototype")
   }
@@ -223,19 +231,20 @@ fn function_install_ctor(name : String, proto : Value?) -> Value {
 ///|
 test "install_realm_pinned_builtin_constructor_bagged_prototype aligns cache and ctor prototype" {
   let env = Environment::new()
-  let cache : Ref[Value?] = { val: None, }
+  let realm_state = RealmState()
   let proto = pinned_install_proto("BaggedProto")
   let ctor = function_install_ctor("BaggedCtor", Some(proto))
   install_realm_pinned_builtin_constructor(
     env,
-    cache,
+    realm_state,
+    ArrayProto,
     "BaggedCtor",
     ctor,
     proto,
     prototype_install=PreBagged,
   )
 
-  match cache.val {
+  match realm_state.array_prototype {
     Some(cached) => pinned_assert_same_object("realm cache", cached, proto)
     None => fail("realm proto cache must be populated")
   }
@@ -253,12 +262,13 @@ test "install_realm_pinned_builtin_constructor_bagged_prototype aligns cache and
 ///|
 test "install_realm_pinned_builtin_constructor_bagged_prototype_with_proto_constructor wires proto.constructor" {
   let env = Environment::new()
-  let cache : Ref[Value?] = { val: None, }
+  let realm_state = RealmState()
   let proto = pinned_install_proto("BaggedLinkedProto")
   let ctor = function_install_ctor("BaggedLinkedCtor", Some(proto))
   install_realm_pinned_builtin_constructor(
     env,
-    cache,
+    realm_state,
+    StringProto,
     "BaggedLinkedCtor",
     ctor,
     proto,
@@ -280,19 +290,20 @@ test "install_realm_pinned_builtin_constructor_bagged_prototype_with_proto_const
 ///|
 test "install_realm_pinned_builtin_constructor_assign_prototype aligns cache and ctor prototype" {
   let env = Environment::new()
-  let cache : Ref[Value?] = { val: None, }
+  let realm_state = RealmState()
   let proto = pinned_install_proto("AssignedProto")
   let ctor = function_install_ctor("AssignedCtor", None)
   install_realm_pinned_builtin_constructor(
     env,
-    cache,
+    realm_state,
+    PromiseProto,
     "AssignedCtor",
     ctor,
     proto,
     prototype_install=AssignAtInstall,
   )
 
-  match cache.val {
+  match realm_state.promise_prototype {
     Some(cached) => pinned_assert_same_object("realm cache", cached, proto)
     None => fail("realm proto cache must be populated")
   }
@@ -310,12 +321,13 @@ test "install_realm_pinned_builtin_constructor_assign_prototype aligns cache and
 ///|
 test "install_realm_pinned_builtin_constructor_assign_prototype_with_proto_constructor wires proto.constructor" {
   let env = Environment::new()
-  let cache : Ref[Value?] = { val: None, }
+  let realm_state = RealmState()
   let proto = pinned_install_proto("AssignedLinkedProto")
   let ctor = function_install_ctor("AssignedLinkedCtor", None)
   install_realm_pinned_builtin_constructor(
     env,
-    cache,
+    realm_state,
+    PromiseProto,
     "AssignedLinkedCtor",
     ctor,
     proto,

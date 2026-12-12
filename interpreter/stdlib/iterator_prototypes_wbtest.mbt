@@ -115,7 +115,7 @@ test "map and set method lookup uses active realm state without rehoming direct 
     None => ()
     _ => fail("shifted direct MapData lookup should not mutate prototype")
   }
-  match default_realm.map_prototype.val {
+  match default_realm.map_prototype {
     Some(proto) => {
       let derived_map_proto = Value::Object({
         bag: @runtime.PropertyBag(),
@@ -155,7 +155,7 @@ test "map and set method lookup uses active realm state without rehoming direct 
     None => ()
     _ => fail("shifted direct SetData lookup should not mutate prototype")
   }
-  match default_realm.set_prototype.val {
+  match default_realm.set_prototype {
     Some(proto) => {
       let derived_set_proto = Value::Object({
         bag: @runtime.PropertyBag(),

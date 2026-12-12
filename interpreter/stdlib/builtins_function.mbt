@@ -590,8 +590,7 @@ fn setup_function_builtins(
   }
 
   // Register Function.prototype so other builtins can look it up
-  env.def_builtin("[[FunctionPrototype]]", func_proto)
-  realm_state.function_prototype.val = Some(func_proto)
+  realm_state.function_prototype = Some(func_proto)
   // Register the same Function constructor object globally
   env.def_builtin("Function", func_ctor)
 }

@@ -5,7 +5,7 @@ test "get_array_prototype ignores active callee realm without override" {
   let realm_state = RealmState()
   let base_proto = make_object(Map([]), Null, None, "Object", Map([]), true)
   let active_proto = make_object(Map([]), Null, None, "Object", Map([]), true)
-  realm_state.array_prototype.val = Some(base_proto)
+  realm_state.array_prototype = Some(base_proto)
   apply_active_realm_protos(
     realm_state,
     FunctionRealmProtos(array_proto=Some(active_proto)),

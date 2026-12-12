@@ -10,11 +10,11 @@ test "Map prototype is realm-isolated" {
   setup_map_set_builtins(shifted_env, shifted_realm)
 
   // Each realm must have an installed Map prototype.
-  let default_proto = match default_realm.map_prototype.val {
+  let default_proto = match default_realm.map_prototype {
     Some(v) => v
     None => fail("default realm Map.prototype missing")
   }
-  let shifted_proto = match shifted_realm.map_prototype.val {
+  let shifted_proto = match shifted_realm.map_prototype {
     Some(v) => v
     None => fail("shifted realm Map.prototype missing")
   }
@@ -79,11 +79,11 @@ test "Set prototype is realm-isolated" {
   setup_map_set_builtins(default_env, default_realm)
   setup_map_set_builtins(shifted_env, shifted_realm)
 
-  let default_proto = match default_realm.set_prototype.val {
+  let default_proto = match default_realm.set_prototype {
     Some(v) => v
     None => fail("default realm Set.prototype missing")
   }
-  let shifted_proto = match shifted_realm.set_prototype.val {
+  let shifted_proto = match shifted_realm.set_prototype {
     Some(v) => v
     None => fail("shifted realm Set.prototype missing")
   }
@@ -156,7 +156,7 @@ test "Set method lookup returns undefined for unknown keys" {
 ///|
 test "Map method lookup returns undefined when prototype is absent" {
   let realm = new_realm_state()
-  // No setup_map_set_builtins call - realm.map_prototype.val stays None.
+  // No setup_map_set_builtins call - realm.map_prototype stays None.
   let map_data = @runtime.MapData([])
   match get_map_method(map_data, "get", realm) {
     Undefined => ()

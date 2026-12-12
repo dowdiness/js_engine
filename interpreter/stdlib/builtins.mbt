@@ -218,6 +218,9 @@ fn stamp_realm_functions_in_env(
       visited_objects,
     )
   })
+  realm_state.for_each_intrinsic_prototype(fn(proto) {
+    stamp_realm_functions_in_value(proto, realm_state, 4, visited_objects)
+  })
   clear_realm_stamp_markers(visited_objects)
 }
 
@@ -788,13 +791,12 @@ fn setup_builtins_with_realm_state_active(
     extensible: true,
     arraybuffer_state: None,
   })
-  // Store String.prototype for ToObject wrapping
-  env.def_builtin("[[StringPrototype]]", string_proto)
   // Populate String.prototype with methods for .call() support
   setup_string_prototype(string_proto, realm_state, annex_b~)
   @runtime.install_realm_pinned_builtin_constructor(
     env,
-    realm_state.string_prototype,
+    realm_state,
+    @runtime.IntrinsicPrototype::StringProto,
     "String",
     string_ctor,
     string_proto,
@@ -886,7 +888,7 @@ fn setup_builtins_with_realm_state_active(
     arraybuffer_state: None,
   })
   // Store Boolean.prototype for ToObject wrapping
-  env.def_builtin("[[BooleanPrototype]]", boolean_proto)
+
   let boolean_ctor : Value = Value::Object({
     bag: {
       properties: {
@@ -958,7 +960,8 @@ fn setup_builtins_with_realm_state_active(
   })
   @runtime.install_realm_pinned_builtin_constructor(
     env,
-    realm_state.boolean_prototype,
+    realm_state,
+    @runtime.IntrinsicPrototype::BooleanProto,
     "Boolean",
     boolean_ctor,
     boolean_proto,
@@ -1019,16 +1022,16 @@ fn setup_builtins_with_realm_state_active(
   // prototype chains.  Boolean.prototype, String.prototype, Number.prototype
   // all need [[Prototype]] = Object.prototype.  Built-in constructors like
   // Boolean need [[Prototype]] = Function.prototype.
-  match realm_state.object_prototype.val {
+  match realm_state.object_prototype {
     Some(obj_proto) =>
       // Patch Boolean.prototype, String.prototype, Number.prototype,
       // Function.prototype, and Error.prototype [[Prototype]] = Object.prototype
       for
         proto in [
-          realm_state.boolean_prototype.val,
-          realm_state.string_prototype.val,
-          realm_state.number_prototype.val,
-          realm_state.function_prototype.val,
+          realm_state.boolean_prototype,
+          realm_state.string_prototype,
+          realm_state.number_prototype,
+          realm_state.function_prototype,
           Some(error_proto),
         ] {
         if proto is Some(Object(data)) {
@@ -1038,7 +1041,7 @@ fn setup_builtins_with_realm_state_active(
     None => ()
   }
   // Patch constructor [[Prototype]] to Function.prototype
-  match realm_state.function_prototype.val {
+  match realm_state.function_prototype {
     Some(func_proto) => {
       let ctor_names = [
         "Boolean", "String", "Number", "Error", "TypeError", "ReferenceError", "SyntaxError",
@@ -1086,7 +1089,7 @@ fn setup_builtins_with_realm_state_active(
   // Symbol constructor and well-known symbols (must be before Math for Symbol.toStringTag)
   setup_symbol_builtins(env, realm_state)
   // Patch Symbol.prototype.[[Prototype]] = Object.prototype
-  if (realm_state.object_prototype.val, realm_state.symbol_prototype.val)
+  if (realm_state.object_prototype, realm_state.symbol_prototype)
     is (Some(obj_proto), Some(Object(data))) {
     data.prototype = obj_proto
   }
@@ -1105,7 +1108,7 @@ fn setup_builtins_with_realm_state_active(
   env.def_builtin("RegExp", make_regexp_constructor(realm_state, nf_desc))
 
   // Set up RegExp.prototype and store it on the realm.
-  match realm_state.object_prototype.val {
+  match realm_state.object_prototype {
     Some(obj_proto) => {
       let regexp_proto_props : Map[String, Value] = Map([])
       regexp_proto_props["constructor"] = match env.bindings.get("RegExp") {
@@ -1264,7 +1267,7 @@ fn setup_builtins_with_realm_state_active(
         extensible: true,
         arraybuffer_state: None,
       })
-      realm_state.regexp_prototype.val = Some(regexp_proto)
+      realm_state.regexp_prototype = Some(regexp_proto)
       // Set RegExp.prototype on the constructor
       match env.bindings.get("RegExp") {
         Some(b) =>
@@ -1324,7 +1327,7 @@ fn setup_builtins_with_realm_state_active(
   mark_builtin_setup_phase(profile, "weak_collections")
 
   // Final prototype chain patching for constructors registered after initial patch
-  match realm_state.function_prototype.val {
+  match realm_state.function_prototype {
     Some(func_proto) => {
       let late_ctors = [
         "Map", "Set", "WeakMap", "WeakSet", "Date", "RegExp", "Promise", "Proxy",
@@ -1347,7 +1350,7 @@ fn setup_builtins_with_realm_state_active(
     None => ()
   }
   // Patch Map.prototype, Set.prototype etc [[Prototype]] to Object.prototype
-  match realm_state.object_prototype.val {
+  match realm_state.object_prototype {
     Some(obj_proto) => {
       let ctor_names = [
         "Map", "Set", "WeakMap", "WeakSet", "Date", "RegExp", "Promise",
@@ -1446,7 +1449,7 @@ fn setup_builtins_with_realm_state_active(
       }
     },
   )
-  if realm_state.function_prototype.val is Some(Object(fp_data)) {
+  if realm_state.function_prototype is Some(Object(fp_data)) {
     @runtime.install_builtin_symbol_frozen_data(
       fp_data,
       has_instance_sym.id,

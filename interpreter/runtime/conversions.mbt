@@ -237,7 +237,7 @@ fn lookup_property_chain(
             Some(_) =>
               match effective {
                 Some(ip) =>
-                  match ip.realm_state.function_prototype.val {
+                  match ip.realm_state.function_prototype {
                     Some(fp) => {
                       func_fallback_used = true
                       current = fp
@@ -1095,7 +1095,7 @@ fn Interpreter::has_object_property(
   }
   match data.callable {
     Some(_) => {
-      let func_proto = match self.realm_state.function_prototype.val {
+      let func_proto = match self.realm_state.function_prototype {
         Some(fp) => fp
         None => return false
       }

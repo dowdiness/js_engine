@@ -412,8 +412,7 @@ pub fn setup_arraybuffer_builtins(
     extensible: true,
     arraybuffer_state: None,
   })
-  realm_state.arraybuffer_prototype.val = Some(ab_proto)
-  env.def_builtin("[[ArrayBufferPrototype]]", ab_proto)
+  realm_state.arraybuffer_prototype = Some(ab_proto)
 
   // ArrayBuffer constructor
   let ab_ctor_props : Map[String, Value] = Map([])

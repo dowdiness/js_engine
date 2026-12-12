@@ -1023,7 +1023,8 @@ fn setup_set_builtins(
   )
   @runtime.install_realm_pinned_builtin_constructor(
     env,
-    realm_state.set_prototype,
+    realm_state,
+    @runtime.IntrinsicPrototype::SetProto,
     "Set",
     set_ctor,
     set_proto,

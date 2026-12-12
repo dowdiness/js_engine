@@ -43,7 +43,7 @@ test "has_property_key uses base Promise prototype, not active callee realm" {
   let interp = Interpreter::new()
   let base_proto = has_marker_proto()
   let active_proto = make_object(Map([]), Null, None, "Object", Map([]), true)
-  interp.realm_state.promise_prototype.val = Some(base_proto)
+  interp.realm_state.promise_prototype = Some(base_proto)
   apply_active_realm_protos(
     interp.realm_state,
     FunctionRealmProtos(promise_proto=Some(active_proto)),

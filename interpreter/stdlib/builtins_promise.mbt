@@ -1227,14 +1227,15 @@ pub fn setup_promise(
   // Set prototype property on constructor
   @runtime.install_realm_pinned_builtin_constructor(
     env,
-    realm_state.promise_prototype,
+    realm_state,
+    @runtime.IntrinsicPrototype::PromiseProto,
     "Promise",
     promise_ctor,
     promise_proto,
     prototype_install=@runtime.BuiltinCtorPrototypeInstall::AssignAtInstall,
     wire_proto_constructor=true,
   )
-  realm_state.promise_constructor.val = Some(promise_ctor)
+  realm_state.promise_constructor = Some(promise_ctor)
 
   // Array.fromAsync needs the intrinsic Promise capability after realm setup.
   let array_ctor = env.get("Array") catch { _ => Undefined }

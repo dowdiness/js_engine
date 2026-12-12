@@ -64,7 +64,7 @@ fn map_observation_test_fixture_for_source(
     Map([]),
     true,
   )
-  interp.realm_state.array_prototype.val = Some(array_proto)
+  interp.realm_state.array_prototype = Some(array_proto)
   let species_getter = make_method_func(
     name="get [Symbol.species]",
     realm_state=Some(interp.realm_state),

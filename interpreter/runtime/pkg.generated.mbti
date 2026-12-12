@@ -325,7 +325,7 @@ pub fn install_builtin_symbol_method(ObjectData, Int32, Value) -> Unit
 
 pub fn install_builtin_symbol_string(ObjectData, Int32, String) -> Unit
 
-pub fn install_realm_pinned_builtin_constructor(Environment, @ref.Ref[Value?], String, Value, Value, prototype_install? : BuiltinCtorPrototypeInstall, wire_proto_constructor? : Bool) -> Unit
+pub fn install_realm_pinned_builtin_constructor(Environment, RealmState, IntrinsicPrototype, String, Value, Value, prototype_install? : BuiltinCtorPrototypeInstall, wire_proto_constructor? : Bool) -> Unit
 
 pub fn instanceof_prototype_chain(Value, Value, Interpreter) -> Value raise
 
@@ -513,11 +513,11 @@ pub fn set_keyed_collection_iterator_next_index(ObjectData, Int32, Value) -> Uni
 
 pub fn set_private_field(Value, Value, String, Value) -> Unit raise
 
-pub fn setup_async_function_constructor(Environment, well_known_symbols~ : WellKnownSymbols) -> Unit
+pub fn setup_async_function_constructor(Environment, RealmState, well_known_symbols~ : WellKnownSymbols) -> Unit
 
-pub fn setup_async_generator_function_constructor(Environment, well_known_symbols~ : WellKnownSymbols) -> Unit
+pub fn setup_async_generator_function_constructor(Environment, RealmState, well_known_symbols~ : WellKnownSymbols) -> Unit
 
-pub fn setup_generator_function_constructor(Environment, Value, well_known_symbols~ : WellKnownSymbols) -> Unit
+pub fn setup_generator_function_constructor(Environment, Value, RealmState, well_known_symbols~ : WellKnownSymbols) -> Unit
 
 pub fn sort_property_keys(Map[String, Value]) -> Array[String]
 
@@ -1294,6 +1294,28 @@ pub fn InterruptionHandle::InterruptionHandle() -> Self
 pub fn InterruptionHandle::is_requested(Self) -> Bool
 pub fn InterruptionHandle::request(Self) -> Unit
 
+pub(all) enum IntrinsicPrototype {
+  ObjectProto
+  FunctionProto
+  StringProto
+  NumberProto
+  BooleanProto
+  SymbolProto
+  ArrayProto
+  MapProto
+  SetProto
+  RegExpProto
+  PromiseProto
+  WeakMapProto
+  WeakSetProto
+  ArrayBufferProto
+  GeneratorProto
+  GeneratorFunctionProto
+  AsyncFunctionProto
+  AsyncGeneratorProto
+  AsyncGeneratorFunctionProto
+}
+
 pub(all) struct MapData {
   entries : Array[(Value, Value)]
   entry_ids : Array[Int32]
@@ -1449,26 +1471,26 @@ pub(all) struct RealmState {
   observing_source_failure : @ref.Ref[Bool]
   observed_source_failure : @ref.Ref[Error?]
   observed_source_identity : @ref.Ref[String?]
-  object_prototype : @ref.Ref[Value?]
-  function_prototype : @ref.Ref[Value?]
-  string_prototype : @ref.Ref[Value?]
-  number_prototype : @ref.Ref[Value?]
-  boolean_prototype : @ref.Ref[Value?]
-  symbol_prototype : @ref.Ref[Value?]
-  array_prototype : @ref.Ref[Value?]
-  map_prototype : @ref.Ref[Value?]
-  set_prototype : @ref.Ref[Value?]
-  regexp_prototype : @ref.Ref[Value?]
-  promise_prototype : @ref.Ref[Value?]
-  promise_constructor : @ref.Ref[Value?]
-  weakmap_prototype : @ref.Ref[Value?]
-  weakset_prototype : @ref.Ref[Value?]
-  arraybuffer_prototype : @ref.Ref[Value?]
-  generator_prototype : @ref.Ref[Value?]
-  generator_function_prototype : @ref.Ref[Value?]
-  async_function_prototype : @ref.Ref[Value?]
-  async_generator_prototype : @ref.Ref[Value?]
-  async_generator_function_prototype : @ref.Ref[Value?]
+  mut object_prototype : Value?
+  mut function_prototype : Value?
+  mut string_prototype : Value?
+  mut number_prototype : Value?
+  mut boolean_prototype : Value?
+  mut symbol_prototype : Value?
+  mut array_prototype : Value?
+  mut map_prototype : Value?
+  mut set_prototype : Value?
+  mut regexp_prototype : Value?
+  mut promise_prototype : Value?
+  mut promise_constructor : Value?
+  mut weakmap_prototype : Value?
+  mut weakset_prototype : Value?
+  mut arraybuffer_prototype : Value?
+  mut generator_prototype : Value?
+  mut generator_function_prototype : Value?
+  mut async_function_prototype : Value?
+  mut async_generator_prototype : Value?
+  mut async_generator_function_prototype : Value?
   arraybuffer_state : ArrayBufferState
   weakmap_id_counter : @ref.Ref[Int32]
   weakmap_storage : Map[Int32, Array[(Value, Value)]]
@@ -1480,6 +1502,7 @@ pub(all) struct RealmState {
 }
 #alias(new)
 pub fn RealmState::RealmState() -> Self
+pub fn RealmState::for_each_intrinsic_prototype(Self, (Value) -> Unit) -> Unit
 pub fn RealmState::from_symbols(SymbolState) -> Self
 pub fn RealmState::get_array_iterator_proto(Self) -> Value
 pub fn RealmState::get_array_proto(Self) -> Value
@@ -1514,6 +1537,7 @@ pub fn RealmState::make_array_values_iterator_value(Self, Value) -> Value raise
 pub fn RealmState::make_string_iterator_value(Self, String) -> Value
 pub fn RealmState::register_constructor_prototype(Self, String, Value) -> Unit
 pub fn RealmState::set_array_proto_values_intrinsic(Self, Value) -> Unit
+pub fn RealmState::set_intrinsic_prototype(Self, IntrinsicPrototype, Value) -> Unit
 
 #derive(Eq)
 pub(all) enum RejectionOperation {

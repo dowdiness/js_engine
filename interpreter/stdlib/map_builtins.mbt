@@ -653,7 +653,8 @@ fn setup_map_builtins(
   }
   @runtime.install_realm_pinned_builtin_constructor(
     env,
-    realm_state.map_prototype,
+    realm_state,
+    @runtime.IntrinsicPrototype::MapProto,
     "Map",
     map_ctor,
     map_proto,

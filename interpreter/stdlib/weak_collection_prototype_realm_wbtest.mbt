@@ -18,11 +18,11 @@ test "WeakMap prototype is realm-isolated" {
   )
 
   // Each realm must have an installed WeakMap prototype.
-  let default_proto = match default_realm.weakmap_prototype.val {
+  let default_proto = match default_realm.weakmap_prototype {
     Some(v) => v
     None => fail("default realm WeakMap.prototype missing")
   }
-  let shifted_proto = match shifted_realm.weakmap_prototype.val {
+  let shifted_proto = match shifted_realm.weakmap_prototype {
     Some(v) => v
     None => fail("shifted realm WeakMap.prototype missing")
   }
@@ -98,11 +98,11 @@ test "WeakSet prototype is realm-isolated" {
     shifted_realm,
   )
 
-  let default_proto = match default_realm.weakset_prototype.val {
+  let default_proto = match default_realm.weakset_prototype {
     Some(v) => v
     None => fail("default realm WeakSet.prototype missing")
   }
-  let shifted_proto = match shifted_realm.weakset_prototype.val {
+  let shifted_proto = match shifted_realm.weakset_prototype {
     Some(v) => v
     None => fail("shifted realm WeakSet.prototype missing")
   }
@@ -185,7 +185,7 @@ test "WeakSet method lookup returns undefined for unknown keys" {
 ///|
 test "WeakMap method lookup returns undefined when prototype is absent" {
   let realm = new_realm_state()
-  // No setup_weakmap_set_builtins call - realm.weakmap_prototype.val stays None.
+  // No setup_weakmap_set_builtins call - realm.weakmap_prototype stays None.
   match get_weakmap_method("get", realm) {
     Undefined => ()
     _ => fail("expected Undefined without realm WeakMap.prototype")

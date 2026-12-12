@@ -973,10 +973,7 @@ fn async_generator_step(
 ///|
 /// Get the function prototype for async function objects.
 fn get_function_prototype(interp : Interpreter) -> Value {
-  match interp.realm_state.async_function_prototype.val {
-    Some(proto) => proto
-    None => interp.realm_state.get_func_proto()
-  }
+  interp.realm_state.get_async_function_proto()
 }
 
 ///|
@@ -990,13 +987,11 @@ fn get_function_prototype(interp : Interpreter) -> Value {
 ///   AsyncFunction.prototype.constructor === AsyncFunction
 pub fn setup_async_function_constructor(
   env : Environment,
+  realm_state : RealmState,
   well_known_symbols~ : WellKnownSymbols,
 ) -> Unit {
   // %AsyncFunction.prototype% inherits from Function.prototype
-  let func_proto : Value = match env.realm_state {
-    Some(rs) => rs.get_func_proto()
-    None => Null
-  }
+  let func_proto = realm_state.get_func_proto()
   let af_sym_props : Map[Int32, Value] = Map([])
   let af_sym_descs : Map[Int32, PropDescriptor] = Map([])
   let tostringtag_sym = well_known_symbols.to_string_tag
@@ -1028,7 +1023,7 @@ pub fn setup_async_function_constructor(
   let async_func_ctor : Value = make_interp_method_func(
     name="AsyncFunction",
     length=1,
-    realm_state=env.realm_state,
+    realm_state=Some(realm_state),
     fn(interp, _this, args) raise {
       // §20.2.1.1: coerce all parameter args before the body arg
       let param_parts : Array[String] = []
@@ -1130,11 +1125,7 @@ pub fn setup_async_function_constructor(
   }
   // Note: AsyncFunction is NOT a global property per spec (section 19).
   // It is only reachable via (async function(){}).constructor.
-  // We store it as an internal binding so async functions get the right prototype.
-  if env.realm_state is Some(rs) {
-    rs.async_function_prototype.val = Some(async_func_proto)
-  }
-  env.def_builtin("[[AsyncFunctionPrototype]]", async_func_proto)
+  realm_state.async_function_prototype = Some(async_func_proto)
 }
 
 ///|
@@ -1154,18 +1145,11 @@ pub fn setup_async_function_constructor(
 ///   %AsyncGeneratorPrototype%[@@toStringTag] === "AsyncGenerator"
 pub fn setup_async_generator_function_constructor(
   env : Environment,
+  realm_state : RealmState,
   well_known_symbols~ : WellKnownSymbols,
 ) -> Unit {
-  let async_iter_sym = well_known_symbols.async_iterator
   let to_string_tag_sym = well_known_symbols.to_string_tag
-  let object_prototype : Value = match env.realm_state {
-    Some(rs) => rs.get_obj_proto()
-    None => Null
-  }
-  let func_proto : Value = match env.realm_state {
-    Some(rs) => rs.get_func_proto()
-    None => Null
-  }
+  let func_proto = realm_state.get_func_proto()
   let non_enum : PropDescriptor = {
     writable: true,
     enumerable: false,
@@ -1214,33 +1198,8 @@ pub fn setup_async_generator_function_constructor(
     arraybuffer_state: None,
   })
 
-  // Build %AsyncIteratorPrototype% (§27.1.2) — owns Symbol.asyncIterator only.
-  // %AsyncGeneratorPrototype% inherits from it; own-key checks on the latter
-  // must not see Symbol.asyncIterator.
-  let aip_sym_props : Map[Int32, Value] = Map([])
-  let aip_sym_descs : Map[Int32, PropDescriptor] = Map([])
-  aip_sym_props[async_iter_sym.id] = make_method_func(
-    name="[Symbol.asyncIterator]",
-    length=0,
-    realm_state=env.realm_state,
-    fn(this_val, _args) { this_val },
-  )
-  aip_sym_descs[async_iter_sym.id] = non_enum
-  let async_iter_proto : Value = Object({
-    bag: {
-      properties: Map([]),
-      symbol_properties: aip_sym_props,
-      descriptors: Map([]),
-      symbol_descriptors: aip_sym_descs,
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    },
-    prototype: object_prototype,
-    callable: None,
-    class_name: "AsyncIterator",
-    extensible: true,
-    arraybuffer_state: None,
-  })
+  // Reuse the realm-owned %AsyncIteratorPrototype% singleton (§27.1.2).
+  let async_iter_proto = realm_state.get_async_iterator_proto()
 
   // Build %AsyncGeneratorPrototype% — shared singleton for all async gen instances.
   // [[Prototype]] = %AsyncIteratorPrototype% (not Object.prototype).
@@ -1256,7 +1215,7 @@ pub fn setup_async_generator_function_constructor(
   agp_props["next"] = make_interp_method_func(
     name="next",
     length=1,
-    realm_state=env.realm_state,
+    realm_state=Some(realm_state),
     fn(ip, this_val, args) {
       let arg = match args {
         [first, ..] => first
@@ -1269,7 +1228,7 @@ pub fn setup_async_generator_function_constructor(
   agp_props["return"] = make_interp_method_func(
     name="return",
     length=1,
-    realm_state=env.realm_state,
+    realm_state=Some(realm_state),
     fn(ip, this_val, args) {
       let arg = match args {
         [first, ..] => first
@@ -1282,7 +1241,7 @@ pub fn setup_async_generator_function_constructor(
   agp_props["throw"] = make_interp_method_func(
     name="throw",
     length=1,
-    realm_state=env.realm_state,
+    realm_state=Some(realm_state),
     fn(ip, this_val, args) {
       let arg = match args {
         [first, ..] => first
@@ -1314,7 +1273,7 @@ pub fn setup_async_generator_function_constructor(
   let async_gen_func_ctor : Value = make_interp_method_func(
     name="AsyncGeneratorFunction",
     length=1,
-    realm_state=env.realm_state,
+    realm_state=Some(realm_state),
     fn(interp, _this, args) raise {
       // §20.2.1.1: coerce all parameter args before the body arg
       let param_parts : Array[String] = []
@@ -1401,13 +1360,8 @@ pub fn setup_async_generator_function_constructor(
     _ => ()
   }
 
-  if env.realm_state is Some(rs) {
-    rs.async_generator_prototype.val = Some(async_gen_proto)
-    rs.async_generator_function_prototype.val = Some(agf_proto)
-  }
-  env.def_builtin("[[AsyncIteratorPrototype]]", async_iter_proto)
-  env.def_builtin("[[AsyncGeneratorPrototype]]", async_gen_proto)
-  env.def_builtin("[[AsyncGeneratorFunctionPrototype]]", agf_proto)
+  realm_state.async_generator_prototype = Some(async_gen_proto)
+  realm_state.async_generator_function_prototype = Some(agf_proto)
 }
 
 ///|

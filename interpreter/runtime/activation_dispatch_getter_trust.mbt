@@ -93,7 +93,7 @@ fn getter_recursion_direct_object_prototype(
   interp : Interpreter,
   realm_protos : FunctionRealmProtos,
 ) -> Value? {
-  match (interp.realm_state.object_prototype.val, realm_protos.object_proto) {
+  match (interp.realm_state.object_prototype, realm_protos.object_proto) {
     (None, None) => Some(Null)
     (Some(obj_proto), Some(realm_object_prototype)) if obj_proto is Object(_) &&
       same_value(obj_proto, realm_object_prototype) => Some(obj_proto)

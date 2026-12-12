@@ -10,11 +10,11 @@ test "promise prototype is realm-isolated" {
   setup_promise(shifted_env, shifted_realm)
 
   // Each realm must have an installed Promise prototype.
-  let default_proto = match default_realm.promise_prototype.val {
+  let default_proto = match default_realm.promise_prototype {
     Some(v) => v
     None => fail("default realm Promise.prototype missing")
   }
-  let shifted_proto = match shifted_realm.promise_prototype.val {
+  let shifted_proto = match shifted_realm.promise_prototype {
     Some(v) => v
     None => fail("shifted realm Promise.prototype missing")
   }
@@ -88,7 +88,7 @@ test "promise method lookup returns undefined for unknown keys" {
 ///|
 test "promise method lookup returns undefined when prototype is absent" {
   let realm = new_realm_state()
-  // No setup_promise call - realm.promise_prototype.val stays None.
+  // No setup_promise call - realm.promise_prototype stays None.
   let promise_data = @runtime.new_promise_data()
   match get_promise_method(promise_data, "then", realm) {
     Undefined => ()

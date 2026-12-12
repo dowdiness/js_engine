@@ -4,7 +4,7 @@
 test "issue 940 String lookup distinguishes Found undefined from Absent" {
   let interp = Interpreter::new()
   let string_proto = make_object(Map([]), Null, None, "String", Map([]), true)
-  interp.realm_state.string_prototype.val = Some(string_proto)
+  interp.realm_state.string_prototype = Some(string_proto)
   match string_proto {
     Object(data) => data.bag.properties["toUpperCase"] = Undefined
     _ => fail("String.prototype must be an ordinary object")
@@ -62,7 +62,7 @@ test "issue 940 absent String property retains guarded builtin fallback" {
     Map([]),
     true,
   )
-  interp.realm_state.string_prototype.val = Some(empty_string_proto)
+  interp.realm_state.string_prototype = Some(empty_string_proto)
   let boxed = box_primitive_call_this(String_("hello"), interp.realm_state)
   match
     interp.get_property_key_with_receiver_result(

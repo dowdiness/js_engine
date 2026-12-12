@@ -119,7 +119,7 @@ fn Interpreter::numeric_recursion_apply_globals_are_canonical(
     !undefined_desc.configurable else {
     return false
   }
-  guard self.realm_state.function_prototype.val is Some(Object(function_proto)) else {
+  guard self.realm_state.function_prototype is Some(Object(function_proto)) else {
     return false
   }
   match
@@ -145,7 +145,7 @@ fn Interpreter::numeric_recursion_apply_intrinsic_is_canonical(
   guard self.numeric_recursion_apply_globals_are_canonical() else {
     return false
   }
-  guard self.realm_state.function_prototype.val is Some(Object(function_proto)) else {
+  guard self.realm_state.function_prototype is Some(Object(function_proto)) else {
     return false
   }
   guard candidate is Object(candidate_data) &&

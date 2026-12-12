@@ -186,14 +186,17 @@ fn setup_startup_generator_async_constructors(
   @runtime.setup_generator_function_constructor(
     core.global,
     core.global_this,
+    core.realm_state,
     well_known_symbols=core.realm_state.well_known_symbols,
   )
   @runtime.setup_async_function_constructor(
     core.global,
+    core.realm_state,
     well_known_symbols=core.realm_state.well_known_symbols,
   )
   @runtime.setup_async_generator_function_constructor(
     core.global,
+    core.realm_state,
     well_known_symbols=core.realm_state.well_known_symbols,
   )
 }
@@ -674,8 +677,8 @@ fn time_generator_async_constructors() -> Double {
     setup_startup_generator_async_constructors(core)
   })
   keep_global_binding(core.global, "GeneratorFunction")
-  keep_global_binding(core.global, "[[AsyncFunctionPrototype]]")
-  keep_global_binding(core.global, "[[AsyncGeneratorPrototype]]")
+  ignore(core.realm_state.get_async_function_proto())
+  ignore(core.realm_state.get_async_generator_proto())
   elapsed
 }
 
@@ -1156,14 +1159,11 @@ fn run_startup_new_interpreter_subphases() -> Array[BenchResult] raise {
       { warmup: 5, iterations: 50, group_size: 10, },
       time_realm_stamp_setup_builtins_env,
     ),
-    run_realm_stamp_setup_root("object", ["Object", "[[ObjectPrototype]]"]),
-    run_realm_stamp_setup_root("function", [
-      "Function", "[[FunctionPrototype]]", "[[ThrowTypeError]]",
-    ]),
+    run_realm_stamp_setup_root("object", ["Object"]),
+    run_realm_stamp_setup_root("function", ["Function", "[[ThrowTypeError]]"]),
     run_realm_stamp_setup_root("array", ["Array"]),
     run_realm_stamp_setup_root("primitive_constructors", [
-      "String", "[[StringPrototype]]", "Number", "[[NumberPrototype]]", "Boolean",
-      "[[BooleanPrototype]]", "Symbol", "[[SymbolPrototype]]",
+      "String", "Number", "Boolean", "Symbol",
     ]),
     run_realm_stamp_setup_root("error_constructors", [
       "Error", "TypeError", "RangeError", "ReferenceError", "SyntaxError", "URIError",
@@ -1172,15 +1172,15 @@ fn run_startup_new_interpreter_subphases() -> Array[BenchResult] raise {
     run_realm_stamp_setup_root("regexp", ["RegExp"]),
     run_realm_stamp_setup_root("map_set", ["Map", "Set"]),
     run_realm_stamp_setup_root("arraybuffer_typedarray_dataview", [
-      "ArrayBuffer", "[[ArrayBufferPrototype]]", "DataView", "[[DataViewPrototype]]",
-      "[[TypedArrayConstructor]]", "[[TypedArrayPrototype]]", "Int8Array", "[[Int8ArrayConstructor]]",
-      "[[Int8ArrayPrototype]]", "Uint8Array", "[[Uint8ArrayConstructor]]", "[[Uint8ArrayPrototype]]",
-      "Uint8ClampedArray", "[[Uint8ClampedArrayConstructor]]", "[[Uint8ClampedArrayPrototype]]",
-      "Int16Array", "[[Int16ArrayConstructor]]", "[[Int16ArrayPrototype]]", "Uint16Array",
-      "[[Uint16ArrayConstructor]]", "[[Uint16ArrayPrototype]]", "Int32Array", "[[Int32ArrayConstructor]]",
-      "[[Int32ArrayPrototype]]", "Uint32Array", "[[Uint32ArrayConstructor]]", "[[Uint32ArrayPrototype]]",
-      "Float32Array", "[[Float32ArrayConstructor]]", "[[Float32ArrayPrototype]]",
-      "Float64Array", "[[Float64ArrayConstructor]]", "[[Float64ArrayPrototype]]",
+      "ArrayBuffer", "DataView", "[[DataViewPrototype]]", "[[TypedArrayConstructor]]",
+      "[[TypedArrayPrototype]]", "Int8Array", "[[Int8ArrayConstructor]]", "[[Int8ArrayPrototype]]",
+      "Uint8Array", "[[Uint8ArrayConstructor]]", "[[Uint8ArrayPrototype]]", "Uint8ClampedArray",
+      "[[Uint8ClampedArrayConstructor]]", "[[Uint8ClampedArrayPrototype]]", "Int16Array",
+      "[[Int16ArrayConstructor]]", "[[Int16ArrayPrototype]]", "Uint16Array", "[[Uint16ArrayConstructor]]",
+      "[[Uint16ArrayPrototype]]", "Int32Array", "[[Int32ArrayConstructor]]", "[[Int32ArrayPrototype]]",
+      "Uint32Array", "[[Uint32ArrayConstructor]]", "[[Uint32ArrayPrototype]]", "Float32Array",
+      "[[Float32ArrayConstructor]]", "[[Float32ArrayPrototype]]", "Float64Array",
+      "[[Float64ArrayConstructor]]", "[[Float64ArrayPrototype]]",
     ]),
     run_realm_stamp_setup_root("global_functions", [
       "eval", "isNaN", "isFinite", "parseInt", "parseFloat", "encodeURIComponent",

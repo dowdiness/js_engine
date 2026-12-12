@@ -1351,8 +1351,8 @@ fn realm_fast_path_allowed(callee : Value, realm_state : RealmState) -> Bool {
     None => inherited_function_source_identity(callee) is None
     Some(e) => {
       guard e.length() == FUNCTION_REALM_PROTO_SLOT_COUNT else { return false }
-      fn same(idx : Int32, main_ref : Ref[Value?]) -> Bool {
-        match (e[idx], main_ref.val) {
+      fn same(idx : Int32, main_proto : Value?) -> Bool {
+        match (e[idx], main_proto) {
           (Null, _) => true // absent slot — inherits same-realm semantics
           (Object(c), Some(Object(m))) => physical_equal(c, m)
           _ => false // conservative: any mismatch forces slow path
