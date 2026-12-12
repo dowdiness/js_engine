@@ -42,7 +42,6 @@ fn diagnostic_jobs_code(value : @js_engine.PendingJobs) -> String {
   match value {
     @js_engine.PendingJobs::None => "none"
     @js_engine.PendingJobs::Present => "present"
-    @js_engine.PendingJobs::Unknown => "unknown"
   }
 }
 

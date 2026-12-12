@@ -6,14 +6,14 @@ fn test_run_output(source : String) -> (Array[String], String) raise Error {
   let output : Array[String] = []
   let console_obj = realm.create_object()
   console_obj["log"] = realm.create_function(name="log", fn(ctx, args) raise {
-    let parts = args.map(v => v.to_display_string())
+    let parts = args.map(v => v.to_string())
     output.push(parts.join(" "))
     ctx.realm().undefined()
   })
   realm["console"] = console_obj
   let result = realm.eval(source)
   ignore(agent.drain_jobs())
-  (output, result.to_display_string())
+  (output, result.to_string())
 }
 
 ///|

@@ -88,7 +88,7 @@ fn make_console_method(
   emit : (ConsoleOutputKind, String) -> Unit raise,
 ) -> @js_engine.Value raise @js_engine.EngineError {
   realm.create_function(name~, fn(ctx, args) raise {
-    let parts = args.map(value => value.to_display_string())
+    let parts = args.map(value => value.to_string())
     emit(kind, parts.join(" "))
     ctx.realm().undefined()
   })
@@ -121,11 +121,11 @@ pub fn install_console(
       [_, msg, .. rest] => {
         let parts : Array[String] = match msg.kind() {
           @js_engine.ValueKind::String =>
-            ["Assertion failed: " + msg.to_display_string()]
-          _ => ["Assertion failed", msg.to_display_string()]
+            ["Assertion failed: " + msg.to_string()]
+          _ => ["Assertion failed", msg.to_string()]
         }
         for arg in rest {
-          parts.push(arg.to_display_string())
+          parts.push(arg.to_string())
         }
         emit(ConsoleOutputKind::Error, parts.join(" "))
       }
@@ -241,7 +241,7 @@ fn Timers::run_one_unscoped(self : Timers) -> Bool raise @js_engine.EngineError 
   if !self.has_pending() {
     return false
   }
-  self.realm.check_budget()
+  self.realm.agent().check_budget()
   guard self.pop_earliest() is Some(entry) else { return false }
   let call_args : Array[&@js_engine.IntoValue] = []
   for a in entry.args {
@@ -265,7 +265,7 @@ pub fn Timers::run_next(
   policy? : @js_engine.ExecutionPolicy,
 ) -> Bool raise @js_engine.EngineError {
   match policy {
-    Some(p) => self.realm.with_policy(p, () => self.run_one_unscoped())
+    Some(p) => self.realm.agent().with_policy(p, () => self.run_one_unscoped())
     None => self.run_one_unscoped()
   }
 }
@@ -284,7 +284,7 @@ pub fn Timers::run_all(
     }
   }
   match policy {
-    Some(p) => self.realm.with_policy(p, run_loop)
+    Some(p) => self.realm.agent().with_policy(p, run_loop)
     None => run_loop()
   }
 }

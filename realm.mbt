@@ -80,7 +80,7 @@ fn[T] Realm::run_agent_turn(
   let observed = @runtime.observe_source_failure(self.interp.realm_state, fn() raise {
     @runtime.with_source_identity(self.interp.realm_state, source_name, fn() raise {
       match policy {
-        Some(p) => self.interp.with_execution_policy(p, body)
+        Some(p) => self.agent.runtime_agent.with_execution_policy(p, body)
         None => body()
       }
     })
@@ -93,13 +93,43 @@ fn[T] Realm::run_agent_turn(
         None => source_name
       }
       raise self.agent.classify_error(
-        self,
+        Some(self),
         failure.cause(),
         operation~,
         phase~,
         source_name=failure_source,
       )
     }
+  }
+}
+
+///|
+fn[T] Realm::run_live_op(
+  self : Realm,
+  operation~ : Operation,
+  phase~ : Phase,
+  body : () -> T raise,
+) -> T raise EngineError {
+  self.agent.require_live(operation)
+  if self.agent.lifecycle == AgentState::Running {
+    body() catch {
+      err =>
+        raise self.agent.classify_error(
+          Some(self),
+          err,
+          operation~,
+          phase~,
+          source_name=None,
+        )
+    }
+  } else {
+    self.run_agent_turn(
+      operation~,
+      phase~,
+      source_name=None,
+      policy=self.agent.effective_policy(None),
+      body,
+    )
   }
 }
 
@@ -317,7 +347,7 @@ pub fn[T : IntoValue] Realm::define_global(
   let has_binding = self.interp.global.has(name) catch {
     err =>
       raise self.agent.classify_error(
-        self,
+        Some(self),
         err,
         operation=Operation::DefineGlobal,
         phase=Phase::Define,
@@ -369,7 +399,7 @@ pub fn[T : IntoValue] Realm::define_global(
       self.interp.global.def(name, js_val.raw, @runtime.ConstBinding) catch {
         err =>
           raise self.agent.classify_error(
-            self,
+            Some(self),
             err,
             operation=Operation::DefineGlobal,
             phase=Phase::Define,
@@ -521,47 +551,4 @@ pub fn Realm::enqueue_job(
     raw_args.push(v.raw)
   }
   self.interp.enqueue_microtask(callback.raw, raw_args)
-}
-
-///|
-/// Execute a multi-step host block under one shared `ExecutionPolicy` budget
-/// (so multiple `eval`, `call`, and `drain_jobs` operations share the same step
-/// counter, stack limit, and interruption handle).
-pub fn[T] Realm::with_policy(
-  self : Realm,
-  policy : ExecutionPolicy,
-  body : () -> T raise EngineError,
-) -> T raise EngineError {
-  self.agent.require_live(Operation::EvaluateScript)
-  let prev_scoped = self.agent.policy_scoped
-  self.agent.policy_scoped = true
-  defer {
-    self.agent.policy_scoped = prev_scoped
-  }
-  self.interp.with_execution_policy(policy, fn() raise { body() }) catch {
-    err =>
-      raise self.agent.classify_error(
-        self,
-        err,
-        operation=Operation::EvaluateScript,
-        phase=Phase::Execute,
-        source_name=None,
-      )
-  }
-}
-
-///|
-/// Charge one execution step and verify interruption state under the active
-/// `ExecutionPolicy` (no-op when unbounded). Host schedulers (such as timer
-/// queues) call this before dequeuing the next task so an interrupted or
-/// zero-budget policy leaves the task queued.
-pub fn Realm::check_budget(self : Realm) -> Unit raise EngineError {
-  self.agent.require_live(Operation::Call)
-  self.run_agent_turn(
-    operation=Operation::Call,
-    phase=Phase::Execute,
-    source_name=None,
-    policy=None,
-    fn() raise { self.interp.observe_execution_step() },
-  )
 }

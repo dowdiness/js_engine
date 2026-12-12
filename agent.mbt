@@ -94,7 +94,6 @@ struct Agent {
   mut terminal_cause : Error?
   mut next_frame : Int32
   mut current_frame : Int32?
-  realms : Array[Realm]
   mut active_realm : Realm?
   mut policy_scoped : Bool
 }
@@ -153,7 +152,6 @@ pub fn Agent::Agent(
     terminal_cause: None,
     next_frame: 1,
     current_frame: None,
-    realms: [],
     active_realm: None,
     policy_scoped: false,
   }
@@ -296,9 +294,80 @@ pub fn Agent::create_realm(self : Agent) -> Realm raise EngineError {
     queue_microtask_enabled=false,
     setup_test262_harness=false,
   )
-  let realm : Realm = { agent: self, interp, }
-  self.realms.push(realm)
-  realm
+  { agent: self, interp, }
+}
+
+///|
+fn[T] Agent::run_turn(
+  self : Agent,
+  operation~ : Operation,
+  phase~ : Phase,
+  policy~ : ExecutionPolicy?,
+  body : () -> T raise,
+) -> T raise EngineError {
+  let prev_realm = self.active_realm
+  self.lifecycle = AgentState::Running
+  defer {
+    self.active_realm = prev_realm
+    if self.lifecycle == AgentState::Running {
+      self.lifecycle = AgentState::Available
+    }
+  }
+  let run = fn() raise {
+    match policy {
+      Some(p) => self.runtime_agent.with_execution_policy(p, body)
+      None => body()
+    }
+  }
+  run() catch {
+    err =>
+      raise self.classify_error(
+        self.active_realm,
+        err,
+        operation~,
+        phase~,
+        source_name=None,
+      )
+  }
+}
+
+///|
+/// Run `body` under a single shared `ExecutionPolicy` across all operations
+/// and Realms within this Agent (such as host event loops driving timers and
+/// microtasks under one shared step budget).
+pub fn[T] Agent::with_policy(
+  self : Agent,
+  policy : ExecutionPolicy,
+  body : () -> T raise EngineError,
+) -> T raise EngineError {
+  self.require_live(Operation::EvaluateScript)
+  let prev_scoped = self.policy_scoped
+  self.policy_scoped = true
+  defer {
+    self.policy_scoped = prev_scoped
+  }
+  self.runtime_agent.with_execution_policy(policy, fn() raise { body() }) catch {
+    err =>
+      raise self.classify_error(
+        self.active_realm,
+        err,
+        operation=Operation::EvaluateScript,
+        phase=Phase::Execute,
+        source_name=None,
+      )
+  }
+}
+
+///|
+/// Charge one execution step and verify interruption state under the active
+/// `ExecutionPolicy` (no-op when unbounded). Host schedulers (such as timer
+/// queues) call this before dequeuing the next task so an interrupted or
+/// zero-budget policy leaves the task queued.
+pub fn Agent::check_budget(self : Agent) -> Unit raise EngineError {
+  self.require_live(Operation::Call)
+  self.run_turn(operation=Operation::Call, phase=Phase::Execute, policy=None, fn() raise {
+    self.runtime_agent.observe_execution_step()
+  })
 }
 
 ///|
@@ -312,36 +381,31 @@ pub fn Agent::drain_jobs(
   if !self.has_pending_jobs() {
     return false
   }
-  // The Job Queue is shared across all Realms in this Agent; any live Realm
-  // provides the interpreter handle needed to drain it.
-  let realm = match self.realms.get(0) {
-    Some(r) => r
-    None => return false
-  }
   let eff_policy = self.effective_policy(policy)
-  let observed_failure : Ref[@runtime.MicrotaskRunFailure?] = Ref(None)
-  realm.run_agent_turn(
+  let outcome = self.run_turn(
     operation=Operation::DrainJobs,
     phase=Phase::JobDispatch,
-    source_name=None,
     policy=eff_policy,
     () => {
-      match realm.interp.drain_jobs_observed() {
-        Ok(_) => ()
-        Err(failure) => observed_failure.val = Some(failure)
-      }
+      self.runtime_agent.drain_jobs_observed(on_enter_realm=interp => {
+        self.active_realm = Some(Realm::{ agent: self, interp, })
+      })
     },
   )
-  match observed_failure.val {
-    Some(failure) =>
+  match outcome {
+    Ok(_) => ()
+    Err(failure) => {
+      let failing_realm = failure
+        .interp()
+        .map(interp => Realm::{ agent: self, interp, })
       raise self.classify_error(
-        realm,
+        failing_realm,
         failure.cause(),
         operation=Operation::DrainJobs,
         phase=Phase::JobDispatch,
         source_name=failure.source_identity(),
       )
-    None => ()
+    }
   }
   self.has_pending_jobs()
 }
@@ -349,7 +413,7 @@ pub fn Agent::drain_jobs(
 ///|
 fn Agent::classify_error(
   self : Agent,
-  realm : Realm,
+  realm : Realm?,
   err : Error,
   operation~ : Operation,
   phase~ : Phase,
@@ -390,7 +454,10 @@ fn Agent::classify_error(
           retained_effects=RetainedEffects::MayRemain,
           pending_jobs=self.pending_jobs_snapshot(),
         )
-        Thrown(Value::{ realm, raw, }, diag)
+        match realm {
+          Some(r) => Thrown(Value::{ realm: r, raw, }, diag)
+          None => Terminated(err, diag)
+        }
       }
     HostCallbackError(cause) => {
       self.lifecycle = AgentState::Faulted
@@ -475,7 +542,7 @@ fn Agent::classify_error(
                 Some((name, msg)) => {
                   let raw = @runtime.js_error_to_value_with_env(
                     err,
-                    Some(realm.interp.global),
+                    realm.map(r => r.interp.global),
                   )
                   let diag = make_diagnostic(
                     kind=FailureKind::JavaScriptException,
@@ -491,7 +558,10 @@ fn Agent::classify_error(
                     retained_effects=RetainedEffects::MayRemain,
                     pending_jobs=self.pending_jobs_snapshot(),
                   )
-                  Thrown(Value::{ realm, raw, }, diag)
+                  match realm {
+                    Some(r) => Thrown(Value::{ realm: r, raw, }, diag)
+                    None => Terminated(err, diag)
+                  }
                 }
                 None => {
                   let diag = make_diagnostic(

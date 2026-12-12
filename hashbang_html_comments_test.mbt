@@ -7,14 +7,14 @@ test "runtime: hashbang at index 0 in script, eval, and module" {
   let exports = test_run_module(
     "#!/usr/bin/env node\nexport const answer = 42;",
   )
-  inspect(exports["answer"].to_display_string(), content="42")
+  inspect(exports["answer"].to_string(), content="42")
   let multi_exports = test_run_modules([
     ("./dep.js", "#!/usr/bin/env node\nexport const base = 40;"),
     (
       "./main.js", "#!/usr/bin/env node\nimport { base } from './dep.js';\nexport const total = base + 2;",
     ),
   ])
-  inspect(multi_exports["total"].to_display_string(), content="42")
+  inspect(multi_exports["total"].to_string(), content="42")
 }
 
 ///|

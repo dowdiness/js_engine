@@ -15,7 +15,7 @@ test "pure ECMA-262 Realm omits WHATWG Web APIs by default" {
     ),
   )
   json_inspect(
-    result.to_display_string(),
+    result.to_string(),
     content="undefined,undefined,undefined,undefined,undefined,undefined",
   )
 }
@@ -90,8 +90,5 @@ test "timers and queueMicrotask throw catchable JS TypeError on non-function cal
       #|results.join(",")
     ),
   )
-  json_inspect(
-    result.to_display_string(),
-    content="TypeError,TypeError,TypeError",
-  )
+  json_inspect(result.to_string(), content="TypeError,TypeError,TypeError")
 }

@@ -11,7 +11,7 @@ pub fn playground_run(source : String, source_id : String) -> String {
     let result = realm.eval(source, name=source_id)
     ignore(agent.drain_jobs())
     timers.run_all()
-    completed_response(console.take_output(), result.to_display_string())
+    completed_response(console.take_output(), result.to_string())
   } catch {
     err =>
       match err.diagnostic() {

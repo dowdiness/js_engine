@@ -7,7 +7,6 @@ pub(all) enum FailureKind {
   ExecutionLimit
   StackDepthLimit
   Interrupted
-  NotCallable
   TypeError
   GlobalConflict
   HostFailure
@@ -30,7 +29,6 @@ pub impl Show for FailureKind with fn output(self, logger) {
     ExecutionLimit => "execution-limit"
     StackDepthLimit => "stack-depth-limit"
     Interrupted => "interrupted"
-    NotCallable => "not-callable"
     TypeError => "type-error"
     GlobalConflict => "global-conflict"
     HostFailure => "host-failure"
@@ -204,7 +202,6 @@ pub extend RetainedEffects with Show::{output, to_string}
 pub(all) enum PendingJobs {
   None
   Present
-  Unknown
 }
 
 ///|
@@ -218,7 +215,6 @@ pub impl Show for PendingJobs with fn output(self, logger) {
   let code = match self {
     None => "none"
     Present => "present"
-    Unknown => "unknown"
   }
   logger.write_string(code)
 }

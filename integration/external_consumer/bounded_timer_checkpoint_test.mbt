@@ -42,8 +42,6 @@ fn expect_timer_guardrail(
           (@js_engine.PendingJobs::None, @js_engine.PendingJobs::None) => true
           (@js_engine.PendingJobs::Present, @js_engine.PendingJobs::Present) =>
             true
-          (@js_engine.PendingJobs::Unknown, @js_engine.PendingJobs::Unknown) =>
-            true
           _ => false
         },
       )

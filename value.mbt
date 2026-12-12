@@ -332,12 +332,6 @@ pub fn Value::to_json(self : Value) -> Json raise EngineError {
 }
 
 ///|
-/// Format this `Value` using the engine's display representation.
-pub fn Value::to_display_string(self : Value) -> String {
-  self.raw.to_string()
-}
-
-///|
 pub impl Show for Value with fn output(self, logger) {
   logger.write_string(self.raw.to_string())
 }
@@ -376,25 +370,9 @@ fn host_loc() -> @token.Loc {
 /// Read a property from this `Value` (`value["prop"]`).
 #alias("_[_]")
 pub fn Value::get(self : Value, key : String) -> Value raise EngineError {
-  self.realm.agent.require_live(Operation::GetProperty)
-  if self.realm.agent.lifecycle == AgentState::Running {
-    let raw = self.realm.interp.get_property(self.raw, key, host_loc()) catch {
-      err =>
-        raise self.realm.agent.classify_error(
-          self.realm,
-          err,
-          operation=Operation::GetProperty,
-          phase=Phase::Lookup,
-          source_name=None,
-        )
-    }
-    return { realm: self.realm, raw, }
-  }
-  let raw = self.realm.run_agent_turn(
+  let raw = self.realm.run_live_op(
     operation=Operation::GetProperty,
     phase=Phase::Lookup,
-    source_name=None,
-    policy=self.realm.agent.effective_policy(None),
     fn() raise { self.realm.interp.get_property(self.raw, key, host_loc()) },
   )
   { realm: self.realm, raw, }
@@ -420,32 +398,9 @@ pub fn[T : IntoValue] Value::set(
   self.realm.agent.require_live(Operation::SetProperty)
   let js_val = value.into_value(self.realm)
   self.realm.agent.require_same_agent(js_val)
-  if self.realm.agent.lifecycle == AgentState::Running {
-    ignore(
-      self.realm.interp.set_property(
-        self.raw,
-        key,
-        js_val.raw,
-        host_loc(),
-        strict=true,
-      ) catch {
-        err =>
-          raise self.realm.agent.classify_error(
-            self.realm,
-            err,
-            operation=Operation::SetProperty,
-            phase=Phase::Execute,
-            source_name=None,
-          )
-      },
-    )
-    return
-  }
-  self.realm.run_agent_turn(
+  self.realm.run_live_op(
     operation=Operation::SetProperty,
     phase=Phase::Execute,
-    source_name=None,
-    policy=self.realm.agent.effective_policy(None),
     fn() raise {
       ignore(
         self.realm.interp.set_property(
@@ -463,54 +418,22 @@ pub fn[T : IntoValue] Value::set(
 ///|
 /// Return the own string/symbol property keys of this `Value`.
 pub fn Value::own_keys(self : Value) -> Array[String] raise EngineError {
-  self.realm.agent.require_live(Operation::GetProperty)
-  let raw_keys = if self.realm.agent.lifecycle == AgentState::Running {
-    self.realm.interp.own_property_keys(self.raw) catch {
-      err =>
-        raise self.realm.agent.classify_error(
-          self.realm,
-          err,
-          operation=Operation::GetProperty,
-          phase=Phase::Lookup,
-          source_name=None,
-        )
-    }
-  } else {
-    self.realm.run_agent_turn(
-      operation=Operation::GetProperty,
-      phase=Phase::Lookup,
-      source_name=None,
-      policy=self.realm.agent.effective_policy(None),
-      fn() raise { self.realm.interp.own_property_keys(self.raw) },
-    )
-  }
+  let raw_keys = self.realm.run_live_op(
+    operation=Operation::GetProperty,
+    phase=Phase::Lookup,
+    fn() raise { self.realm.interp.own_property_keys(self.raw) },
+  )
   raw_keys.map(k => k.to_string())
 }
 
 ///|
 /// Convert an Array or array-like `Value` into a MoonBit `Array[Value]`.
 pub fn Value::to_array(self : Value) -> Array[Value] raise EngineError {
-  self.realm.agent.require_live(Operation::Convert)
-  let raw_items = if self.realm.agent.lifecycle == AgentState::Running {
-    self.realm.interp.create_list_from_array_like(self.raw) catch {
-      err =>
-        raise self.realm.agent.classify_error(
-          self.realm,
-          err,
-          operation=Operation::Convert,
-          phase=Phase::Conversion,
-          source_name=None,
-        )
-    }
-  } else {
-    self.realm.run_agent_turn(
-      operation=Operation::Convert,
-      phase=Phase::Conversion,
-      source_name=None,
-      policy=self.realm.agent.effective_policy(None),
-      fn() raise { self.realm.interp.create_list_from_array_like(self.raw) },
-    )
-  }
+  let raw_items = self.realm.run_live_op(
+    operation=Operation::Convert,
+    phase=Phase::Conversion,
+    fn() raise { self.realm.interp.create_list_from_array_like(self.raw) },
+  )
   raw_items.map(raw => Value::{ realm: self.realm, raw, })
 }
 
@@ -664,7 +587,7 @@ pub fn CallContext::get(
   let raw = realm.interp.get_property(target.raw, key, host_loc()) catch {
     err =>
       raise realm.agent.classify_error(
-        realm,
+        Some(realm),
         err,
         operation=Operation::GetProperty,
         phase=Phase::Callback,
@@ -676,26 +599,27 @@ pub fn CallContext::get(
 
 ///|
 /// Set a property on `target` inside an active host callback.
-pub fn CallContext::set(
+pub fn[T : IntoValue] CallContext::set(
   self : CallContext,
   target : Value,
   key : String,
-  value : Value,
+  value : T,
 ) -> Unit raise EngineError {
   let realm = self.require_active(Operation::SetProperty)
   realm.agent.require_same_agent(target)
-  realm.agent.require_same_agent(value)
+  let js_val = value.into_value(realm)
+  realm.agent.require_same_agent(js_val)
   ignore(
     realm.interp.set_property(
       target.raw,
       key,
-      value.raw,
+      js_val.raw,
       host_loc(),
       strict=true,
     ) catch {
       err =>
         raise realm.agent.classify_error(
-          realm,
+          Some(realm),
           err,
           operation=Operation::SetProperty,
           phase=Phase::Callback,
@@ -726,7 +650,7 @@ pub fn CallContext::call(
   let raw = realm.interp.call_value(callee.raw, this_raw, raw_args, host_loc()) catch {
     err =>
       raise realm.agent.classify_error(
-        realm,
+        Some(realm),
         err,
         operation=Operation::Call,
         phase=Phase::Callback,
@@ -753,7 +677,7 @@ pub fn CallContext::call_method(
   } catch {
     err =>
       raise realm.agent.classify_error(
-        realm,
+        Some(realm),
         err,
         operation=Operation::Call,
         phase=Phase::Callback,
@@ -777,7 +701,7 @@ pub fn CallContext::construct(
   let raw = realm.interp.construct_value(callee.raw, raw_args, host_loc()) catch {
     err =>
       raise realm.agent.classify_error(
-        realm,
+        Some(realm),
         err,
         operation=Operation::Construct,
         phase=Phase::Callback,

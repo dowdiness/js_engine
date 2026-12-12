@@ -625,7 +625,7 @@
     },
     {
       "package": "dowdiness/js_engine",
-      "symbol": "Realm::check_budget",
+      "symbol": "Agent::check_budget",
       "reason": "ECMA-262 root embedding API",
       "category": "public_api"
     },
@@ -733,7 +733,7 @@
     },
     {
       "package": "dowdiness/js_engine",
-      "symbol": "Realm::with_policy",
+      "symbol": "Agent::with_policy",
       "reason": "ECMA-262 root embedding API",
       "category": "public_api"
     },
@@ -866,12 +866,6 @@
     {
       "package": "dowdiness/js_engine",
       "symbol": "Value::to_array",
-      "reason": "ECMA-262 root embedding API",
-      "category": "public_api"
-    },
-    {
-      "package": "dowdiness/js_engine",
-      "symbol": "Value::to_display_string",
       "reason": "ECMA-262 root embedding API",
       "category": "public_api"
     },

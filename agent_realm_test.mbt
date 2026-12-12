@@ -258,3 +258,44 @@ test "generic indexing, eval_as/get_as, Option/Map/Unit FromValue/IntoValue, and
   )
   assert_eq(caught, "boom")
 }
+
+///|
+test "Agent::with_policy, Agent::check_budget, multi-realm drain_jobs, and generic CallContext::set" {
+  let agent = @js_engine.Agent()
+  let realm_a = agent.create_realm()
+  let realm_b = agent.create_realm()
+
+  // Generic CallContext::set accepts MoonBit IntoValue directly
+  realm_a.define_function("tag", fn(ctx, args) raise {
+    let target = args[0]
+    ctx.set(target, "tagged", true)
+    ctx.set(target, "count", 7)
+    target
+  })
+  let tagged_count : Int32 = realm_a.eval_as("tag({}).count")
+  assert_eq(tagged_count, 7)
+
+  // Agent::with_policy shares one step budget across multiple Realms + check_budget
+  let policy = @js_engine.ExecutionPolicy::new(
+    50L,
+    64L,
+    @js_engine.InterruptionHandle(),
+  ).unwrap()
+  let shared_total : Int32 = agent.with_policy(policy, fn() raise @js_engine.EngineError {
+    agent.check_budget()
+    let a : Int32 = realm_a.eval_as("10 + 5")
+    let b : Int32 = realm_b.eval_as("20 + 7")
+    a + b
+  })
+  assert_eq(shared_total, 42)
+
+  // Agent::drain_jobs attributes a thrown microtask error to the enqueuing Realm
+  let fail_b = realm_b.eval("() => { throw new Error('from-realm-b'); }")
+  realm_b.enqueue_job(fail_b)
+  let mut caught_msg = ""
+  ignore(agent.drain_jobs()) catch {
+    @js_engine.Thrown(val, _diag) => caught_msg = val.get_as("message")
+    other => fail("unexpected error: \{other}")
+  }
+  assert_eq(caught_msg, "from-realm-b")
+}

@@ -40,7 +40,7 @@ fn TestHost::call_json(
   }
   match policy {
     Some(p) =>
-      self.realm.with_policy(p, fn() raise @js_engine.EngineError {
+      self.agent.with_policy(p, fn() raise @js_engine.EngineError {
         let fn_val = self.realm[name]
         let res = fn_val.call(into_args)
         res.to_json()
@@ -92,5 +92,5 @@ fn test_run(
   let result = host.realm.eval(source)
   ignore(host.agent.drain_jobs())
   host.timers.run_all()
-  (host.console.take_output(), result.to_display_string())
+  (host.console.take_output(), result.to_string())
 }

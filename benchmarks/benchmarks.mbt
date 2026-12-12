@@ -6,7 +6,7 @@ fn bench_run(source : String) -> (Array[String], String) raise @lib.EngineError 
   let result = realm.eval(source)
   ignore(agent.drain_jobs())
   timers.run_all()
-  (console.take_output(), result.to_display_string())
+  (console.take_output(), result.to_string())
 }
 
 // =============================================================================

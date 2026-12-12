@@ -39,8 +39,6 @@ fn expect_call_guardrail(
           (@js_engine.PendingJobs::None, @js_engine.PendingJobs::None) => true
           (@js_engine.PendingJobs::Present, @js_engine.PendingJobs::Present) =>
             true
-          (@js_engine.PendingJobs::Unknown, @js_engine.PendingJobs::Unknown) =>
-            true
           _ => false
         },
       )
@@ -281,7 +279,6 @@ fn same_pending(
   match (left, right) {
     (@js_engine.PendingJobs::None, @js_engine.PendingJobs::None) => true
     (@js_engine.PendingJobs::Present, @js_engine.PendingJobs::Present) => true
-    (@js_engine.PendingJobs::Unknown, @js_engine.PendingJobs::Unknown) => true
     _ => false
   }
 }

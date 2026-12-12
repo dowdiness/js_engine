@@ -30,12 +30,14 @@ pub impl Show for EngineError
 // Types and methods
 type Agent
 pub fn Agent::Agent(hooks? : &HostHooks, policy? : @runtime.ExecutionPolicy, annex_b? : Bool) -> Self
+pub fn Agent::check_budget(Self) -> Unit raise EngineError
 pub fn Agent::close(Self) -> Unit raise EngineError
 pub fn Agent::create_realm(Self) -> Realm raise EngineError
 pub fn Agent::drain_jobs(Self, policy? : @runtime.ExecutionPolicy) -> Bool raise EngineError
 pub fn Agent::has_pending_jobs(Self) -> Bool
 pub fn Agent::state(Self) -> AgentState
 pub fn Agent::terminal_cause(Self) -> Error?
+pub fn[T] Agent::with_policy(Self, @runtime.ExecutionPolicy, () -> T raise EngineError) -> T raise EngineError
 
 #derive(Eq, @debug.Debug)
 pub(all) enum AgentState {
@@ -57,7 +59,7 @@ pub fn CallContext::call_method(Self, Value, String, ArrayView[&IntoValue]) -> V
 pub fn CallContext::construct(Self, Value, ArrayView[&IntoValue]) -> Value raise EngineError
 pub fn CallContext::get(Self, Value, String) -> Value raise EngineError
 pub fn CallContext::realm(Self) -> Realm raise EngineError
-pub fn CallContext::set(Self, Value, String, Value) -> Unit raise EngineError
+pub fn[T : IntoValue] CallContext::set(Self, Value, String, T) -> Unit raise EngineError
 pub fn[T] CallContext::terminate(Self, Error) -> T raise EngineError
 pub fn[T] CallContext::throw_value(Self, Value) -> T raise EngineError
 
@@ -100,7 +102,6 @@ pub(all) enum FailureKind {
   ExecutionLimit
   StackDepthLimit
   Interrupted
-  NotCallable
   TypeError
   GlobalConflict
   HostFailure
@@ -151,7 +152,6 @@ pub impl Show for Operation
 pub(all) enum PendingJobs {
   None
   Present
-  Unknown
 }
 pub fn PendingJobs::equal(Self, Self) -> Bool
 pub fn PendingJobs::not_equal(Self, Self) -> Bool
@@ -180,7 +180,6 @@ pub impl Show for Phase
 
 type Realm
 pub fn Realm::agent(Self) -> Agent
-pub fn Realm::check_budget(Self) -> Unit raise EngineError
 pub fn Realm::create_function(Self, name? : String, (CallContext, Array[Value]) -> Value raise) -> Value raise EngineError
 pub fn Realm::create_object(Self) -> Value raise EngineError
 pub fn Realm::define_function(Self, String, (CallContext, Array[Value]) -> Value raise) -> Unit raise EngineError
@@ -200,7 +199,6 @@ pub fn Realm::parse_script(Self, String, name? : String) -> Script raise EngineE
 #alias("_[_]=_")
 pub fn[T : IntoValue] Realm::set(Self, String, T) -> Unit raise EngineError
 pub fn Realm::undefined(Self) -> Value
-pub fn[T] Realm::with_policy(Self, @runtime.ExecutionPolicy, () -> T raise EngineError) -> T raise EngineError
 
 #derive(Eq, @debug.Debug)
 pub(all) enum RetainedEffects {
@@ -260,7 +258,6 @@ pub fn Value::same_value(Self, Self) -> Bool
 pub fn[T : IntoValue] Value::set(Self, String, T) -> Unit raise EngineError
 pub fn Value::strict_equal(Self, Self) -> Bool
 pub fn Value::to_array(Self) -> Array[Self] raise EngineError
-pub fn Value::to_display_string(Self) -> String
 pub fn Value::to_json(Self) -> @json.Json raise EngineError
 pub fn Value::to_string(Self) -> String
 pub impl FromValue for Value
