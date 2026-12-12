@@ -5018,8 +5018,7 @@ pub fn get_regexp_string_iterator_proto(
   realm_state : @runtime.RealmState,
 ) -> Value {
   let well_known_symbols = realm_state.well_known_symbols
-  match
-    realm_state.runtime_iterator_prototypes.regexp_string_iterator_proto.val {
+  match realm_state.runtime_iterator_prototypes.regexp_string_iterator_proto {
     Some(proto) => proto
     None => {
       let iterator_sym = well_known_symbols.iterator
@@ -5077,7 +5076,7 @@ pub fn get_regexp_string_iterator_proto(
         extensible: true,
         arraybuffer_state: None,
       })
-      realm_state.runtime_iterator_prototypes.regexp_string_iterator_proto.val = Some(
+      realm_state.runtime_iterator_prototypes.regexp_string_iterator_proto = Some(
         proto,
       )
       proto

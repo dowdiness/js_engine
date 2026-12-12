@@ -883,7 +883,6 @@ pub fn setup_dataview_builtins(
     extensible: true,
     arraybuffer_state: None,
   })
-  env.def_builtin("[[DataViewPrototype]]", dv_proto)
 
   // DataView constructor
   let nf_desc : PropDescriptor = {

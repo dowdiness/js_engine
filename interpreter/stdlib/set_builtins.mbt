@@ -1094,12 +1094,18 @@ fn set_iterator_next(
 ///|
 /// Get or create the realm-owned %SetIteratorPrototype%
 fn get_set_iterator_proto(realm_state : @runtime.RealmState) -> Value {
-  get_or_create_keyed_collection_iterator_proto(
-    realm_state.runtime_iterator_prototypes.set_iterator_proto,
-    realm_state,
-    SET_ITERATOR_NAME,
-    set_iterator_next,
-  )
+  match realm_state.runtime_iterator_prototypes.set_iterator_proto {
+    Some(proto) => proto
+    None => {
+      let proto = build_keyed_collection_iterator_proto(
+        realm_state,
+        SET_ITERATOR_NAME,
+        set_iterator_next,
+      )
+      realm_state.runtime_iterator_prototypes.set_iterator_proto = Some(proto)
+      proto
+    }
+  }
 }
 
 ///|

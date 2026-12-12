@@ -1,27 +1,27 @@
 ///|
 /// Lazy iterator prototype caches owned by a RealmState.
 pub(all) struct RuntimeIteratorPrototypeCaches {
-  iterator_proto : Ref[Value?]
-  array_iterator_proto : Ref[Value?]
-  string_iterator_proto : Ref[Value?]
-  map_iterator_proto : Ref[Value?]
-  set_iterator_proto : Ref[Value?]
-  regexp_string_iterator_proto : Ref[Value?]
-  async_iterator_proto : Ref[Value?]
-  async_from_sync_iterator_proto : Ref[Value?]
+  mut iterator_proto : Value?
+  mut array_iterator_proto : Value?
+  mut string_iterator_proto : Value?
+  mut map_iterator_proto : Value?
+  mut set_iterator_proto : Value?
+  mut regexp_string_iterator_proto : Value?
+  mut async_iterator_proto : Value?
+  mut async_from_sync_iterator_proto : Value?
 }
 
 ///|
 fn RuntimeIteratorPrototypeCaches::RuntimeIteratorPrototypeCaches() -> RuntimeIteratorPrototypeCaches {
   {
-    iterator_proto: { val: None, },
-    array_iterator_proto: { val: None, },
-    string_iterator_proto: { val: None, },
-    map_iterator_proto: { val: None, },
-    set_iterator_proto: { val: None, },
-    regexp_string_iterator_proto: { val: None, },
-    async_iterator_proto: { val: None, },
-    async_from_sync_iterator_proto: { val: None, },
+    iterator_proto: None,
+    array_iterator_proto: None,
+    string_iterator_proto: None,
+    map_iterator_proto: None,
+    set_iterator_proto: None,
+    regexp_string_iterator_proto: None,
+    async_iterator_proto: None,
+    async_from_sync_iterator_proto: None,
   }
 }
 
@@ -57,9 +57,6 @@ pub(all) struct RealmState {
   // capability rather than the mutable property currently exposed to JS.
   priv canonical_array_for_each : Ref[Value?]
   priv canonical_array_map : Ref[Value?]
-  // Resolve the private execution-control carrier once on the unbounded hot
-  // path. Scoped bounded execution replaces and restores this cache together
-  // with the reserved environment binding.
   // Detailed operations enable this only while atomically observing a failure.
   // The error object distinguishes unhandled propagation from a later throw.
   observing_source_failure : Ref[Bool]
@@ -178,10 +175,8 @@ pub fn RealmState::register_constructor_prototype(
 }
 
 ///|
-/// Typed slot selector for realm-pinned intrinsic prototypes.
+/// Typed slot selector for realm-pinned builtin constructor prototypes.
 pub(all) enum IntrinsicPrototype {
-  ObjectProto
-  FunctionProto
   StringProto
   NumberProto
   BooleanProto
@@ -189,28 +184,19 @@ pub(all) enum IntrinsicPrototype {
   ArrayProto
   MapProto
   SetProto
-  RegExpProto
   PromiseProto
   WeakMapProto
   WeakSetProto
-  ArrayBufferProto
-  GeneratorProto
-  GeneratorFunctionProto
-  AsyncFunctionProto
-  AsyncGeneratorProto
-  AsyncGeneratorFunctionProto
 }
 
 ///|
-/// Pin an intrinsic prototype directly on `RealmState` without `Ref` boxing.
+/// Pin a builtin constructor's intrinsic prototype directly on `RealmState`.
 pub fn RealmState::set_intrinsic_prototype(
   self : RealmState,
   slot : IntrinsicPrototype,
   proto : Value,
 ) -> Unit {
   match slot {
-    ObjectProto => self.object_prototype = Some(proto)
-    FunctionProto => self.function_prototype = Some(proto)
     StringProto => self.string_prototype = Some(proto)
     NumberProto => self.number_prototype = Some(proto)
     BooleanProto => self.boolean_prototype = Some(proto)
@@ -218,17 +204,9 @@ pub fn RealmState::set_intrinsic_prototype(
     ArrayProto => self.array_prototype = Some(proto)
     MapProto => self.map_prototype = Some(proto)
     SetProto => self.set_prototype = Some(proto)
-    RegExpProto => self.regexp_prototype = Some(proto)
     PromiseProto => self.promise_prototype = Some(proto)
     WeakMapProto => self.weakmap_prototype = Some(proto)
     WeakSetProto => self.weakset_prototype = Some(proto)
-    ArrayBufferProto => self.arraybuffer_prototype = Some(proto)
-    GeneratorProto => self.generator_prototype = Some(proto)
-    GeneratorFunctionProto => self.generator_function_prototype = Some(proto)
-    AsyncFunctionProto => self.async_function_prototype = Some(proto)
-    AsyncGeneratorProto => self.async_generator_prototype = Some(proto)
-    AsyncGeneratorFunctionProto =>
-      self.async_generator_function_prototype = Some(proto)
   }
 }
 
@@ -260,7 +238,7 @@ pub fn RealmState::for_each_intrinsic_prototype(
       self.async_function_prototype,
       self.async_generator_prototype,
       self.async_generator_function_prototype,
-      self.runtime_iterator_prototypes.async_iterator_proto.val,
+      self.runtime_iterator_prototypes.async_iterator_proto,
     ] {
     if proto is Some(value) {
       f(value)
@@ -362,11 +340,11 @@ pub fn RealmState::get_async_generator_function_proto(
 
 ///|
 pub fn RealmState::get_async_iterator_proto(self : RealmState) -> Value {
-  match self.runtime_iterator_prototypes.async_iterator_proto.val {
+  match self.runtime_iterator_prototypes.async_iterator_proto {
     Some(proto) => proto
     None => {
       let proto = make_async_iterator_proto_value(self.well_known_symbols, self)
-      self.runtime_iterator_prototypes.async_iterator_proto.val = Some(proto)
+      self.runtime_iterator_prototypes.async_iterator_proto = Some(proto)
       proto
     }
   }
@@ -376,14 +354,14 @@ pub fn RealmState::get_async_iterator_proto(self : RealmState) -> Value {
 pub fn RealmState::get_async_from_sync_iterator_proto(
   self : RealmState,
 ) -> Value {
-  match self.runtime_iterator_prototypes.async_from_sync_iterator_proto.val {
+  match self.runtime_iterator_prototypes.async_from_sync_iterator_proto {
     Some(proto) => proto
     None => {
       let proto = make_async_from_sync_iterator_proto_value(
         self.well_known_symbols,
         self,
       )
-      self.runtime_iterator_prototypes.async_from_sync_iterator_proto.val = Some(
+      self.runtime_iterator_prototypes.async_from_sync_iterator_proto = Some(
         proto,
       )
       proto

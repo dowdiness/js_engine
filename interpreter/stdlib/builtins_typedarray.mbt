@@ -447,7 +447,6 @@ fn install_shape_only_bigint_typedarray_constructor(
     _ => ()
   }
   env.def_builtin(type_name, ctor)
-  env.def_builtin("[[\{type_name}Prototype]]", per_proto)
   env.def_builtin("[[\{type_name}Constructor]]", ctor)
 }
 
@@ -2829,7 +2828,6 @@ pub fn setup_typedarray_builtins(
     extensible: true,
     arraybuffer_state: None,
   })
-  env.def_builtin("[[TypedArrayPrototype]]", ta_proto)
 
   // --- Create %TypedArray% intrinsic constructor ---
   // Per spec, %TypedArray% is an abstract constructor (not directly exposed as a global).
@@ -3454,7 +3452,6 @@ pub fn setup_typedarray_builtins(
     }
 
     env.def_builtin(type_name, ctor)
-    env.def_builtin("[[\{type_name}Prototype]]", per_proto)
     // §22.2.4.7 TypedArraySpeciesCreate uses the *intrinsic* TA constructor as
     // its default — independent of the writable global binding. Stash a
     // reference under a name that JS source cannot reach (the `[[…]]`

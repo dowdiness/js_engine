@@ -1295,8 +1295,6 @@ pub fn InterruptionHandle::is_requested(Self) -> Bool
 pub fn InterruptionHandle::request(Self) -> Unit
 
 pub(all) enum IntrinsicPrototype {
-  ObjectProto
-  FunctionProto
   StringProto
   NumberProto
   BooleanProto
@@ -1304,16 +1302,9 @@ pub(all) enum IntrinsicPrototype {
   ArrayProto
   MapProto
   SetProto
-  RegExpProto
   PromiseProto
   WeakMapProto
   WeakSetProto
-  ArrayBufferProto
-  GeneratorProto
-  GeneratorFunctionProto
-  AsyncFunctionProto
-  AsyncGeneratorProto
-  AsyncGeneratorFunctionProto
 }
 
 pub(all) struct MapData {
@@ -1574,14 +1565,14 @@ pub(all) struct RuntimeHostHooks {
 pub fn RuntimeHostHooks::default() -> Self
 
 pub(all) struct RuntimeIteratorPrototypeCaches {
-  iterator_proto : @ref.Ref[Value?]
-  array_iterator_proto : @ref.Ref[Value?]
-  string_iterator_proto : @ref.Ref[Value?]
-  map_iterator_proto : @ref.Ref[Value?]
-  set_iterator_proto : @ref.Ref[Value?]
-  regexp_string_iterator_proto : @ref.Ref[Value?]
-  async_iterator_proto : @ref.Ref[Value?]
-  async_from_sync_iterator_proto : @ref.Ref[Value?]
+  mut iterator_proto : Value?
+  mut array_iterator_proto : Value?
+  mut string_iterator_proto : Value?
+  mut map_iterator_proto : Value?
+  mut set_iterator_proto : Value?
+  mut regexp_string_iterator_proto : Value?
+  mut async_iterator_proto : Value?
+  mut async_from_sync_iterator_proto : Value?
 }
 
 pub(all) struct SetData {
