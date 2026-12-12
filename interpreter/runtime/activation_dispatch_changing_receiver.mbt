@@ -241,7 +241,6 @@ priv struct ChangingReceiverCallPreflight {
   receivers : Array[Value]
   initial_depth : Int32
   root_call_loc : @token.Loc
-  throw_type_error_snapshot : CallbackFreeBindingSnapshot
   expected_global_object : ObjectData
 }
 
@@ -251,8 +250,6 @@ priv struct TrustedChangingReceiverRegistry {
   receivers : Array[Value]
   initial_depth : Int32
   root_call_loc : @token.Loc
-  throw_type_error : Value?
-  throw_type_error_snapshot : CallbackFreeBindingSnapshot
   expected_global_object : ObjectData
 }
 
@@ -383,13 +380,6 @@ fn Interpreter::preflight_changing_receiver_call(
     is Some(expected_global_object) else {
     return None
   }
-  let throw_type_error_snapshot = numeric_recursion_callback_free_throw_type_error(
-    self.global,
-  )
-  match throw_type_error_snapshot {
-    CallbackFreeBindingUnsafe => return None
-    _ => ()
-  }
   guard changing_receiver_chain(
       this_value,
       callee,
@@ -404,7 +394,6 @@ fn Interpreter::preflight_changing_receiver_call(
     receivers,
     initial_depth,
     root_call_loc,
-    throw_type_error_snapshot,
     expected_global_object,
   })
 }
@@ -453,26 +442,11 @@ fn Interpreter::seal_changing_receiver_registry(
       "changing-receiver call provenance changed before sealing",
     )
   }
-  let throw_type_error_snapshot = numeric_recursion_callback_free_throw_type_error(
-    self.global,
-  )
-  guard numeric_recursion_callback_free_binding_snapshots_match(
-    preflight.throw_type_error_snapshot,
-    throw_type_error_snapshot,
-  ) else {
-    invalid_activation_dispatch_shell(
-      "changing-receiver ThrowTypeError binding changed before sealing",
-    )
-  }
   {
     function: preflight.function,
     receivers: preflight.receivers.copy(),
     initial_depth: preflight.initial_depth,
     root_call_loc: preflight.root_call_loc,
-    throw_type_error: numeric_recursion_throw_type_error_value(
-      throw_type_error_snapshot,
-    ),
-    throw_type_error_snapshot,
     expected_global_object: preflight.expected_global_object,
   }
 }
@@ -505,16 +479,9 @@ fn TrustedChangingReceiverRegistry::require_call(
   this_value : Value,
   args : Array[Value],
 ) -> Int32 raise InvalidActivationDispatchShell {
-  let throw_type_error_snapshot = numeric_recursion_callback_free_throw_type_error(
-    interp.global,
-  )
   guard interp.numeric_recursion_canonical_global_object()
     is Some(global_object) &&
     physical_equal(global_object, self.expected_global_object) &&
-    numeric_recursion_callback_free_binding_snapshots_match(
-      self.throw_type_error_snapshot,
-      throw_type_error_snapshot,
-    ) &&
     interp.changing_receiver_function_matches(self.function) &&
     changing_receiver_value_identity(self.function.callee, callee) else {
     invalid_activation_dispatch_shell(

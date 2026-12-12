@@ -345,32 +345,6 @@ test "Proxy get trust rejects post-seal constructor mirror drift" {
 }
 
 ///|
-test "Proxy get trust rejects ThrowTypeError drift before sealing" {
-  let interp = proxy_get_recursion_trust_test_interpreter()
-  let original = make_native_func(name="original ThrowTypeError", _args => {
-    Undefined
-  })
-  let replacement = make_native_func(name="replacement ThrowTypeError", _args => {
-    Undefined
-  })
-  interp.realm_state.throw_type_error = Some(original)
-  let (stmts, plan) = proxy_get_recursion_trust_test_plan()
-  let preflight = match interp.preflight_proxy_get_recursion_program(plan) {
-    Some(found) => found
-    None => fail("expected callback-free Proxy get preflight")
-  }
-  interp.realm_state.throw_type_error = Some(replacement)
-  proxy_get_recursion_trust_execute_root_setup(interp, stmts)
-  let result = try {
-    let _ = interp.seal_proxy_get_recursion_registry(preflight, stmts)
-    "accepted"
-  } catch {
-    InvalidActivationDispatchShell(_) => "rejected"
-  }
-  inspect(result, content="rejected")
-}
-
-///|
 test "Proxy get trust rejects post-seal trap source identity drift" {
   let interp = proxy_get_recursion_trust_test_interpreter()
   interp.realm_state.active_source_identity = Some("sealed source")

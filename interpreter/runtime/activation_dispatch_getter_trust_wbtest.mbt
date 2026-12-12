@@ -255,34 +255,6 @@ test "getter recursion trust rejects binding and descriptor drift" {
 }
 
 ///|
-test "getter recursion trust rejects ThrowTypeError drift before sealing" {
-  let interp = Interpreter::new()
-  let original = make_native_func(name="original ThrowTypeError", _args => {
-    Undefined
-  })
-  let replacement = make_native_func(name="replacement ThrowTypeError", _args => {
-    Undefined
-  })
-  interp.realm_state.throw_type_error = Some(original)
-  let (stmts, plan) = getter_recursion_trust_test_plan(
-    getter_recursion_trust_test_source(),
-  )
-  let preflight = match interp.preflight_getter_recursion_program(plan) {
-    Some(found) => found
-    None => fail("expected callback-free getter preflight")
-  }
-  interp.realm_state.throw_type_error = Some(replacement)
-  getter_recursion_trust_execute_root_setup(interp, stmts, plan)
-  let result = try {
-    let _ = interp.seal_getter_recursion_registry(preflight, stmts)
-    "accepted"
-  } catch {
-    InvalidActivationDispatchShell(_) => "rejected"
-  }
-  inspect(result, content="rejected")
-}
-
-///|
 test "getter recursion trust rejects post-seal source identity drift" {
   let interp = Interpreter::new()
   interp.realm_state.active_source_identity = Some("sealed source")

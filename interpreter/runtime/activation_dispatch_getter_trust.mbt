@@ -5,7 +5,6 @@
 ///|
 priv struct GetterRecursionPreflight {
   plan : GetterRecursionPlan
-  throw_type_error_snapshot : CallbackFreeBindingSnapshot
   expected_global_object : ObjectData
   expected_object_prototype : Value
   expected_realm_protos : FunctionRealmProtos
@@ -15,7 +14,6 @@ priv struct GetterRecursionPreflight {
 ///|
 fn GetterRecursionPreflight::GetterRecursionPreflight(
   plan~ : GetterRecursionPlan,
-  throw_type_error_snapshot~ : CallbackFreeBindingSnapshot,
   expected_global_object~ : ObjectData,
   expected_object_prototype~ : Value,
   expected_realm_protos~ : FunctionRealmProtos,
@@ -23,7 +21,6 @@ fn GetterRecursionPreflight::GetterRecursionPreflight(
 ) -> GetterRecursionPreflight {
   {
     plan,
-    throw_type_error_snapshot,
     expected_global_object,
     expected_object_prototype,
     expected_realm_protos,
@@ -74,7 +71,6 @@ fn TrustedGetterRecursionFunction::TrustedGetterRecursionFunction(
 priv struct TrustedGetterRecursionRegistry {
   plan : GetterRecursionPlan
   trusted : TrustedGetterRecursionFunction
-  throw_type_error : Value?
   expected_global_object : ObjectData
 }
 
@@ -82,10 +78,9 @@ priv struct TrustedGetterRecursionRegistry {
 fn TrustedGetterRecursionRegistry::TrustedGetterRecursionRegistry(
   plan~ : GetterRecursionPlan,
   trusted~ : TrustedGetterRecursionFunction,
-  throw_type_error~ : Value?,
   expected_global_object~ : ObjectData,
 ) -> TrustedGetterRecursionRegistry {
-  { plan, trusted, throw_type_error, expected_global_object, }
+  { plan, trusted, expected_global_object, }
 }
 
 ///|
@@ -127,17 +122,9 @@ fn Interpreter::preflight_getter_recursion_program(
     Some(found) => found
     None => return None
   }
-  let throw_type_error_snapshot = numeric_recursion_callback_free_throw_type_error(
-    self.global,
-  )
-  match throw_type_error_snapshot {
-    CallbackFreeBindingUnsafe => return None
-    _ => ()
-  }
   Some(
     GetterRecursionPreflight(
       plan~,
-      throw_type_error_snapshot~,
       expected_global_object~,
       expected_object_prototype~,
       expected_realm_protos~,
@@ -451,17 +438,6 @@ fn Interpreter::seal_getter_recursion_registry(
       "getter recursion global changed after callback-free preflight",
     )
   }
-  let actual_throw_type_error = numeric_recursion_callback_free_throw_type_error(
-    self.global,
-  )
-  guard numeric_recursion_callback_free_binding_snapshots_match(
-    preflight.throw_type_error_snapshot,
-    actual_throw_type_error,
-  ) else {
-    invalid_activation_dispatch_shell(
-      "getter recursion ThrowTypeError binding changed after callback-free preflight",
-    )
-  }
   let actual_plan = match classify_getter_recursion_program(stmts) {
     Some(found) => found
     None =>
@@ -478,9 +454,6 @@ fn Interpreter::seal_getter_recursion_registry(
   let registry = TrustedGetterRecursionRegistry(
     plan=actual_plan,
     trusted~,
-    throw_type_error=numeric_recursion_throw_type_error_value(
-      actual_throw_type_error,
-    ),
     expected_global_object=preflight.expected_global_object,
   )
   getter_recursion_revalidate_trusted(

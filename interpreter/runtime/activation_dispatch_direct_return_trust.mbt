@@ -7,7 +7,6 @@ priv struct DirectReturnRecursionPreflight {
   previous_entry_object : ObjectData?
   previous_helper_objects : Array[ObjectData?]
   previous_wrapper_object : ObjectData?
-  throw_type_error_snapshot : CallbackFreeBindingSnapshot
   expected_global_object : ObjectData
   expected_realm_protos : FunctionRealmProtos
   expected_source_identity : String?
@@ -64,8 +63,6 @@ priv struct SealedDirectReturnProgram {
   root : TrustedDirectReturnRoot
   entry : TrustedDirectReturnRecursionFunction
   helpers : Array[TrustedDirectReturnLeafFunction]
-  throw_type_error : Value?
-  throw_type_error_snapshot : CallbackFreeBindingSnapshot
   expected_global_object : ObjectData
   recursive_execution : SealedDirectReturnRecursiveExecution
 }
@@ -76,7 +73,6 @@ fn DirectReturnRecursionPreflight::DirectReturnRecursionPreflight(
   previous_entry_object~ : ObjectData?,
   previous_helper_objects~ : Array[ObjectData?],
   previous_wrapper_object~ : ObjectData?,
-  throw_type_error_snapshot~ : CallbackFreeBindingSnapshot,
   expected_global_object~ : ObjectData,
   expected_realm_protos~ : FunctionRealmProtos,
   expected_source_identity~ : String?,
@@ -86,7 +82,6 @@ fn DirectReturnRecursionPreflight::DirectReturnRecursionPreflight(
     previous_entry_object,
     previous_helper_objects: previous_helper_objects.copy(),
     previous_wrapper_object,
-    throw_type_error_snapshot,
     expected_global_object,
     expected_realm_protos,
     expected_source_identity,
@@ -162,8 +157,6 @@ fn SealedDirectReturnProgram::SealedDirectReturnProgram(
   root~ : TrustedDirectReturnRoot,
   entry~ : TrustedDirectReturnRecursionFunction,
   helpers~ : Array[TrustedDirectReturnLeafFunction],
-  throw_type_error~ : Value?,
-  throw_type_error_snapshot~ : CallbackFreeBindingSnapshot,
   expected_global_object~ : ObjectData,
   recursive_execution~ : SealedDirectReturnRecursiveExecution,
 ) -> SealedDirectReturnProgram {
@@ -172,8 +165,6 @@ fn SealedDirectReturnProgram::SealedDirectReturnProgram(
     root,
     entry,
     helpers: helpers.copy(),
-    throw_type_error,
-    throw_type_error_snapshot,
     expected_global_object,
     recursive_execution,
   }
@@ -633,28 +624,6 @@ fn direct_return_leaf_argument_sources_match_values(
 }
 
 ///|
-fn direct_return_throw_type_error_value(
-  snapshot : CallbackFreeBindingSnapshot,
-) -> Value? raise InvalidActivationDispatchShell {
-  match snapshot {
-    CallbackFreeBindingMissing => None
-    CallbackFreeBindingPresent(value) => Some(value)
-    CallbackFreeBindingUnsafe =>
-      invalid_activation_dispatch_shell(
-        "direct-return ThrowTypeError binding became callback-capable",
-      )
-  }
-}
-
-///|
-fn direct_return_throw_type_error_snapshot_matches(
-  expected : CallbackFreeBindingSnapshot,
-  actual : CallbackFreeBindingSnapshot,
-) -> Bool {
-  numeric_recursion_callback_free_binding_snapshots_match(expected, actual)
-}
-
-///|
 fn Interpreter::preflight_direct_return_recursion_program(
   self : Interpreter,
   plan : DirectReturnRecursionPlan,
@@ -706,20 +675,12 @@ fn Interpreter::preflight_direct_return_recursion_program(
     guard helper_ok else { return None }
     previous_helper_objects.push(previous_helper_object)
   }
-  let throw_type_error_snapshot = numeric_recursion_callback_free_throw_type_error(
-    self.global,
-  )
-  match throw_type_error_snapshot {
-    CallbackFreeBindingUnsafe => return None
-    _ => ()
-  }
   Some(
     DirectReturnRecursionPreflight(
       plan~,
       previous_entry_object~,
       previous_helper_objects~,
       previous_wrapper_object~,
-      throw_type_error_snapshot~,
       expected_global_object~,
       expected_realm_protos=function_realm_protos_from_realm_state(
         self.realm_state,
@@ -1071,17 +1032,6 @@ fn Interpreter::seal_direct_return_program(
       "direct-return program no longer matches exact admission",
     )
   }
-  let throw_type_error_snapshot = numeric_recursion_callback_free_throw_type_error(
-    self.global,
-  )
-  guard direct_return_throw_type_error_snapshot_matches(
-    preflight.throw_type_error_snapshot,
-    throw_type_error_snapshot,
-  ) else {
-    invalid_activation_dispatch_shell(
-      "direct-return ThrowTypeError binding changed before sealing",
-    )
-  }
   let entry = direct_return_recursion_trusted_declaration(
     self,
     preflight.plan.entry,
@@ -1152,10 +1102,6 @@ fn Interpreter::seal_direct_return_program(
     root~,
     entry~,
     helpers~,
-    throw_type_error=direct_return_throw_type_error_value(
-      throw_type_error_snapshot,
-    ),
-    throw_type_error_snapshot~,
     expected_global_object=preflight.expected_global_object,
     recursive_execution~,
   )
@@ -1177,14 +1123,6 @@ fn SealedDirectReturnProgram::require_callee(
     physical_equal(global_object, self.expected_global_object) else {
     invalid_activation_dispatch_shell(
       "direct-return canonical global object changed after sealing",
-    )
-  }
-  guard numeric_recursion_callback_free_binding_snapshots_match(
-    self.throw_type_error_snapshot,
-    numeric_recursion_callback_free_throw_type_error(interp.global),
-  ) else {
-    invalid_activation_dispatch_shell(
-      "direct-return ThrowTypeError binding changed after sealing",
     )
   }
   guard callee is Object(actual) else {
@@ -1274,14 +1212,6 @@ fn SealedDirectReturnProgram::require_helper(
     physical_equal(global_object, self.expected_global_object) else {
     invalid_activation_dispatch_shell(
       "direct-return canonical global object changed after sealing",
-    )
-  }
-  guard numeric_recursion_callback_free_binding_snapshots_match(
-    self.throw_type_error_snapshot,
-    numeric_recursion_callback_free_throw_type_error(interp.global),
-  ) else {
-    invalid_activation_dispatch_shell(
-      "direct-return ThrowTypeError binding changed after sealing",
     )
   }
   guard callee is Object(actual) else {
@@ -1397,14 +1327,6 @@ fn SealedDirectReturnProgram::require_wrapper(
     physical_equal(global_object, self.expected_global_object) else {
     invalid_activation_dispatch_shell(
       "direct-return canonical global object changed after sealing",
-    )
-  }
-  guard numeric_recursion_callback_free_binding_snapshots_match(
-    self.throw_type_error_snapshot,
-    numeric_recursion_callback_free_throw_type_error(interp.global),
-  ) else {
-    invalid_activation_dispatch_shell(
-      "direct-return ThrowTypeError binding changed after sealing",
     )
   }
   guard callee is Object(actual) else {

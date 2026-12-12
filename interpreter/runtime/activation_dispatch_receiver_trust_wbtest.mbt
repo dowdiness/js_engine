@@ -951,24 +951,6 @@ test "mutual receiver recursion trust seals location-callee pairings" {
 }
 
 ///|
-test "mutual receiver recursion trust revalidates ThrowTypeError identity" {
-  let (interp, _, registry) = mutual_receiver_sealed_fixture()
-  interp.realm_state.throw_type_error = Some(
-    make_native_func(name="replacement ThrowTypeError", _args => Undefined),
-  )
-  let outcome = try {
-    ignore(registry.require_receiver(interp))
-    "accepted"
-  } catch {
-    InvalidActivationDispatchShell(message) => message
-  }
-  inspect(
-    outcome,
-    content="mutual receiver recursion ThrowTypeError binding changed after sealing",
-  )
-}
-
-///|
 test "mutual receiver recursion trust rejects parameter, binding, and mirror drift" {
   let (parameter_interp, _, parameter_registry) = mutual_receiver_sealed_fixture()
   guard parameter_registry.left.callee

@@ -229,35 +229,6 @@ test "numeric recursion trust preflight rejects a with global without traps" {
 }
 
 ///|
-test "numeric recursion trust preflight rejects a ModuleExportCell without calling it" {
-  let interp = Interpreter::new()
-  let cell_calls : Ref[Int32] = { val: 0, }
-  let cell : Value = Object({
-    bag: PropertyBag(),
-    prototype: Null,
-    callable: Some(
-      NonConstructableCallable("test export cell", _args => {
-        cell_calls.val += 1
-        Undefined
-      }),
-    ),
-    class_name: "ModuleExportCell",
-    extensible: false,
-    arraybuffer_state: None,
-  })
-  interp.realm_state.throw_type_error = Some(cell)
-  let (_, plan) = numeric_recursion_trust_test_plan(
-    "function f(n){if(n===0)return 0;return 1+f(n-1);}f(256);",
-  )
-
-  inspect(
-    interp.preflight_numeric_recursion_program(plan) is None,
-    content="true",
-  )
-  inspect(cell_calls.val, content="0")
-}
-
-///|
 test "numeric recursion trust preflight rejects an existing lexical binding" {
   let interp = Interpreter::new()
   interp.global.def("f", Number(7.0), LetBinding)
@@ -290,7 +261,6 @@ test "numeric recursion trust seals the fresh self declaration identity" {
     fail("trusted declaration must retain its UserFunc capability")
   }
 
-  inspect(registry.throw_type_error is None, content="true")
   inspect(syntax.name, content="f")
   inspect(syntax.parameter, content="n")
   match data.name {
@@ -1034,60 +1004,4 @@ test "numeric recursion trust rejects a noncanonical global at seal without trap
     content="numeric recursion global changed after callback-free preflight",
   )
   inspect(trap_calls.val, content="0")
-}
-
-///|
-test "numeric recursion trust preserves the exact ThrowTypeError identity" {
-  let interp = Interpreter::new()
-  let throw_calls : Ref[Int32] = { val: 0, }
-  let throw_type_error = make_native_func(name="trusted ThrowTypeError", _args => {
-    throw_calls.val += 1
-    Undefined
-  })
-  interp.realm_state.throw_type_error = Some(throw_type_error)
-  let (stmts, plan) = numeric_recursion_trust_test_plan(
-    "function f(n){if(n===0)return 0;return 1+f(n-1);}f(256);",
-  )
-  let preflight = match interp.preflight_numeric_recursion_program(plan) {
-    Some(found) => found
-    None => fail("expected callback-free preflight")
-  }
-  interp.prepare_root_program_execution(stmts, interp.global, false)
-  let registry = interp.seal_numeric_recursion_registry(preflight, stmts)
-  guard throw_type_error is Object(expected) &&
-    registry.throw_type_error is Some(Object(actual)) else {
-    fail("trusted ThrowTypeError must remain an Object identity")
-  }
-
-  inspect(physical_equal(actual, expected), content="true")
-  inspect(throw_calls.val, content="0")
-}
-
-///|
-test "numeric recursion trust rejects ThrowTypeError identity drift" {
-  let interp = Interpreter::new()
-  let original = make_native_func(name="original ThrowTypeError", _args => {
-    Undefined
-  })
-  let replacement = make_native_func(name="replacement ThrowTypeError", _args => {
-    Undefined
-  })
-  interp.realm_state.throw_type_error = Some(original)
-  let (stmts, plan) = numeric_recursion_trust_test_plan(
-    "function f(n){if(n===0)return 0;return 1+f(n-1);}f(256);",
-  )
-  let preflight = match interp.preflight_numeric_recursion_program(plan) {
-    Some(found) => found
-    None => fail("expected callback-free preflight")
-  }
-  interp.realm_state.throw_type_error = Some(replacement)
-  interp.prepare_root_program_execution(stmts, interp.global, false)
-  let result = try {
-    let _ = interp.seal_numeric_recursion_registry(preflight, stmts)
-    "accepted"
-  } catch {
-    InvalidActivationDispatchShell(_) => "rejected"
-  }
-
-  inspect(result, content="rejected")
 }

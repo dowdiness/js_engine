@@ -222,15 +222,15 @@ test "WeakMap storage is realm-isolated" {
   let realm_b = new_realm_state()
 
   // Both realms start with an empty counter.
-  assert_eq(realm_a.weakmap_id_counter, 0)
-  assert_eq(realm_b.weakmap_id_counter, 0)
+  assert_eq(realm_a.weakmap.next_id, 0)
+  assert_eq(realm_b.weakmap.next_id, 0)
 
   // id_tables and storage maps must be physically distinct between realms.
-  if physical_equal(realm_a.weakmap_id_table, realm_b.weakmap_id_table) {
-    fail("weakmap_id_table must not be shared across realms")
+  if physical_equal(realm_a.weakmap.id_table, realm_b.weakmap.id_table) {
+    fail("weakmap.id_table must not be shared across realms")
   }
-  if physical_equal(realm_a.weakmap_storage, realm_b.weakmap_storage) {
-    fail("weakmap_storage must not be shared across realms")
+  if physical_equal(realm_a.weakmap.storage, realm_b.weakmap.storage) {
+    fail("weakmap.storage must not be shared across realms")
   }
 
   // Writing to realm_a's id table must not be visible from realm_b.
@@ -246,12 +246,12 @@ test "WeakMap storage is realm-isolated" {
   }
 
   // Advancing realm_a's counter must not advance realm_b's.
-  realm_a.weakmap_id_counter = 42
-  assert_eq(realm_b.weakmap_id_counter, 0)
+  realm_a.weakmap.next_id = 42
+  assert_eq(realm_b.weakmap.next_id, 0)
 
   // Storage maps populated in one realm must not surface in the other.
-  realm_a.weakmap_storage[7] = [(Value::Number(1.0), Value::Number(2.0))]
-  match realm_b.weakmap_storage.get(7) {
+  realm_a.weakmap.storage[7] = [(Value::Number(1.0), Value::Number(2.0))]
+  match realm_b.weakmap.storage.get(7) {
     None => ()
     Some(_) => fail("realm_b must not see WeakMap storage entries from realm_a")
   }
@@ -262,14 +262,14 @@ test "WeakSet storage is realm-isolated" {
   let realm_a = new_realm_state()
   let realm_b = new_realm_state()
 
-  assert_eq(realm_a.weakset_id_counter, 0)
-  assert_eq(realm_b.weakset_id_counter, 0)
+  assert_eq(realm_a.weakset.next_id, 0)
+  assert_eq(realm_b.weakset.next_id, 0)
 
-  if physical_equal(realm_a.weakset_id_table, realm_b.weakset_id_table) {
-    fail("weakset_id_table must not be shared across realms")
+  if physical_equal(realm_a.weakset.id_table, realm_b.weakset.id_table) {
+    fail("weakset.id_table must not be shared across realms")
   }
-  if physical_equal(realm_a.weakset_storage, realm_b.weakset_storage) {
-    fail("weakset_storage must not be shared across realms")
+  if physical_equal(realm_a.weakset.storage, realm_b.weakset.storage) {
+    fail("weakset.storage must not be shared across realms")
   }
 
   let data = fresh_object_data()
@@ -283,11 +283,11 @@ test "WeakSet storage is realm-isolated" {
     Some(_) => fail("realm_b must not see WeakSet ids installed in realm_a")
   }
 
-  realm_a.weakset_id_counter = 99
-  assert_eq(realm_b.weakset_id_counter, 0)
+  realm_a.weakset.next_id = 99
+  assert_eq(realm_b.weakset.next_id, 0)
 
-  realm_a.weakset_storage[3] = [Value::Number(1.0)]
-  match realm_b.weakset_storage.get(3) {
+  realm_a.weakset.storage[3] = [Value::Number(1.0)]
+  match realm_b.weakset.storage.get(3) {
     None => ()
     Some(_) => fail("realm_b must not see WeakSet storage entries from realm_a")
   }

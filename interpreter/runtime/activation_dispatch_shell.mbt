@@ -1755,9 +1755,6 @@ fn PrimitiveProgramDispatchShell::enter_numeric_call(
       request.this_value,
       request.args,
       data,
-      throw_type_error_source=UsePreResolvedThrowTypeError(
-        registry.throw_type_error,
-      ),
     ),
   ) catch {
     error => Err(error)
@@ -1815,9 +1812,6 @@ fn PrimitiveProgramDispatchShell::enter_direct_return_call(
       request.this_value,
       request.args,
       data,
-      throw_type_error_source=UsePreResolvedThrowTypeError(
-        program.throw_type_error,
-      ),
     ),
   ) catch {
     error => Err(error)
@@ -2333,9 +2327,6 @@ fn PrimitiveProgramDispatchShell::enter_getter_call(
       request.this_value,
       [],
       data,
-      throw_type_error_source=UsePreResolvedThrowTypeError(
-        registry.throw_type_error,
-      ),
     ),
   ) catch {
     error => Err(error)
@@ -2417,9 +2408,6 @@ fn PrimitiveProgramDispatchShell::enter_proxy_call(
       request.this_value,
       request.args,
       data,
-      throw_type_error_source=UsePreResolvedThrowTypeError(
-        registry.throw_type_error,
-      ),
     ),
   ) catch {
     error => Err(error)
@@ -2479,7 +2467,6 @@ fn PrimitiveProgramDispatchShell::enter_receiver_call(
       )
   }
   let data = validation.data
-  let throw_type_error = validation.throw_type_error
   let id = self.reserve_program_cleanup_id()
   let observation = self.begin_managed_activation_observation() catch {
     error =>
@@ -2501,7 +2488,6 @@ fn PrimitiveProgramDispatchShell::enter_receiver_call(
       request.this_value,
       request.args,
       data,
-      throw_type_error_source=UsePreResolvedThrowTypeError(throw_type_error),
     ),
   ) catch {
     error => Err(error)
@@ -2617,9 +2603,6 @@ fn PrimitiveProgramDispatchShell::enter_constructor_activation(
               message="constructor activation lost its UserFunc payload",
             )
         },
-        throw_type_error_source=UsePreResolvedThrowTypeError(
-          registry.throw_type_error,
-        ),
       )
       prepared.env.assign("<new.target>", request.ctor)
       prepared

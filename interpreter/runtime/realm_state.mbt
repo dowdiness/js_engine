@@ -26,6 +26,25 @@ fn RuntimeIteratorPrototypeCaches::RuntimeIteratorPrototypeCaches() -> RuntimeIt
 }
 
 ///|
+/// Active source-failure observation scope owned by a RealmState.
+pub(all) struct SourceFailureObserver {
+  mut observed : (Error, String?)?
+}
+
+///|
+/// Backing store for a realm's WeakMap or WeakSet instances.
+pub(all) struct WeakCollectionState[V] {
+  mut next_id : Int32
+  storage : Map[Int32, Array[V]]
+  id_table : Array[(ObjectData, Int32)]
+}
+
+///|
+fn[V] WeakCollectionState::WeakCollectionState() -> WeakCollectionState[V] {
+  { next_id: 0, storage: Map([]), id_table: [], }
+}
+
+///|
 /// Per-realm engine state owned by an Interpreter.
 ///
 /// Realm-scoped mutable engine state belongs here or in an explicit nested
@@ -55,11 +74,9 @@ pub(all) struct RealmState {
   // capability rather than the mutable property currently exposed to JS.
   priv mut canonical_array_for_each : Value?
   priv mut canonical_array_map : Value?
-  // Detailed operations enable this only while atomically observing a failure.
-  // The error object distinguishes unhandled propagation from a later throw.
-  mut observing_source_failure : Bool
-  mut observed_source_failure : Error?
-  mut observed_source_identity : String?
+  // Active only while atomically observing source provenance of a failure.
+  // None means no observation scope is active.
+  mut source_failure_observer : SourceFailureObserver?
   // Intrinsic %ThrowTypeError% function (ECMA-262 §10.2.4) owned by this realm.
   mut throw_type_error : Value?
   mut object_prototype : Value?
@@ -82,14 +99,13 @@ pub(all) struct RealmState {
   mut async_function_prototype : Value?
   mut async_generator_prototype : Value?
   mut async_generator_function_prototype : Value?
+  // Abstract %TypedArray% base constructor (ECMA-262 §23.2.1).
+  mut typedarray_constructor : Value?
+  // Concrete TypedArray constructors keyed by [[TypedArrayName]] (e.g. "Int8Array").
   typedarray_constructors : Map[String, Value]
   arraybuffer_state : ArrayBufferState
-  mut weakmap_id_counter : Int32
-  weakmap_storage : Map[Int32, Array[(Value, Value)]]
-  weakmap_id_table : Array[(ObjectData, Int32)]
-  mut weakset_id_counter : Int32
-  weakset_storage : Map[Int32, Array[Value]]
-  weakset_id_table : Array[(ObjectData, Int32)]
+  weakmap : WeakCollectionState[(Value, Value)]
+  weakset : WeakCollectionState[Value]
 }
 
 ///|
@@ -120,9 +136,7 @@ pub fn RealmState::from_symbols(symbols : SymbolState) -> RealmState {
     canonical_proxy_constructor: None,
     canonical_array_for_each: None,
     canonical_array_map: None,
-    observing_source_failure: false,
-    observed_source_failure: None,
-    observed_source_identity: None,
+    source_failure_observer: None,
     throw_type_error: None,
     object_prototype: None,
     function_prototype: None,
@@ -144,14 +158,11 @@ pub fn RealmState::from_symbols(symbols : SymbolState) -> RealmState {
     async_function_prototype: None,
     async_generator_prototype: None,
     async_generator_function_prototype: None,
+    typedarray_constructor: None,
     typedarray_constructors: Map([]),
     arraybuffer_state,
-    weakmap_id_counter: 0,
-    weakmap_storage: Map([]),
-    weakmap_id_table: [],
-    weakset_id_counter: 0,
-    weakset_storage: Map([]),
-    weakset_id_table: [],
+    weakmap: WeakCollectionState(),
+    weakset: WeakCollectionState(),
   }
 }
 
@@ -214,14 +225,15 @@ pub fn RealmState::set_intrinsic_prototype(
 }
 
 ///|
-/// Visit every initialized intrinsic prototype owned by this realm (including
-/// non-global intrinsics like `%AsyncFunction.prototype%` and `%GeneratorPrototype%`).
-pub fn RealmState::for_each_intrinsic_prototype(
+/// Visit every initialized realm-owned intrinsic object (prototypes,
+/// `%ThrowTypeError%`, `%TypedArray%`, and concrete TypedArray constructors)
+/// so realm stamping covers intrinsics not directly exposed on the global object.
+pub fn RealmState::for_each_realm_intrinsic(
   self : RealmState,
   f : (Value) -> Unit,
 ) -> Unit {
   for
-    proto in [
+    intrinsic in [
       self.object_prototype,
       self.function_prototype,
       self.string_prototype,
@@ -243,8 +255,9 @@ pub fn RealmState::for_each_intrinsic_prototype(
       self.async_generator_function_prototype,
       self.runtime_iterator_prototypes.async_iterator_proto,
       self.throw_type_error,
+      self.typedarray_constructor,
     ] {
-    if proto is Some(value) {
+    if intrinsic is Some(value) {
       f(value)
     }
   }
@@ -255,8 +268,8 @@ pub fn RealmState::for_each_intrinsic_prototype(
 pub fn RealmState::get_typedarray_ctor(
   self : RealmState,
   name : String,
-) -> Value {
-  self.typedarray_constructors.get(name).unwrap_or(Undefined)
+) -> Value? {
+  self.typedarray_constructors.get(name)
 }
 
 ///|

@@ -734,7 +734,13 @@ pub fn typed_array_species_create(
   // `Int8Array = Uint8Array` (or any non-constructable value) and silently
   // poison the default species path. The intrinsic slot is registered under
   // a name JS source cannot rebind.
-  let default_ctor = interp.realm_state.get_typedarray_ctor(class_name)
+  let default_ctor = match interp.realm_state.get_typedarray_ctor(class_name) {
+    Some(ctor) => ctor
+    None =>
+      raise @errors.InternalError(
+        message="missing intrinsic TypedArray constructor for \{class_name}",
+      )
+  }
   let ctor = typed_array_species_constructor(interp, exemplar, default_ctor)
   let loc = @token.Loc::default()
   let result = interp.construct_value(ctor, args, loc)
@@ -3045,7 +3051,7 @@ pub fn setup_typedarray_builtins(
     }
     _ => ()
   }
-  realm_state.typedarray_constructors["TypedArray"] = ta_ctor
+  realm_state.typedarray_constructor = Some(ta_ctor)
 
   // --- Create individual TypedArray constructors ---
   let type_names = [

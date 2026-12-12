@@ -145,7 +145,7 @@ test "simple UserFunc preparation binds parameters without executing its body" {
 }
 
 ///|
-test "simple UserFunc preparation uses pre-resolved ThrowTypeError without routing" {
+test "simple UserFunc preparation reads realm ThrowTypeError directly without routing" {
   let interp = Interpreter::new()
   let has_calls : Ref[Int32] = { val: 0, }
   let get_calls : Ref[Int32] = { val: 0, }
@@ -158,25 +158,20 @@ test "simple UserFunc preparation uses pre-resolved ThrowTypeError without routi
   let closure = user_func_call_test_proxy_closure(interp, has_trap, get_trap)
   let (data, callee) = user_func_call_test_fixture(closure, [])
   let throw_type_error = make_native_func(
-    name="pre-resolved ThrowTypeError",
+    name="realm ThrowTypeError",
     realm_state=Some(interp.realm_state),
     _args => Undefined,
   )
+  interp.realm_state.throw_type_error = Some(throw_type_error)
 
   let prepared = interp.prepare_user_func_activation(
     callee,
     Undefined,
     [Number(1.0)],
     data,
-    throw_type_error_source=UsePreResolvedThrowTypeError(Some(throw_type_error)),
   )
-  let _ = interp.prepare_user_func_activation(
-    callee,
-    Undefined,
-    [],
-    data,
-    throw_type_error_source=UsePreResolvedThrowTypeError(None),
-  )
+  interp.realm_state.throw_type_error = None
+  let _ = interp.prepare_user_func_activation(callee, Undefined, [], data)
 
   inspect(has_calls.val, content="0")
   inspect(get_calls.val, content="0")
@@ -187,12 +182,12 @@ test "simple UserFunc preparation uses pre-resolved ThrowTypeError without routi
           match descriptor.getter {
             Some(getter) =>
               inspect(physical_equal(getter, throw_type_error), content="true")
-            None => fail("expected the pre-resolved ThrowTypeError getter")
+            None => fail("expected the realm ThrowTypeError getter")
           }
           match descriptor.setter {
             Some(setter) =>
               inspect(physical_equal(setter, throw_type_error), content="true")
-            None => fail("expected the pre-resolved ThrowTypeError setter")
+            None => fail("expected the realm ThrowTypeError setter")
           }
         }
         None => fail("expected the arguments callee descriptor")

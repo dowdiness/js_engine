@@ -24,9 +24,9 @@ fn get_weakmap_id(
   realm_state : @runtime.RealmState,
   data : ObjectData,
 ) -> Int32? {
-  realm_state.weakmap_id_table
+  realm_state.weakmap.id_table
   .search_by(entry => physical_equal(entry.0, data))
-  .map(i => realm_state.weakmap_id_table[i].1)
+  .map(i => realm_state.weakmap.id_table[i].1)
 }
 
 ///|
@@ -36,7 +36,7 @@ fn set_weakmap_id(
   data : ObjectData,
   id : Int32,
 ) -> Unit {
-  realm_state.weakmap_id_table.push((data, id))
+  realm_state.weakmap.id_table.push((data, id))
 }
 
 ///|
@@ -45,9 +45,9 @@ fn get_weakset_id(
   realm_state : @runtime.RealmState,
   data : ObjectData,
 ) -> Int32? {
-  realm_state.weakset_id_table
+  realm_state.weakset.id_table
   .search_by(entry => physical_equal(entry.0, data))
-  .map(i => realm_state.weakset_id_table[i].1)
+  .map(i => realm_state.weakset.id_table[i].1)
 }
 
 ///|
@@ -57,7 +57,7 @@ fn set_weakset_id(
   data : ObjectData,
   id : Int32,
 ) -> Unit {
-  realm_state.weakset_id_table.push((data, id))
+  realm_state.weakset.id_table.push((data, id))
 }
 
 ///|
@@ -176,7 +176,7 @@ fn setup_weakmap_builtins(
         match get_weakmap_id(realm_state, data) {
           Some(id) => {
             let key = if args.length() > 0 { args[0] } else { Undefined }
-            match realm_state.weakmap_storage.get(id) {
+            match realm_state.weakmap.storage.get(id) {
               Some(entries) =>
                 match entries.search_by(entry => weak_key_equal(entry.0, key)) {
                   Some(i) => entries[i].1
@@ -213,7 +213,7 @@ fn setup_weakmap_builtins(
                 message="Invalid value used as weak map key",
               )
             }
-            match realm_state.weakmap_storage.get(id) {
+            match realm_state.weakmap.storage.get(id) {
               Some(entries) => {
                 match entries.search_by(entry => weak_key_equal(entry.0, key)) {
                   Some(i) => {
@@ -227,7 +227,7 @@ fn setup_weakmap_builtins(
               }
               None => {
                 // Initialize storage if somehow missing
-                realm_state.weakmap_storage[id] = [(key, value)]
+                realm_state.weakmap.storage[id] = [(key, value)]
                 this_val
               }
             }
@@ -254,7 +254,7 @@ fn setup_weakmap_builtins(
         match get_weakmap_id(realm_state, data) {
           Some(id) => {
             let key = if args.length() > 0 { args[0] } else { Undefined }
-            match realm_state.weakmap_storage.get(id) {
+            match realm_state.weakmap.storage.get(id) {
               Some(entries) =>
                 Value::Bool(
                   entries.search_by(entry => weak_key_equal(entry.0, key))
@@ -285,7 +285,7 @@ fn setup_weakmap_builtins(
           match get_weakmap_id(realm_state, data) {
             Some(id) => {
               let key = if args.length() > 0 { args[0] } else { Undefined }
-              match realm_state.weakmap_storage.get(id) {
+              match realm_state.weakmap.storage.get(id) {
                 Some(entries) =>
                   match
                     entries.search_by(entry => weak_key_equal(entry.0, key)) {
@@ -327,7 +327,7 @@ fn setup_weakmap_builtins(
                   message="Invalid value used as weak map key",
                 )
               }
-              match realm_state.weakmap_storage.get(id) {
+              match realm_state.weakmap.storage.get(id) {
                 Some(entries) => {
                   // If key exists, return existing value
                   match
@@ -340,7 +340,7 @@ fn setup_weakmap_builtins(
                   value
                 }
                 None => {
-                  realm_state.weakmap_storage[id] = [(key, value)]
+                  realm_state.weakmap.storage[id] = [(key, value)]
                   value
                 }
               }
@@ -386,7 +386,7 @@ fn setup_weakmap_builtins(
                   message="Invalid value used as weak map key",
                 )
               }
-              match realm_state.weakmap_storage.get(id) {
+              match realm_state.weakmap.storage.get(id) {
                 Some(entries) => {
                   // If key exists, return existing value without calling callback
                   match
@@ -424,7 +424,7 @@ fn setup_weakmap_builtins(
                     loc,
                   )
                   // Re-read storage after callback (it may have inserted entries)
-                  match realm_state.weakmap_storage.get(id) {
+                  match realm_state.weakmap.storage.get(id) {
                     Some(entries) => {
                       // Check if key was already added by callback
                       match
@@ -437,7 +437,7 @@ fn setup_weakmap_builtins(
                       }
                       entries.push((key, value))
                     }
-                    None => realm_state.weakmap_storage[id] = [(key, value)]
+                    None => realm_state.weakmap.storage[id] = [(key, value)]
                   }
                   value
                 }
@@ -503,10 +503,10 @@ fn setup_weakmap_builtins(
         raise @errors.TypeError(message="Constructor WeakMap requires 'new'")
       }
       // Create new WeakMap instance
-      let id = realm_state.weakmap_id_counter
-      realm_state.weakmap_id_counter = id + 1
+      let id = realm_state.weakmap.next_id
+      realm_state.weakmap.next_id = id + 1
       let entries : Array[(Value, Value)] = []
-      realm_state.weakmap_storage[id] = entries
+      realm_state.weakmap.storage[id] = entries
       let wm_data : ObjectData = {
         bag: @runtime.PropertyBag(),
         prototype: wm_proto,
@@ -622,7 +622,7 @@ fn setup_weakset_builtins(
             if !is_valid_weak_key(value) {
               raise @errors.TypeError(message="Invalid value used in weak set")
             }
-            match realm_state.weakset_storage.get(id) {
+            match realm_state.weakset.storage.get(id) {
               Some(values) => {
                 if values.search_by(v => weak_key_equal(v, value)) is Some(_) {
                   return this_val
@@ -631,7 +631,7 @@ fn setup_weakset_builtins(
                 this_val
               }
               None => {
-                realm_state.weakset_storage[id] = [value]
+                realm_state.weakset.storage[id] = [value]
                 this_val
               }
             }
@@ -658,7 +658,7 @@ fn setup_weakset_builtins(
         match get_weakset_id(realm_state, data) {
           Some(id) => {
             let value = if args.length() > 0 { args[0] } else { Undefined }
-            match realm_state.weakset_storage.get(id) {
+            match realm_state.weakset.storage.get(id) {
               Some(values) =>
                 Value::Bool(
                   values.search_by(v => weak_key_equal(v, value)) is Some(_),
@@ -688,7 +688,7 @@ fn setup_weakset_builtins(
           match get_weakset_id(realm_state, data) {
             Some(id) => {
               let value = if args.length() > 0 { args[0] } else { Undefined }
-              match realm_state.weakset_storage.get(id) {
+              match realm_state.weakset.storage.get(id) {
                 Some(values) =>
                   match values.search_by(v => weak_key_equal(v, value)) {
                     Some(i) => {
@@ -757,10 +757,10 @@ fn setup_weakset_builtins(
         raise @errors.TypeError(message="Constructor WeakSet requires 'new'")
       }
       // Create new WeakSet instance
-      let id = realm_state.weakset_id_counter
-      realm_state.weakset_id_counter = id + 1
+      let id = realm_state.weakset.next_id
+      realm_state.weakset.next_id = id + 1
       let values : Array[Value] = []
-      realm_state.weakset_storage[id] = values
+      realm_state.weakset.storage[id] = values
       let ws_data : ObjectData = {
         bag: @runtime.PropertyBag(),
         prototype: ws_proto,

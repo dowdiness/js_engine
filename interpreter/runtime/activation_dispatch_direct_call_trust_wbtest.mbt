@@ -217,27 +217,6 @@ test "direct numeric recursion trust seals source and exact recipe metadata" {
 }
 
 ///|
-test "direct numeric recursion trust revalidates ThrowTypeError identity" {
-  let (interp, callee) = direct_numeric_recursion_trust_fixture(
-    "function f(n){if(n===0)return 0;return 1+f(n-1);}", "f",
-  )
-  let registry = direct_numeric_recursion_registry_or_fail(interp, callee)
-  interp.realm_state.throw_type_error = Some(
-    make_native_func(name="replacement ThrowTypeError", _args => Undefined),
-  )
-  let outcome = try {
-    let _ = registry.require_named(interp, "f")
-    "accepted"
-  } catch {
-    InvalidActivationDispatchShell(message) => message
-  }
-  inspect(
-    outcome,
-    content="numeric recursion ThrowTypeError binding changed after sealing",
-  )
-}
-
-///|
 test "direct numeric recursion trust revalidates canonical global descriptors" {
   let (configurable_interp, configurable_callee) = direct_numeric_recursion_trust_fixture(
     "function f(n){if(n===0)return 0;return 1+f(n-1);}", "f",

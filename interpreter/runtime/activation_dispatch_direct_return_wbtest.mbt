@@ -1873,9 +1873,6 @@ test "direct-return bound leaf rejects a changed prepared parameter" {
     Undefined,
     [String_("done")],
     data,
-    throw_type_error_source=UsePreResolvedThrowTypeError(
-      program.throw_type_error,
-    ),
   )
   prepared.env.assign("value", String_("changed"))
   let parameter = match leaf.syntax.leaf_completion {
@@ -1927,9 +1924,6 @@ test "direct-return argument vector validates every prepared binding" {
     Undefined,
     [String_("ignored"), String_("done")],
     data,
-    throw_type_error_source=UsePreResolvedThrowTypeError(
-      program.throw_type_error,
-    ),
   )
   prepared.env.assign("ignored", String_("changed"))
   let parameter = match leaf.syntax.leaf_completion {
