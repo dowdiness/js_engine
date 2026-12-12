@@ -468,8 +468,8 @@
     {
       "path": "interpreter/stdlib/builtins.mbt",
       "pattern_id": "representation-prototype-field",
-      "allowed_count": 12,
-      "fingerprint": "12:589:350121:14560",
+      "allowed_count": 8,
+      "fingerprint": "8:345:940279:735369",
       "owner": "stdlib runtime operation migration",
       "retire_by_stage": "Stage 7-12",
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
@@ -513,8 +513,8 @@
     {
       "path": "interpreter/stdlib/builtins.mbt",
       "pattern_id": "runtime-object-constructor",
-      "allowed_count": 34,
-      "fingerprint": "34:1388:998200:975805",
+      "allowed_count": 30,
+      "fingerprint": "30:1224:423332:764115",
       "owner": "stdlib runtime operation migration",
       "retire_by_stage": "Stage 7-12",
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"

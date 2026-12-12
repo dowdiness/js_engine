@@ -1464,6 +1464,11 @@ pub(all) struct RealmState {
   weakmap_prototype : @ref.Ref[Value?]
   weakset_prototype : @ref.Ref[Value?]
   arraybuffer_prototype : @ref.Ref[Value?]
+  generator_prototype : @ref.Ref[Value?]
+  generator_function_prototype : @ref.Ref[Value?]
+  async_function_prototype : @ref.Ref[Value?]
+  async_generator_prototype : @ref.Ref[Value?]
+  async_generator_function_prototype : @ref.Ref[Value?]
   arraybuffer_state : ArrayBufferState
   weakmap_id_counter : @ref.Ref[Int32]
   weakmap_storage : Map[Int32, Array[(Value, Value)]]
@@ -1481,9 +1486,14 @@ pub fn RealmState::get_array_proto(Self) -> Value
 pub fn RealmState::get_array_proto_values_intrinsic(Self) -> Value?
 pub fn RealmState::get_arraybuffer_proto(Self) -> Value
 pub fn RealmState::get_async_from_sync_iterator_proto(Self) -> Value
+pub fn RealmState::get_async_function_proto(Self) -> Value
+pub fn RealmState::get_async_generator_function_proto(Self) -> Value
+pub fn RealmState::get_async_generator_proto(Self) -> Value
 pub fn RealmState::get_async_iterator_proto(Self) -> Value
 pub fn RealmState::get_boolean_proto(Self) -> Value
 pub fn RealmState::get_func_proto(Self) -> Value
+pub fn RealmState::get_generator_function_proto(Self) -> Value
+pub fn RealmState::get_generator_proto(Self) -> Value
 pub fn RealmState::get_iterator_proto(Self) -> Value
 pub fn RealmState::get_map_proto(Self) -> Value
 pub fn RealmState::get_number_proto(Self) -> Value

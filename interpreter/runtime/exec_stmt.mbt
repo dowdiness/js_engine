@@ -1752,7 +1752,7 @@ fn Interpreter::exec_stmt(
           raise @errors.TypeError(message="Cannot convert undefined to object")
         String_(s) => {
           // Box string primitive to String wrapper object
-          let str_proto = env.get("[[StringPrototype]]") catch { _ => Null }
+          let str_proto = self.realm_state.get_string_proto()
           let props : Map[String, Value] = Map([])
           let utf16_units = string_to_utf16(s)
           props["length"] = Number(utf16_units.length().to_double())
@@ -1784,7 +1784,7 @@ fn Interpreter::exec_stmt(
         }
         Number(n) => {
           // Box number primitive to Number wrapper object
-          let num_proto = env.get("[[NumberPrototype]]") catch { _ => Null }
+          let num_proto = self.realm_state.get_number_proto()
           Object({
             bag: {
               properties: Map([]),
@@ -1803,7 +1803,7 @@ fn Interpreter::exec_stmt(
         }
         Bool(b) => {
           // Box boolean primitive to Boolean wrapper object
-          let bool_proto = env.get("[[BooleanPrototype]]") catch { _ => Null }
+          let bool_proto = self.realm_state.get_boolean_proto()
           Object({
             bag: {
               properties: Map([]),

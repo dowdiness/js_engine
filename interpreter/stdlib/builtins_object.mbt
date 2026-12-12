@@ -985,9 +985,7 @@ pub fn setup_object_builtins(
               })
             Value::String_(s) => {
               // ToObject: wrap string as boxed String object
-              let string_proto = env.get("[[StringPrototype]]") catch {
-                _ => Null
-              }
+              let string_proto = realm_state.get_string_proto()
               let props : Map[String, Value] = Map([])
               props["length"] = Value::Number(s.length().to_double())
               for i = 0; i < s.length(); i = i + 1 {
@@ -1032,9 +1030,7 @@ pub fn setup_object_builtins(
             }
             Value::Number(n) => {
               // ToObject: wrap number as boxed Number object
-              let number_proto = env.get("[[NumberPrototype]]") catch {
-                _ => Null
-              }
+              let number_proto = realm_state.get_number_proto()
               Value::Object({
                 bag: {
                   properties: Map([]),
@@ -1055,9 +1051,7 @@ pub fn setup_object_builtins(
             }
             Value::Bool(b) => {
               // ToObject: wrap boolean as boxed Boolean object
-              let boolean_proto = env.get("[[BooleanPrototype]]") catch {
-                _ => Null
-              }
+              let boolean_proto = realm_state.get_boolean_proto()
               Value::Object({
                 bag: {
                   properties: Map([]),
@@ -1078,9 +1072,7 @@ pub fn setup_object_builtins(
             }
             Symbol(_) => {
               // ToObject: wrap symbol as boxed Symbol object
-              let symbol_proto = env.get("[[SymbolPrototype]]") catch {
-                _ => Null
-              }
+              let symbol_proto = realm_state.get_symbol_proto()
               Value::Object({
                 bag: {
                   properties: Map([]),

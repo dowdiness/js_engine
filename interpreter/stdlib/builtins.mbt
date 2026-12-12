@@ -1019,57 +1019,27 @@ fn setup_builtins_with_realm_state_active(
   // prototype chains.  Boolean.prototype, String.prototype, Number.prototype
   // all need [[Prototype]] = Object.prototype.  Built-in constructors like
   // Boolean need [[Prototype]] = Function.prototype.
-  match env.bindings.get("[[ObjectPrototype]]") {
-    Some(binding) => {
-      let obj_proto = binding.value
-      // Patch Boolean.prototype.[[Prototype]]
-      match env.bindings.get("[[BooleanPrototype]]") {
-        Some(bp) =>
-          match bp.value {
-            Object(data) => data.prototype = obj_proto
-            _ => ()
-          }
-        None => ()
+  match realm_state.object_prototype.val {
+    Some(obj_proto) =>
+      // Patch Boolean.prototype, String.prototype, Number.prototype,
+      // Function.prototype, and Error.prototype [[Prototype]] = Object.prototype
+      for
+        proto in [
+          realm_state.boolean_prototype.val,
+          realm_state.string_prototype.val,
+          realm_state.number_prototype.val,
+          realm_state.function_prototype.val,
+          Some(error_proto),
+        ] {
+        if proto is Some(Object(data)) {
+          data.prototype = obj_proto
+        }
       }
-      // Patch String.prototype.[[Prototype]]
-      match env.bindings.get("[[StringPrototype]]") {
-        Some(sp) =>
-          match sp.value {
-            Object(data) => data.prototype = obj_proto
-            _ => ()
-          }
-        None => ()
-      }
-      // Patch Number.prototype.[[Prototype]]
-      match env.bindings.get("[[NumberPrototype]]") {
-        Some(np) =>
-          match np.value {
-            Object(data) => data.prototype = obj_proto
-            _ => ()
-          }
-        None => ()
-      }
-      // Patch Function.prototype.[[Prototype]]
-      match env.bindings.get("[[FunctionPrototype]]") {
-        Some(fp) =>
-          match fp.value {
-            Object(data) => data.prototype = obj_proto
-            _ => ()
-          }
-        None => ()
-      }
-      // Patch Error.prototype.[[Prototype]] = Object.prototype
-      match error_proto {
-        Object(data) => data.prototype = obj_proto
-        _ => ()
-      }
-    }
     None => ()
   }
   // Patch constructor [[Prototype]] to Function.prototype
-  match env.bindings.get("[[FunctionPrototype]]") {
-    Some(fp_binding) => {
-      let func_proto = fp_binding.value
+  match realm_state.function_prototype.val {
+    Some(func_proto) => {
       let ctor_names = [
         "Boolean", "String", "Number", "Error", "TypeError", "ReferenceError", "SyntaxError",
         "RangeError", "URIError", "EvalError", "AggregateError", "Array", "Object",
@@ -1116,38 +1086,27 @@ fn setup_builtins_with_realm_state_active(
   // Symbol constructor and well-known symbols (must be before Math for Symbol.toStringTag)
   setup_symbol_builtins(env, realm_state)
   // Patch Symbol.prototype.[[Prototype]] = Object.prototype
-  match env.bindings.get("[[ObjectPrototype]]") {
-    Some(binding) => {
-      let obj_proto = binding.value
-      match env.bindings.get("[[SymbolPrototype]]") {
-        Some(sp) =>
-          match sp.value {
-            Object(data) => data.prototype = obj_proto
-            _ => ()
-          }
-        None => ()
-      }
-    }
-    None => ()
+  if (realm_state.object_prototype.val, realm_state.symbol_prototype.val)
+    is (Some(obj_proto), Some(Object(data))) {
+    data.prototype = obj_proto
   }
 
   mark_builtin_setup_phase(profile, "symbol")
 
   // Math object
-  setup_math_builtins(env, well_known_symbols)
+  setup_math_builtins(env, well_known_symbols, realm_state)
   mark_builtin_setup_phase(profile, "math")
 
   // JSON object
-  setup_json_builtins(env, well_known_symbols)
+  setup_json_builtins(env, well_known_symbols, realm_state)
   mark_builtin_setup_phase(profile, "json")
 
   // RegExp constructor
   env.def_builtin("RegExp", make_regexp_constructor(realm_state, nf_desc))
 
   // Set up RegExp.prototype and store it on the realm.
-  match env.bindings.get("[[ObjectPrototype]]") {
-    Some(obj_proto_binding) => {
-      let obj_proto = obj_proto_binding.value
+  match realm_state.object_prototype.val {
+    Some(obj_proto) => {
       let regexp_proto_props : Map[String, Value] = Map([])
       regexp_proto_props["constructor"] = match env.bindings.get("RegExp") {
         Some(b) => b.value
@@ -1365,9 +1324,8 @@ fn setup_builtins_with_realm_state_active(
   mark_builtin_setup_phase(profile, "weak_collections")
 
   // Final prototype chain patching for constructors registered after initial patch
-  match env.bindings.get("[[FunctionPrototype]]") {
-    Some(fp_binding) => {
-      let func_proto = fp_binding.value
+  match realm_state.function_prototype.val {
+    Some(func_proto) => {
       let late_ctors = [
         "Map", "Set", "WeakMap", "WeakSet", "Date", "RegExp", "Promise", "Proxy",
         "ArrayBuffer", "DataView",
@@ -1389,9 +1347,8 @@ fn setup_builtins_with_realm_state_active(
     None => ()
   }
   // Patch Map.prototype, Set.prototype etc [[Prototype]] to Object.prototype
-  match env.bindings.get("[[ObjectPrototype]]") {
-    Some(binding) => {
-      let obj_proto = binding.value
+  match realm_state.object_prototype.val {
+    Some(obj_proto) => {
       let ctor_names = [
         "Map", "Set", "WeakMap", "WeakSet", "Date", "RegExp", "Promise",
       ]
@@ -1489,18 +1446,12 @@ fn setup_builtins_with_realm_state_active(
       }
     },
   )
-  match env.bindings.get("[[FunctionPrototype]]") {
-    Some(binding) =>
-      match binding.value {
-        Object(fp_data) =>
-          @runtime.install_builtin_symbol_frozen_data(
-            fp_data,
-            has_instance_sym.id,
-            has_instance_fn,
-          )
-        _ => ()
-      }
-    None => ()
+  if realm_state.function_prototype.val is Some(Object(fp_data)) {
+    @runtime.install_builtin_symbol_frozen_data(
+      fp_data,
+      has_instance_sym.id,
+      has_instance_fn,
+    )
   }
   mark_builtin_setup_phase(profile, "has_instance")
   register_constructor_prototypes(env, realm_state)
@@ -1922,7 +1873,7 @@ fn make_realm_dollar262(ri : Interpreter) -> Value raise Error {
             message="$262.detachArrayBuffer requires an ArrayBuffer argument",
           )
         }
-        if detach_arraybuffer_value(a[0], ri.realm_state) {
+        if @runtime.detach_arraybuffer_value(a[0], ri.realm_state) {
           Undefined
         } else {
           raise @errors.TypeError(
@@ -2079,7 +2030,7 @@ pub fn setup_harness_builtins(env : Environment, global_this : Value) -> Unit {
           message="$262.detachArrayBuffer requires an ArrayBuffer argument",
         )
       }
-      if detach_arraybuffer_value(args[0], realm_state) {
+      if @runtime.detach_arraybuffer_value(args[0], realm_state) {
         Undefined
       } else {
         raise @errors.TypeError(

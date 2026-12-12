@@ -88,24 +88,6 @@ fn arraybuffer_state_from_value(
 }
 
 ///|
-fn detach_arraybuffer_value(
-  value : Value,
-  fallback_realm_state : @runtime.RealmState,
-) -> Bool {
-  match get_buffer_id(value) {
-    Some(id) => {
-      let storage_state = arraybuffer_state_from_value(
-        value,
-        fallback_realm_state.arraybuffer_state,
-      )
-      detach_arraybuffer_state(storage_state, id)
-      true
-    }
-    None => false
-  }
-}
-
-///|
 /// Get the buffer ID from an ArrayBuffer Object value.
 pub fn get_buffer_id(obj : Value) -> Int32? {
   match obj {
@@ -175,7 +157,7 @@ pub fn setup_arraybuffer_builtins(
   well_known_symbols : @runtime.WellKnownSymbols,
   realm_state : @runtime.RealmState,
 ) -> Unit {
-  let obj_proto = env.get("[[ObjectPrototype]]") catch { _ => Null }
+  let obj_proto = realm_state.get_obj_proto()
 
   // ArrayBuffer.prototype
   let ab_proto_props : Map[String, Value] = Map([])

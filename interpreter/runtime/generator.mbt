@@ -261,8 +261,8 @@ pub fn setup_generator_function_constructor(
   well_known_symbols~ : WellKnownSymbols,
 ) -> Unit {
   // %GeneratorFunction.prototype% inherits from Function.prototype
-  let func_proto : Value = match env.bindings.get("[[FunctionPrototype]]") {
-    Some(binding) => binding.value
+  let func_proto : Value = match env.realm_state {
+    Some(rs) => rs.get_func_proto()
     None => Null
   }
   let iter_proto = match env.realm_state {
@@ -479,6 +479,10 @@ pub fn setup_generator_function_constructor(
     _ => ()
   }
   env.def_builtin("GeneratorFunction", gen_func_ctor)
+  if env.realm_state is Some(rs) {
+    rs.generator_function_prototype.val = Some(gen_func_proto)
+    rs.generator_prototype.val = Some(gen_proto)
+  }
   env.def_builtin("[[GeneratorFunctionPrototype]]", gen_func_proto)
   env.def_builtin("[[GeneratorPrototype]]", gen_proto)
 }
@@ -511,11 +515,7 @@ fn Interpreter::make_generator_function(
   source_text~ : String? = None,
 ) -> Value {
   let interp = self
-  let gen_proto : Value = match
-    interp.global.bindings.get("[[GeneratorPrototype]]") {
-    Some(binding) => binding.value
-    None => Null
-  }
+  let gen_proto = interp.realm_state.get_generator_proto()
   // Create the generator function's own .prototype (instances inherit from it)
   let func_prototype = Object({
     bag: PropertyBag(),
@@ -526,11 +526,7 @@ fn Interpreter::make_generator_function(
     arraybuffer_state: None,
   })
   // Generator functions inherit from %GeneratorFunction.prototype%
-  let gen_func_proto : Value = match
-    interp.global.bindings.get("[[GeneratorFunctionPrototype]]") {
-    Some(binding) => binding.value
-    None => Null
-  }
+  let gen_func_proto = interp.realm_state.get_generator_function_proto()
   let func_name = match name {
     Some(n) => n
     None => ""
@@ -644,11 +640,7 @@ fn Interpreter::make_generator_function_ext(
   source_text~ : String? = None,
 ) -> Value {
   let interp = self
-  let gen_proto : Value = match
-    interp.global.bindings.get("[[GeneratorPrototype]]") {
-    Some(binding) => binding.value
-    None => Null
-  }
+  let gen_proto = interp.realm_state.get_generator_proto()
   let func_prototype = Object({
     bag: PropertyBag(),
     prototype: gen_proto,
@@ -658,11 +650,7 @@ fn Interpreter::make_generator_function_ext(
     arraybuffer_state: None,
   })
   // Generator functions inherit from %GeneratorFunction.prototype%
-  let gen_func_proto : Value = match
-    interp.global.bindings.get("[[GeneratorFunctionPrototype]]") {
-    Some(binding) => binding.value
-    None => Null
-  }
+  let gen_func_proto = interp.realm_state.get_generator_function_proto()
   let func_name = match name {
     Some(n) => n
     None => ""

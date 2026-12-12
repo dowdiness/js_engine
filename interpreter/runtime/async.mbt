@@ -253,11 +253,7 @@ fn run_async_body(
   // Create a generator object from the async function body.
   // The prototype here is unused for step driving — async_step calls
   // generator_resume() directly, bypassing any prototype dispatch.
-  let gen_proto : Value = match
-    ip.global.bindings.get("[[GeneratorPrototype]]") {
-    Some(binding) => binding.value
-    None => Null
-  }
+  let gen_proto = ip.realm_state.get_generator_proto()
   let func_proto = Object({
     bag: PropertyBag(),
     prototype: gen_proto,
@@ -531,11 +527,7 @@ fn make_async_gen_function_inner(
   source_text : String?,
 ) -> Value {
   // Use the shared %AsyncGeneratorPrototype% singleton (set up during interpreter init).
-  let async_gen_proto : Value = match
-    interp.global.bindings.get("[[AsyncGeneratorPrototype]]") {
-    Some(binding) => binding.value
-    None => Null
-  }
+  let async_gen_proto = interp.realm_state.get_async_generator_proto()
   let func_prototype = Object({
     bag: PropertyBag(),
     prototype: async_gen_proto,
@@ -545,11 +537,7 @@ fn make_async_gen_function_inner(
     arraybuffer_state: None,
   })
   // Use the shared %AsyncGeneratorFunction%.prototype (not the sync generator's prototype).
-  let gen_func_proto : Value = match
-    interp.global.bindings.get("[[AsyncGeneratorFunctionPrototype]]") {
-    Some(binding) => binding.value
-    None => Null
-  }
+  let gen_func_proto = interp.realm_state.get_async_generator_function_proto()
   let func_name = match name {
     Some(n) => n
     None => ""
@@ -985,13 +973,9 @@ fn async_generator_step(
 ///|
 /// Get the function prototype for async function objects.
 fn get_function_prototype(interp : Interpreter) -> Value {
-  match interp.global.bindings.get("[[AsyncFunctionPrototype]]") {
-    Some(binding) => binding.value
-    None =>
-      match interp.global.bindings.get("[[FunctionPrototype]]") {
-        Some(binding) => binding.value
-        None => Null
-      }
+  match interp.realm_state.async_function_prototype.val {
+    Some(proto) => proto
+    None => interp.realm_state.get_func_proto()
   }
 }
 
@@ -1009,8 +993,8 @@ pub fn setup_async_function_constructor(
   well_known_symbols~ : WellKnownSymbols,
 ) -> Unit {
   // %AsyncFunction.prototype% inherits from Function.prototype
-  let func_proto : Value = match env.bindings.get("[[FunctionPrototype]]") {
-    Some(binding) => binding.value
+  let func_proto : Value = match env.realm_state {
+    Some(rs) => rs.get_func_proto()
     None => Null
   }
   let af_sym_props : Map[Int32, Value] = Map([])
@@ -1147,6 +1131,9 @@ pub fn setup_async_function_constructor(
   // Note: AsyncFunction is NOT a global property per spec (section 19).
   // It is only reachable via (async function(){}).constructor.
   // We store it as an internal binding so async functions get the right prototype.
+  if env.realm_state is Some(rs) {
+    rs.async_function_prototype.val = Some(async_func_proto)
+  }
   env.def_builtin("[[AsyncFunctionPrototype]]", async_func_proto)
 }
 
@@ -1171,9 +1158,12 @@ pub fn setup_async_generator_function_constructor(
 ) -> Unit {
   let async_iter_sym = well_known_symbols.async_iterator
   let to_string_tag_sym = well_known_symbols.to_string_tag
-  let object_prototype = env.get("[[ObjectPrototype]]") catch { _ => Null }
-  let func_proto : Value = match env.bindings.get("[[FunctionPrototype]]") {
-    Some(binding) => binding.value
+  let object_prototype : Value = match env.realm_state {
+    Some(rs) => rs.get_obj_proto()
+    None => Null
+  }
+  let func_proto : Value = match env.realm_state {
+    Some(rs) => rs.get_func_proto()
     None => Null
   }
   let non_enum : PropDescriptor = {
@@ -1411,6 +1401,10 @@ pub fn setup_async_generator_function_constructor(
     _ => ()
   }
 
+  if env.realm_state is Some(rs) {
+    rs.async_generator_prototype.val = Some(async_gen_proto)
+    rs.async_generator_function_prototype.val = Some(agf_proto)
+  }
   env.def_builtin("[[AsyncIteratorPrototype]]", async_iter_proto)
   env.def_builtin("[[AsyncGeneratorPrototype]]", async_gen_proto)
   env.def_builtin("[[AsyncGeneratorFunctionPrototype]]", agf_proto)

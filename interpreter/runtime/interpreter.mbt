@@ -125,10 +125,10 @@ pub fn Interpreter::new(
     // Patch global object's [[Prototype]] to Object.prototype now that builtins
     // are set up and [[ObjectPrototype]] is defined (§19.1 — global object
     // inherits from %Object.prototype%).
-    match global.bindings.get("[[ObjectPrototype]]") {
-      Some(binding) =>
+    match realm_state.object_prototype.val {
+      Some(obj_proto) =>
         match global_this {
-          Object(data) => data.prototype = binding.value
+          Object(data) => data.prototype = obj_proto
           _ => ()
         }
       None => ()

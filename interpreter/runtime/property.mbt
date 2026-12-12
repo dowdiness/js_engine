@@ -470,13 +470,14 @@ fn Interpreter::get_property_of_object(
             // For function objects, fall back to Function.prototype (once)
             if !func_proto_checked {
               match data.callable {
-                Some(_) => {
-                  let fp = self.global.get("[[FunctionPrototype]]") catch {
-                    _ => break
+                Some(_) =>
+                  match self.realm_state.function_prototype.val {
+                    Some(fp) => {
+                      func_proto_checked = true
+                      current = fp
+                    }
+                    None => break
                   }
-                  func_proto_checked = true
-                  current = fp
-                }
                 None => break
               }
             } else {
@@ -1075,7 +1076,7 @@ fn Interpreter::get_computed_property_impl(
         }
         Symbol(_) => {
           // Delegate to Symbol.prototype for symbol-keyed property access
-          let proto = self.global.get("[[SymbolPrototype]]") catch { _ => Null }
+          let proto = self.realm_state.get_symbol_proto()
           match proto {
             Object(proto_data) => {
               match proto_data.bag.symbol_descriptors.get(sym.id) {

@@ -46,7 +46,7 @@ fn setup_proxy_builtins(
           @runtime.revoke_proxy(proxy_data)
           Value::Undefined
         })
-        let func_proto = env.get("[[FunctionPrototype]]") catch { _ => Null }
+        let func_proto = realm_state.get_func_proto()
         match func {
           Object(data) => data.prototype = func_proto
           _ => ()

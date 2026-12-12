@@ -137,7 +137,7 @@ fn setup_iterator_protocol(
   }
 
   // Add [Symbol.iterator] for String prototype
-  let string_proto = env.get("[[StringPrototype]]")
+  let string_proto = realm_state.get_string_proto()
   match string_proto {
     Object(proto_data) => {
       let iter_method = @runtime.make_method_func(

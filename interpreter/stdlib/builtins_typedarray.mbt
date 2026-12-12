@@ -927,7 +927,7 @@ pub fn setup_typedarray_builtins(
   well_known_symbols : @runtime.WellKnownSymbols,
   realm_state : @runtime.RealmState,
 ) -> Unit {
-  let obj_proto = env.get("[[ObjectPrototype]]") catch { _ => Null }
+  let obj_proto = realm_state.get_obj_proto()
   let iterator_sym = well_known_symbols.iterator
   let tostringtag_sym = well_known_symbols.to_string_tag
   let array_ctor = env.get("Array") catch { _ => Undefined }
@@ -2836,7 +2836,7 @@ pub fn setup_typedarray_builtins(
   // It serves as the [[Prototype]] of all individual TypedArray constructors
   // (e.g., Object.getPrototypeOf(Int8Array) === TypedArray).
   // It is NOT directly constructible.
-  let func_proto = env.get("[[FunctionPrototype]]") catch { _ => Null }
+  let func_proto = realm_state.get_func_proto()
   let ta_ctor_props : Map[String, Value] = Map([])
   ta_ctor_props["prototype"] = ta_proto
   ta_ctor_props["name"] = Value::String_("TypedArray")

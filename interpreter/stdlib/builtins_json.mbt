@@ -2,6 +2,7 @@
 fn setup_json_builtins(
   env : Environment,
   well_known_symbols : @runtime.WellKnownSymbols,
+  realm_state : @runtime.RealmState,
 ) -> Unit {
   let json_props : Map[String, Value] = Map([])
   let json_descs : Map[String, PropDescriptor] = Map([])
@@ -189,10 +190,7 @@ fn setup_json_builtins(
     setter: None,
     is_accessor: false,
   }
-  let obj_proto = match env.bindings.get("[[ObjectPrototype]]") {
-    Some(b) => b.value
-    None => Null
-  }
+  let obj_proto = realm_state.get_obj_proto()
   env.def_builtin(
     "JSON",
     Value::Object({

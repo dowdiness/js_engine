@@ -80,6 +80,11 @@ pub(all) struct RealmState {
   weakmap_prototype : Ref[Value?]
   weakset_prototype : Ref[Value?]
   arraybuffer_prototype : Ref[Value?]
+  generator_prototype : Ref[Value?]
+  generator_function_prototype : Ref[Value?]
+  async_function_prototype : Ref[Value?]
+  async_generator_prototype : Ref[Value?]
+  async_generator_function_prototype : Ref[Value?]
   arraybuffer_state : ArrayBufferState
   weakmap_id_counter : Ref[Int32]
   weakmap_storage : Map[Int32, Array[(Value, Value)]]
@@ -135,6 +140,11 @@ pub fn RealmState::from_symbols(symbols : SymbolState) -> RealmState {
     weakmap_prototype: { val: None, },
     weakset_prototype: { val: None, },
     arraybuffer_prototype: { val: None, },
+    generator_prototype: { val: None, },
+    generator_function_prototype: { val: None, },
+    async_function_prototype: { val: None, },
+    async_generator_prototype: { val: None, },
+    async_generator_function_prototype: { val: None, },
     arraybuffer_state,
     weakmap_id_counter: { val: 0, },
     weakmap_storage: Map([]),
@@ -169,106 +179,94 @@ pub fn RealmState::register_constructor_prototype(
 
 ///|
 pub fn RealmState::get_obj_proto(self : RealmState) -> Value {
-  match self.object_prototype.val {
-    Some(proto) => proto
-    None => Null
-  }
+  self.object_prototype.val.unwrap_or(Null)
 }
 
 ///|
 pub fn RealmState::get_func_proto(self : RealmState) -> Value {
-  match self.function_prototype.val {
-    Some(proto) => proto
-    None => Null
-  }
+  self.function_prototype.val.unwrap_or(Null)
 }
 
 ///|
 pub fn RealmState::get_string_proto(self : RealmState) -> Value {
-  match self.string_prototype.val {
-    Some(proto) => proto
-    None => Null
-  }
+  self.string_prototype.val.unwrap_or(Null)
 }
 
 ///|
 pub fn RealmState::get_number_proto(self : RealmState) -> Value {
-  match self.number_prototype.val {
-    Some(proto) => proto
-    None => Null
-  }
+  self.number_prototype.val.unwrap_or(Null)
 }
 
 ///|
 pub fn RealmState::get_boolean_proto(self : RealmState) -> Value {
-  match self.boolean_prototype.val {
-    Some(proto) => proto
-    None => Null
-  }
+  self.boolean_prototype.val.unwrap_or(Null)
 }
 
 ///|
 pub fn RealmState::get_symbol_proto(self : RealmState) -> Value {
-  match self.symbol_prototype.val {
-    Some(proto) => proto
-    None => Null
-  }
+  self.symbol_prototype.val.unwrap_or(Null)
 }
 
 ///|
 pub fn RealmState::get_array_proto(self : RealmState) -> Value {
-  match self.array_prototype.val {
-    Some(proto) => proto
-    None => Null
-  }
+  self.array_prototype.val.unwrap_or(Null)
 }
 
 ///|
 pub fn RealmState::get_map_proto(self : RealmState) -> Value {
-  match self.map_prototype.val {
-    Some(proto) => proto
-    None => Null
-  }
+  self.map_prototype.val.unwrap_or(Null)
 }
 
 ///|
 pub fn RealmState::get_set_proto(self : RealmState) -> Value {
-  match self.set_prototype.val {
-    Some(proto) => proto
-    None => Null
-  }
+  self.set_prototype.val.unwrap_or(Null)
 }
 
 ///|
 pub fn RealmState::get_promise_proto(self : RealmState) -> Value {
-  match self.promise_prototype.val {
-    Some(proto) => proto
-    None => Null
-  }
+  self.promise_prototype.val.unwrap_or(Null)
 }
 
 ///|
 pub fn RealmState::get_promise_ctor(self : RealmState) -> Value {
-  match self.promise_constructor.val {
-    Some(ctor) => ctor
-    None => Undefined
-  }
+  self.promise_constructor.val.unwrap_or(Undefined)
 }
 
 ///|
 pub fn RealmState::get_weakmap_proto(self : RealmState) -> Value {
-  match self.weakmap_prototype.val {
-    Some(proto) => proto
-    None => Null
-  }
+  self.weakmap_prototype.val.unwrap_or(Null)
 }
 
 ///|
 pub fn RealmState::get_weakset_proto(self : RealmState) -> Value {
-  match self.weakset_prototype.val {
-    Some(proto) => proto
-    None => Null
-  }
+  self.weakset_prototype.val.unwrap_or(Null)
+}
+
+///|
+pub fn RealmState::get_generator_proto(self : RealmState) -> Value {
+  self.generator_prototype.val.unwrap_or(Null)
+}
+
+///|
+pub fn RealmState::get_generator_function_proto(self : RealmState) -> Value {
+  self.generator_function_prototype.val.unwrap_or(Null)
+}
+
+///|
+pub fn RealmState::get_async_function_proto(self : RealmState) -> Value {
+  self.async_function_prototype.val.unwrap_or(Null)
+}
+
+///|
+pub fn RealmState::get_async_generator_proto(self : RealmState) -> Value {
+  self.async_generator_prototype.val.unwrap_or(Null)
+}
+
+///|
+pub fn RealmState::get_async_generator_function_proto(
+  self : RealmState,
+) -> Value {
+  self.async_generator_function_prototype.val.unwrap_or(Null)
 }
 
 ///|

@@ -393,9 +393,7 @@ fn compile_object_lit(
     let descriptors : Map[String, PropDescriptor] = Map([])
     let symbol_descriptors : Map[Int32, PropDescriptor] = Map([])
     let mut proto_override : Value? = None
-    let default_obj_proto = env.get("[[ObjectPrototype]]") catch {
-      _ => Value::Null
-    }
+    let default_obj_proto = interp.realm_state.get_obj_proto()
     let bag : PropertyBag = {
       properties,
       symbol_properties,

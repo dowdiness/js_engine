@@ -94,7 +94,7 @@ fn Interpreter::create_class(
         }
       }
     }
-    None => (None, self.global.get("[[ObjectPrototype]]") catch { _ => Null })
+    None => (None, self.realm_state.get_obj_proto())
   }
   // Create the prototype object
   // Pre-insert constructor so it appears first in property enumeration order
@@ -154,7 +154,7 @@ fn Interpreter::create_class(
     let menv = Environment::new(parent=Some(class_env))
     let instance_super : Value = match super_ctor {
       Some(_) => super_proto
-      None => self.global.get("[[ObjectPrototype]]") catch { _ => Null }
+      None => self.realm_state.get_obj_proto()
     }
     menv.def_builtin("[[SuperPrototype]]", instance_super)
     menv
@@ -163,7 +163,7 @@ fn Interpreter::create_class(
     let menv = Environment::new(parent=Some(class_env))
     let static_super : Value = match super_ctor {
       Some(sc) => sc
-      None => self.global.get("[[FunctionPrototype]]") catch { _ => Null }
+      None => self.realm_state.get_func_proto()
     }
     menv.def_builtin("[[SuperPrototype]]", static_super)
     menv
@@ -659,10 +659,7 @@ fn Interpreter::create_class(
   // so that static inheritance works.  For `extends null` (super_ctor = Some(Null))
   // and for base classes (None), the class function inherits from Function.prototype.
   let class_proto = match super_ctor {
-    Some(Null) | None =>
-      self.global.get("[[FunctionPrototype]]") catch {
-        _ => Null
-      }
+    Some(Null) | None => self.realm_state.get_func_proto()
     Some(super_class) => super_class
   }
 
