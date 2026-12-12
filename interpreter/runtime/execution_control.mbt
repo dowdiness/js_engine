@@ -269,23 +269,6 @@ fn ExecutionControl::observe_step(
 }
 
 ///|
-fn execution_control_observer(
-  control : ExecutionControl,
-) -> (ExecutionControlSignal) -> Unit raise Error {
-  fn(signal) raise {
-    match signal {
-      Release =>
-        match control.release_activation() {
-          Ok(_) => ()
-          Err(failure) => raise ExecutionControlError(failure)
-        }
-      Step | Activation | UnobservedNativeProgress =>
-        control.observe_hosted(signal)
-    }
-  }
-}
-
-///|
 fn ExecutionControl::latch_terminal(
   self : ExecutionControl,
   cause : Error,
@@ -310,53 +293,100 @@ fn ExecutionControl::check_terminal(
 }
 
 ///|
-fn ExecutionControl::observe_hosted(
+fn ExecutionControl::check_hosted(self : ExecutionControl) -> Unit raise Error {
+  self.check_terminal()
+  if self.interruption.is_requested() {
+    let cause : Error = ExecutionControlError(Interrupted)
+    raise HostedExecutionTerminal(self.latch_terminal(cause))
+  }
+}
+
+///|
+fn ExecutionControl::dispatch_signal(
   self : ExecutionControl,
   signal : ExecutionControlSignal,
 ) -> Unit raise Error {
-  self.check_terminal()
-  let result : Result[Unit, ExecutionControlFailure] = match signal {
-    Activation => self.observe_activation()
-    UnobservedNativeProgress => self.reject_unobserved_native_progress()
-    Step | Release => self.observe_step()
-  }
-  match result {
-    Ok(_) => ()
-    Err(failure) =>
-      if self.strict_hosted {
-        let cause : Error = ExecutionControlError(failure)
-        raise HostedExecutionTerminal(self.latch_terminal(cause))
-      } else {
-        raise ExecutionControlError(failure)
+  match signal {
+    Release =>
+      match self.release_activation() {
+        Ok(_) => ()
+        Err(failure) => raise ExecutionControlError(failure)
       }
+    Step | Activation | UnobservedNativeProgress => {
+      self.check_terminal()
+      let event = match signal {
+        Step => ObserveStep(self.interruption.is_requested())
+        Activation => ObserveActivation(self.interruption.is_requested())
+        UnobservedNativeProgress =>
+          RejectUnobservedNativeProgress(self.interruption.is_requested())
+        Release => ReleaseActivation
+      }
+      match self.transition(event) {
+        StepObserved | ActivationObserved | ActivationReleased => ()
+        Rejected(failure) =>
+          if self.strict_hosted {
+            let cause : Error = ExecutionControlError(failure)
+            raise HostedExecutionTerminal(self.latch_terminal(cause))
+          } else {
+            raise ExecutionControlError(failure)
+          }
+      }
+    }
+  }
+}
+
+///|
+fn AgentState::dispatch_execution_signal(
+  self : AgentState,
+  signal : ExecutionControlSignal,
+) -> Unit raise Error {
+  match self.execution_control {
+    None => ()
+    Some(Managed(control)) => control.dispatch_signal(signal)
+    Some(Observer(observe)) => observe(signal)
   }
 }
 
 ///|
 pub fn AgentState::check_execution_step(self : AgentState) -> Unit raise Error {
-  if self.execution_control_observer is Some(observe) {
-    observe(Step)
-  }
+  self.dispatch_execution_signal(Step)
 }
 
 ///|
 pub fn[T] AgentState::with_execution_policy(
   self : AgentState,
   policy : ExecutionPolicy,
+  strict_hosted~ : Bool = false,
   action : () -> T raise Error,
 ) -> T raise Error {
-  let control = policy.to_execution_control()
-  let prev = self.execution_control_observer
-  self.execution_control_observer = Some(execution_control_observer(control))
-  defer {
-    self.execution_control_observer = prev
+  if strict_hosted {
+    if self.execution_control is Some(Managed(existing)) &&
+      existing.strict_hosted {
+      existing.check_hosted()
+      let result = action()
+      existing.check_hosted()
+      return result
+    }
   }
-  action()
+  let control = policy.to_execution_control(strict_hosted~)
+  let prev = self.execution_control
+  self.execution_control = Some(Managed(control))
+  defer {
+    self.execution_control = prev
+  }
+  if strict_hosted {
+    control.check_hosted()
+    let result = action()
+    control.check_hosted()
+    result
+  } else {
+    action()
+  }
 }
 
 ///|
 pub fn Interpreter::has_execution_control(self : Interpreter) -> Bool {
-  self.agent.execution_control_observer is Some(_)
+  self.agent.execution_control is Some(_)
 }
 
 ///|
@@ -364,16 +394,14 @@ pub fn Interpreter::set_execution_control_observer(
   self : Interpreter,
   observer : ((ExecutionControlSignal) -> Unit raise Error)?,
 ) -> Unit {
-  self.agent.execution_control_observer = observer
+  self.agent.execution_control = observer.map(f => Observer(f))
 }
 
 ///|
 pub fn Interpreter::observe_execution_step(
   self : Interpreter,
 ) -> Unit raise Error {
-  if self.agent.execution_control_observer is Some(observe) {
-    observe(Step)
-  }
+  self.agent.dispatch_execution_signal(Step)
 }
 
 ///|
@@ -383,18 +411,14 @@ pub fn Interpreter::observe_execution_step(
 pub fn Interpreter::reject_unobserved_native_progress(
   self : Interpreter,
 ) -> Unit raise Error {
-  if self.agent.execution_control_observer is Some(observe) {
-    observe(UnobservedNativeProgress)
-  }
+  self.agent.dispatch_execution_signal(UnobservedNativeProgress)
 }
 
 ///|
 fn Interpreter::observe_execution_activation(
   self : Interpreter,
 ) -> Unit raise Error {
-  if self.agent.execution_control_observer is Some(observe) {
-    observe(Activation)
-  }
+  self.agent.dispatch_execution_signal(Activation)
 }
 
 ///|
@@ -402,10 +426,8 @@ fn Interpreter::observe_execution_activation(
 // always releases an acquired unit; the reducer rejects a stale zero-depth
 // release without mutating state.
 fn Interpreter::release_execution_activation(self : Interpreter) -> Unit {
-  if self.agent.execution_control_observer is Some(observe) {
-    observe(Release) catch {
-      _ => ()
-    }
+  self.agent.dispatch_execution_signal(Release) catch {
+    _ => ()
   }
 }
 
@@ -414,7 +436,7 @@ fn[T] Interpreter::with_observed_activation(
   self : Interpreter,
   thunk : () -> T raise Error,
 ) -> T raise Error {
-  let observe = self.agent.execution_control_observer is Some(_)
+  let observe = self.agent.execution_control is Some(_)
   if observe {
     self.observe_execution_activation()
   }
@@ -423,20 +445,18 @@ fn[T] Interpreter::with_observed_activation(
 }
 
 ///|
-#warnings("-unused_value")
-// Saving and restoring a previous observer guarantees scoped cleanup only. It
-// does not authorize or define same-Agent re-entry through public operations.
+// Saving and restoring a previous control carrier guarantees scoped cleanup
+// only. It does not authorize or define same-Agent re-entry through public
+// operations.
 fn[T] Interpreter::with_execution_control(
   self : Interpreter,
   control : ExecutionControl,
   action : () -> T raise Error,
 ) -> T raise Error {
-  let prev = self.agent.execution_control_observer
-  self.agent.execution_control_observer = Some(
-    execution_control_observer(control),
-  )
+  let prev = self.agent.execution_control
+  self.agent.execution_control = Some(Managed(control))
   defer {
-    self.agent.execution_control_observer = prev
+    self.agent.execution_control = prev
   }
   action()
 }
@@ -454,6 +474,7 @@ fn ExecutionControl::observe_activation(
 }
 
 ///|
+#warnings("-unused_value")
 fn ExecutionControl::reject_unobserved_native_progress(
   self : ExecutionControl,
 ) -> Result[Unit, ExecutionControlFailure] {

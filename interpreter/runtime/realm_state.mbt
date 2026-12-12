@@ -79,6 +79,7 @@ pub(all) struct RealmState {
   promise_constructor : Ref[Value?]
   weakmap_prototype : Ref[Value?]
   weakset_prototype : Ref[Value?]
+  arraybuffer_prototype : Ref[Value?]
   arraybuffer_state : ArrayBufferState
   arraybuffer_id_counter : Ref[Int32]
   arraybuffer_store : Map[Int32, Array[Int32]]
@@ -136,6 +137,7 @@ pub fn RealmState::from_symbols(symbols : SymbolState) -> RealmState {
     promise_constructor: { val: None, },
     weakmap_prototype: { val: None, },
     weakset_prototype: { val: None, },
+    arraybuffer_prototype: { val: None, },
     arraybuffer_state,
     arraybuffer_id_counter: arraybuffer_state.id_counter,
     arraybuffer_store: arraybuffer_state.store,
@@ -303,5 +305,84 @@ pub fn RealmState::get_async_from_sync_iterator_proto(
       )
       proto
     }
+  }
+}
+
+///|
+pub fn RealmState::get_arraybuffer_proto(self : RealmState) -> Value {
+  self.arraybuffer_prototype.val.unwrap_or(Null)
+}
+
+///|
+/// Maximum in-memory backing store size for an ArrayBuffer (16 MiB).
+pub const MAX_ARRAYBUFFER_BYTE_LENGTH : Int32 = 16777216
+
+///|
+/// Failure modes when extracting raw `Bytes` from a JS `ArrayBuffer` value.
+pub(all) enum ArrayBufferExtractError {
+  NotArrayBuffer
+  Detached
+}
+
+///|
+/// Allocate an ECMA-262 `ArrayBuffer` initialized directly from a `BytesView`.
+/// Returns `None` if `bytes.length()` exceeds `MAX_ARRAYBUFFER_BYTE_LENGTH`.
+pub fn make_arraybuffer_from_bytes(
+  realm_state : RealmState,
+  bytes : BytesView,
+) -> Value? {
+  let byte_length = bytes.length()
+  if byte_length < 0 || byte_length > MAX_ARRAYBUFFER_BYTE_LENGTH {
+    return None
+  }
+  let state = realm_state.arraybuffer_state
+  let id = state.id_counter.val
+  state.id_counter.val = id + 1
+  state.store[id] = Array::makei(byte_length, fn(i) { bytes[i].to_int() })
+  Some(
+    Value::Object({
+      bag: {
+        properties: Map([]),
+        symbol_properties: Map([]),
+        descriptors: Map([]),
+        symbol_descriptors: Map([]),
+        internal_slots: Map::from_array([
+          (ArrayBufferID, Value::Number(id.to_double())),
+          (ArrayBufferByteLength, Value::Number(byte_length.to_double())),
+        ]),
+        host_slots: Map([]),
+      },
+      prototype: realm_state.get_arraybuffer_proto(),
+      callable: None,
+      class_name: "ArrayBuffer",
+      extensible: true,
+      arraybuffer_state: Some(state),
+    }),
+  )
+}
+
+///|
+/// Extract a copy of an `ArrayBuffer`'s backing bytes as a MoonBit `Bytes`.
+pub fn extract_arraybuffer_bytes(
+  value : Value,
+  fallback_realm_state : RealmState,
+) -> Result[Bytes, ArrayBufferExtractError] {
+  guard value is Object(data) && data.class_name == "ArrayBuffer" else {
+    return Err(NotArrayBuffer)
+  }
+  guard data.bag.internal_slots.get(ArrayBufferID) is Some(Number(n)) else {
+    return Err(NotArrayBuffer)
+  }
+  let id = n.to_int()
+  let state = data.arraybuffer_state.unwrap_or(
+    fallback_realm_state.arraybuffer_state,
+  )
+  if state.detached.contains(id) {
+    return Err(Detached)
+  }
+  match state.store.get(id) {
+    Some(buf) =>
+      Ok(Bytes::makei(buf.length(), fn(i) { (buf[i] & 0xFF).to_byte() }))
+    None => Err(Detached)
   }
 }

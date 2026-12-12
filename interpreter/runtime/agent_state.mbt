@@ -1,20 +1,9 @@
 ///|
 /// ECMA-262 §27.2.1.9 HostPromiseRejectionTracker operation kind.
+#derive(Eq)
 pub(all) enum RejectionOperation {
   Reject
   Handle
-}
-
-///|
-pub impl Eq for RejectionOperation with fn equal(
-  self : RejectionOperation,
-  other : RejectionOperation,
-) -> Bool {
-  match (self, other) {
-    (Reject, Reject) => true
-    (Handle, Handle) => true
-    _ => false
-  }
 }
 
 ///|
@@ -61,22 +50,37 @@ pub fn RuntimeHostHooks::default() -> RuntimeHostHooks {
 /// Owns the single Agent-wide Job Queue (§9.5) and ECMA-262 Host Hooks so
 /// multiple Realms created within the same Agent share microtask ordering and
 /// host policy while maintaining completely isolated `RealmState` and globals.
+
+///|
+/// Active execution-control carrier for an Agent.
+/// Production turns use `Managed(ExecutionControl)` directly with zero closure
+/// allocation; whitebox observation tests can attach a custom `Observer`.
+pub enum ActiveExecutionControl {
+  Managed(ExecutionControl)
+  Observer((ExecutionControlSignal) -> Unit raise Error)
+}
+
+///|
 pub(all) struct AgentState {
   job_queue : Array[Microtask]
   host_hooks : RuntimeHostHooks
-  mut execution_control_observer : ((ExecutionControlSignal) -> Unit raise Error)?
-  mut hosted_execution_control : ExecutionControl?
+  mut execution_control : ActiveExecutionControl?
 }
 
 ///|
 pub fn AgentState::new(
   host_hooks~ : RuntimeHostHooks = RuntimeHostHooks::default(),
 ) -> AgentState {
-  {
-    job_queue: [],
-    host_hooks,
-    execution_control_observer: None,
-    hosted_execution_control: None,
+  { job_queue: [], host_hooks, execution_control: None, }
+}
+
+///|
+fn AgentState::managed_execution_control(
+  self : AgentState,
+) -> ExecutionControl? {
+  match self.execution_control {
+    Some(Managed(control)) => Some(control)
+    Some(Observer(_)) | None => None
   }
 }
 

@@ -1,10 +1,4 @@
 ///|
-/// Maximum in-memory backing store this interpreter will allocate. Larger Data
-/// Blocks are impossible for this implementation and must throw RangeError
-/// instead of leaking host allocation failures.
-const MAX_ARRAYBUFFER_BYTE_LENGTH = 16777216
-
-///|
 /// ArrayBuffer byte data is owned by the RealmState that allocated the buffer.
 /// Each ArrayBuffer Object gets a realm-local ID stored in "[[ArrayBufferID]]".
 /// The actual bytes are stored in `realm_state.arraybuffer_store`, keyed by ID.
@@ -12,17 +6,12 @@ fn alloc_arraybuffer(
   arraybuffer_state : @runtime.ArrayBufferState,
   byte_length : Int32,
 ) -> Int32 raise Error {
-  if byte_length < 0 || byte_length > MAX_ARRAYBUFFER_BYTE_LENGTH {
+  if byte_length < 0 || byte_length > @runtime.MAX_ARRAYBUFFER_BYTE_LENGTH {
     raise @errors.RangeError(message="ArrayBuffer allocation size is too large")
   }
   let id = arraybuffer_state.id_counter.val
   arraybuffer_state.id_counter.val = id + 1
-  let bytes : Array[Int32] = []
-  for i = 0; i < byte_length; i = i + 1 {
-    let _ = i
-    bytes.push(0)
-  }
-  arraybuffer_state.store[id] = bytes
+  arraybuffer_state.store[id] = Array::make(byte_length, 0)
   id
 }
 
@@ -470,6 +459,7 @@ pub fn setup_arraybuffer_builtins(
     extensible: true,
     arraybuffer_state: None,
   })
+  realm_state.arraybuffer_prototype.val = Some(ab_proto)
   env.def_builtin("[[ArrayBufferPrototype]]", ab_proto)
 
   // ArrayBuffer constructor
@@ -563,7 +553,7 @@ pub fn setup_arraybuffer_builtins(
         }
         // AllocateArrayBuffer observes NewTarget.prototype before attempting
         // CreateByteDataBlock, whose implementation limit this check models.
-        if byte_length64 > MAX_ARRAYBUFFER_BYTE_LENGTH.to_int64() {
+        if byte_length64 > @runtime.MAX_ARRAYBUFFER_BYTE_LENGTH.to_int64() {
           raise @errors.RangeError(
             message="ArrayBuffer allocation size is too large",
           )

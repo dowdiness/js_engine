@@ -1,15 +1,4 @@
 ///|
-pub fn setup_builtins(
-  env : Environment,
-  symbols : SymbolState,
-  annex_b~ : Bool = false,
-) -> @runtime.RealmState {
-  let realm_state = @runtime.RealmState::from_symbols(symbols)
-  setup_builtins_with_realm_state(env, realm_state, annex_b~)
-  realm_state
-}
-
-///|
 // Engine-private negative symbol IDs are reserved in docs/development.md.
 // This traversal marker is mirrored by the startup subphase benchmark; keep
 // STARTUP_REALM_STAMP_VISITED_SYMBOL_ID synchronized with this value and

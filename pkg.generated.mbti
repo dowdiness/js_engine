@@ -304,6 +304,7 @@ pub impl FromValue for Int64
 pub impl FromValue for Double
 pub impl FromValue for String
 pub impl[T : FromValue] FromValue for T?
+pub impl FromValue for Bytes
 pub impl[T : FromValue] FromValue for Array[T]
 pub impl[T : FromValue] FromValue for Map[String, T]
 pub impl FromValue for @json.Json
@@ -324,6 +325,8 @@ pub impl IntoValue for Int64
 pub impl IntoValue for Double
 pub impl IntoValue for String
 pub impl[T : IntoValue] IntoValue for T?
+pub impl IntoValue for Bytes
 pub impl[T : IntoValue] IntoValue for Array[T]
 pub impl[T : IntoValue] IntoValue for Map[String, T]
 pub impl IntoValue for @json.Json
+pub impl IntoValue for BytesView

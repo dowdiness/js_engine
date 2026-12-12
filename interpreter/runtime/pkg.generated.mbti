@@ -11,6 +11,8 @@ import {
 }
 
 // Values
+pub const MAX_ARRAYBUFFER_BYTE_LENGTH : Int32 = 16777216
+
 pub fn apply_active_realm_protos(RealmState, FunctionRealmProtos) -> Unit
 
 pub fn apply_array_literal_element(Value, Value) -> Unit raise
@@ -199,6 +201,8 @@ pub fn executor_activation_return(Value) -> ExecutorActivationStep
 
 pub fn executor_iterable_spread_batch_values(Value) -> Array[Value] raise
 
+pub fn extract_arraybuffer_bytes(Value, RealmState) -> Result[Bytes, ArrayBufferExtractError]
+
 pub fn flatten_array_val(Array[Value], Int32, Array[Value]) -> Unit
 
 pub fn fulfill_promise(Interpreter, PromiseData, Value) -> Unit
@@ -362,6 +366,8 @@ pub fn make_array(Array[Value]) -> Value
 pub fn make_array_with_holes(Array[Value], Array[Int32]) -> Value
 
 pub fn make_array_with_prototype(Array[Value], Value) -> Value
+
+pub fn make_arraybuffer_from_bytes(RealmState, BytesView) -> Value?
 
 pub fn make_bound_func(Value, Value, Array[Value], prototype~ : Value, name~ : String, length~ : Double, realm_state? : RealmState?) -> Value
 
@@ -591,11 +597,15 @@ pub suberror YieldSignal {
 }
 
 // Types and methods
+pub enum ActiveExecutionControl {
+  Managed(ExecutionControl)
+  Observer((ExecutionControlSignal) -> Unit raise)
+}
+
 pub(all) struct AgentState {
   job_queue : Array[Microtask]
   host_hooks : RuntimeHostHooks
-  mut execution_control_observer : ((ExecutionControlSignal) -> Unit raise)?
-  mut hosted_execution_control : ExecutionControl?
+  mut execution_control : ActiveExecutionControl?
 }
 pub fn AgentState::check_execution_step(Self) -> Unit raise
 pub fn AgentState::drain_jobs_observed(Self, on_enter_realm? : (Interpreter) -> Unit) -> Result[Unit, MicrotaskRunFailure] raise
@@ -603,7 +613,12 @@ pub fn AgentState::ensure_can_compile_strings(Self) -> Unit raise
 pub fn AgentState::has_pending_jobs(Self) -> Bool
 pub fn AgentState::new(host_hooks? : RuntimeHostHooks) -> Self
 pub fn AgentState::notify_promise_rejection(Self, Value, RejectionOperation) -> Unit
-pub fn[T] AgentState::with_execution_policy(Self, ExecutionPolicy, () -> T raise) -> T raise
+pub fn[T] AgentState::with_execution_policy(Self, ExecutionPolicy, strict_hosted? : Bool, () -> T raise) -> T raise
+
+pub(all) enum ArrayBufferExtractError {
+  NotArrayBuffer
+  Detached
+}
 
 pub(all) struct ArrayBufferState {
   id_counter : @ref.Ref[Int32]
@@ -1265,9 +1280,8 @@ pub fn Interpreter::typeof_compiled_name(Self, ExecContext, Environment, String)
 pub fn Interpreter::update_compiled_name(Self, ExecContext, Environment, String, @ast.UpdateOp, Bool, @token.Loc) -> Value raise
 pub fn Interpreter::validate_block_early_errors(Self, Array[@ast.Stmt], Bool) -> Unit raise
 pub fn Interpreter::with_active_value(Self, () -> Value raise) -> Value raise
-pub fn[T] Interpreter::with_execution_policy(Self, ExecutionPolicy, () -> T raise) -> T raise
+pub fn[T] Interpreter::with_execution_policy(Self, ExecutionPolicy, strict_hosted? : Bool, () -> T raise) -> T raise
 pub fn[T] Interpreter::with_function_materializer(Self, FunctionMaterializer?, () -> T raise) -> T raise
-pub fn[T] Interpreter::with_hosted_execution_policy(Self, ExecutionPolicy, () -> T raise) -> T raise
 
 pub(all) struct InterruptionHandle {
   // private fields
@@ -1445,6 +1459,7 @@ pub(all) struct RealmState {
   promise_constructor : @ref.Ref[Value?]
   weakmap_prototype : @ref.Ref[Value?]
   weakset_prototype : @ref.Ref[Value?]
+  arraybuffer_prototype : @ref.Ref[Value?]
   arraybuffer_state : ArrayBufferState
   arraybuffer_id_counter : @ref.Ref[Int32]
   arraybuffer_store : Map[Int32, Array[Int32]]
@@ -1463,6 +1478,7 @@ pub fn RealmState::from_symbols(SymbolState) -> Self
 pub fn RealmState::get_array_iterator_proto(Self) -> Value
 pub fn RealmState::get_array_proto(Self) -> Value
 pub fn RealmState::get_array_proto_values_intrinsic(Self) -> Value?
+pub fn RealmState::get_arraybuffer_proto(Self) -> Value
 pub fn RealmState::get_async_from_sync_iterator_proto(Self) -> Value
 pub fn RealmState::get_async_iterator_proto(Self) -> Value
 pub fn RealmState::get_boolean_proto(Self) -> Value
@@ -1488,6 +1504,7 @@ pub fn RealmState::make_string_iterator_value(Self, String) -> Value
 pub fn RealmState::register_constructor_prototype(Self, String, Value) -> Unit
 pub fn RealmState::set_array_proto_values_intrinsic(Self, Value) -> Unit
 
+#derive(Eq)
 pub(all) enum RejectionOperation {
   Reject
   Handle
@@ -1496,7 +1513,6 @@ pub fn RejectionOperation::equal(Self, Self) -> Bool
 pub fn RejectionOperation::not_equal(Self, Self) -> Bool
 pub fn RejectionOperation::output(Self, &Logger) -> Unit
 pub fn RejectionOperation::to_string(Self) -> String
-pub impl Eq for RejectionOperation
 pub impl Show for RejectionOperation
 
 pub struct ResolvedBindingReference {

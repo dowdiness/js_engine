@@ -68,8 +68,6 @@ pub fn same_value_zero(@runtime.Value, @runtime.Value) -> Bool
 
 pub fn setup_arraybuffer_builtins(@runtime.Environment, @runtime.WellKnownSymbols, @runtime.RealmState) -> Unit
 
-pub fn setup_builtins(@runtime.Environment, @runtime.SymbolState, annex_b? : Bool) -> @runtime.RealmState
-
 pub fn setup_builtins_with_realm_state(@runtime.Environment, @runtime.RealmState, annex_b? : Bool) -> Unit
 
 pub fn setup_dataview_builtins(@runtime.Environment, @runtime.WellKnownSymbols, @runtime.RealmState) -> Unit

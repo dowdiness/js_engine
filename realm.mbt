@@ -51,10 +51,7 @@ pub fn Realm::null(self : Realm) -> Value {
 /// Create a new ordinary empty JavaScript object (`{}`) in this Realm.
 pub fn Realm::create_object(self : Realm) -> Value raise EngineError {
   self.agent.require_live(Operation::DefineGlobal)
-  let proto = match self.interp.global.bindings.get("[[ObjectPrototype]]") {
-    Some(binding) => binding.value
-    None => @runtime.Null
-  }
+  let proto = self.interp.realm_state.get_obj_proto()
   let raw = @runtime.make_object(Map([]), proto, None, "Object", Map([]), true)
   { realm: self, raw, }
 }

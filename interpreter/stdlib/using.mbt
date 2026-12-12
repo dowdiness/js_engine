@@ -9,7 +9,6 @@ using @runtime {
   type SetData,
   type PromiseData,
   type ProxyData,
-  type SymbolState,
   type PropDescriptor,
   type PromiseReaction,
 }

@@ -4,7 +4,8 @@
 test "setup_builtins reserves well-known symbols in provided SymbolState" {
   let env = @runtime.Environment::new()
   let symbols = @runtime.SymbolState::new()
-  let realm_state = setup_builtins(env, symbols)
+  let realm_state = @runtime.RealmState::from_symbols(symbols)
+  setup_builtins_with_realm_state(env, realm_state)
   let well_known_symbols = symbols.well_known_symbols()
   if realm_state.well_known_symbols.iterator.id !=
     well_known_symbols.iterator.id {

@@ -567,17 +567,17 @@ test "R5 hosted nested unwind releases depth without refund or policy replacemen
   let replacement = ExecutionPolicy::new(0L, 0L, InterruptionHandle()).unwrap()
   let retained : Ref[ExecutionControl?] = Ref(None)
   let stopped = try {
-    interp.with_hosted_execution_policy(outer, () => {
-      let control = interp.agent.hosted_execution_control.unwrap()
+    interp.with_execution_policy(strict_hosted=true, outer, () => {
+      let control = interp.agent.managed_execution_control().unwrap()
       retained.val = Some(control)
       interp.observe_execution_step()
       interp.observe_execution_activation()
       let guest = try {
-        interp.with_hosted_execution_policy(replacement, () => {
+        interp.with_execution_policy(strict_hosted=true, replacement, () => {
           assert_true(
             physical_equal(
               control,
-              interp.agent.hosted_execution_control.unwrap(),
+              interp.agent.managed_execution_control().unwrap(),
             ),
           )
           interp.observe_execution_activation()
@@ -600,11 +600,11 @@ test "R5 hosted nested unwind releases depth without refund or policy replacemen
         interp.observe_execution_step()
       }
       assert_eq(control.remaining_steps(), 0L)
-      interp.with_hosted_execution_policy(outer, () => {
+      interp.with_execution_policy(strict_hosted=true, outer, () => {
         assert_true(
           physical_equal(
             control,
-            interp.agent.hosted_execution_control.unwrap(),
+            interp.agent.managed_execution_control().unwrap(),
           ),
         )
         interp.observe_execution_activation()
@@ -621,5 +621,5 @@ test "R5 hosted nested unwind releases depth without refund or policy replacemen
   assert_true(stopped)
   assert_eq(retained.val.unwrap().remaining_steps(), 0L)
   assert_eq(retained.val.unwrap().active_depth(), 0L)
-  assert_true(interp.agent.hosted_execution_control is None)
+  assert_true(interp.agent.managed_execution_control() is None)
 }

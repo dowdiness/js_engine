@@ -136,10 +136,7 @@ pub impl[T : IntoValue] IntoValue for Array[T] with fn into_value(self, realm) r
     realm.agent.require_same_agent(val)
     elements.push(val.raw)
   }
-  let proto = match realm.interp.realm_state.array_prototype.val {
-    Some(proto) => proto
-    None => @runtime.Null
-  }
+  let proto = realm.interp.realm_state.get_array_proto()
   { realm, raw: @runtime.make_array_with_prototype(elements, proto), }
 }
 
@@ -154,6 +151,33 @@ pub impl[T : IntoValue] IntoValue for Map[String, T] with fn into_value(
     obj.set(k, val)
   }
   obj
+}
+
+///|
+/// Convert a MoonBit `BytesView` into an ECMA-262 `ArrayBuffer` in `realm`.
+pub impl IntoValue for BytesView with fn into_value(self, realm) raise EngineError {
+  realm.agent.require_live(Operation::Convert)
+  match @runtime.make_arraybuffer_from_bytes(realm.interp.realm_state, self) {
+    Some(raw) => { realm, raw, }
+    None =>
+      raise ConversionFailed(
+        make_diagnostic(
+          kind=FailureKind::TypeError,
+          message="ArrayBuffer allocation size is too large",
+          operation=Operation::Convert,
+          phase=Phase::Conversion,
+          integrity=EngineIntegrity::Reusable,
+          retained_effects=RetainedEffects::None,
+          pending_jobs=realm.agent.pending_jobs_snapshot(),
+        ),
+      )
+  }
+}
+
+///|
+/// Convert a MoonBit `Bytes` into an ECMA-262 `ArrayBuffer` in `realm`.
+pub impl IntoValue for Bytes with fn into_value(self, realm) raise EngineError {
+  IntoValue::into_value(self[:], realm)
 }
 
 ///|
@@ -227,6 +251,33 @@ pub impl[T : FromValue] FromValue for Map[String, T] with fn from_value(value) r
     out[key] = FromValue::from_value(value.get(key))
   }
   out
+}
+
+///|
+/// Extract a copy of an ECMA-262 `ArrayBuffer`'s bytes into a MoonBit `Bytes`.
+pub impl FromValue for Bytes with fn from_value(value) raise EngineError {
+  value.realm.agent.require_live(Operation::Convert)
+  match
+    @runtime.extract_arraybuffer_bytes(
+      value.raw,
+      value.realm.interp.realm_state,
+    ) {
+    Ok(bytes) => bytes
+    Err(@runtime.NotArrayBuffer) =>
+      raise TypeMismatch(expected="ArrayBuffer", actual=value.kind())
+    Err(@runtime.Detached) =>
+      raise ConversionFailed(
+        make_diagnostic(
+          kind=FailureKind::TypeError,
+          message="Cannot convert a detached ArrayBuffer to Bytes",
+          operation=Operation::Convert,
+          phase=Phase::Conversion,
+          integrity=EngineIntegrity::Reusable,
+          retained_effects=RetainedEffects::None,
+          pending_jobs=value.realm.agent.pending_jobs_snapshot(),
+        ),
+      )
+  }
 }
 
 ///|

@@ -78,22 +78,6 @@ fn throw_js_error(
 }
 
 ///|
-fn bytes_to_arraybuffer(
-  ctx : @js_engine.CallContext,
-  bytes : Bytes,
-) -> @js_engine.Value raise {
-  let realm = ctx.realm()
-  let u8_ctor = realm["Uint8Array"]
-  let arr = Json::array(
-    Array::makei(bytes.length(), fn(i) {
-      Json::number(bytes[i].to_int().to_double())
-    }),
-  )
-  let view = ctx.construct(u8_ctor, [arr])
-  view["buffer"]
-}
-
-///|
 fn install_shell_readers(
   realm : @js_engine.Realm,
   load_script : (String, String?) -> ScriptSource raise,
@@ -120,7 +104,7 @@ fn install_shell_readers(
             "cannot read '\{file_name}': \{err}",
           )
       }
-      return bytes_to_arraybuffer(ctx, bytes)
+      return @js_engine.IntoValue::into_value(bytes, ctx.realm())
     }
     let loaded = load_script(file_name, current_referrer()) catch {
       err =>
@@ -170,11 +154,7 @@ pub struct Shell {
 
 ///|
 fn Shell::load_referrer(self : Shell) -> String? {
-  if self.load_stack.length() == 0 {
-    None
-  } else {
-    Some(self.load_stack[self.load_stack.length() - 1])
-  }
+  self.load_stack.last()
 }
 
 ///|
@@ -218,10 +198,9 @@ fn Shell::run_in_child_realm(
   )
   let child_load_stack : Array[String] = []
   let child_referrer = () => {
-    if child_load_stack.length() == 0 {
-      self.load_referrer()
-    } else {
-      Some(child_load_stack[child_load_stack.length() - 1])
+    match child_load_stack.last() {
+      Some(name) => Some(name)
+      None => self.load_referrer()
     }
   }
   install_shell_readers(
