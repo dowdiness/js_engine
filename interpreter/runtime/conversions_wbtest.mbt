@@ -444,7 +444,7 @@ test "subtraction observes inherited Array conversion hooks" {
   let proto = make_object(
     { "valueOf": value_of },
     Null,
-    None,
+    Ordinary,
     "ArrayPrototype",
     Map([]),
     true,
@@ -460,7 +460,7 @@ test "subtraction observes inherited Array conversion hooks" {
   )
   inspect(result.to_string(), content="3")
 
-  let fallback = make_object(Map([]), Null, None, "Fallback", Map([]), true)
+  let fallback = make_object(Map([]), Null, Ordinary, "Fallback", Map([]), true)
   let inherited_value_of = make_method_func(
     name="inheritedObjectValueOf",
     realm_state=Some(interp.realm_state),
@@ -474,7 +474,7 @@ test "subtraction observes inherited Array conversion hooks" {
   let fallback_proto = make_object(
     { "valueOf": inherited_value_of, "toString": inherited_to_string },
     Null,
-    None,
+    Ordinary,
     "ArrayPrototype",
     Map([]),
     true,
@@ -504,7 +504,14 @@ test "subtraction observes inherited Array @@toPrimitive" {
       Number(6.0)
     },
   )
-  let proto = make_object(Map([]), Null, None, "ArrayPrototype", Map([]), true)
+  let proto = make_object(
+    Map([]),
+    Null,
+    Ordinary,
+    "ArrayPrototype",
+    Map([]),
+    true,
+  )
   match proto {
     Object(data) =>
       data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = hook

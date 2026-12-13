@@ -1869,7 +1869,7 @@ fn make_realm_dollar262(ri : Interpreter) -> Value raise Error {
             message="$262.detachArrayBuffer requires an ArrayBuffer argument",
           )
         }
-        if @runtime.detach_arraybuffer_value(a[0], ri.realm_state) {
+        if @runtime.detach_arraybuffer_value(a[0]) {
           Undefined
         } else {
           raise @errors.TypeError(
@@ -2024,7 +2024,7 @@ pub fn setup_harness_builtins(env : Environment, global_this : Value) -> Unit {
           message="$262.detachArrayBuffer requires an ArrayBuffer argument",
         )
       }
-      if @runtime.detach_arraybuffer_value(args[0], realm_state) {
+      if @runtime.detach_arraybuffer_value(args[0]) {
         Undefined
       } else {
         raise @errors.TypeError(

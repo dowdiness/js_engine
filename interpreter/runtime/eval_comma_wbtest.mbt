@@ -60,7 +60,7 @@ fn comma_test_recorder(
   let recorder : Value = make_object(
     Map([]),
     Null,
-    Some(
+    Callable(
       NonConstructableCallable("comma-test-recorder", args => {
         match args {
           [String_(label)] => {
@@ -90,7 +90,7 @@ fn comma_test_interrupting_recorder(
   let recorder : Value = make_object(
     Map([]),
     Null,
-    Some(
+    Callable(
       NonConstructableCallable("comma-test-interrupting-recorder", args => {
         match args {
           [String_(label)] => {
@@ -121,7 +121,7 @@ fn comma_test_throwing_recorder(
   let recorder : Value = make_object(
     Map([]),
     Null,
-    Some(
+    Callable(
       NonConstructableCallable("comma-test-throwing-recorder", args => {
         match args {
           [String_("throw")] => raise sentinel
@@ -220,7 +220,7 @@ test "direct comma left right and mixed shapes preserve effect order" {
 ///|
 test "direct comma returns the exact final object value" {
   let interp = Interpreter::new()
-  let marker = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let marker = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
   interp.global.def("marker", marker, LetBinding)
   let loc = comma_test_loc()
   let result = comma_test_eval(

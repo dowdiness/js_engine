@@ -279,7 +279,7 @@ test "direct numeric recursion abrupt exit restores activation lifecycle state" 
   let caller_object_proto = make_object(
     Map([]),
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,

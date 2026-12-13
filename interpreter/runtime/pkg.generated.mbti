@@ -111,7 +111,7 @@ pub fn destructure_plan_object(Array[DestructurePropertyPlan], DestructurePlan?)
 
 pub fn destructure_plan_property(String, DestructurePlan) -> DestructurePropertyPlan
 
-pub fn detach_arraybuffer_value(Value, RealmState) -> Bool
+pub fn detach_arraybuffer_value(Value) -> Bool
 
 pub fn detach_keyed_collection_iterator_target(ObjectData, Int32) -> Unit
 
@@ -203,7 +203,7 @@ pub fn executor_activation_return(Value) -> ExecutorActivationStep
 
 pub fn executor_iterable_spread_batch_values(Value) -> Array[Value] raise
 
-pub fn extract_arraybuffer_bytes(Value, RealmState) -> Result[Bytes, ArrayBufferExtractError]
+pub fn extract_arraybuffer_bytes(Value) -> Result[Bytes, ArrayBufferExtractError]
 
 pub fn flatten_array_val(Array[Value], Int32, Array[Value]) -> Unit
 
@@ -403,7 +403,7 @@ pub fn make_method_func(name~ : String, length? : Int32, realm_state? : RealmSta
 
 pub fn make_native_func(name~ : String, length? : Int32, realm_state? : RealmState?, (Array[Value]) -> Value raise) -> Value
 
-pub fn make_object(Map[String, Value], Value, Callable?, String, Map[String, PropDescriptor], Bool) -> Value
+pub fn make_object(Map[String, Value], Value, ObjectKind, String, Map[String, PropDescriptor], Bool) -> Value
 
 pub fn make_plain_object() -> Value
 
@@ -1632,9 +1632,9 @@ pub(all) struct StdlibHooks {
   get_set_method : (SetData, String, RealmState) -> Value
   get_promise_method : (PromiseData, String, RealmState) -> Value
   make_regexp_object : (RealmState, String, String) -> Value raise
-  typedarray_get_index : (ObjectData, Int32, RealmState) -> Value
-  typedarray_set_index : (ObjectData, Int32, Double, RealmState) -> Unit
-  typedarray_is_valid_index : (ObjectData, Int32, RealmState) -> Bool
+  typedarray_get_index : (ObjectData, Int32) -> Value
+  typedarray_set_index : (ObjectData, Int32, Double) -> Unit
+  typedarray_is_valid_index : (ObjectData, Int32) -> Bool
   create_realm : () -> Interpreter
 }
 

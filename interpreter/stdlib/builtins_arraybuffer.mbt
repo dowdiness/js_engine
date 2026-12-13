@@ -66,24 +66,18 @@ fn arraybuffer_realm_from_env(env : Environment) -> @runtime.RealmState {
 }
 
 ///|
-fn arraybuffer_state_from_data(
-  data : ObjectData,
-  fallback : @runtime.ArrayBufferState,
-) -> @runtime.ArrayBufferState {
+fn arraybuffer_state_from_data(data : ObjectData) -> @runtime.ArrayBufferState? {
   match data.kind {
-    ArrayBufferBacked(state) => state
-    _ => fallback
+    ArrayBufferBacked(state) => Some(state)
+    _ => None
   }
 }
 
 ///|
-fn arraybuffer_state_from_value(
-  value : Value,
-  fallback : @runtime.ArrayBufferState,
-) -> @runtime.ArrayBufferState {
+fn arraybuffer_state_from_value(value : Value) -> @runtime.ArrayBufferState? {
   match value {
-    Object(data) => arraybuffer_state_from_data(data, fallback)
-    _ => fallback
+    Object(data) => arraybuffer_state_from_data(data)
+    _ => None
   }
 }
 
@@ -177,10 +171,11 @@ pub fn setup_arraybuffer_builtins(
         match this_val {
           Object(data) =>
             if data.class_name == "ArrayBuffer" {
-              let storage_state = arraybuffer_state_from_data(
-                data,
-                realm_state.arraybuffer_state,
-              )
+              guard arraybuffer_state_from_data(data) is Some(storage_state) else {
+                raise @errors.TypeError(
+                  message="Method get ArrayBuffer.prototype.byteLength called on incompatible receiver",
+                )
+              }
               match data.bag.internal_slots.get(@runtime.ArrayBufferID) {
                 Some(Value::Number(id_n)) =>
                   if is_arraybuffer_state_detached(storage_state, id_n.to_int()) {
@@ -220,10 +215,11 @@ pub fn setup_arraybuffer_builtins(
       match this_val {
         Object(data) =>
           if data.class_name == "ArrayBuffer" {
-            let storage_state = arraybuffer_state_from_data(
-              data,
-              realm_state.arraybuffer_state,
-            )
+            guard arraybuffer_state_from_data(data) is Some(storage_state) else {
+              raise @errors.TypeError(
+                message="Method ArrayBuffer.prototype.slice called on incompatible receiver",
+              )
+            }
             let buf_id = match
               data.bag.internal_slots.get(@runtime.ArrayBufferID) {
               Some(Value::Number(n)) => n.to_int()
@@ -319,10 +315,12 @@ pub fn setup_arraybuffer_builtins(
                   message="ArrayBuffer species constructor produced non-ArrayBuffer",
                 )
             }
-            let new_storage_state = arraybuffer_state_from_data(
-              new_data,
-              realm_state.arraybuffer_state,
-            )
+            guard arraybuffer_state_from_data(new_data)
+              is Some(new_storage_state) else {
+              raise @errors.TypeError(
+                message="ArrayBuffer species constructor produced non-ArrayBuffer",
+              )
+            }
             let new_bytes = match
               get_arraybuffer_state_bytes(new_storage_state, new_id) {
               Some(b) => b
@@ -567,19 +565,14 @@ pub fn is_typedarray_class(name : String) -> Bool {
 ///|
 /// Validate that a TypedArray's underlying buffer is not detached.
 /// Throws TypeError if detached. Per spec, iteration methods must check this.
-pub fn validate_typedarray_buffer(
-  data : ObjectData,
-  realm_state : @runtime.RealmState,
-) -> Unit raise Error {
+pub fn validate_typedarray_buffer(data : ObjectData) -> Unit raise Error {
   let buf_id = match data.bag.internal_slots.get(@runtime.ArrayBufferID) {
     Some(Value::Number(n)) => n.to_int()
     _ => -1
   }
-  let storage_state = arraybuffer_state_from_data(
-    data,
-    realm_state.arraybuffer_state,
-  )
-  if buf_id >= 0 && is_arraybuffer_state_detached(storage_state, buf_id) {
+  if buf_id >= 0 &&
+    arraybuffer_state_from_data(data) is Some(storage_state) &&
+    is_arraybuffer_state_detached(storage_state, buf_id) {
     raise @errors.TypeError(
       message="Cannot perform operation on a detached ArrayBuffer",
     )

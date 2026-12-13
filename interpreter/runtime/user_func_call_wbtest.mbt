@@ -52,11 +52,11 @@ fn user_func_call_test_proxy_closure(
   has_trap : Value,
   get_trap : Value,
 ) -> Environment {
-  let target = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let target = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
   let handler = make_object(
     { "has": has_trap, "get": get_trap },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,

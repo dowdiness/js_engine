@@ -107,7 +107,7 @@ test "coercing less-than-or-equal start completes primitives and suspends object
     ExecutorCoercingLessThanOrEqualSuspended(_) =>
       fail("primitive String <= must not create a child frame")
   }
-  let object = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let object = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
   match begin_executor_coercing_less_than_or_equal(object, Number(1.0), loc) {
     ExecutorCoercingLessThanOrEqualSuspended(_) => ()
     ExecutorCoercingLessThanOrEqualCompleted(_) =>
@@ -159,7 +159,7 @@ test "canonical coercing relational start covers less-than" {
     ExecutorCoercingRelationalSuspended(_) =>
       fail("primitive String < must not create a child frame")
   }
-  let object = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let object = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
   match
     begin_executor_coercing_relational(
       object,
@@ -218,7 +218,7 @@ test "canonical coercing relational start covers greater operators" {
     ExecutorCoercingRelationalSuspended(_) =>
       fail("primitive String >= must not create a child frame")
   }
-  let object = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let object = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
   match
     begin_executor_coercing_relational(
       object,
@@ -264,8 +264,8 @@ test "coercing less-than-or-equal completes object String primitives in source o
       String_("10")
     },
   )
-  let left = make_object(Map([]), Null, None, "Left", Map([]), true)
-  let right = make_object(Map([]), Null, None, "Right", Map([]), true)
+  let left = make_object(Map([]), Null, Ordinary, "Left", Map([]), true)
+  let right = make_object(Map([]), Null, Ordinary, "Right", Map([]), true)
   match left {
     Object(data) =>
       data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = left_hook
@@ -296,7 +296,7 @@ test "coercing less-than-or-equal uses object Number and ordinary fallback" {
   let number_object = make_object(
     { "valueOf": value_of },
     Null,
-    None,
+    Ordinary,
     "NumberObject",
     Map([]),
     true,
@@ -311,7 +311,7 @@ test "coercing less-than-or-equal uses object Number and ordinary fallback" {
   let fallback_result_object = make_object(
     Map([]),
     Null,
-    None,
+    Ordinary,
     "FallbackResult",
     Map([]),
     true,
@@ -329,7 +329,7 @@ test "coercing less-than-or-equal uses object Number and ordinary fallback" {
   let fallback_object = make_object(
     { "valueOf": fallback_value_of, "toString": fallback_to_string },
     Null,
-    None,
+    Ordinary,
     "FallbackObject",
     Map([]),
     true,
@@ -344,7 +344,7 @@ test "coercing less-than-or-equal uses object Number and ordinary fallback" {
   let mixed_object = make_object(
     Map([]),
     Null,
-    None,
+    Ordinary,
     "MixedObject",
     Map([]),
     true,
@@ -378,7 +378,14 @@ test "coercing less-than-or-equal leaves right untouched on left ToPrimitive thr
       Number(2.0)
     },
   )
-  let right_object = make_object(Map([]), Null, None, "Right", Map([]), true)
+  let right_object = make_object(
+    Map([]),
+    Null,
+    Ordinary,
+    "Right",
+    Map([]),
+    true,
+  )
   match right_object {
     Object(data) =>
       data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = right_hook
@@ -391,7 +398,7 @@ test "coercing less-than-or-equal leaves right untouched on left ToPrimitive thr
       raise @errors.TypeError(message="left conversion failed")
     },
   )
-  let left_object = make_object(Map([]), Null, None, "Left", Map([]), true)
+  let left_object = make_object(Map([]), Null, Ordinary, "Left", Map([]), true)
   match left_object {
     Object(data) =>
       data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = left_hook
@@ -420,7 +427,14 @@ test "coercing less-than-or-equal converts right before left Symbol numeric fail
       Number(2.0)
     },
   )
-  let right_object = make_object(Map([]), Null, None, "Right", Map([]), true)
+  let right_object = make_object(
+    Map([]),
+    Null,
+    Ordinary,
+    "Right",
+    Map([]),
+    true,
+  )
   match right_object {
     Object(data) =>
       data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = right_hook
@@ -456,11 +470,11 @@ test "coercing less-than-or-equal converts right before left Symbol numeric fail
       raise @errors.TypeError(message="right conversion failed")
     },
   )
-  let left_object = make_object(Map([]), Null, None, "Left", Map([]), true)
+  let left_object = make_object(Map([]), Null, Ordinary, "Left", Map([]), true)
   let throwing_right = make_object(
     Map([]),
     Null,
-    None,
+    Ordinary,
     "ThrowingRight",
     Map([]),
     true,
@@ -492,7 +506,7 @@ test "coercing less-than-or-equal propagates conversion hook errors" {
   let non_callable = make_object(
     Map([]),
     Null,
-    None,
+    Ordinary,
     "NonCallable",
     Map([]),
     true,
@@ -522,7 +536,7 @@ test "coercing less-than-or-equal propagates conversion hook errors" {
   let getter_object = make_object(
     Map([]),
     Null,
-    None,
+    Ordinary,
     "GetterObject",
     Map([]),
     true,
@@ -556,7 +570,7 @@ test "coercing less-than-or-equal propagates conversion hook errors" {
   let call_object = make_object(
     { "valueOf": value_of_throw },
     Null,
-    None,
+    Ordinary,
     "CallObject",
     Map([]),
     true,
@@ -571,7 +585,7 @@ test "coercing less-than-or-equal propagates conversion hook errors" {
   let result_object = make_object(
     Map([]),
     Null,
-    None,
+    Ordinary,
     "ResultObject",
     Map([]),
     true,
@@ -584,7 +598,7 @@ test "coercing less-than-or-equal propagates conversion hook errors" {
   let object_result = make_object(
     Map([]),
     Null,
-    None,
+    Ordinary,
     "ObjectResult",
     Map([]),
     true,
@@ -616,7 +630,7 @@ test "coercing less-than-or-equal propagates ordinary fallback errors" {
   let getter_object = make_object(
     Map([]),
     Null,
-    None,
+    Ordinary,
     "ToStringGetter",
     Map([]),
     true,
@@ -644,7 +658,7 @@ test "coercing less-than-or-equal propagates ordinary fallback errors" {
   let fallback_object = make_object(
     Map([]),
     Null,
-    None,
+    Ordinary,
     "FallbackResult",
     Map([]),
     true,
@@ -664,7 +678,7 @@ test "coercing less-than-or-equal propagates ordinary fallback errors" {
   let call_object = make_object(
     { "valueOf": value_of, "toString": to_string },
     Null,
-    None,
+    Ordinary,
     "ToStringCall",
     Map([]),
     true,
@@ -721,7 +735,14 @@ test "coercing less-than-or-equal observes Array own and inherited hooks" {
       Number(6.0)
     },
   )
-  let proto = make_object(Map([]), Null, None, "ArrayPrototype", Map([]), true)
+  let proto = make_object(
+    Map([]),
+    Null,
+    Ordinary,
+    "ArrayPrototype",
+    Map([]),
+    true,
+  )
   match proto {
     Object(data) =>
       data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = inherited_hook
@@ -777,11 +798,11 @@ test "coercing less-than-or-equal routes Proxy conversion through get" {
       }
     },
   )
-  let target = make_object(Map([]), Null, None, "Target", Map([]), true)
+  let target = make_object(Map([]), Null, Ordinary, "Target", Map([]), true)
   let handler = make_object(
     { "get": get_trap },
     Null,
-    None,
+    Ordinary,
     "Handler",
     Map([]),
     true,

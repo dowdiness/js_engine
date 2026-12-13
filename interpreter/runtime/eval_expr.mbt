@@ -2801,12 +2801,7 @@ fn delete_typedarray_string_property(
 ) -> Bool raise Error {
   match classify_typedarray_string_key(prop) {
     Some(idx) =>
-      if idx >= 0 &&
-        (interp.stdlib_hooks.typedarray_is_valid_index)(
-          data,
-          idx,
-          interp.realm_state,
-        ) {
+      if idx >= 0 && (interp.stdlib_hooks.typedarray_is_valid_index)(data, idx) {
         if strict {
           raise @errors.TypeError(message="Cannot delete property '\{prop}'")
         }

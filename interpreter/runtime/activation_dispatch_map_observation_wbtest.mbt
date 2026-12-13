@@ -59,7 +59,7 @@ fn map_observation_test_fixture_for_source(
   let array_proto = make_object(
     { "map": map_method },
     Null,
-    None,
+    Ordinary,
     "Array",
     Map([]),
     true,

@@ -47,7 +47,7 @@ pub fn json_to_realm_value(
       make_object(
         properties,
         realm_state.get_obj_proto(),
-        None,
+        Ordinary,
         "Object",
         Map([]),
         true,

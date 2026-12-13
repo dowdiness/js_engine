@@ -1628,7 +1628,7 @@ pub fn make_interp_static_func(
 pub fn make_object(
   properties : Map[String, Value],
   prototype : Value,
-  callable : Callable?,
+  kind : ObjectKind,
   class_name : String,
   descriptors : Map[String, PropDescriptor],
   extensible : Bool,
@@ -1643,10 +1643,7 @@ pub fn make_object(
       host_slots: Map([]),
     },
     prototype,
-    kind: match callable {
-      Some(c) => Callable(c)
-      None => Ordinary
-    },
+    kind,
     class_name,
     extensible,
   })
@@ -1683,7 +1680,7 @@ pub fn make_host_object(
   host_slots~ : Map[HostSlotKey, Value] = Map([]),
   extensible~ : Bool = true,
 ) -> Value {
-  let obj = make_object(Map([]), proto, None, name, Map([]), extensible)
+  let obj = make_object(Map([]), proto, Ordinary, name, Map([]), extensible)
   guard obj is Object(data) else {
     abort("make_host_object: make_object must return Object")
   }

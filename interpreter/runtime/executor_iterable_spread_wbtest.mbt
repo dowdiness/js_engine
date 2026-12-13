@@ -105,7 +105,7 @@ fn make_bare_collection_intrinsic_for_wb(
       realm_state=Some(realm_state),
       fn(_iterator, _next_args) { create_iter_result(Undefined, true) },
     )
-    make_object({ "next": next }, Null, None, "Object", Map([]), true)
+    make_object({ "next": next }, Null, Ordinary, "Object", Map([]), true)
   })
 }
 
@@ -196,14 +196,14 @@ test "managed iterable spread preserves receivers and protocol order" {
             is_accessor: true,
           },
         }
-        make_object(Map([]), Null, None, "Object", descriptors, true)
+        make_object(Map([]), Null, Ordinary, "Object", descriptors, true)
       }
     },
   )
   let iterator = make_object(
     { "next": next },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -255,7 +255,7 @@ test "managed iterable spread does not perform IteratorClose on abrupt steps" {
   let iterator = make_object(
     { "next": next_method, "return": return_method },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -374,11 +374,18 @@ test "default symbol lookup shadows getterless accessors" {
     setter: None,
     is_accessor: true,
   }
-  let object_setter = make_object(Map([]), proto, None, "Object", Map([]), true)
+  let object_setter = make_object(
+    Map([]),
+    proto,
+    Ordinary,
+    "Object",
+    Map([]),
+    true,
+  )
   let object_getter_undefined = make_object(
     Map([]),
     proto,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -507,7 +514,7 @@ test "tree-walker spread uses the bare Map iterator hook" {
           realm_state=Some(realm_state),
           fn(_iterator, _next_args) { create_iter_result(Undefined, true) },
         )
-        make_object({ "next": next }, Null, None, "Object", Map([]), true)
+        make_object({ "next": next }, Null, Ordinary, "Object", Map([]), true)
       })
     },
   }
@@ -581,7 +588,7 @@ test "managed bare Map fallback defers a Proxy method to call activation" {
             realm_state=Some(realm_state),
             fn(_iterator, _next_args) { create_iter_result(Undefined, true) },
           )
-          make_object({ "next": next }, Null, None, "Object", Map([]), true)
+          make_object({ "next": next }, Null, Ordinary, "Object", Map([]), true)
         },
       )
       let proxy = Proxy({
@@ -635,7 +642,7 @@ test "tree-walker bare Map fallback invokes the deferred Proxy method" {
             realm_state=Some(realm_state),
             fn(_iterator, _next_args) { create_iter_result(Undefined, true) },
           )
-          make_object({ "next": next }, Null, None, "Object", Map([]), true)
+          make_object({ "next": next }, Null, Ordinary, "Object", Map([]), true)
         },
       )
       Proxy({
@@ -748,7 +755,7 @@ test "tree-walker spread deep Array accessor shadows higher iterator" {
   let iterator = make_object(
     { "next": next },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -872,7 +879,7 @@ test "tree-walker spread deep Array getter keeps receiver and returned iterator"
   let iterator = make_object(
     { "next": next },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,

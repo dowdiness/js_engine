@@ -2,7 +2,7 @@
 
 ///|
 fn async_from_sync_next_arguments_test_iterator() -> Value {
-  make_object(Map([]), Null, None, "Object", Map([]), true)
+  make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
 }
 
 ///|
@@ -122,8 +122,8 @@ test "Async-from-Sync next forwards only its first argument to the saved method"
     Object(data) => data.bag.properties["next"] = replacement_next
     _ => fail("expected sync iterator object")
   }
-  let first = make_object(Map([]), Null, None, "First", Map([]), true)
-  let extra = make_object(Map([]), Null, None, "Extra", Map([]), true)
+  let first = make_object(Map([]), Null, Ordinary, "First", Map([]), true)
+  let extra = make_object(Map([]), Null, Ordinary, "Extra", Map([]), true)
   let result = async_from_sync_next_arguments_test_call(interp, wrapper, [
     first, extra,
   ])

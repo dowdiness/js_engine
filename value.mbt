@@ -257,11 +257,7 @@ pub impl[T : FromValue] FromValue for Map[String, T] with fn from_value(value) r
 /// Extract a copy of an ECMA-262 `ArrayBuffer`'s bytes into a MoonBit `Bytes`.
 pub impl FromValue for Bytes with fn from_value(value) raise EngineError {
   value.realm.agent.require_live(Operation::Convert)
-  match
-    @runtime.extract_arraybuffer_bytes(
-      value.raw,
-      value.realm.interp.realm_state,
-    ) {
+  match @runtime.extract_arraybuffer_bytes(value.raw) {
     Ok(bytes) => bytes
     Err(@runtime.NotArrayBuffer) =>
       raise TypeMismatch(expected="ArrayBuffer", actual=value.kind())

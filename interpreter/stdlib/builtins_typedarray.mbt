@@ -453,6 +453,7 @@ fn install_shape_only_bigint_typedarray_constructor(
 fn make_typedarray_from_buffer(
   type_name : String,
   buffer : Value,
+  storage_state : @runtime.ArrayBufferState,
   byte_offset : Int32,
   length : Int32,
   proto : Value,
@@ -461,10 +462,6 @@ fn make_typedarray_from_buffer(
     Some(id) => id
     None => -1
   }
-  let storage_state = arraybuffer_state_from_value(
-    buffer,
-    @runtime.ArrayBufferState(),
-  )
   let bpe = typed_array_bytes_per_element(type_name)
   let byte_length = length * bpe
   Value::Object({
@@ -525,35 +522,12 @@ fn typedarray_to_array_like_length(
 }
 
 ///|
-fn typedarray_arraybuffer_state(
-  data : ObjectData,
-  fallback_realm_state : @runtime.RealmState,
-) -> @runtime.ArrayBufferState {
-  match data.kind {
-    ArrayBufferBacked(state) => state
-    _ =>
-      match @runtime.get_typedarray_viewed_buffer(data) {
-        Some(buffer) =>
-          arraybuffer_state_from_value(
-            buffer,
-            fallback_realm_state.arraybuffer_state,
-          )
-        None => fallback_realm_state.arraybuffer_state
-      }
-  }
-}
-
-///|
 /// §10.4.5.18 IsValidIntegerIndex(O, index): true iff the buffer is not
 /// detached and 0 ≤ index < O.[[ArrayLength]]. Caller is responsible for
 /// the integrality / -0 checks (§10.4.5.18 steps 2-3) before calling this;
 /// the classifier in `classify_typedarray_string_key` filters those out by
 /// returning Some(-1) for canonical-invalid forms.
-pub fn typedarray_is_valid_index(
-  data : ObjectData,
-  index : Int32,
-  realm_state : @runtime.RealmState,
-) -> Bool {
+pub fn typedarray_is_valid_index(data : ObjectData, index : Int32) -> Bool {
   let length = match @runtime.get_typedarray_array_length(data) {
     Some(Value::Number(n)) => n.to_int()
     _ => 0
@@ -565,7 +539,9 @@ pub fn typedarray_is_valid_index(
     Some(Value::Number(n)) => n.to_int()
     _ => return false
   }
-  let storage_state = typedarray_arraybuffer_state(data, realm_state)
+  guard arraybuffer_state_from_data(data) is Some(storage_state) else {
+    return false
+  }
   !is_arraybuffer_state_detached(storage_state, buf_id)
 }
 
@@ -601,7 +577,6 @@ fn require_typed_array_object(
 pub fn validate_typed_array(
   this_val : Value,
   method_name : String,
-  realm_state : @runtime.RealmState,
 ) -> (ObjectData, Int32) raise Error {
   let data = require_typed_array_object(this_val, method_name)
   let buf_id = match @runtime.get_typedarray_buffer_id(data) {
@@ -609,7 +584,9 @@ pub fn validate_typed_array(
     _ =>
       raise @errors.TypeError(message="\{method_name} called on non-TypedArray")
   }
-  let storage_state = typedarray_arraybuffer_state(data, realm_state)
+  guard arraybuffer_state_from_data(data) is Some(storage_state) else {
+    raise @errors.TypeError(message="\{method_name} called on non-TypedArray")
+  }
   if is_arraybuffer_state_detached(storage_state, buf_id) {
     raise @errors.TypeError(
       message="Cannot perform \{method_name} on a detached ArrayBuffer",
@@ -632,9 +609,8 @@ fn validate_typedarray_result_length(
   method_name : String,
   min_length : Int32,
   too_short_message : String,
-  realm_state : @runtime.RealmState,
 ) -> Unit raise Error {
-  let (result_data, _) = validate_typed_array(result, method_name, realm_state)
+  let (result_data, _) = validate_typed_array(result, method_name)
   if typedarray_length(result_data) < min_length {
     raise @errors.TypeError(message=too_short_message)
   }
@@ -751,27 +727,15 @@ pub fn typed_array_species_create(
         "species create result",
         n.to_int(),
         "TypedArray species result is too short",
-        interp.realm_state,
       )
-    _ =>
-      ignore(
-        validate_typed_array(
-          result,
-          "species create result",
-          interp.realm_state,
-        ),
-      )
+    _ => ignore(validate_typed_array(result, "species create result"))
   }
   result
 }
 
 ///|
 /// Get a typed element from a TypedArray object at the given index.
-pub fn typedarray_get_index(
-  data : ObjectData,
-  index : Int32,
-  realm_state : @runtime.RealmState,
-) -> Value {
+pub fn typedarray_get_index(data : ObjectData, index : Int32) -> Value {
   let length = match @runtime.get_typedarray_array_length(data) {
     Some(Value::Number(n)) => n.to_int()
     _ => 0
@@ -783,7 +747,9 @@ pub fn typedarray_get_index(
     Some(Value::Number(n)) => n.to_int()
     _ => return Undefined
   }
-  let storage_state = typedarray_arraybuffer_state(data, realm_state)
+  guard arraybuffer_state_from_data(data) is Some(storage_state) else {
+    return Undefined
+  }
   if is_arraybuffer_state_detached(storage_state, buf_id) {
     return Undefined
   }
@@ -815,7 +781,6 @@ pub fn typedarray_set_index(
   data : ObjectData,
   index : Int32,
   value : Double,
-  realm_state : @runtime.RealmState,
 ) -> Unit {
   let length = match @runtime.get_typedarray_array_length(data) {
     Some(Value::Number(n)) => n.to_int()
@@ -828,7 +793,7 @@ pub fn typedarray_set_index(
     Some(Value::Number(n)) => n.to_int()
     _ => return
   }
-  let storage_state = typedarray_arraybuffer_state(data, realm_state)
+  guard arraybuffer_state_from_data(data) is Some(storage_state) else { return }
   if is_arraybuffer_state_detached(storage_state, buf_id) {
     return
   }
@@ -846,26 +811,18 @@ pub fn typedarray_set_index(
 }
 
 ///|
-fn typedarray_is_detached(
-  data : ObjectData,
-  realm_state : @runtime.RealmState,
-) -> Bool {
-  match @runtime.get_typedarray_buffer_id(data) {
-    Some(Value::Number(n)) => {
-      let storage_state = typedarray_arraybuffer_state(data, realm_state)
+fn typedarray_is_detached(data : ObjectData) -> Bool {
+  match
+    (@runtime.get_typedarray_buffer_id(data), arraybuffer_state_from_data(data)) {
+    (Some(Value::Number(n)), Some(storage_state)) =>
       is_arraybuffer_state_detached(storage_state, n.to_int())
-    }
     _ => false
   }
 }
 
 ///|
-fn typedarray_get_view_slot(
-  data : ObjectData,
-  internal_slot : String,
-  realm_state : @runtime.RealmState,
-) -> Value {
-  if typedarray_is_detached(data, realm_state) {
+fn typedarray_get_view_slot(data : ObjectData, internal_slot : String) -> Value {
+  if typedarray_is_detached(data) {
     Value::Number(0.0)
   } else {
     let value = match internal_slot {
@@ -883,17 +840,11 @@ fn typedarray_get_view_slot(
 
 ///|
 /// Get a TypedArray property by name (handles length, byteLength, byteOffset, buffer, and methods).
-pub fn get_typedarray_prop(
-  data : ObjectData,
-  prop : String,
-  realm_state : @runtime.RealmState,
-) -> Value {
+pub fn get_typedarray_prop(data : ObjectData, prop : String) -> Value {
   match prop {
-    "length" => typedarray_get_view_slot(data, "[[ArrayLength]]", realm_state)
-    "byteLength" =>
-      typedarray_get_view_slot(data, "[[ByteLength]]", realm_state)
-    "byteOffset" =>
-      typedarray_get_view_slot(data, "[[ByteOffset]]", realm_state)
+    "length" => typedarray_get_view_slot(data, "[[ArrayLength]]")
+    "byteLength" => typedarray_get_view_slot(data, "[[ByteLength]]")
+    "byteOffset" => typedarray_get_view_slot(data, "[[ByteOffset]]")
     "buffer" =>
       match @runtime.get_typedarray_viewed_buffer(data) {
         Some(buf) => buf
@@ -911,7 +862,7 @@ pub fn get_typedarray_prop(
       try {
         let idx = @string.parse_int(prop)
         if idx >= 0 {
-          return typedarray_get_index(data, idx, realm_state)
+          return typedarray_get_index(data, idx)
         }
         Undefined
       } catch {
@@ -969,7 +920,7 @@ pub fn setup_typedarray_builtins(
           match this_val {
             Object(data) =>
               if is_typedarray_class(data.class_name) {
-                typedarray_get_view_slot(data, internal_slot, realm_state)
+                typedarray_get_view_slot(data, internal_slot)
               } else {
                 raise @errors.TypeError(
                   message="get \{getter_name} called on incompatible receiver",
@@ -1041,7 +992,7 @@ pub fn setup_typedarray_builtins(
       } else {
         0L
       }
-      if typedarray_is_detached(data, realm_state) {
+      if typedarray_is_detached(data) {
         raise @errors.TypeError(
           message="Cannot perform TypedArray.prototype.set on a detached ArrayBuffer",
         )
@@ -1053,7 +1004,7 @@ pub fn setup_typedarray_builtins(
       match args[0] {
         // Source is a TypedArray
         Object(src_data) if is_typedarray_class(src_data.class_name) => {
-          if typedarray_is_detached(src_data, realm_state) {
+          if typedarray_is_detached(src_data) {
             raise @errors.TypeError(
               message="Cannot perform TypedArray.prototype.set on a detached ArrayBuffer",
             )
@@ -1070,7 +1021,7 @@ pub fn setup_typedarray_builtins(
           let temp : Array[Double] = []
           for i = 0; i < src_len; i = i + 1 {
             interp.observe_execution_step()
-            let val = typedarray_get_index(src_data, i, realm_state)
+            let val = typedarray_get_index(src_data, i)
             match val {
               Value::Number(n) => temp.push(n)
               _ => temp.push(0.0)
@@ -1078,12 +1029,7 @@ pub fn setup_typedarray_builtins(
           }
           for i = 0; i < src_len; i = i + 1 {
             interp.observe_execution_step()
-            typedarray_set_index(
-              data,
-              target_offset_int + i,
-              temp[i],
-              realm_state,
-            )
+            typedarray_set_index(data, target_offset_int + i, temp[i])
           }
           Undefined
         }
@@ -1099,12 +1045,7 @@ pub fn setup_typedarray_builtins(
             let val = @runtime.get_array_like_element_interp(interp, src_obj, i)
             let num = interp.to_number(val)
             interp.observe_execution_step()
-            typedarray_set_index(
-              data,
-              target_offset_int + i.to_int(),
-              num,
-              realm_state,
-            )
+            typedarray_set_index(data, target_offset_int + i.to_int(), num)
           }
           Undefined
         }
@@ -1191,7 +1132,7 @@ pub fn setup_typedarray_builtins(
     name="slice",
     length=2,
     fn(interp, this_val, args) raise {
-      let (data, _) = validate_typed_array(this_val, "slice", realm_state)
+      let (data, _) = validate_typed_array(this_val, "slice")
       let ta_length = match @runtime.get_typedarray_array_length(data) {
         Some(Value::Number(n)) => n.to_int()
         _ => 0
@@ -1250,18 +1191,18 @@ pub fn setup_typedarray_builtins(
       // TA even if the species ctor (or arg coercion before species) detached
       // `ta.buffer`. Without this guard, we'd throw too eagerly.
       if new_length > 0 {
-        let _ = validate_typed_array(this_val, "slice", realm_state)
+        let _ = validate_typed_array(this_val, "slice")
         match new_ta {
           Object(new_data) =>
             for i = 0; i < new_length; i = i + 1 {
               interp.observe_execution_step()
-              let val = typedarray_get_index(data, begin_index + i, realm_state)
+              let val = typedarray_get_index(data, begin_index + i)
               let num = match val {
                 Value::Number(n) => n
                 _ => 0.0
               }
               interp.observe_execution_step()
-              typedarray_set_index(new_data, i, num, realm_state)
+              typedarray_set_index(new_data, i, num)
             }
           _ => ()
         }
@@ -1275,7 +1216,7 @@ pub fn setup_typedarray_builtins(
     name="copyWithin",
     length=2,
     fn(interp, this_val, args) raise {
-      let (data, _) = validate_typed_array(this_val, "copyWithin", realm_state)
+      let (data, _) = validate_typed_array(this_val, "copyWithin")
       let len = match @runtime.get_typedarray_array_length(data) {
         Some(Value::Number(n)) => n.to_int()
         _ => 0
@@ -1346,12 +1287,12 @@ pub fn setup_typedarray_builtins(
         }
       }
       if count > 0 {
-        let _ = validate_typed_array(this_val, "copyWithin", realm_state)
+        let _ = validate_typed_array(this_val, "copyWithin")
         // Read all source values first to handle overlapping
         let temp : Array[Double] = []
         for i = 0; i < count; i = i + 1 {
           interp.observe_execution_step()
-          let val = typedarray_get_index(data, start_idx + i, realm_state)
+          let val = typedarray_get_index(data, start_idx + i)
           match val {
             Value::Number(n) => temp.push(n)
             _ => temp.push(0.0)
@@ -1359,7 +1300,7 @@ pub fn setup_typedarray_builtins(
         }
         for i = 0; i < count; i = i + 1 {
           interp.observe_execution_step()
-          typedarray_set_index(data, target_idx + i, temp[i], realm_state)
+          typedarray_set_index(data, target_idx + i, temp[i])
         }
       }
       this_val
@@ -1371,7 +1312,7 @@ pub fn setup_typedarray_builtins(
     name="fill",
     length=1,
     fn(interp, this_val, args) raise {
-      let (data, _) = validate_typed_array(this_val, "fill", realm_state)
+      let (data, _) = validate_typed_array(this_val, "fill")
       let len = match @runtime.get_typedarray_array_length(data) {
         Some(Value::Number(n)) => n.to_int()
         _ => 0
@@ -1420,10 +1361,10 @@ pub fn setup_typedarray_builtins(
       } else {
         len
       }
-      let _ = validate_typed_array(this_val, "fill", realm_state)
+      let _ = validate_typed_array(this_val, "fill")
       for i = start_idx; i < end_idx; i = i + 1 {
         interp.observe_execution_step()
-        typedarray_set_index(data, i, fill_val, realm_state)
+        typedarray_set_index(data, i, fill_val)
       }
       this_val
     },
@@ -1434,7 +1375,7 @@ pub fn setup_typedarray_builtins(
     name="indexOf",
     length=1,
     fn(interp, this_val, args) raise {
-      let (data, _) = validate_typed_array(this_val, "indexOf", realm_state)
+      let (data, _) = validate_typed_array(this_val, "indexOf")
       let len = match @runtime.get_typedarray_array_length(data) {
         Some(Value::Number(n)) => n.to_int()
         _ => 0
@@ -1460,8 +1401,8 @@ pub fn setup_typedarray_builtins(
       }
       for i = from_idx; i < len; i = i + 1 {
         interp.observe_execution_step()
-        if typedarray_is_valid_index(data, i, realm_state) {
-          let elem = typedarray_get_index(data, i, realm_state)
+        if typedarray_is_valid_index(data, i) {
+          let elem = typedarray_get_index(data, i)
           if typedarray_index_search_matches(search_val, elem) {
             return Value::Number(i.to_double())
           }
@@ -1476,7 +1417,7 @@ pub fn setup_typedarray_builtins(
     name="lastIndexOf",
     length=1,
     fn(interp, this_val, args) raise {
-      let (data, _) = validate_typed_array(this_val, "lastIndexOf", realm_state)
+      let (data, _) = validate_typed_array(this_val, "lastIndexOf")
       let len = match @runtime.get_typedarray_array_length(data) {
         Some(Value::Number(n)) => n.to_int()
         _ => 0
@@ -1499,8 +1440,8 @@ pub fn setup_typedarray_builtins(
       }
       for i = from_idx; i >= 0; i = i - 1 {
         interp.observe_execution_step()
-        if typedarray_is_valid_index(data, i, realm_state) {
-          let elem = typedarray_get_index(data, i, realm_state)
+        if typedarray_is_valid_index(data, i) {
+          let elem = typedarray_get_index(data, i)
           if typedarray_index_search_matches(search_val, elem) {
             return Value::Number(i.to_double())
           }
@@ -1515,7 +1456,7 @@ pub fn setup_typedarray_builtins(
     name="includes",
     length=1,
     fn(interp, this_val, args) raise {
-      let (data, _) = validate_typed_array(this_val, "includes", realm_state)
+      let (data, _) = validate_typed_array(this_val, "includes")
       let len = match @runtime.get_typedarray_array_length(data) {
         Some(Value::Number(n)) => n.to_int()
         _ => 0
@@ -1541,7 +1482,7 @@ pub fn setup_typedarray_builtins(
       }
       for i = from_idx; i < len; i = i + 1 {
         interp.observe_execution_step()
-        let elem = typedarray_get_index(data, i, realm_state)
+        let elem = typedarray_get_index(data, i)
         if typedarray_includes_search_matches(search_val, elem) {
           return Value::Bool(true)
         }
@@ -1555,7 +1496,7 @@ pub fn setup_typedarray_builtins(
     name="join",
     length=1,
     fn(interp, this_val, args) raise {
-      let (data, _) = validate_typed_array(this_val, "join", realm_state)
+      let (data, _) = validate_typed_array(this_val, "join")
       let len = match @runtime.get_typedarray_array_length(data) {
         Some(Value::Number(n)) => n.to_int()
         _ => 0
@@ -1574,7 +1515,7 @@ pub fn setup_typedarray_builtins(
         if i > 0 {
           buf.write_string(sep)
         }
-        let elem = typedarray_get_index(data, i, realm_state)
+        let elem = typedarray_get_index(data, i)
         match elem {
           Null | Undefined => ()
           _ => {
@@ -1595,7 +1536,7 @@ pub fn setup_typedarray_builtins(
         this_val,
         _args,
       ) raise {
-        let (data, _) = validate_typed_array(this_val, "toString", realm_state)
+        let (data, _) = validate_typed_array(this_val, "toString")
         let len = match @runtime.get_typedarray_array_length(data) {
           Some(Value::Number(n)) => n.to_int()
           _ => 0
@@ -1606,7 +1547,7 @@ pub fn setup_typedarray_builtins(
           if i > 0 {
             buf.write_string(",")
           }
-          let elem = typedarray_get_index(data, i, realm_state)
+          let elem = typedarray_get_index(data, i)
           buf.write_string(elem.to_string())
         }
         Value::String_(buf.to_string())
@@ -1618,9 +1559,7 @@ pub fn setup_typedarray_builtins(
     name="toLocaleString",
     length=0,
     fn(interp, this_val, _args) raise {
-      let (data, _) = validate_typed_array(
-        this_val, "toLocaleString", realm_state,
-      )
+      let (data, _) = validate_typed_array(this_val, "toLocaleString")
       let len = match @runtime.get_typedarray_array_length(data) {
         Some(Value::Number(n)) => n.to_int()
         _ => 0
@@ -1629,7 +1568,7 @@ pub fn setup_typedarray_builtins(
       let loc = @token.Loc::default()
       for i = 0; i < len; i = i + 1 {
         interp.observe_execution_step()
-        let elem = typedarray_get_index(data, i, realm_state)
+        let elem = typedarray_get_index(data, i)
         match elem {
           Null | Undefined => parts.push("")
           _ => {
@@ -1654,7 +1593,7 @@ pub fn setup_typedarray_builtins(
     name="reverse",
     length=0,
     fn(interp, this_val, _args) raise {
-      let (data, _) = validate_typed_array(this_val, "reverse", realm_state)
+      let (data, _) = validate_typed_array(this_val, "reverse")
       let len = match @runtime.get_typedarray_array_length(data) {
         Some(Value::Number(n)) => n.to_int()
         _ => 0
@@ -1663,9 +1602,9 @@ pub fn setup_typedarray_builtins(
       let mut hi = len - 1
       while lo < hi {
         interp.observe_execution_step()
-        let lo_val = typedarray_get_index(data, lo, realm_state)
+        let lo_val = typedarray_get_index(data, lo)
         interp.observe_execution_step()
-        let hi_val = typedarray_get_index(data, hi, realm_state)
+        let hi_val = typedarray_get_index(data, hi)
         let lo_num = match lo_val {
           Value::Number(n) => n
           _ => 0.0
@@ -1675,9 +1614,9 @@ pub fn setup_typedarray_builtins(
           _ => 0.0
         }
         interp.observe_execution_step()
-        typedarray_set_index(data, lo, hi_num, realm_state)
+        typedarray_set_index(data, lo, hi_num)
         interp.observe_execution_step()
-        typedarray_set_index(data, hi, lo_num, realm_state)
+        typedarray_set_index(data, hi, lo_num)
         lo = lo + 1
         hi = hi - 1
       }
@@ -1694,7 +1633,7 @@ pub fn setup_typedarray_builtins(
       if !(comparefn is Undefined) && !@runtime.is_callable(comparefn) {
         raise @errors.TypeError(message="sort comparefn is not callable")
       }
-      let (data, _) = validate_typed_array(this_val, "sort", realm_state)
+      let (data, _) = validate_typed_array(this_val, "sort")
       let len = match @runtime.get_typedarray_array_length(data) {
         Some(Value::Number(n)) => n.to_int()
         _ => 0
@@ -1707,7 +1646,7 @@ pub fn setup_typedarray_builtins(
       // stability tie-breaker whenever SortCompare returns +0/-0.
       let temp : Array[(Double, Int32)] = []
       for i = 0; i < len; i = i + 1 {
-        let val = typedarray_get_index(data, i, realm_state)
+        let val = typedarray_get_index(data, i)
         match val {
           Value::Number(n) => temp.push((n, i))
           _ => temp.push((0.0, i))
@@ -1791,7 +1730,7 @@ pub fn setup_typedarray_builtins(
       }
       // Write sorted elements back
       for i = 0; i < len; i = i + 1 {
-        typedarray_set_index(data, i, temp[i].0, realm_state)
+        typedarray_set_index(data, i, temp[i].0)
       }
       this_val
     },
@@ -1803,7 +1742,7 @@ pub fn setup_typedarray_builtins(
     this_val,
     args,
   ) raise {
-    let (data, _) = validate_typed_array(this_val, "at", realm_state)
+    let (data, _) = validate_typed_array(this_val, "at")
     let len = match @runtime.get_typedarray_array_length(data) {
       Some(Value::Number(n)) => n.to_int()
       _ => 0
@@ -1817,7 +1756,7 @@ pub fn setup_typedarray_builtins(
     if actual_idx < 0 || actual_idx >= len {
       Undefined
     } else {
-      typedarray_get_index(data, actual_idx, realm_state)
+      typedarray_get_index(data, actual_idx)
     }
   })
 
@@ -1826,7 +1765,7 @@ pub fn setup_typedarray_builtins(
     name="entries",
     length=0,
     fn(this_val, _args) raise {
-      let (data, _) = validate_typed_array(this_val, "entries", realm_state)
+      let (data, _) = validate_typed_array(this_val, "entries")
       let index_ref : Ref[Int32] = { val: 0, }
       let next_method = @runtime.make_native_func(name="next", fn(_a) raise {
         // Re-check detachment and length on each next() call per spec
@@ -1835,10 +1774,8 @@ pub fn setup_typedarray_builtins(
           _ => -1
         }
         if buf_id >= 0 &&
-          is_arraybuffer_state_detached(
-            typedarray_arraybuffer_state(data, realm_state),
-            buf_id,
-          ) {
+          arraybuffer_state_from_data(data) is Some(storage_state) &&
+          is_arraybuffer_state_detached(storage_state, buf_id) {
           raise @errors.TypeError(
             message="Cannot iterate over a detached ArrayBuffer",
           )
@@ -1849,7 +1786,7 @@ pub fn setup_typedarray_builtins(
         }
         let idx = index_ref.val
         if idx < len {
-          let value = typedarray_get_index(data, idx, realm_state)
+          let value = typedarray_get_index(data, idx)
           index_ref.val = idx + 1
           let pair = @runtime.make_array([Value::Number(idx.to_double()), value])
           let result_props : Map[String, Value] = Map([])
@@ -1916,7 +1853,7 @@ pub fn setup_typedarray_builtins(
     this_val,
     _args,
   ) raise {
-    let (data, _) = validate_typed_array(this_val, "keys", realm_state)
+    let (data, _) = validate_typed_array(this_val, "keys")
     let index_ref : Ref[Int32] = { val: 0, }
     let next_method = @runtime.make_native_func(name="next", fn(_a) raise {
       // Re-check detachment and length on each next() call per spec
@@ -1925,10 +1862,8 @@ pub fn setup_typedarray_builtins(
         _ => -1
       }
       if buf_id >= 0 &&
-        is_arraybuffer_state_detached(
-          typedarray_arraybuffer_state(data, realm_state),
-          buf_id,
-        ) {
+        arraybuffer_state_from_data(data) is Some(storage_state) &&
+        is_arraybuffer_state_detached(storage_state, buf_id) {
         raise @errors.TypeError(
           message="Cannot iterate over a detached ArrayBuffer",
         )
@@ -2003,7 +1938,7 @@ pub fn setup_typedarray_builtins(
     this_val,
     _args,
   ) raise {
-    let (data, _) = validate_typed_array(this_val, "values", realm_state)
+    let (data, _) = validate_typed_array(this_val, "values")
     let index_ref : Ref[Int32] = { val: 0, }
     let next_method = @runtime.make_native_func(name="next", fn(_a) raise {
       // Re-check detachment and length on each next() call per spec
@@ -2012,10 +1947,8 @@ pub fn setup_typedarray_builtins(
         _ => -1
       }
       if buf_id >= 0 &&
-        is_arraybuffer_state_detached(
-          typedarray_arraybuffer_state(data, realm_state),
-          buf_id,
-        ) {
+        arraybuffer_state_from_data(data) is Some(storage_state) &&
+        is_arraybuffer_state_detached(storage_state, buf_id) {
         raise @errors.TypeError(
           message="Cannot iterate over a detached ArrayBuffer",
         )
@@ -2026,7 +1959,7 @@ pub fn setup_typedarray_builtins(
       }
       let idx = index_ref.val
       if idx < len {
-        let value = typedarray_get_index(data, idx, realm_state)
+        let value = typedarray_get_index(data, idx)
         index_ref.val = idx + 1
         let result_props : Map[String, Value] = Map([])
         result_props["value"] = value
@@ -2092,7 +2025,7 @@ pub fn setup_typedarray_builtins(
     name="forEach",
     length=1,
     fn(interp, this_val, args) raise {
-      let (data, _) = validate_typed_array(this_val, "forEach", realm_state)
+      let (data, _) = validate_typed_array(this_val, "forEach")
       if args.length() == 0 {
         raise @errors.TypeError(message="forEach requires a callback function")
       }
@@ -2108,7 +2041,7 @@ pub fn setup_typedarray_builtins(
       let loc = @token.Loc::default()
       for i = 0; i < len; i = i + 1 {
         interp.observe_execution_step()
-        let elem = typedarray_get_index(data, i, realm_state)
+        let elem = typedarray_get_index(data, i)
         interp.observe_execution_step()
         let _ = interp.call_value(
           callback,
@@ -2126,7 +2059,7 @@ pub fn setup_typedarray_builtins(
     name="map",
     length=1,
     fn(interp, this_val, args) raise {
-      let (data, _) = validate_typed_array(this_val, "map", realm_state)
+      let (data, _) = validate_typed_array(this_val, "map")
       // §22.2.3.20 step 4: IsCallable(callbackfn) check happens BEFORE
       // species lookup. A non-callable callback must throw without any
       // observable species side effects (e.g. without invoking @@species).
@@ -2154,7 +2087,7 @@ pub fn setup_typedarray_builtins(
         Object(result_data) =>
           for i = 0; i < len; i = i + 1 {
             interp.observe_execution_step()
-            let elem = typedarray_get_index(data, i, realm_state)
+            let elem = typedarray_get_index(data, i)
             interp.observe_execution_step()
             let mapped = interp.call_value(
               callback,
@@ -2164,7 +2097,7 @@ pub fn setup_typedarray_builtins(
             )
             let num = interp.to_number(mapped)
             interp.observe_execution_step()
-            typedarray_set_index(result_data, i, num, realm_state)
+            typedarray_set_index(result_data, i, num)
           }
         _ => ()
       }
@@ -2177,7 +2110,7 @@ pub fn setup_typedarray_builtins(
     name="filter",
     length=1,
     fn(interp, this_val, args) raise {
-      let (data, _) = validate_typed_array(this_val, "filter", realm_state)
+      let (data, _) = validate_typed_array(this_val, "filter")
       // §22.2.3.9 step 4: IsCallable(callbackfn) check happens BEFORE the
       // selection loop. A non-callable callback must throw immediately.
       let callback = if args.length() > 0 { args[0] } else { Undefined }
@@ -2193,7 +2126,7 @@ pub fn setup_typedarray_builtins(
       let kept : Array[Double] = []
       for i = 0; i < len; i = i + 1 {
         interp.observe_execution_step()
-        let elem = typedarray_get_index(data, i, realm_state)
+        let elem = typedarray_get_index(data, i)
         interp.observe_execution_step()
         let result = interp.call_value(
           callback,
@@ -2221,7 +2154,7 @@ pub fn setup_typedarray_builtins(
         Object(result_data) =>
           for i = 0; i < kept.length(); i = i + 1 {
             interp.observe_execution_step()
-            typedarray_set_index(result_data, i, kept[i], realm_state)
+            typedarray_set_index(result_data, i, kept[i])
           }
         _ => ()
       }
@@ -2234,7 +2167,7 @@ pub fn setup_typedarray_builtins(
     name="reduce",
     length=1,
     fn(interp, this_val, args) raise {
-      let (data, _) = validate_typed_array(this_val, "reduce", realm_state)
+      let (data, _) = validate_typed_array(this_val, "reduce")
       let callback = if args.length() > 0 { args[0] } else { Undefined }
       if !@runtime.is_callable(callback) {
         raise @errors.TypeError(message="reduce callback is not callable")
@@ -2255,12 +2188,12 @@ pub fn setup_typedarray_builtins(
           )
         }
         interp.observe_execution_step()
-        accumulator = typedarray_get_index(data, 0, realm_state)
+        accumulator = typedarray_get_index(data, 0)
         start_idx = 1
       }
       for i = start_idx; i < len; i = i + 1 {
         interp.observe_execution_step()
-        let elem = typedarray_get_index(data, i, realm_state)
+        let elem = typedarray_get_index(data, i)
         interp.observe_execution_step()
         accumulator = interp.call_value(
           callback,
@@ -2278,7 +2211,7 @@ pub fn setup_typedarray_builtins(
     name="reduceRight",
     length=1,
     fn(interp, this_val, args) raise {
-      let (data, _) = validate_typed_array(this_val, "reduceRight", realm_state)
+      let (data, _) = validate_typed_array(this_val, "reduceRight")
       let callback = if args.length() > 0 { args[0] } else { Undefined }
       if !@runtime.is_callable(callback) {
         raise @errors.TypeError(message="reduceRight callback is not callable")
@@ -2299,12 +2232,12 @@ pub fn setup_typedarray_builtins(
           )
         }
         interp.observe_execution_step()
-        accumulator = typedarray_get_index(data, len - 1, realm_state)
+        accumulator = typedarray_get_index(data, len - 1)
         start_idx = len - 2
       }
       for i = start_idx; i >= 0; i = i - 1 {
         interp.observe_execution_step()
-        let elem = typedarray_get_index(data, i, realm_state)
+        let elem = typedarray_get_index(data, i)
         interp.observe_execution_step()
         accumulator = interp.call_value(
           callback,
@@ -2322,7 +2255,7 @@ pub fn setup_typedarray_builtins(
     name="every",
     length=1,
     fn(interp, this_val, args) raise {
-      let (data, _) = validate_typed_array(this_val, "every", realm_state)
+      let (data, _) = validate_typed_array(this_val, "every")
       if args.length() == 0 {
         raise @errors.TypeError(message="every requires a callback function")
       }
@@ -2338,7 +2271,7 @@ pub fn setup_typedarray_builtins(
       let loc = @token.Loc::default()
       for i = 0; i < len; i = i + 1 {
         interp.observe_execution_step()
-        let elem = typedarray_get_index(data, i, realm_state)
+        let elem = typedarray_get_index(data, i)
         interp.observe_execution_step()
         let result = interp.call_value(
           callback,
@@ -2359,7 +2292,7 @@ pub fn setup_typedarray_builtins(
     name="some",
     length=1,
     fn(interp, this_val, args) raise {
-      let (data, _) = validate_typed_array(this_val, "some", realm_state)
+      let (data, _) = validate_typed_array(this_val, "some")
       if args.length() == 0 {
         raise @errors.TypeError(message="some requires a callback function")
       }
@@ -2375,7 +2308,7 @@ pub fn setup_typedarray_builtins(
       let loc = @token.Loc::default()
       for i = 0; i < len; i = i + 1 {
         interp.observe_execution_step()
-        let elem = typedarray_get_index(data, i, realm_state)
+        let elem = typedarray_get_index(data, i)
         interp.observe_execution_step()
         let result = interp.call_value(
           callback,
@@ -2396,7 +2329,7 @@ pub fn setup_typedarray_builtins(
     name="find",
     length=1,
     fn(interp, this_val, args) raise {
-      let (data, _) = validate_typed_array(this_val, "find", realm_state)
+      let (data, _) = validate_typed_array(this_val, "find")
       let callback = if args.length() > 0 { args[0] } else { Undefined }
       if !@runtime.is_callable(callback) {
         raise @errors.TypeError(message="find callback is not callable")
@@ -2409,7 +2342,7 @@ pub fn setup_typedarray_builtins(
       let loc = @token.Loc::default()
       for i = 0; i < len; i = i + 1 {
         interp.observe_execution_step()
-        let elem = typedarray_get_index(data, i, realm_state)
+        let elem = typedarray_get_index(data, i)
         interp.observe_execution_step()
         let result = interp.call_value(
           callback,
@@ -2430,7 +2363,7 @@ pub fn setup_typedarray_builtins(
     name="findIndex",
     length=1,
     fn(interp, this_val, args) raise {
-      let (data, _) = validate_typed_array(this_val, "findIndex", realm_state)
+      let (data, _) = validate_typed_array(this_val, "findIndex")
       let callback = if args.length() > 0 { args[0] } else { Undefined }
       if !@runtime.is_callable(callback) {
         raise @errors.TypeError(message="findIndex callback is not callable")
@@ -2443,7 +2376,7 @@ pub fn setup_typedarray_builtins(
       let loc = @token.Loc::default()
       for i = 0; i < len; i = i + 1 {
         interp.observe_execution_step()
-        let elem = typedarray_get_index(data, i, realm_state)
+        let elem = typedarray_get_index(data, i)
         interp.observe_execution_step()
         let result = interp.call_value(
           callback,
@@ -2463,7 +2396,7 @@ pub fn setup_typedarray_builtins(
     name="findLast",
     length=1,
     fn(interp, this_val, args) raise {
-      let (data, _) = validate_typed_array(this_val, "findLast", realm_state)
+      let (data, _) = validate_typed_array(this_val, "findLast")
       let callback = if args.length() > 0 { args[0] } else { Undefined }
       if !@runtime.is_callable(callback) {
         raise @errors.TypeError(message="findLast callback is not callable")
@@ -2476,7 +2409,7 @@ pub fn setup_typedarray_builtins(
       }
       for i = len - 1; i >= 0; i = i - 1 {
         interp.observe_execution_step()
-        let elem = typedarray_get_index(data, i, realm_state)
+        let elem = typedarray_get_index(data, i)
         interp.observe_execution_step()
         let result = interp.call_value(
           callback,
@@ -2496,9 +2429,7 @@ pub fn setup_typedarray_builtins(
     name="findLastIndex",
     length=1,
     fn(interp, this_val, args) raise {
-      let (data, _) = validate_typed_array(
-        this_val, "findLastIndex", realm_state,
-      )
+      let (data, _) = validate_typed_array(this_val, "findLastIndex")
       let callback = if args.length() > 0 { args[0] } else { Undefined }
       if !@runtime.is_callable(callback) {
         raise @errors.TypeError(
@@ -2513,7 +2444,7 @@ pub fn setup_typedarray_builtins(
       }
       for i = len - 1; i >= 0; i = i - 1 {
         interp.observe_execution_step()
-        let elem = typedarray_get_index(data, i, realm_state)
+        let elem = typedarray_get_index(data, i)
         interp.observe_execution_step()
         let result = interp.call_value(
           callback,
@@ -2533,7 +2464,7 @@ pub fn setup_typedarray_builtins(
     name="toReversed",
     length=0,
     fn(interp, this_val, _args) raise {
-      let (data, _) = validate_typed_array(this_val, "toReversed", realm_state)
+      let (data, _) = validate_typed_array(this_val, "toReversed")
       let len = match @runtime.get_typedarray_array_length(data) {
         Some(Value::Number(n)) => n.to_int()
         _ => 0
@@ -2544,13 +2475,13 @@ pub fn setup_typedarray_builtins(
         Object(new_data) =>
           for i = 0; i < len; i = i + 1 {
             interp.observe_execution_step()
-            let val = typedarray_get_index(data, len - 1 - i, realm_state)
+            let val = typedarray_get_index(data, len - 1 - i)
             let num = match val {
               Value::Number(n) => n
               _ => 0.0
             }
             interp.observe_execution_step()
-            typedarray_set_index(new_data, i, num, realm_state)
+            typedarray_set_index(new_data, i, num)
           }
         _ => ()
       }
@@ -2577,7 +2508,7 @@ pub fn setup_typedarray_builtins(
       } else {
         None
       }
-      let (data, _) = validate_typed_array(this_val, "toSorted", realm_state)
+      let (data, _) = validate_typed_array(this_val, "toSorted")
       let len = match @runtime.get_typedarray_array_length(data) {
         Some(Value::Number(n)) => n.to_int()
         _ => 0
@@ -2589,7 +2520,7 @@ pub fn setup_typedarray_builtins(
       // though MoonBit's Array::sort_by is intentionally unstable.
       let elements : Array[(Double, Int32)] = []
       for i = 0; i < len; i = i + 1 {
-        let val = typedarray_get_index(data, i, realm_state)
+        let val = typedarray_get_index(data, i)
         match val {
           Value::Number(n) => elements.push((n, i))
           _ => elements.push((0.0, i))
@@ -2674,7 +2605,7 @@ pub fn setup_typedarray_builtins(
       match new_ta {
         Object(new_data) =>
           for i = 0; i < len; i = i + 1 {
-            typedarray_set_index(new_data, i, elements[i].0, realm_state)
+            typedarray_set_index(new_data, i, elements[i].0)
           }
         _ => ()
       }
@@ -2688,7 +2619,7 @@ pub fn setup_typedarray_builtins(
     fn(interp, this_val, args) raise {
       let index_val = if args.length() > 0 { args[0] } else { Undefined }
       let value_val = if args.length() > 1 { args[1] } else { Undefined }
-      let (data, _) = validate_typed_array(this_val, "with", realm_state)
+      let (data, _) = validate_typed_array(this_val, "with")
       let len = match @runtime.get_typedarray_array_length(data) {
         Some(Value::Number(n)) => n.to_int()
         _ => 0
@@ -2709,16 +2640,16 @@ pub fn setup_typedarray_builtins(
         Object(new_data) => {
           for i = 0; i < len; i = i + 1 {
             interp.observe_execution_step()
-            let val = typedarray_get_index(data, i, realm_state)
+            let val = typedarray_get_index(data, i)
             let num = match val {
               Value::Number(n) => n
               _ => 0.0
             }
             interp.observe_execution_step()
-            typedarray_set_index(new_data, i, num, realm_state)
+            typedarray_set_index(new_data, i, num)
           }
           interp.observe_execution_step()
-          typedarray_set_index(new_data, idx, replacement_num, realm_state)
+          typedarray_set_index(new_data, idx, replacement_num)
         }
         _ => ()
       }
@@ -2893,11 +2824,7 @@ pub fn setup_typedarray_builtins(
         loc,
       )
       validate_typedarray_result_length(
-        result,
-        "TypedArray.from result",
-        len,
-        "TypedArray.from result is too short",
-        interp.realm_state,
+        result, "TypedArray.from result", len, "TypedArray.from result is too short",
       )
       for i = 0; i < len; i = i + 1 {
         let value = source_values[i]
@@ -2944,11 +2871,7 @@ pub fn setup_typedarray_builtins(
       loc,
     )
     validate_typedarray_result_length(
-      result,
-      "TypedArray.of result",
-      len,
-      "TypedArray.of result is too short",
-      interp.realm_state,
+      result, "TypedArray.of result", len, "TypedArray.of result is too short",
     )
     for i = 0; i < len; i = i + 1 {
       interp.observe_execution_step()
@@ -3202,13 +3125,13 @@ pub fn setup_typedarray_builtins(
                 Object(result_data) =>
                   for i = 0; i < src_len; i = i + 1 {
                     interp.observe_execution_step()
-                    let val = typedarray_get_index(src_data, i, realm_state)
+                    let val = typedarray_get_index(src_data, i)
                     let num = match val {
                       Value::Number(nv) => nv
                       _ => 0.0
                     }
                     interp.observe_execution_step()
-                    typedarray_set_index(result_data, i, num, realm_state)
+                    typedarray_set_index(result_data, i, num)
                   }
                 _ => ()
               }
@@ -3280,14 +3203,13 @@ pub fn setup_typedarray_builtins(
                 Some(Value::Number(n)) => n.to_int()
                 _ => -1
               }
+              guard arraybuffer_state_from_data(buf_data) is Some(storage_state) else {
+                raise @errors.TypeError(
+                  message="Cannot construct a TypedArray with an invalid ArrayBuffer",
+                )
+              }
               if check_buf_id >= 0 &&
-                is_arraybuffer_state_detached(
-                  arraybuffer_state_from_data(
-                    buf_data,
-                    realm_state.arraybuffer_state,
-                  ),
-                  check_buf_id,
-                ) {
+                is_arraybuffer_state_detached(storage_state, check_buf_id) {
                 raise @errors.TypeError(
                   message="Cannot construct a TypedArray with a detached ArrayBuffer",
                 )
@@ -3295,6 +3217,7 @@ pub fn setup_typedarray_builtins(
               make_typedarray_from_buffer(
                 type_name,
                 first,
+                storage_state,
                 byte_offset,
                 length,
                 resolve_ctor_proto(),
@@ -3328,7 +3251,7 @@ pub fn setup_typedarray_builtins(
                         let v = interp.get_property(first, i.to_string(), loc)
                         let num = interp.to_number(v)
                         interp.observe_execution_step()
-                        typedarray_set_index(result_data, i, num, realm_state)
+                        typedarray_set_index(result_data, i, num)
                       }
                     _ => ()
                   }
@@ -3354,7 +3277,7 @@ pub fn setup_typedarray_builtins(
                           values[i],
                           interp=Some(interp),
                         )
-                        typedarray_set_index(result_data, i, num, realm_state)
+                        typedarray_set_index(result_data, i, num)
                       }
                     _ => ()
                   }
@@ -3390,7 +3313,7 @@ pub fn setup_typedarray_builtins(
                         let v = interp.get_property(first, i.to_string(), loc)
                         let num = interp.to_number(v)
                         interp.observe_execution_step()
-                        typedarray_set_index(result_data, i, num, realm_state)
+                        typedarray_set_index(result_data, i, num)
                       }
                     _ => ()
                   }
@@ -3416,7 +3339,7 @@ pub fn setup_typedarray_builtins(
                           values[i],
                           interp=Some(interp),
                         )
-                        typedarray_set_index(result_data, i, num, realm_state)
+                        typedarray_set_index(result_data, i, num)
                       }
                     _ => ()
                   }

@@ -92,12 +92,12 @@ pub(all) struct GeneratorObject {
 }
 
 ///|
-/// Mark generator as completed and remove from global map to free resources
+/// Mark generator as completed and release execution references.
 fn complete_generator(gen : GeneratorObject) -> Unit {
   gen.state = Completed
-  // Clear references to reduce memory pressure while keeping
-  // the object in the map so subsequent .next/.throw/.return calls
-  // correctly return {done: true} instead of "incompatible receiver".
+  // Clear transient execution state to allow GC while keeping the
+  // GeneratorObject attached to its ObjectKind::Generator wrapper so
+  // subsequent .next/.throw/.return calls return {done: true}.
   gen.env = None
   gen.delegation = NotDelegating
   gen.for_of_iterator = Undefined

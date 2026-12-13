@@ -190,7 +190,7 @@ test "numeric recursion trust preflight rejects a with global without traps" {
   let interp = Interpreter::new()
   let has_calls : Ref[Int32] = { val: 0, }
   let get_calls : Ref[Int32] = { val: 0, }
-  let target = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let target = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
   let handler = make_object(
     {
       "has": make_native_func(name="has", _args => {
@@ -203,7 +203,7 @@ test "numeric recursion trust preflight rejects a with global without traps" {
       }),
     },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -739,7 +739,7 @@ test "numeric recursion trust rejects a replacement canonical global on lookup" 
   let replacement_global = make_object(
     { "f": callee },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -945,7 +945,7 @@ test "numeric recursion trust rejects post-seal realm metadata drift on callee l
   metadata.elements[REALM_PROTO_IDX_OBJECT] = make_object(
     Map([]),
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -975,7 +975,7 @@ test "numeric recursion trust rejects a noncanonical global at seal without trap
   }
   interp.prepare_root_program_execution(stmts, interp.global, false)
   let trap_calls : Ref[Int32] = { val: 0, }
-  let target = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let target = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
   let handler = make_object(
     {
       "has": make_native_func(name="has", _args => {
@@ -984,7 +984,7 @@ test "numeric recursion trust rejects a noncanonical global at seal without trap
       }),
     },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,

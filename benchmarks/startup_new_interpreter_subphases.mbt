@@ -71,14 +71,14 @@ fn make_startup_stdlib_hooks() -> StdlibHooks {
     make_regexp_object: (realm_state, pattern, flags) => {
       @stdlib.make_regexp_object_with_realm_state(pattern, flags, realm_state)
     },
-    typedarray_get_index: fn(data, idx, realm_state) {
-      @stdlib.typedarray_get_index(data, idx, realm_state)
+    typedarray_get_index: fn(data, idx) {
+      @stdlib.typedarray_get_index(data, idx)
     },
-    typedarray_set_index: fn(data, idx, val, realm_state) {
-      @stdlib.typedarray_set_index(data, idx, val, realm_state)
+    typedarray_set_index: fn(data, idx, val) {
+      @stdlib.typedarray_set_index(data, idx, val)
     },
-    typedarray_is_valid_index: fn(data, idx, realm_state) {
-      @stdlib.typedarray_is_valid_index(data, idx, realm_state)
+    typedarray_is_valid_index: fn(data, idx) {
+      @stdlib.typedarray_is_valid_index(data, idx)
     },
     create_realm: fn() { @interpreter.new_interpreter() },
   }

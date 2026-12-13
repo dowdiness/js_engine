@@ -72,7 +72,7 @@ test "Array.lastIndexOf observes before indexed getter work" {
   let getter = @runtime.make_object(
     Map([]),
     Null,
-    Some(
+    Callable(
       NonConstructableCallable("issue-963-array-lastindexof-getter", fn(args) {
         match args {
           [String_("activation")] | [String_("release")] => return Undefined
@@ -152,7 +152,7 @@ test "Array.lastIndexOf observation interrupts before Proxy has and get" {
   let get_trap = @runtime.make_object(
     Map([]),
     Null,
-    Some(
+    Callable(
       NonConstructableCallable("issue-963-array-lastindexof-proxy-get", fn(
         args,
       ) raise {
@@ -173,7 +173,7 @@ test "Array.lastIndexOf observation interrupts before Proxy has and get" {
   let has_trap = @runtime.make_object(
     Map([]),
     Null,
-    Some(
+    Callable(
       NonConstructableCallable("issue-963-array-lastindexof-proxy-has", fn(
         args,
       ) {
@@ -194,7 +194,7 @@ test "Array.lastIndexOf observation interrupts before Proxy has and get" {
   let handler = @runtime.make_object(
     Map([("get", get_trap), ("has", has_trap)]),
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,

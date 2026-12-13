@@ -2380,11 +2380,7 @@ pub fn collect_for_in_keys(
             interp.observe_execution_step()
             let k = i.to_string()
             if !seen.contains(k) &&
-              (interp.stdlib_hooks.typedarray_is_valid_index)(
-                data,
-                i,
-                interp.realm_state,
-              ) {
+              (interp.stdlib_hooks.typedarray_is_valid_index)(data, i) {
               seen.insert(k)
               keys.push(k)
             }

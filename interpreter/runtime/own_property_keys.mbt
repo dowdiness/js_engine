@@ -101,11 +101,7 @@ fn append_typedarray_own_keys(
   let length = typedarray_declared_length(data)
   for i in 0..<length {
     interp.observe_execution_step()
-    if (interp.stdlib_hooks.typedarray_is_valid_index)(
-        data,
-        i,
-        interp.realm_state,
-      ) {
+    if (interp.stdlib_hooks.typedarray_is_valid_index)(data, i) {
       keys.push(Value::String_(i.to_string()))
     }
   }

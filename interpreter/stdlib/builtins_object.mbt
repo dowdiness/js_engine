@@ -960,7 +960,7 @@ pub fn setup_object_builtins(
                 return @runtime.make_object(
                   Map([]),
                   instance_proto,
-                  None,
+                  Ordinary,
                   "Object",
                   Map([]),
                   true,

@@ -681,7 +681,7 @@ test "receiver recursion trust rejects source and realm metadata drift" {
   realm_metadata.elements[REALM_PROTO_IDX_OBJECT] = make_object(
     Map([]),
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -1034,7 +1034,7 @@ test "mutual receiver recursion trust rejects source and realm metadata drift" {
   realm_metadata.elements[REALM_PROTO_IDX_OBJECT] = make_object(
     Map([]),
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,

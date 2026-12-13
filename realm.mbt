@@ -52,7 +52,14 @@ pub fn Realm::null(self : Realm) -> Value {
 pub fn Realm::create_object(self : Realm) -> Value raise EngineError {
   self.agent.require_live(Operation::DefineGlobal)
   let proto = self.interp.realm_state.get_obj_proto()
-  let raw = @runtime.make_object(Map([]), proto, None, "Object", Map([]), true)
+  let raw = @runtime.make_object(
+    Map([]),
+    proto,
+    Ordinary,
+    "Object",
+    Map([]),
+    true,
+  )
   { realm: self, raw, }
 }
 
@@ -296,7 +303,7 @@ pub fn Realm::detach_array_buffer(
 ) -> Unit raise EngineError {
   self.agent.require_live(Operation::Call)
   self.agent.require_same_agent(value)
-  guard @runtime.detach_arraybuffer_value(value.raw, self.interp.realm_state) else {
+  guard @runtime.detach_arraybuffer_value(value.raw) else {
     raise TypeMismatch(expected="ArrayBuffer", actual=value.kind())
   }
 }
@@ -342,7 +349,7 @@ pub fn Realm::module_namespace(
   let raw = @runtime.make_object(
     props,
     @runtime.Null,
-    None,
+    Ordinary,
     "Module",
     descs,
     false,

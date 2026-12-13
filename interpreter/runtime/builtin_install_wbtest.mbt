@@ -2,7 +2,14 @@
 
 ///|
 fn pinned_install_proto(label : String) -> Value {
-  make_object({ "label": String_(label) }, Null, None, "Object", Map([]), true)
+  make_object(
+    { "label": String_(label) },
+    Null,
+    Ordinary,
+    "Object",
+    Map([]),
+    true,
+  )
 }
 
 ///|
@@ -218,7 +225,7 @@ fn function_install_ctor(name : String, proto : Value?) -> Value {
   make_object(
     props,
     Null,
-    Some(NonConstructableCallable(name, fn(_args) { Undefined })),
+    Callable(NonConstructableCallable(name, fn(_args) { Undefined })),
     "Function",
     {
       "prototype": non_configurable_prototype_desc(),

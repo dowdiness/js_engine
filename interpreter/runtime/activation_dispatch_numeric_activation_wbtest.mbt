@@ -1296,7 +1296,7 @@ test "numeric root clears caller realm before sealing and restores it" {
   let caller_object_proto = make_object(
     Map([]),
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,

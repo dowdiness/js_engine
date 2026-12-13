@@ -609,7 +609,7 @@ test "issue 933 retains with reference across a real managed suspension" {
   let selected_target = make_object(
     Map([]),
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -656,7 +656,7 @@ test "issue 933 retains with reference across a real managed suspension" {
   let selected_handler = make_object(
     { "has": has_trap, "get": get_trap, "set": set_trap },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -675,7 +675,7 @@ test "issue 933 retains with reference across a real managed suspension" {
   let replacement_proto = make_object(
     { "name": Number(89.0) },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -693,11 +693,18 @@ test "issue 933 retains with reference across a real managed suspension" {
       Number(0.0)
     },
   )
-  let trigger_target = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let trigger_target = make_object(
+    Map([]),
+    Null,
+    Ordinary,
+    "Object",
+    Map([]),
+    true,
+  )
   let trigger_handler = make_object(
     { "get": trigger_get },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -760,11 +767,18 @@ test "issue 933 retains lexical cell across a real managed suspension" {
       Number(0.0)
     },
   )
-  let trigger_target = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let trigger_target = make_object(
+    Map([]),
+    Null,
+    Ordinary,
+    "Object",
+    Map([]),
+    true,
+  )
   let trigger_handler = make_object(
     { "get": trigger_get },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -815,11 +829,18 @@ test "issue 933 suspended abrupt cleanup permits same-engine reuse" {
     realm_state=Some(interp.realm_state),
     fn(_args) raise { raise sentinel },
   )
-  let trigger_target = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let trigger_target = make_object(
+    Map([]),
+    Null,
+    Ordinary,
+    "Object",
+    Map([]),
+    true,
+  )
   let trigger_handler = make_object(
     { "get": throwing_get },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -907,11 +928,18 @@ test "issue 933 suspended interruption cleans up and permits reuse" {
       Number(0.0)
     },
   )
-  let trigger_target = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let trigger_target = make_object(
+    Map([]),
+    Null,
+    Ordinary,
+    "Object",
+    Map([]),
+    true,
+  )
   let trigger_handler = make_object(
     { "get": interrupting_get },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -1026,11 +1054,11 @@ test "issue 933 with Proxy resolves once and retains the selected base" {
       }
     },
   )
-  let target = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let target = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
   let handler = make_object(
     { "has": has_trap, "get": get_trap, "set": set_trap },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -1092,12 +1120,19 @@ test "issue 933 absent and unscopables-blocked names continue the environment ch
   let with_object = make_object(
     { "blocked": Number(2.0) },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
   )
-  let unscopables = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let unscopables = make_object(
+    Map([]),
+    Null,
+    Ordinary,
+    "Object",
+    Map([]),
+    true,
+  )
   let unscopables_symbol = interp.realm_state.well_known_symbols.unscopables
   match unscopables {
     Object(data) => data.bag.properties["blocked"] = Bool(true)
@@ -1169,11 +1204,11 @@ fn issue933_proxy_scope(
   get_trap : Value,
   set_trap : Value,
 ) -> (Value, Environment) {
-  let target = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let target = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
   let handler = make_object(
     { "has": has_trap, "get": get_trap, "set": set_trap },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,

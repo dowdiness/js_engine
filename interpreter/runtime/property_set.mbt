@@ -1086,11 +1086,10 @@ fn Interpreter::typedarray_set_dispatch(
   if strict_equal(obj, receiver) {
     let num = self.to_number(value)
     if idx >= 0 {
-      (self.stdlib_hooks.typedarray_set_index)(data, idx, num, self.realm_state)
+      (self.stdlib_hooks.typedarray_set_index)(data, idx, num)
     }
     value
-  } else if idx < 0 ||
-    !(self.stdlib_hooks.typedarray_is_valid_index)(data, idx, self.realm_state) {
+  } else if idx < 0 || !(self.stdlib_hooks.typedarray_is_valid_index)(data, idx) {
     value
   } else {
     let landing_key = match key {

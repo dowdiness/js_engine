@@ -1068,11 +1068,7 @@ fn Interpreter::has_object_property(
         match classify_typedarray_string_key(s) {
           Some(-1) => return false
           Some(idx) =>
-            return (self.stdlib_hooks.typedarray_is_valid_index)(
-              data,
-              idx,
-              self.realm_state,
-            )
+            return (self.stdlib_hooks.typedarray_is_valid_index)(data, idx)
           None => ()
         }
       _ => ()

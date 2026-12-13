@@ -490,19 +490,16 @@ pub fn make_arraybuffer_from_bytes(
 /// Extract a copy of an `ArrayBuffer`'s backing bytes as a MoonBit `Bytes`.
 pub fn extract_arraybuffer_bytes(
   value : Value,
-  fallback_realm_state : RealmState,
 ) -> Result[Bytes, ArrayBufferExtractError] {
-  guard value is Object(data) && data.class_name == "ArrayBuffer" else {
+  guard value is Object(data) &&
+    data.class_name == "ArrayBuffer" &&
+    data.kind is ArrayBufferBacked(state) else {
     return Err(NotArrayBuffer)
   }
   guard data.bag.internal_slots.get(ArrayBufferID) is Some(Number(n)) else {
     return Err(NotArrayBuffer)
   }
   let id = n.to_int()
-  let state = match data.kind {
-    ArrayBufferBacked(state) => state
-    _ => fallback_realm_state.arraybuffer_state
-  }
   if state.detached.contains(id) {
     return Err(Detached)
   }
@@ -516,19 +513,14 @@ pub fn extract_arraybuffer_bytes(
 ///|
 /// Detach an `ArrayBuffer` object (ECMA-262 §25.1.2.3).
 /// Returns `true` if `value` is an `ArrayBuffer`, `false` otherwise.
-pub fn detach_arraybuffer_value(
-  value : Value,
-  fallback_realm_state : RealmState,
-) -> Bool {
-  guard value is Object(data) && data.class_name == "ArrayBuffer" else {
+pub fn detach_arraybuffer_value(value : Value) -> Bool {
+  guard value is Object(data) &&
+    data.class_name == "ArrayBuffer" &&
+    data.kind is ArrayBufferBacked(state) else {
     return false
   }
   guard data.bag.internal_slots.get(ArrayBufferID) is Some(Number(n)) else {
     return false
-  }
-  let state = match data.kind {
-    ArrayBufferBacked(state) => state
-    _ => fallback_realm_state.arraybuffer_state
   }
   state.detached[n.to_int()] = true
   true
