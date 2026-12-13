@@ -670,17 +670,8 @@ test "issue 933 retains with reference across a real managed suspension" {
   let outer = Environment::new(parent=Some(interp.global))
   outer.interpreter_context = Some(interp)
   outer.def("name", Number(9.0), VarBinding)
-  let with_env = Environment::new(parent=Some(outer))
+  let with_env = Environment::new(parent=Some(outer), scope_kind=With(selected))
   with_env.interpreter_context = Some(interp)
-  with_env.scope_kind = With(selected)
-  let replacement = make_object(
-    { "name": Number(88.0) },
-    Null,
-    None,
-    "Object",
-    Map([]),
-    true,
-  )
   let replacement_proto = make_object(
     { "name": Number(89.0) },
     Null,
@@ -694,7 +685,6 @@ test "issue 933 retains with reference across a real managed suspension" {
     realm_state=Some(interp.realm_state),
     fn(_args) raise {
       events.val.push("intervening-get")
-      with_env.scope_kind = With(replacement)
       outer.bindings["name"].value = Number(99.0)
       match selected_target {
         Object(target) => target.prototype = replacement_proto
@@ -744,10 +734,6 @@ test "issue 933 retains with reference across a real managed suspension" {
   match selected_target {
     Object(target) => assert_eq(target.bag.properties["name"].to_string(), "77")
     _ => fail("selected Proxy target must remain an object")
-  }
-  match replacement {
-    Object(target) => assert_eq(target.bag.properties["name"].to_string(), "88")
-    _ => fail("replacement scope object must remain an object")
   }
   assert_eq(outer.get("name").to_string(), "99")
 }
@@ -1058,10 +1044,8 @@ test "issue 933 with Proxy resolves once and retains the selected base" {
   let outer = Environment::new(parent=Some(interp.global))
   outer.interpreter_context = Some(interp)
   outer.def("name", Number(9.0), VarBinding)
-  let with_env = Environment::new(parent=Some(outer))
+  let with_env = Environment::new(parent=Some(outer), scope_kind=With(proxy))
   with_env.interpreter_context = Some(interp)
-  with_env.scope_kind = With(proxy)
-  let replacement = make_object(Map([]), Null, None, "Object", Map([]), true)
   let false_has_trap = make_native_func(name="falseHas", fn(_args) {
     events.val.push("put-has")
     Bool(false)
@@ -1073,7 +1057,6 @@ test "issue 933 with Proxy resolves once and retains the selected base" {
     value=Number(77.0),
     loc=@token.Loc::default(),
     before_put=fn() raise {
-      with_env.scope_kind = With(replacement)
       outer.bindings["name"].value = Number(99.0)
       match proxy {
         Proxy(data) =>
@@ -1095,10 +1078,6 @@ test "issue 933 with Proxy resolves once and retains the selected base" {
   match target {
     Object(data) => assert_eq(data.bag.properties["name"].to_string(), "77")
     _ => fail("Proxy target must remain an object")
-  }
-  match replacement {
-    Object(data) => assert_true(!data.bag.properties.contains("name"))
-    _ => fail("replacement scope object must remain an object")
   }
   assert_eq(outer.get("name").to_string(), "99")
 }
@@ -1129,9 +1108,11 @@ test "issue 933 absent and unscopables-blocked names continue the environment ch
       data.bag.symbol_properties[unscopables_symbol.id] = unscopables
     _ => fail("with object must be an object")
   }
-  let with_env = Environment::new(parent=Some(outer))
+  let with_env = Environment::new(
+    parent=Some(outer),
+    scope_kind=With(with_object),
+  )
   with_env.interpreter_context = Some(interp)
-  with_env.scope_kind = With(with_object)
   let probe = Issue933ReferenceProbe(
     ctx={ strict: false, current_generator: None, },
     env=with_env,
@@ -1203,9 +1184,8 @@ fn issue933_proxy_scope(
     is_callable: false,
     is_constructor: false,
   })
-  let env = Environment::new(parent=Some(interp.global))
+  let env = Environment::new(parent=Some(interp.global), scope_kind=With(proxy))
   env.interpreter_context = Some(interp)
-  env.scope_kind = With(proxy)
   (proxy, env)
 }
 
@@ -1337,9 +1317,11 @@ test "issue 933 managed resolution preserves has get set and revoked errors" {
     is_callable: false,
     is_constructor: false,
   })
-  let revoked_env = Environment::new(parent=Some(interp.global))
+  let revoked_env = Environment::new(
+    parent=Some(interp.global),
+    scope_kind=With(revoked),
+  )
   revoked_env.interpreter_context = Some(interp)
-  revoked_env.scope_kind = With(revoked)
   let revoked_result : Result[Value, Error] = Ok(
     issue933_run_reference_probe(
       interp,

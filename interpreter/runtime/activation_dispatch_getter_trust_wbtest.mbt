@@ -199,21 +199,11 @@ test "getter recursion trust rejects direct prototype link and descriptor drift"
   }
   let _ = target_data.bag.properties.remove("x")
 
-  data.closure.scope_kind = MethodHome(target)
-  let home_object_result = try {
-    let _ = registry.require_target(interp)
-    "accepted"
-  } catch {
-    InvalidActivationDispatchShell(_) => "rejected"
-  }
-  data.closure.scope_kind = MethodHome(holder)
-
   inspect(link_result, content="rejected")
   inspect(descriptor_result, content="rejected")
   inspect(holder_binding_result, content="rejected")
   inspect(holder_prototype_result, content="rejected")
   inspect(own_property_result, content="rejected")
-  inspect(home_object_result, content="rejected")
   let _ = registry.require_target(interp)
 }
 

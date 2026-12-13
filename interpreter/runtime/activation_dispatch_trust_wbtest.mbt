@@ -208,14 +208,19 @@ test "numeric recursion trust preflight rejects a with global without traps" {
     Map([]),
     true,
   )
-  interp.global.scope_kind = With(
-    Proxy({
-      target: Some(target),
-      handler: Some(handler),
-      is_callable: false,
-      is_constructor: false,
-    }),
-  )
+  let interp : Interpreter = {
+    ..interp,
+    global: Environment::new(
+      scope_kind=With(
+        Proxy({
+          target: Some(target),
+          handler: Some(handler),
+          is_callable: false,
+          is_constructor: false,
+        }),
+      ),
+    ),
+  }
   let (_, plan) = numeric_recursion_trust_test_plan(
     "function f(n){if(n===0)return 0;return 1+f(n-1);}f(256);",
   )
@@ -984,14 +989,19 @@ test "numeric recursion trust rejects a noncanonical global at seal without trap
     Map([]),
     true,
   )
-  interp.global.scope_kind = With(
-    Proxy({
-      target: Some(target),
-      handler: Some(handler),
-      is_callable: false,
-      is_constructor: false,
-    }),
-  )
+  let interp : Interpreter = {
+    ..interp,
+    global: Environment::new(
+      scope_kind=With(
+        Proxy({
+          target: Some(target),
+          handler: Some(handler),
+          is_callable: false,
+          is_constructor: false,
+        }),
+      ),
+    ),
+  }
   let result = try {
     let _ = interp.seal_numeric_recursion_registry(preflight, stmts)
     "accepted"

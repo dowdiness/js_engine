@@ -58,17 +58,15 @@ fn Interpreter::eval_class_field_initializer(
 ) -> Value raise Error {
   match field.initializer {
     Some(expr) => {
-      let init_env = Environment::new(parent=Some(field.closure))
-      init_env.def_builtin("this", this_arg)
       // Per ES262 §15.7 ClassFieldDefinitionEvaluation: a class field
-      // initializer is its own function-like execution context. Bind
-      // `<new.target>` (always Undefined here — fields are invoked
-      // implicitly during construction, never via `new`) so that direct
-      // eval inside the field correctly classifies as "in function" and
-      // permits `eval('new.target')` (matches V8). The
-      // `[[InClassFieldInitializer]]` marker is consumed by perform_eval
-      // (§19.2.1.1) to forbid `Contains arguments` in the eval source.
-      init_env.scope_kind = ClassFieldInitializer
+      // initializer is its own function-like execution context (`new.target`
+      // is `undefined`, `super.prop` is allowed, `arguments` is forbidden in
+      // direct eval).
+      let init_env = Environment::new(
+        parent=Some(field.closure),
+        scope_kind=ClassFieldInitializer,
+      )
+      init_env.def_builtin("this", this_arg)
       let field_ctx : ExecContext = { strict: true, current_generator: None, }
       // A retained class may be constructed under an unrelated candidate
       // activation. Restore the capability captured by its defining source
@@ -1216,14 +1214,9 @@ fn Interpreter::construct_class_constructor(
       }
   }
   let new_obj = make_constructor_instance(instance_proto, class_name)
-  // Set up the constructor environment
-  let ctor_env = Environment::new(parent=Some(closure))
-  ctor_env.is_var_scope = true
-  // For derived classes, 'this' is in TDZ until super() is called
-  match super_ctor {
+  // Set up the constructor environment with its immutable ScopeKind.
+  let ctor_scope_kind : ScopeKind = match super_ctor {
     Some(_) => {
-      // Put 'this' in TDZ - will be initialized by super() call
-      ctor_env.def_tdz("this", LetBinding)
       // For explicit constructors: fields are deferred; super() will
       // call init_instance_fields after establishing `this`.
       // For implicit constructors (ctor_fn=None): fields are applied
@@ -1244,15 +1237,24 @@ fn Interpreter::construct_class_constructor(
       // Keep the active class function, not a snapshot of its
       // [[Prototype]]. Each SuperCall performs GetSuperConstructor
       // immediately before evaluating that call's arguments.
-      ctor_env.scope_kind = DerivedConstructor(new_target~, state={
+      DerivedConstructor(new_target~, state={
         active_class_function: ctor,
         pending_this: new_obj,
         init_instance_fields,
         this_initialized_by_super: false,
       })
     }
+    None => BaseConstructor(new_target~)
+  }
+  let ctor_env = Environment::new(
+    parent=Some(closure),
+    scope_kind=ctor_scope_kind,
+  )
+  ctor_env.is_var_scope = true
+  // For derived classes, 'this' is in TDZ until super() is called
+  match super_ctor {
+    Some(_) => ctor_env.def_tdz("this", LetBinding)
     None => {
-      ctor_env.scope_kind = BaseConstructor(new_target~)
       ctor_env.def_builtin("this", new_obj)
       // Base class: initialize instance fields before constructor body
       self.install_instance_fields(new_obj, instance_fields)

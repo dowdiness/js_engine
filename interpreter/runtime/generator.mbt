@@ -773,13 +773,19 @@ fn create_generator_instance(
   // stay single-env. `func_env` below is the param env in the Ext case and
   // the single env in the simple case; `body_exec_env` is the env the
   // generator body executes in (body_env when split, func_env otherwise).
-  let func_env = Environment::new(parent=Some(closure))
+  // Every non-arrow generator-family call is a PerformEval boundary.
+  // Methods authorize their own lexical super; ordinary functions stop lookup.
+  let func_env = Environment::new(
+    parent=Some(closure),
+    scope_kind=if is_arrow {
+      Plain
+    } else {
+      Function(new_target=Undefined, is_method~)
+    },
+  )
   func_env.is_var_scope = true
   // Arrow functions don't rebind `this` (use closure's lexical this).
   if !is_arrow {
-    // Every non-arrow generator-family call is a PerformEval boundary.
-    // Methods authorize their own lexical super; ordinary functions stop lookup.
-    func_env.scope_kind = Function(new_target=Undefined, is_method~)
     let effective_this = if !strict {
       match this_val {
         Undefined | Null => interp.global_this

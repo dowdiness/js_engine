@@ -524,7 +524,10 @@ fn Interpreter::perform_eval_unscoped(
   //   { let x = 1; eval("x") } must see x.
   // For indirect eval, parent to global scope since it runs as a fresh script.
   let exec_parent = if direct { caller_env } else { self.global }
-  let exec_env = Environment::new(parent=Some(exec_parent))
+  let exec_env = Environment::new(
+    parent=Some(exec_parent),
+    scope_kind=if eval_strict { Plain } else { EvalReconcile },
+  )
   if eval_strict {
     exec_env.is_var_scope = true
   }
@@ -583,7 +586,6 @@ fn Interpreter::perform_eval_unscoped(
     // Per §B.3.4, catch environments are transparent for this check. Our env
     // model does not distinguish catch envs from other block envs, so that
     // edge case remains a known gap (see agent-todo).
-    exec_env.scope_kind = EvalReconcile
     {
       let mut this_lex = exec_env
       while !this_lex.is_var_scope {

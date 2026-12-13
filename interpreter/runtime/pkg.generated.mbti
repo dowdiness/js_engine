@@ -758,7 +758,7 @@ pub(all) struct Environment {
   mut realm_state : RealmState?
   mut interpreter_context : Interpreter?
   mut private_env : PrivateEnvironment?
-  mut scope_kind : ScopeKind
+  scope_kind : ScopeKind
   mut eval_deletable_vars : @set.Set[String]?
 }
 pub fn Environment::assign(Self, String, Value) -> Unit raise

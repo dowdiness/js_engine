@@ -65,8 +65,10 @@ test "callback-free binding classifier resolves only plain environment chains" {
   let root = Environment::new()
   root.def("callee", Number(11.0), LetBinding)
   let child = Environment::new(parent=Some(root))
-  let with_scope = Environment::new(parent=Some(root))
-  with_scope.scope_kind = With(Undefined)
+  let with_scope = Environment::new(
+    parent=Some(root),
+    scope_kind=With(Undefined),
+  )
   json_inspect(
     [
       callback_free_binding_test_label(

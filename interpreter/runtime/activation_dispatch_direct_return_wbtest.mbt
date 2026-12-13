@@ -2204,9 +2204,11 @@ test "direct-return execution rejects a foreign activation environment" {
   let foreign_parent = Environment::new()
   let wrong_parent = Environment::new(parent=Some(foreign_parent))
   wrong_parent.is_var_scope = true
-  let with_object = Environment::new(parent=Some(interp.global))
+  let with_object = Environment::new(
+    parent=Some(interp.global),
+    scope_kind=With(Undefined),
+  )
   with_object.is_var_scope = true
-  with_object.scope_kind = With(Undefined)
   let non_var_scope = Environment::new(parent=Some(interp.global))
   for env in [wrong_parent, with_object, non_var_scope] {
     env.def_parameter("n", Number(1.0))

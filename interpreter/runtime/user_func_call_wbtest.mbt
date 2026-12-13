@@ -61,14 +61,16 @@ fn user_func_call_test_proxy_closure(
     Map([]),
     true,
   )
-  let closure = Environment::new(parent=Some(interp.global))
-  closure.scope_kind = With(
-    Value::Proxy({
-      target: Some(target),
-      handler: Some(handler),
-      is_callable: false,
-      is_constructor: false,
-    }),
+  let closure = Environment::new(
+    parent=Some(interp.global),
+    scope_kind=With(
+      Value::Proxy({
+        target: Some(target),
+        handler: Some(handler),
+        is_callable: false,
+        is_constructor: false,
+      }),
+    ),
   )
   closure
 }

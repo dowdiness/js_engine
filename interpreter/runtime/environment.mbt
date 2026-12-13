@@ -193,7 +193,7 @@ pub(all) struct Environment {
   mut interpreter_context : Interpreter? // Interpreter explicitly threaded through this scope chain.
   mut private_env : PrivateEnvironment? // Lexical PrivateEnvironment (ECMA-262 §9.3).
   /// Semantic kind of this scope.
-  mut scope_kind : ScopeKind
+  scope_kind : ScopeKind
   /// Lazily allocated set of non-strict `eval`-created var names that remain
   /// deletable in this var scope.
   mut eval_deletable_vars : @set.Set[String]?
