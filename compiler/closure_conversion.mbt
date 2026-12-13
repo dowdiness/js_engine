@@ -411,8 +411,10 @@ fn compile_object_lit(
       arraybuffer_state: None,
     }
     let home_object = Value::Object(object_data)
-    let method_env = Environment::new(parent=Some(env))
-    method_env.home_object = Some(home_object)
+    let method_env = Environment::new(
+      parent=Some(env),
+      scope_kind=MethodHome(home_object),
+    )
     for prop in compiled {
       match prop {
         StaticProto(value_fn) => {
@@ -1563,9 +1565,14 @@ fn call_compiled_func(
       interp.in_nonarrow_param_default_eval = saved_in_default
     }
     let func_ctx : ExecContext = { strict, current_generator: None, }
-    let func_env = Environment::new(parent=Some(closure))
+    let func_env = Environment::new(
+      parent=Some(closure),
+      scope_kind=Function(
+        new_target=new_target.unwrap_or(Value::Undefined),
+        is_method~,
+      ),
+    )
     func_env.is_var_scope = true
-    func_env.eval_method_context = Some(is_method)
     let effective_this = if strict {
       this_val
     } else {
@@ -1575,7 +1582,6 @@ fn call_compiled_func(
       }
     }
     func_env.def("this", effective_this, BindingKind::LetBinding)
-    func_env.new_target = Some(new_target.unwrap_or(Value::Undefined))
     bind_simple_params(func_env, params, args)
     interp.define_simple_arguments_object(
       func_env, args, callee, strict, params,

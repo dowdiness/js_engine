@@ -158,6 +158,33 @@ pub(all) struct DerivedConstructorState {
 }
 
 ///|
+/// Semantic kind of an `Environment`, grouping mutually exclusive scope metadata
+/// into a single algebraic data type so illegal combinations are unrepresentable
+/// and `PerformEval` / `[[NewTarget]]` / `super` queries are exhaustive.
+pub(all) enum ScopeKind {
+  /// Ordinary block, global, class, arrow, or module scope.
+  Plain
+  /// Ordinary function or generator activation carrying `[[NewTarget]]` and
+  /// the `PerformEval` method-context boundary.
+  Function(new_target~ : Value, is_method~ : Bool)
+  /// Base class constructor activation (`[[NewTarget]]`; inherits
+  /// `[[HomeObject]]` from its enclosing `MethodHome` scope).
+  BaseConstructor(new_target~ : Value)
+  /// Derived class constructor activation (`[[NewTarget]]` + `super()` state).
+  DerivedConstructor(new_target~ : Value, state~ : DerivedConstructorState)
+  /// Shared home-object scope enclosing class or object-literal methods.
+  MethodHome(Value)
+  /// Class field initializer scope (`new.target` = `undefined`, `super.prop`
+  /// allowed, `arguments` forbidden in direct `eval`).
+  ClassFieldInitializer
+  /// Non-strict direct `eval` lexical scope that reconciles function
+  /// declarations into its enclosing var scope.
+  EvalReconcile
+  /// Generator `for-of` loop body scope holding a saved resume value across yield.
+  ForOfResume(Value)
+}
+
+///|
 pub(all) struct Environment {
   bindings : Map[String, Binding]
   parent : Environment?
@@ -166,32 +193,18 @@ pub(all) struct Environment {
   mut realm_state : RealmState? // Realm that owns host-installed builtin functions.
   mut interpreter_context : Interpreter? // Interpreter explicitly threaded through this scope chain.
   mut private_env : PrivateEnvironment? // Lexical PrivateEnvironment (ECMA-262 §9.3).
-  /// ECMA-262 [[NewTarget]] for function/constructor environments:
-  /// Some(ctor) in [[Construct]], Some(Undefined) in [[Call]], None = transparent
-  /// (arrow, block, class, global).
-  mut new_target : Value?
+  /// Semantic kind of this scope.
+  mut scope_kind : ScopeKind
   /// Lazily allocated set of non-strict `eval`-created var names that remain
-  /// deletable in this scope.
+  /// deletable in this var scope.
   mut eval_deletable_vars : @set.Set[String]?
-  /// True on a non-strict `eval` lexical environment that reconciles function
-  /// declarations into its enclosing var scope.
-  mut eval_function_reconcile : Bool
-  /// Ordinary function boundary for PerformEval's super-property check:
-  /// Some(true) = method, Some(false) = non-method function, None = transparent
-  /// (arrow, block, class, global).
-  mut eval_method_context : Bool?
-  /// ECMA-262 [[HomeObject]] for method and constructor super property resolution.
-  mut home_object : Value?
-  /// Derived class constructor state (present only on derived constructor envs).
-  mut derived_constructor : DerivedConstructorState?
-  /// True inside a class field initializer scope (for PerformEval super/arguments rules).
-  mut in_class_field_initializer : Bool
-  /// Saved generator resume value for a for-of loop environment.
-  mut for_of_resume_value : Value?
 }
 
 ///|
-pub fn Environment::new(parent~ : Environment? = None) -> Environment {
+pub fn Environment::new(
+  parent~ : Environment? = None,
+  scope_kind~ : ScopeKind = Plain,
+) -> Environment {
   let (realm_state, interpreter_context, private_env) = match parent {
     Some(parent) =>
       (parent.realm_state, parent.interpreter_context, parent.private_env)
@@ -205,14 +218,8 @@ pub fn Environment::new(parent~ : Environment? = None) -> Environment {
     realm_state,
     interpreter_context,
     private_env,
-    new_target: None,
+    scope_kind,
     eval_deletable_vars: None,
-    eval_function_reconcile: false,
-    eval_method_context: None,
-    home_object: None,
-    derived_constructor: None,
-    in_class_field_initializer: false,
-    for_of_resume_value: None,
   }
 }
 
@@ -245,24 +252,42 @@ fn[T] Environment::find_in_chain(
 
 ///|
 fn Environment::find_home_object(self : Environment) -> Value? {
-  self.find_in_chain(fn(env) { env.home_object })
+  self.find_in_chain(fn(env) {
+    match env.scope_kind {
+      MethodHome(home) => Some(home)
+      _ => None
+    }
+  })
 }
 
 ///|
 fn Environment::find_new_target(self : Environment) -> Value? {
-  self.find_in_chain(fn(env) { env.new_target })
+  self.find_in_chain(fn(env) {
+    match env.scope_kind {
+      Function(new_target~, ..)
+      | BaseConstructor(new_target~)
+      | DerivedConstructor(new_target~, ..) => Some(new_target)
+      ClassFieldInitializer => Some(Undefined)
+      Plain | MethodHome(_) | EvalReconcile | ForOfResume(_) => None
+    }
+  })
 }
 
 ///|
 fn Environment::find_derived_constructor(
   self : Environment,
 ) -> DerivedConstructorState? {
-  self.find_in_chain(fn(env) { env.derived_constructor })
+  self.find_in_chain(fn(env) {
+    match env.scope_kind {
+      DerivedConstructor(state~, ..) => Some(state)
+      _ => None
+    }
+  })
 }
 
 ///|
 fn Environment::is_in_class_field_initializer(self : Environment) -> Bool {
-  self.ancestors().any(fn(env) { env.in_class_field_initializer })
+  self.ancestors().any(fn(env) { env.scope_kind is ClassFieldInitializer })
 }
 
 ///|
@@ -460,9 +485,9 @@ pub fn Environment::initialize_in_chain(
   match self.bindings.get(name) {
     Some(binding) => {
       if name == "this" {
-        let initialized_by_super = match self.derived_constructor {
-          Some(state) => state.this_initialized_by_super
-          None => false
+        let initialized_by_super = match self.scope_kind {
+          DerivedConstructor(state~, ..) => state.this_initialized_by_super
+          _ => false
         }
         if binding.initialized &&
           (binding.kind == LetBinding || initialized_by_super) {
@@ -474,7 +499,7 @@ pub fn Environment::initialize_in_chain(
       binding.value = value
       binding.initialized = true
       if name == "this" {
-        if self.derived_constructor is Some(state) {
+        if self.scope_kind is DerivedConstructor(state~, ..) {
           state.this_initialized_by_super = true
         }
       }

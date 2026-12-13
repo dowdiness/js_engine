@@ -68,8 +68,7 @@ fn Interpreter::eval_class_field_initializer(
       // permits `eval('new.target')` (matches V8). The
       // `[[InClassFieldInitializer]]` marker is consumed by perform_eval
       // (§19.2.1.1) to forbid `Contains arguments` in the eval source.
-      init_env.new_target = Some(Undefined)
-      init_env.in_class_field_initializer = true
+      init_env.scope_kind = ClassFieldInitializer
       let field_ctx : ExecContext = { strict: true, current_generator: None, }
       // A retained class may be constructed under an unrelated candidate
       // activation. Restore the capability captured by its defining source
@@ -1028,11 +1027,12 @@ fn Interpreter::construct_user_func(
     None => self.get_prototype_from_constructor(new_target, loc)
   }
   let new_obj = make_constructor_instance(proto, "Object")
-  let func_env = Environment::new(parent=Some(data.closure))
+  let func_env = Environment::new(
+    parent=Some(data.closure),
+    scope_kind=Function(new_target~, is_method=false),
+  )
   func_env.is_var_scope = true
-  func_env.eval_method_context = Some(false)
   func_env.def("this", new_obj, LetBinding)
-  func_env.new_target = Some(new_target)
   for i = 0; i < data.params.length(); i = i + 1 {
     let val : Value = if i < args.length() { args[i] } else { Undefined }
     // In sloppy mode, duplicate params are allowed; last value wins
@@ -1127,11 +1127,12 @@ fn Interpreter::construct_user_func_ext(
   } else {
     data.closure
   }
-  let param_env = Environment::new(parent=Some(self_name_env))
+  let param_env = Environment::new(
+    parent=Some(self_name_env),
+    scope_kind=Function(new_target~, is_method=false),
+  )
   param_env.is_var_scope = true
-  param_env.eval_method_context = Some(false)
   param_env.def("this", new_obj, LetBinding)
-  param_env.new_target = Some(new_target)
   if !ext_params_include_arguments(data.params, data.rest_param) {
     // Create arguments object before binding params so defaults can reference it,
     // unless a formal parameter is named `arguments`.
@@ -1243,7 +1244,7 @@ fn Interpreter::construct_class_constructor(
       // Keep the active class function, not a snapshot of its
       // [[Prototype]]. Each SuperCall performs GetSuperConstructor
       // immediately before evaluating that call's arguments.
-      ctor_env.derived_constructor = Some({
+      ctor_env.scope_kind = DerivedConstructor(new_target~, state={
         active_class_function: ctor,
         pending_this: new_obj,
         init_instance_fields,
@@ -1251,6 +1252,7 @@ fn Interpreter::construct_class_constructor(
       })
     }
     None => {
+      ctor_env.scope_kind = BaseConstructor(new_target~)
       ctor_env.def_builtin("this", new_obj)
       // Base class: initialize instance fields before constructor body
       self.install_instance_fields(new_obj, instance_fields)
@@ -1259,7 +1261,6 @@ fn Interpreter::construct_class_constructor(
       )
     }
   }
-  ctor_env.new_target = Some(new_target)
   // Execute the constructor if one was defined
   match ctor_fn {
     Some((params, rest_param, body)) => {

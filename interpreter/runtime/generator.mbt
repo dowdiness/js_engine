@@ -777,7 +777,7 @@ fn create_generator_instance(
   if !is_arrow {
     // Every non-arrow generator-family call is a PerformEval boundary.
     // Methods authorize their own lexical super; ordinary functions stop lookup.
-    func_env.eval_method_context = Some(is_method)
+    func_env.scope_kind = Function(new_target=Undefined, is_method~)
     let effective_this = if !strict {
       match this_val {
         Undefined | Null => interp.global_this
@@ -787,7 +787,6 @@ fn create_generator_instance(
       this_val
     }
     func_env.def("this", effective_this, LetBinding)
-    func_env.new_target = Some(Undefined)
   }
   let has_arguments_param = match params_ext {
     Some(pext) => ext_params_include_arguments(pext, rest_param)

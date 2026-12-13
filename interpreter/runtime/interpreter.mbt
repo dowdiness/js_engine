@@ -573,7 +573,7 @@ fn should_reconcile_eval_function_decl(
   env : Environment,
   name : String,
 ) -> Bool {
-  env.eval_function_reconcile && env.has_var(name)
+  env.scope_kind is EvalReconcile && env.has_var(name)
 }
 
 ///|

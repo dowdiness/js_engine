@@ -191,14 +191,18 @@ fn restore_for_of_resume_state(gen_opt : GeneratorObject?) -> (Value, Value) {
 
 ///|
 fn save_for_of_resume_value(loop_env : Environment, value : Value) -> Unit {
-  loop_env.for_of_resume_value = Some(value)
+  loop_env.scope_kind = ForOfResume(value)
 }
 
 ///|
 fn take_for_of_resume_value(loop_env : Environment) -> Value? {
-  let value = loop_env.for_of_resume_value
-  loop_env.for_of_resume_value = None
-  value
+  match loop_env.scope_kind {
+    ForOfResume(value) => {
+      loop_env.scope_kind = Plain
+      Some(value)
+    }
+    _ => None
+  }
 }
 
 ///|

@@ -2604,7 +2604,11 @@ fn PrimitiveProgramDispatchShell::enter_constructor_activation(
             )
         },
       )
-      prepared.env.new_target = Some(request.ctor)
+      prepared.env.scope_kind = match prepared.env.scope_kind {
+        Function(is_method~, ..) =>
+          Function(new_target=request.ctor, is_method~)
+        other => other
+      }
       prepared
     },
   ) catch {

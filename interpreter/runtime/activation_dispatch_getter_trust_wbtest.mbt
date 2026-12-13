@@ -149,7 +149,7 @@ test "getter recursion trust rejects direct prototype link and descriptor drift"
     descriptor.getter is Some(getter) &&
     getter is Object(getter_data) &&
     getter_data.callable is Some(UserFunc(data)) &&
-    data.closure.home_object is Some(_) else {
+    data.closure.scope_kind is MethodHome(_) else {
     fail("expected sealed prototype getter storage")
   }
   let holder = target_data.prototype
@@ -199,14 +199,14 @@ test "getter recursion trust rejects direct prototype link and descriptor drift"
   }
   let _ = target_data.bag.properties.remove("x")
 
-  data.closure.home_object = Some(target)
+  data.closure.scope_kind = MethodHome(target)
   let home_object_result = try {
     let _ = registry.require_target(interp)
     "accepted"
   } catch {
     InvalidActivationDispatchShell(_) => "rejected"
   }
-  data.closure.home_object = Some(holder)
+  data.closure.scope_kind = MethodHome(holder)
 
   inspect(link_result, content="rejected")
   inspect(descriptor_result, content="rejected")

@@ -270,7 +270,7 @@ fn getter_recursion_user_func_matches_syntax(
     physical_equal(parent, interp.global) &&
     data.closure.with_object is None &&
     !data.closure.is_var_scope &&
-    data.closure.home_object is Some(home_object) &&
+    data.closure.scope_kind is MethodHome(home_object) &&
     getter_recursion_target_identity_matches(trusted.holder, home_object) else {
     return false
   }

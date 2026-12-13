@@ -3796,16 +3796,17 @@ fn Interpreter::prepare_executor_activation(
   define_arguments_object : Bool,
 ) -> PreparedExecutorActivation raise Error {
   let ctx : ExecContext = { strict, current_generator: None, }
-  let env = Environment::new(parent=Some(closure))
+  let env = Environment::new(
+    parent=Some(closure),
+    scope_kind=Function(new_target=new_target.unwrap_or(Undefined), is_method~),
+  )
   env.is_var_scope = true
-  env.eval_method_context = Some(is_method)
   let effective_this = if strict {
     this_value
   } else {
     self.normalize_sloppy_this(this_value)
   }
   env.def("this", effective_this, LetBinding)
-  env.new_target = Some(new_target.unwrap_or(Undefined))
   bind_executor_parameters(env, params, args)
   bind_executor_rest_parameter(env, params.length(), rest_param, args)
   if define_arguments_object && !params_include_arguments(params, rest_param) {

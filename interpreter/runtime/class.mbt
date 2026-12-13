@@ -681,8 +681,8 @@ fn Interpreter::create_class(
   // Method closures share these mutable environments, so binding the completed
   // home objects here makes GetSuperBase observe their live [[Prototype]] values
   // on every evaluation, including after Object.setPrototypeOf.
-  instance_method_env.home_object = Some(proto)
-  static_method_env.home_object = Some(class_obj)
+  instance_method_env.scope_kind = MethodHome(proto)
+  static_method_env.scope_kind = MethodHome(class_obj)
   // Set prototype.constructor to point to the class (non-enumerable per spec)
   if !constructor_overridden {
     match proto {

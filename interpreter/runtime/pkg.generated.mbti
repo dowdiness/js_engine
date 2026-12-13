@@ -759,14 +759,8 @@ pub(all) struct Environment {
   mut realm_state : RealmState?
   mut interpreter_context : Interpreter?
   mut private_env : PrivateEnvironment?
-  mut new_target : Value?
+  mut scope_kind : ScopeKind
   mut eval_deletable_vars : @set.Set[String]?
-  mut eval_function_reconcile : Bool
-  mut eval_method_context : Bool?
-  mut home_object : Value?
-  mut derived_constructor : DerivedConstructorState?
-  mut in_class_field_initializer : Bool
-  mut for_of_resume_value : Value?
 }
 pub fn Environment::assign(Self, String, Value) -> Unit raise
 pub fn Environment::assign_var(Self, String, Value) -> Unit raise
@@ -784,7 +778,7 @@ pub fn Environment::has(Self, String) -> Bool raise
 pub fn Environment::has_var(Self, String) -> Bool
 pub fn Environment::initialize(Self, String, Value) -> Unit raise
 pub fn Environment::initialize_in_chain(Self, String, Value) -> Unit raise
-pub fn Environment::new(parent? : Self?) -> Self
+pub fn Environment::new(parent? : Self?, scope_kind? : ScopeKind) -> Self
 pub fn Environment::resolve_slot(Self, String) -> EnvironmentSlot?
 
 pub struct EnvironmentSlot {
@@ -1586,6 +1580,17 @@ pub(all) struct RuntimeIteratorPrototypeCaches {
   mut regexp_string_iterator_proto : Value?
   mut async_iterator_proto : Value?
   mut async_from_sync_iterator_proto : Value?
+}
+
+pub(all) enum ScopeKind {
+  Plain
+  Function(new_target~ : Value, is_method~ : Bool)
+  BaseConstructor(new_target~ : Value)
+  DerivedConstructor(new_target~ : Value, state~ : DerivedConstructorState)
+  MethodHome(Value)
+  ClassFieldInitializer
+  EvalReconcile
+  ForOfResume(Value)
 }
 
 pub(all) struct SetData {
