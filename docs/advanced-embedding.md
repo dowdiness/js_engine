@@ -1,73 +1,20 @@
 # Advanced embedding with js_engine
 
 How to run JavaScript with custom host objects (DOM-style globals, native
-methods, private host state). This guide is for embedders that go beyond the
-stable root facade described in [EMBEDDING.md](EMBEDDING.md).
+methods, and private host state). This guide is for embedders that go beyond
+the root `@js_engine` facade described in [EMBEDDING.md](EMBEDDING.md).
 
 Code is the source of truth. If this document and the API disagree, trust the
 code and open a docs fix.
 
-## Experimental Hosted API
-
-`HostedSession` owns the execution state and lifetime of its `HostedValue`
-handles. A `CallbackContext` permits synchronous JS reentry only during
-the current Host callback; retaining a value does not retain that authority.
-Fallible facade operations raise `HostedError`, with distinct guest, terminal,
-Host Failure, and admission categories. These are not stable facade APIs.
-
-```moonbit
-// dowdiness/js_engine → @js_engine
-// dowdiness/js_engine/interpreter/runtime → @runtime
-using @js_engine {type HostedSession}
-
-fn hosted_examples() -> Double raise {
-  let policy = match @runtime.ExecutionPolicy::new(
-    100000L, 64L, @runtime.InterruptionHandle(),
-  ) {
-    Ok(policy) => policy
-    Err(error) => fail(error.message())
-  }
-  let session = HostedSession(policy)
-
-  // A. Reenter JS through the current callback context.
-  // Value creation requires Available: create the argument before the callback.
-  let argument = session.number(21)
-  session.define_function("invoke", (context, args) => {
-    context.call(args[0], [argument])
-  })
-  assert_eq(session.eval("invoke(n => n * 2)").as_number(), 42.0)
-
-  // B. Retain a JS function and call it in a later public Turn.
-  let function = session.eval("(n) => n + 1")
-  let input = session.number(41)
-  function.call([input]).as_number() // 42.0
-}
-```
-
-`HostedValue::call` retains the original function and owner, not its global
-name. Each call uses the ordinary public Hosted turn/checkpoint boundary.
-Calling it while the owner is Running rejects with `HostedError::SessionBusy`;
-it does not implicitly authorize reentry. Use the active `CallbackContext`
-explicitly when nested guest execution is intended.
-
-The Hosted path shares one cooperative step/depth policy across the body,
-authorized nested calls, and the eligible outer checkpoint. A self-extending
-Promise job chain cannot obtain a fresh budget. Interruption, Host Failure,
-and bounded native-progress rejection are terminal: the session becomes Faulted,
-and guest catch/finally or later jobs cannot recover it. This is not a sandbox
-or preemption of arbitrary MoonBit work.
-
-The source-backed acceptance record is
-[Plan 007](../plans/007-hosted-execution-contract-status.md), including the
-separate native/js/wasm-gc evidence and integration gates.
-
 ## Quick path (recommended)
 
-Create a fully wired interpreter, inject host values on the global environment,
-then parse, run, and drain the event loop. This is the pattern crater uses.
+Create a wired interpreter with `@interpreter.new_interpreter()`, attach host
+objects and builtins, parse source with `@parser.parse`, run statements, and
+drain the Job Queue:
 
 ```moonbit
-// Import aliases are up to the host; crater-style names shown below.
+// Import aliases are up to the host:
 //   dowdiness/js_engine/interpreter          → @interpreter
 //   dowdiness/js_engine/interpreter/runtime  → @runtime
 //   dowdiness/js_engine/parser               → @parser
@@ -102,33 +49,29 @@ fn run_with_document(code : String) -> @runtime.Value raise {
   // Global binding only — does not set globalThis.document (see below).
   interp.global.def_builtin("document", document)
 
-  let prog = @parser.parse(code) // parse failures are MoonBit Error, not JS
+  let prog = @parser.parse(code) // parse failures raise a MoonBit Error
   let result = interp.run(prog.stmts)
-  // Unlike @js_engine.run, Interpreter::run does not drain queues.
-  interp.run_microtasks()
-  interp.run_timers()
+  // Interpreter::run does not drain Promise jobs automatically.
+  interp.drain_jobs()
   result
 }
 
 // JS: document.querySelector("h1")  →  "matched:h1"
 ```
 
-**Why this works:** `new_interpreter()` wires the standard library
-(`setup_builtins_with_realm_state`), the test harness (`print`, `$262`), and
-`stdlib_hooks` method dispatch. You only add host bindings afterward. You do
-**not** need a custom `setup_builtins` callback for ordinary embedding.
+**Why this works:** `new_interpreter()` wires the standard library and
+`stdlib_hooks` method dispatch automatically. You only add host bindings
+afterward.
 
-**Footguns covered in the example:**
+**Key details in the example:**
 
 1. **`realm_state=` on every host callable** — omitting it leaves
    `[[Prototype]] == Null` (no `.call` / `.apply` / `instanceof Function`).
-2. **Drain microtasks/timers** after `run` if the script (or host) schedules
-   async work.
-3. **`def_builtin` ≠ `globalThis` property** — see below.
+2. **Drain jobs** with `interp.drain_jobs()` after `run` if scripts enqueue
+   Promise reactions.
+3. **`def_builtin` ≠ `globalThis` property** — see [`def_builtin` vs `globalThis`](#def_builtin-vs-globalthis).
 
 ## Packages you will import
-
-Import the concrete packages (aliases are yours to choose):
 
 | Package path | Typical alias | Typical use |
 |---|---|---|
@@ -138,9 +81,8 @@ Import the concrete packages (aliases are yours to choose):
 | `dowdiness/js_engine/errors` | `@errors` | `TypeError`, `RangeError`, … for native callbacks |
 | `dowdiness/js_engine/interpreter/stdlib` | `@stdlib` | Only for the `Interpreter::new` escape hatch |
 
-The root `@js_engine` facade (`run`, `run_module`, event-loop helpers) is enough
-for script evaluation without host objects. Embedding usually drops to the
-packages above.
+Use the root `dowdiness/js_engine` facade (`Agent`, `Realm`, `Value`,
+`HostHooks`) when you do not need custom host objects or private host slots.
 
 ## Choosing a native function factory
 
@@ -164,8 +106,9 @@ for host methods. Reach for `make_interp_*` only when the callback must use
 
 ### `make_host_object` (preferred)
 
-One call returns a `Value` — no `ObjectData` match. Installs methods, paired
-accessors, intent-shaped data props, and embedder host slots.
+One call returns a `Value` — no `ObjectData` construction needed. Installs
+methods, paired accessors, non-writable/frozen data properties, and embedder
+host slots.
 
 ```moonbit
 let nid_slot = @runtime.HostSlotKey::reserve() // once per slot kind, module init
@@ -204,17 +147,15 @@ Notes:
   `(None, None)` aborts.
 - There is no catch-all writable `properties` map — use `non_writable` /
   `frozen` for rare constant data, or host slots for private identity.
-- Same string key across install maps: later step wins (documented stomping).
-  Do not dual-define the same name.
+- Same string key across install maps: later step wins. Do not dual-define the
+  same name.
 - `HostSlotKey` map literals like `{key: value}` do not work for custom keys;
   build with `slots[key] = value`.
 
-See also: issue [#517](https://github.com/dowdiness/js_engine/issues/517).
-
 ### Host slots (private state)
 
-Do **not** stash host bookkeeping in ordinary JS properties
-(e.g. `__crater_nid`). Prefer `host_slots=` at `make_host_object` time.
+Do **not** stash host bookkeeping in ordinary JS properties. Prefer
+`host_slots=` at `make_host_object` time.
 
 Post-hoc access takes `ObjectData`, not `Value`:
 
@@ -229,10 +170,8 @@ match el {
 ```
 
 Slots are invisible to `Object.keys`, `for…in`, and `JSON.stringify`.
-`HostSlotKey::reserve` IDs are unique within one loaded runtime package
-instance (not per-interpreter isolation).
-
-See also: issue [#518](https://github.com/dowdiness/js_engine/issues/518).
+`HostSlotKey::reserve` IDs are unique within one loaded runtime package instance
+(not per-interpreter isolation).
 
 ### Lower-level install helpers
 
@@ -251,9 +190,7 @@ Native callbacks use MoonBit `raise`.
    (also `RangeError`, `ReferenceError`, …). At JS `try` / `catch` boundaries
    (and if still uncaught when `Interpreter::run` finishes), these become
    proper JS Error objects (with realm prototypes when available).
-
 2. **Throw an arbitrary JS value:** `@runtime.raise_js_exception(value)`.
-
 3. **`abort` / non-JsError:** not a JS exception — engine defect. Do not use
    `abort` for expected host validation failures.
 
@@ -295,54 +232,44 @@ visible as bare identifiers (`document.querySelector(...)`) but
 `globalThis.document` stays `undefined` unless you also write the property on
 `interp.global_this` yourself.
 
-Ordinary property writes on the global object are a different path; for
-embedder-provided globals, start with `def_builtin`, then mirror if DOM-style
-`globalThis.X` access is required.
+## Job Queue
 
-## Event loop
-
-`@js_engine.run` drains microtasks and timers before returning.
-`Interpreter::run` does **not**. After `run`, call:
+`Interpreter::run` does **not** drain Promise reaction jobs automatically. After
+`run`, call:
 
 ```moonbit
-interp.run_microtasks()
-interp.run_timers()
+interp.drain_jobs()
 ```
 
-Or drive checkpoints with the facade helpers `run_with_event_loop`,
-`drain_microtasks`, `run_timers`,
-`has_pending_microtasks`, and `has_pending_timers`. See the README
-“As a Library” section.
+Or use `interp.drain_jobs_observed()` when you want structured job failure
+results (`Result[Unit, MicrotaskRunFailure]`). For timers and `console` on top of
+the root facade, use `dowdiness/js_engine/web_apis`.
 
 ## Custom `setup_builtins` (escape hatch)
 
-Use only when you must alter builtin installation itself (replace a builtin,
-omit Annex B wiring, omit the test harness, etc.).
+Use `Interpreter::new` directly only when you must alter builtin installation
+itself (replace a builtin, omit Annex B wiring, omit the test harness, or share
+an explicit `AgentState`).
 
-Do **not** confuse `Interpreter::new`’s `setup_builtins` callback with the
-separately named `@stdlib.setup_builtins` function (different arity and
-return type). Prefer `@stdlib.setup_builtins_with_realm_state`.
+Custom `setup_builtins` callbacks can call
+`@stdlib.setup_builtins_with_realm_state` directly.
 
 `Interpreter::new` accepts:
 
 ```moonbit
-setup_builtins? : (Environment, Array[String], RealmState, Bool) -> Unit
-setup_harness? : (Environment, Array[String], Value) -> Unit
-stdlib_hooks? : StdlibHooks
+annex_b? : Bool
+agent? : @runtime.AgentState
+setup_builtins? : (@runtime.Environment, @runtime.RealmState, Bool) -> Unit
+setup_harness? : (@runtime.Environment, @runtime.Value) -> Unit
+stdlib_hooks? : @runtime.StdlibHooks
 ```
 
-`new_interpreter()` already supplies all three. If you pass your own
-`setup_builtins`, **you** must install the standard library (or consciously
-omit it). Forgetting that call yields an interpreter with almost no builtins.
-
-`new_interpreter()` also installs the **test harness** (`print`, `$262`) via
-`setup_harness`. For a production host using `Interpreter::new` directly, pass
-`setup_harness=fn(_, _, _) { () }` unless you want those bindings.
-
-`stdlib_hooks` must match the wiring in `interpreter/wiring.mbt`
-(`make_stdlib_hooks`). That helper is package-private; copying it wrong
-breaks String/Array/… method dispatch. Prefer the **quick path** unless you
-have a concrete reason to open `Interpreter::new`.
+`new_interpreter()` already supplies standard builtins and `stdlib_hooks`, and
+accepts `annex_b?`, `agent?`, and `setup_test262_harness?`. If you pass your
+own `setup_builtins` to `Interpreter::new`, **you** must install the standard
+library (or consciously omit it). `stdlib_hooks` must match the wiring in
+`interpreter/wiring.mbt` (`make_stdlib_hooks`). Prefer the **quick path** unless
+you have a concrete reason to open `Interpreter::new`.
 
 ## Checklist for a new host binding
 
@@ -353,12 +280,12 @@ have a concrete reason to open `Interpreter::new`.
 4. `interp.global.def_builtin("name", value)` (and mirror onto
    `global_this` if needed)
 5. `@parser.parse` (MoonBit `Error` on syntax failure) + `interp.run`
-6. `interp.run_microtasks()` / `interp.run_timers()` (or facade checkpoints)
+6. `interp.drain_jobs()` when queued Promise jobs should run
 7. Raise `@errors.TypeError` (etc.) from callbacks; catch `@runtime.JsException`
    around `run` on the MoonBit side
 
 ## Related docs
 
-- [architecture.md](design/architecture.md) — host environment principles
+- [design/architecture.md](design/architecture.md) — design principles and package boundaries
 - [development.md](development.md) — maintainer workflow
-- [../README.mbt.md](../README.mbt.md) — facade quick start
+- [../README.mbt.md](../README.mbt.md) — quick start
