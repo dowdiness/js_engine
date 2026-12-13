@@ -9,16 +9,98 @@ For changes before this file existed, see `git log`.
 
 ## [Unreleased]
 
+## [0.10.0] — 2026-12-13
+
+This release overhauls the root `@js_engine` package into a pure ECMA-262
+embedding facade (`Agent`, `Realm`, `Script`, `Module`, `Value`, `HostHooks`),
+extracts WHATWG Web APIs and the CLI shell into dedicated subpackages, expands
+language and bytecode coverage, and unifies internal runtime representations.
+See [docs/design/ecma262-api-overhaul.md](docs/design/ecma262-api-overhaul.md)
+for the new package boundaries.
+
+### Conformance
+
+test262 (each file run in both strict and non-strict modes,
+reported separately — summing would double-count files):
+
+- **Passed / Executed**: 91.9% strict (31,978 / 34,781),
+  91.5% non-strict (33,880 / 37,016).
+- **Passed / Discovered**: 71.1% strict (31,978 / 44,986),
+  71.0% non-strict (33,880 / 47,692).
+- **Skipped**: 10,201 strict, 10,672 non-strict.
+
+Measured on CI run 49114418850 (tip `37f7170`, 2026-12-13).
+Regression baseline: +424 non-strict / +343 strict vs `test262-baseline.json` (min 33,456 / 31,635).
+
+Compared with v0.9.0's [CI run 34383267304](https://github.com/dowdiness/js_engine/actions/runs/34383267304),
+passing files increased by **91 strict** and **140 non-strict**. Both runs use
+per-mode reporting with unchanged discovered and skipped counts.
+
+Unit tests: **4,346 / 4,346 passed** in the `unit-test` job of
+[CI run 49114418850](https://github.com/dowdiness/js_engine/actions/runs/49114418850)
+(`moon test --deny-warn`, default target).
+
+### Breaking Changes
+
+- **Pure ECMA-262 root facade (`dowdiness/js_engine`)** — replaced the previous
+  `Engine`, `Host`/`Session`, `HostedSession`, `Shell`, `run`, `run_module`,
+  and `run_modules` entry points with `Agent`, `Realm`, `Script`, `Module`,
+  opaque `Value` handles (`ValueKind`, `IntoValue`, `FromValue`), `CallContext`,
+  `HostHooks`, and unified `EngineError` / `Diagnostic` error reporting.
+- **Dedicated `web_apis` package (`dowdiness/js_engine/web_apis`)** — moved
+  WHATWG `console`, timers (`setTimeout`/`setInterval`), and `queueMicrotask`
+  out of the core runtime into `install_all`, `install_console`,
+  `install_timers`, and `install_queue_microtask`.
+- **Dedicated `shell` package (`dowdiness/js_engine/shell`)** — moved `Shell`,
+  `ScriptSource`, and `ShellError` out of the root package.
+
+### Added
+
+- **ECMA-262 `Agent` / `Realm` / `HostHooks` API** — shared job queue
+  (`Agent::drain_jobs`, `Agent::has_pending_jobs`), lifecycle state
+  (`AgentState`), symmetric script/module parsing and evaluation, host hooks
+  (`load_imported_module`, `promise_rejection_tracker`,
+  `ensure_can_compile_strings`), and typed value conversions including `Bytes`
+  and `Json`.
+- **Static private class fields** — support for `static #field` declarations
+  and accesses.
+- **Hashbang and Annex B HTML comments** — lexer support for `#!` shebangs and
+  HTML-style comments.
+- **Bytecode coverage** — lexical block scopes, lexical `for`-loop bindings,
+  shared lexical scopes in `switch` statements, and general `try` completions.
+
 ### Changed
 
-- Renamed the experimental Hosted API without changing execution behavior:
-  `HostedProbe` → `HostedSession`, `HostedCall` → `HostCallbackContext`,
-  `HostedProbeError` → `HostedError`, and `register` → `define_function`.
-- Renamed the selected strict `Double` adapters: `research_host1` →
-  `host_number_unary`, `research_host2` → `host_number_binary`, and
-  `research_function1` → `js_number_unary`. Old names have no compatibility
-  aliases. `HostedValue`, error variants and payloads, admission rules, and
-  Turn/checkpoint semantics are unchanged; the API remains experimental.
+- **Runtime internal representation** — unboxed `RealmState` intrinsic
+  prototypes and core ID counters, replaced `Environment` internal bindings
+  with typed slots, unified scope metadata into `ScopeKind`, and unified
+  `ObjectData` kinds into `ObjectKind` with embedded `GeneratorObject`.
+- **Execution control and progress observation** — unified execution control
+  onto `AgentState` and observed progress across own-key/property traversal,
+  `Map`/`Set` entries, `TypedArray` elements, residual `String` and `Array`
+  operations, iterator/array-like traversal, general callables, and
+  constructors.
+- **MoonBit toolchain compatibility** — updated formatting and build
+  compatibility for the current MoonBit toolchain.
+
+### Fixed
+
+- **Async and generator semantics** — resumed async delegation after awaited
+  rejections, awaited async `.return()` promises in `delegate_resume`,
+  preserved synchronous `yield*` iterator results and lexical `new.target` in
+  async arrow functions, accepted callable Proxy iterator methods in
+  destructuring, async iteration, and generator delegation, validated awaited
+  async `for-of` and `AsyncFromSync` `next` results, and forwarded supplied
+  values through `AsyncFromSync.next`.
+- **Declarations, scopes, and expressions** — executed class static elements in
+  source order, rejected lexical loop and invalid `catch` declaration conflicts
+  before execution, initialized `catch` pattern bindings before evaluating
+  defaults, preserved `with`-statement object environments in `PutValue`,
+  defined own data properties for `{ __proto__ }` object-literal shorthand,
+  shared canonical object-rest copying for bindings, and fixed exponentiation
+  semantics.
+- **Stack safety** — made bytecode Proxy `get`, `Array.prototype.map`, and
+  candidate AST traversal stack-safe.
 
 ## [0.9.0] — 2026-09-11
 
@@ -1702,7 +1784,10 @@ DataView / TypedArray (311), eval-code (205), generator functions (160),
 Unicode escapes in identifiers (479). See `docs/ROADMAP.md` at this
 release for the full failure breakdown.
 
-[Unreleased]: https://github.com/dowdiness/js_engine/compare/v0.7.0...main
+[Unreleased]: https://github.com/dowdiness/js_engine/compare/v0.10.0...main
+[0.10.0]: https://github.com/dowdiness/js_engine/compare/v0.9.0...v0.10.0
+[0.9.0]: https://github.com/dowdiness/js_engine/compare/v0.8.0...v0.9.0
+[0.8.0]: https://github.com/dowdiness/js_engine/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/dowdiness/js_engine/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/dowdiness/js_engine/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/dowdiness/js_engine/compare/v0.4.0...v0.5.0
