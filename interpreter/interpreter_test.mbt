@@ -19930,11 +19930,11 @@ test "§19.2.1.3 regression: nested IIFE with eval(var arguments) in f's default
 }
 
 ///|
-/// A simple UserFunc can run guest Proxy traps while preparing its inherited
-/// [[ThrowTypeError]] binding. If that setup raises inside a parameter default,
-/// the callee body must stay untouched, the outer default gate must resume for
-/// the surrounding eval, and the original pre-call gate must be restored.
-test "simple UserFunc setup failure restores nested parameter-default gates" {
+/// %ThrowTypeError% is an internal realm intrinsic (ECMA-262 §10.2.4) and
+/// must never leak to guest Proxy traps on an enclosing `with (scope)` object.
+/// Calling a simple UserFunc inside a parameter default must run its body
+/// cleanly and restore the outer parameter-default gate afterwards.
+test "simple UserFunc in with-Proxy does not leak ThrowTypeError and restores parameter-default gates" {
   let src =
     #|var log = [], inner;
     #|var scope = new Proxy({}, {
@@ -19946,10 +19946,6 @@ test "simple UserFunc setup failure restores nested parameter-default gates" {
     #|    return false;
     #|  },
     #|  get: function(t, k) {
-    #|    if (k === Symbol.unscopables) {
-    #|      log.push("get:@@unscopables");
-    #|      return undefined;
-    #|    }
     #|    if (k === "[[ThrowTypeError]]") {
     #|      log.push("get:TTE");
     #|      throw "tte-boom";
@@ -19957,7 +19953,7 @@ test "simple UserFunc setup failure restores nested parameter-default gates" {
     #|  }
     #|});
     #|with (scope) {
-    #|  inner = function simple() { log.push("body:UNEXPECTED"); };
+    #|  inner = function simple() { log.push("body:ran"); };
     #|}
     #|function outer(p = eval(`try {
     #|  inner();
@@ -19979,9 +19975,7 @@ test "simple UserFunc setup failure restores nested parameter-default gates" {
     #|}
     #|console.log(log.join("|"));
   let output = run_output(src)
-  json_inspect(output, content=[
-    "has:TTE|get:@@unscopables|has:TTE|get:@@unscopables|has:TTE|get:TTE|caught:tte-boom|gate:SyntaxError|after:restored",
-  ])
+  json_inspect(output, content=["body:ran|gate:SyntaxError|after:restored"])
 }
 
 ///|

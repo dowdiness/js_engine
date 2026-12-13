@@ -8,7 +8,7 @@ fn receiver_activation_test_fixture() -> (
   Value,
 ) raise {
   let interp = Interpreter::new()
-  interp.realm_state.active_source_identity.val = Some("receiver.js")
+  interp.realm_state.active_source_identity = Some("receiver.js")
   let stmts = @parser.parse(
       "function step(n){if(n===0)return this.marker;return 1+this.step(n-1);}" +
       "let receiver={marker:0,step:step};receiver.step(256);",
@@ -107,7 +107,7 @@ fn receiver_activation_test_cleanup_completion(
 test "trusted receiver entry owns this and restores dynamic state" {
   let (interp, shell, _, plan, callee, receiver) = receiver_activation_test_fixture()
   dispatch_shell_test_install_realm_sentinel(interp, 61)
-  interp.realm_state.active_source_identity.val = Some("caller.js")
+  interp.realm_state.active_source_identity = Some("caller.js")
   let saved_conflicts : @set.Set[String] = Default::default()
   saved_conflicts.insert("caller")
   interp.in_nonarrow_param_default_eval = true
@@ -132,7 +132,7 @@ test "trusted receiver entry owns this and restores dynamic state" {
   inspect(parameter_binding.value, content="256")
   inspect(interp.in_nonarrow_param_default_eval, content="false")
   inspect(interp.param_default_eval_var_conflicts is None, content="true")
-  match interp.realm_state.active_source_identity.val {
+  match interp.realm_state.active_source_identity {
     Some(source) => inspect(source, content="receiver.js")
     None => fail("expected the receiver source identity")
   }
@@ -146,7 +146,7 @@ test "trusted receiver entry owns this and restores dynamic state" {
   }
   inspect(shell.cleanup_stack.length(), content="0")
   dispatch_shell_test_expect_realm_sentinel(interp, 61)
-  match interp.realm_state.active_source_identity.val {
+  match interp.realm_state.active_source_identity {
     Some(source) => inspect(source, content="caller.js")
     None => fail("expected the caller source identity to be restored")
   }
@@ -224,7 +224,7 @@ test "receiver activation cleanup preserves normal, guest, and runtime exits" {
 ///|
 test "receiver abrupt cleanup records callee source before restoring caller" {
   let (interp, shell, _, plan, callee, receiver) = receiver_activation_test_fixture()
-  interp.realm_state.active_source_identity.val = Some("caller.js")
+  interp.realm_state.active_source_identity = Some("caller.js")
   let thrown : Error = @errors.TypeError(message="receiver failure")
   let observed : Result[Unit, SourceObservedFailure] = observe_source_failure(
     interp.realm_state,
@@ -246,7 +246,7 @@ test "receiver abrupt cleanup records callee source before restoring caller" {
     }
     Ok(_) => fail("expected the receiver source failure")
   }
-  match interp.realm_state.active_source_identity.val {
+  match interp.realm_state.active_source_identity {
     Some(source) => inspect(source, content="caller.js")
     None => fail("expected the caller source identity to be restored")
   }

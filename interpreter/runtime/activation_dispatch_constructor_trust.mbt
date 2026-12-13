@@ -9,7 +9,6 @@ priv struct ConstructorRecursionPreflight {
   expected_object_prototype : Value
   expected_realm_protos : FunctionRealmProtos
   expected_source_identity : String?
-  throw_type_error_snapshot : CallbackFreeBindingSnapshot
 }
 
 ///|
@@ -19,7 +18,6 @@ fn ConstructorRecursionPreflight::ConstructorRecursionPreflight(
   expected_object_prototype~ : Value,
   expected_realm_protos~ : FunctionRealmProtos,
   expected_source_identity~ : String?,
-  throw_type_error_snapshot~ : CallbackFreeBindingSnapshot,
 ) -> ConstructorRecursionPreflight {
   {
     plan,
@@ -27,7 +25,6 @@ fn ConstructorRecursionPreflight::ConstructorRecursionPreflight(
     expected_object_prototype,
     expected_realm_protos,
     expected_source_identity,
-    throw_type_error_snapshot,
   }
 }
 
@@ -80,8 +77,6 @@ priv struct TrustedConstructorRecursionRegistry {
   functions : Array[TrustedConstructorRecursionFunction]
   expected_global_object : ObjectData
   expected_object_prototype : Value
-  throw_type_error : Value?
-  throw_type_error_snapshot : CallbackFreeBindingSnapshot
 }
 
 ///|
@@ -90,16 +85,12 @@ fn TrustedConstructorRecursionRegistry::TrustedConstructorRecursionRegistry(
   functions~ : Array[TrustedConstructorRecursionFunction],
   expected_global_object~ : ObjectData,
   expected_object_prototype~ : Value,
-  throw_type_error~ : Value?,
-  throw_type_error_snapshot~ : CallbackFreeBindingSnapshot,
 ) -> TrustedConstructorRecursionRegistry {
   {
     plan,
     functions: functions.copy(),
     expected_global_object,
     expected_object_prototype,
-    throw_type_error,
-    throw_type_error_snapshot,
   }
 }
 
@@ -214,17 +205,6 @@ fn constructor_recursion_revalidate(
       "constructor recursion global changed after callback-free admission",
     )
   }
-  let actual_throw_type_error = numeric_recursion_callback_free_throw_type_error(
-    interp.global,
-  )
-  guard numeric_recursion_callback_free_binding_snapshots_match(
-    registry.throw_type_error_snapshot,
-    actual_throw_type_error,
-  ) else {
-    invalid_activation_dispatch_shell(
-      "constructor recursion ThrowTypeError binding changed after admission",
-    )
-  }
   for trusted in registry.functions {
     let candidate = match
       constructor_recursion_global_binding(interp, trusted.plan.name) {
@@ -264,23 +244,15 @@ fn Interpreter::preflight_constructor_recursion_program(
     Some(value) => value
     None => get_obj_proto(realm_state=Some(self.realm_state))
   }
-  let throw_type_error_snapshot = numeric_recursion_callback_free_throw_type_error(
-    self.global,
+  Some(
+    ConstructorRecursionPreflight(
+      plan~,
+      expected_global_object~,
+      expected_object_prototype~,
+      expected_realm_protos~,
+      expected_source_identity=self.realm_state.active_source_identity,
+    ),
   )
-  match throw_type_error_snapshot {
-    CallbackFreeBindingUnsafe => None
-    _ =>
-      Some(
-        ConstructorRecursionPreflight(
-          plan~,
-          expected_global_object~,
-          expected_object_prototype~,
-          expected_realm_protos~,
-          expected_source_identity=self.realm_state.active_source_identity.val,
-          throw_type_error_snapshot~,
-        ),
-      )
-  }
 }
 
 ///|
@@ -306,17 +278,6 @@ fn Interpreter::seal_constructor_recursion_registry(
     physical_equal(actual_global_object, preflight.expected_global_object) else {
     invalid_activation_dispatch_shell(
       "constructor recursion global changed during root setup",
-    )
-  }
-  let actual_throw_type_error = numeric_recursion_callback_free_throw_type_error(
-    self.global,
-  )
-  guard numeric_recursion_callback_free_binding_snapshots_match(
-    preflight.throw_type_error_snapshot,
-    actual_throw_type_error,
-  ) else {
-    invalid_activation_dispatch_shell(
-      "constructor recursion ThrowTypeError binding changed during root setup",
     )
   }
   let actual_plan = match classify_constructor_recursion_program(stmts) {
@@ -398,10 +359,6 @@ fn Interpreter::seal_constructor_recursion_registry(
     functions~,
     expected_global_object=preflight.expected_global_object,
     expected_object_prototype=preflight.expected_object_prototype,
-    throw_type_error=numeric_recursion_throw_type_error_value(
-      actual_throw_type_error,
-    ),
-    throw_type_error_snapshot=preflight.throw_type_error_snapshot,
   )
   constructor_recursion_revalidate(self, registry)
   registry

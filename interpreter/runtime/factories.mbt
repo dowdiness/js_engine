@@ -101,11 +101,11 @@ fn empty_function_realm_protos() -> FunctionRealmProtos {
 
 ///|
 fn active_proto_or_base(
-  overrides : Ref[FunctionRealmProtos?],
+  overrides : FunctionRealmProtos?,
   get_proto : (FunctionRealmProtos) -> Value?,
   base : Value,
 ) -> Value {
-  match overrides.val {
+  match overrides {
     None => base
     Some(protos) =>
       match get_proto(protos) {
@@ -734,7 +734,7 @@ fn make_realm_protos_packed_array(
 ///|
 fn source_identity_from_state(realm_state~ : RealmState? = None) -> String? {
   match realm_state {
-    Some(state) => state.active_source_identity.val
+    Some(state) => state.active_source_identity
     None => None
   }
 }
@@ -875,10 +875,10 @@ fn remap_observed_source_failure(
   previous : Error,
   translated : Error,
 ) -> Unit {
-  if realm_state.observing_source_failure.val {
-    match realm_state.observed_source_failure.val {
-      Some(observed) if physical_equal(observed, previous) =>
-        realm_state.observed_source_failure.val = Some(translated)
+  if realm_state.source_failure_observer is Some(observer) {
+    match observer.observed {
+      Some((observed, identity)) if physical_equal(observed, previous) =>
+        observer.observed = Some((translated, identity))
       _ => ()
     }
   }
@@ -891,30 +891,25 @@ pub fn[T] observe_source_failure(
   realm_state : RealmState,
   eval : () -> T raise Error,
 ) -> Result[T, SourceObservedFailure] {
-  let previous_observing = realm_state.observing_source_failure.val
-  let previous_failure = realm_state.observed_source_failure.val
-  let previous_identity = realm_state.observed_source_identity.val
-  let previous_overrides = realm_state.active_overrides.val
-  realm_state.observing_source_failure.val = true
-  realm_state.observed_source_failure.val = None
-  realm_state.observed_source_identity.val = None
+  let previous_observer = realm_state.source_failure_observer
+  let previous_overrides = realm_state.active_overrides
+  let observer : SourceFailureObserver = { observed: None, }
+  realm_state.source_failure_observer = Some(observer)
   if previous_overrides is None {
-    realm_state.active_overrides.val = Some(empty_function_realm_protos())
+    realm_state.active_overrides = Some(empty_function_realm_protos())
   }
   let result : Result[T, SourceObservedFailure] = Ok(eval()) catch {
     error => {
-      let source_identity = match realm_state.observed_source_failure.val {
-        Some(observed) if physical_equal(observed, error) =>
-          realm_state.observed_source_identity.val
+      let source_identity = match observer.observed {
+        Some((observed, identity)) if physical_equal(observed, error) =>
+          identity
         _ => None
       }
       Err(SourceObservedFailure(error, source_identity))
     }
   }
-  realm_state.observing_source_failure.val = previous_observing
-  realm_state.observed_source_failure.val = previous_failure
-  realm_state.observed_source_identity.val = previous_identity
-  realm_state.active_overrides.val = previous_overrides
+  realm_state.source_failure_observer = previous_observer
+  realm_state.active_overrides = previous_overrides
   result
 }
 
@@ -924,15 +919,15 @@ pub fn[T] with_source_identity(
   source_identity : String?,
   eval : () -> T raise Error,
 ) -> T raise Error {
-  let previous = realm_state.active_source_identity.val
-  realm_state.active_source_identity.val = source_identity
+  let previous = realm_state.active_source_identity
+  realm_state.active_source_identity = source_identity
   let result : T = {
     errdefer {
-      realm_state.active_source_identity.val = previous
+      realm_state.active_source_identity = previous
     }
     eval()
   }
-  realm_state.active_source_identity.val = previous
+  realm_state.active_source_identity = previous
   result
 }
 
@@ -1344,7 +1339,7 @@ fn inherited_function_source_identity(callee : Value) -> String? {
 // accepts slots independently.
 fn realm_fast_path_allowed(callee : Value, realm_state : RealmState) -> Bool {
   // Part 1: no active cross-realm override — one Ref read (None = no overrides active)
-  guard realm_state.active_overrides.val is None else { return false }
+  guard realm_state.active_overrides is None else { return false }
   // Part 2: source identity and every stamped proto share one packed lookup.
   // This avoids both a second HashMap lookup and rebuilding FunctionRealmProtos.
   match get_callee_function_metadata(callee) {
@@ -1385,7 +1380,7 @@ fn realm_fast_path_allowed(callee : Value, realm_state : RealmState) -> Bool {
 
 ///|
 fn active_realm_protos(realm_state : RealmState) -> FunctionRealmProtos {
-  match realm_state.active_overrides.val {
+  match realm_state.active_overrides {
     None => empty_function_realm_protos()
     Some(protos) => protos
   }
@@ -1430,10 +1425,10 @@ fn begin_active_callee_realm_value(
   callee : Value,
 ) -> ActiveCalleeRealmValueScope {
   let previous_realm_protos = active_realm_protos(realm_state)
-  let previous_source_identity = realm_state.active_source_identity.val
+  let previous_source_identity = realm_state.active_source_identity
   let callee_source_identity = function_source_identity(callee)
   apply_active_realm_protos(realm_state, callee_realm_protos(callee))
-  realm_state.active_source_identity.val = callee_source_identity
+  realm_state.active_source_identity = callee_source_identity
   { previous_realm_protos, previous_source_identity, callee_source_identity, }
 }
 
@@ -1443,18 +1438,14 @@ fn record_active_callee_source_failure(
   scope : ActiveCalleeRealmValueScope,
   failure : Error,
 ) -> Unit {
-  if realm_state.observing_source_failure.val {
-    let should_record = match scope.callee_source_identity {
-      Some(_) =>
-        match realm_state.observed_source_failure.val {
-          Some(observed) => !physical_equal(observed, failure)
-          None => true
-        }
-      None => false
+  if realm_state.source_failure_observer is Some(observer) &&
+    scope.callee_source_identity is Some(_) {
+    let should_record = match observer.observed {
+      Some((observed, _)) => !physical_equal(observed, failure)
+      None => true
     }
     if should_record {
-      realm_state.observed_source_failure.val = Some(failure)
-      realm_state.observed_source_identity.val = scope.callee_source_identity
+      observer.observed = Some((failure, scope.callee_source_identity))
     }
   }
 }
@@ -1471,7 +1462,7 @@ fn finish_active_callee_realm_value(
     None => ()
   }
   apply_active_realm_protos(realm_state, scope.previous_realm_protos)
-  realm_state.active_source_identity.val = scope.previous_source_identity
+  realm_state.active_source_identity = scope.previous_source_identity
 }
 
 ///|
@@ -1490,8 +1481,8 @@ pub fn apply_active_realm_protos(
     protos.set_proto is Some(_) ||
     protos.promise_proto is Some(_) ||
     protos.constructor_prototype_registry is Some(_)
-  realm_state.active_overrides.val = if any_set ||
-    realm_state.observing_source_failure.val {
+  realm_state.active_overrides = if any_set ||
+    realm_state.source_failure_observer is Some(_) {
     Some(protos)
   } else {
     None

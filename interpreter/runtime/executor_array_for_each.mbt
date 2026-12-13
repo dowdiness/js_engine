@@ -55,15 +55,12 @@ fn executor_array_iteration_request(
   args : Array[Value],
   loc : @token.Loc,
 ) -> ExecutorArrayIterationRequest? {
-  if value_identity_matches(
-      interp.realm_state.canonical_array_for_each.val,
-      callee,
-    ) {
+  if value_identity_matches(interp.realm_state.canonical_array_for_each, callee) {
     Some(
       ExecutorArrayIterationRequest(kind=ArrayForEach, this_value~, args~, loc~),
     )
   } else if value_identity_matches(
-      interp.realm_state.canonical_array_map.val,
+      interp.realm_state.canonical_array_map,
       callee,
     ) {
     Some(ExecutorArrayIterationRequest(kind=ArrayMap, this_value~, args~, loc~))

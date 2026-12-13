@@ -5,7 +5,6 @@
 ///|
 priv struct ReceiverRecursionPreflight {
   plan : ReceiverRecursionPlan
-  throw_type_error_snapshot : CallbackFreeBindingSnapshot
   expected_global_object : ObjectData
   expected_object_prototype : Value
   expected_realm_protos : FunctionRealmProtos
@@ -15,7 +14,6 @@ priv struct ReceiverRecursionPreflight {
 ///|
 fn ReceiverRecursionPreflight::ReceiverRecursionPreflight(
   plan~ : ReceiverRecursionPlan,
-  throw_type_error_snapshot~ : CallbackFreeBindingSnapshot,
   expected_global_object~ : ObjectData,
   expected_object_prototype~ : Value,
   expected_realm_protos~ : FunctionRealmProtos,
@@ -23,7 +21,6 @@ fn ReceiverRecursionPreflight::ReceiverRecursionPreflight(
 ) -> ReceiverRecursionPreflight {
   {
     plan,
-    throw_type_error_snapshot,
     expected_global_object,
     expected_object_prototype,
     expected_realm_protos,
@@ -78,8 +75,6 @@ fn TrustedReceiverRecursionFunction::TrustedReceiverRecursionFunction(
 priv struct TrustedReceiverRecursionRegistry {
   plan : ReceiverRecursionPlan
   trusted : TrustedReceiverRecursionFunction
-  throw_type_error : Value?
-  throw_type_error_snapshot : CallbackFreeBindingSnapshot
   expected_global_object : ObjectData
 }
 
@@ -87,17 +82,9 @@ priv struct TrustedReceiverRecursionRegistry {
 fn TrustedReceiverRecursionRegistry::TrustedReceiverRecursionRegistry(
   plan~ : ReceiverRecursionPlan,
   trusted~ : TrustedReceiverRecursionFunction,
-  throw_type_error~ : Value?,
-  throw_type_error_snapshot~ : CallbackFreeBindingSnapshot,
   expected_global_object~ : ObjectData,
 ) -> TrustedReceiverRecursionRegistry {
-  {
-    plan,
-    trusted,
-    throw_type_error,
-    throw_type_error_snapshot,
-    expected_global_object,
-  }
+  { plan, trusted, expected_global_object, }
 }
 
 ///|
@@ -295,21 +282,13 @@ fn Interpreter::preflight_receiver_recursion_program(
     Some(found) => found
     None => return None
   }
-  let throw_type_error_snapshot = numeric_recursion_callback_free_throw_type_error(
-    self.global,
-  )
-  match throw_type_error_snapshot {
-    CallbackFreeBindingUnsafe => return None
-    _ => ()
-  }
   Some(
     ReceiverRecursionPreflight(
       plan~,
-      throw_type_error_snapshot~,
       expected_global_object~,
       expected_object_prototype~,
       expected_realm_protos~,
-      expected_source_identity=self.realm_state.active_source_identity.val,
+      expected_source_identity=self.realm_state.active_source_identity,
     ),
   )
 }
@@ -458,17 +437,6 @@ fn Interpreter::seal_receiver_recursion_registry(
       "receiver recursion global changed during root setup",
     )
   }
-  let actual_throw_type_error = numeric_recursion_callback_free_throw_type_error(
-    self.global,
-  )
-  guard numeric_recursion_callback_free_binding_snapshots_match(
-    preflight.throw_type_error_snapshot,
-    actual_throw_type_error,
-  ) else {
-    invalid_activation_dispatch_shell(
-      "receiver recursion ThrowTypeError binding changed during root setup",
-    )
-  }
   let actual_plan = match classify_receiver_recursion_program(stmts) {
     Some(found) => found
     None =>
@@ -485,10 +453,6 @@ fn Interpreter::seal_receiver_recursion_registry(
   let registry = TrustedReceiverRecursionRegistry(
     plan=actual_plan,
     trusted~,
-    throw_type_error=numeric_recursion_throw_type_error_value(
-      actual_throw_type_error,
-    ),
-    throw_type_error_snapshot=preflight.throw_type_error_snapshot,
     expected_global_object=preflight.expected_global_object,
   )
   receiver_recursion_revalidate_trusted(

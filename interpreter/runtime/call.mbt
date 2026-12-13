@@ -1343,13 +1343,6 @@ fn Interpreter::finish_simple_user_func_parameter_gate(
 }
 
 ///|
-#warnings("-unused_constructor")
-priv enum UserFuncThrowTypeErrorSource {
-  ResolveInheritedThrowTypeError
-  UsePreResolvedThrowTypeError(Value?)
-}
-
-///|
 // Prepared lexical state only. Body scheduling and execution remain owned by
 // the caller so the legacy path does not copy the function's statement array.
 priv struct PreparedUserFuncActivation {
@@ -1378,16 +1371,13 @@ fn Interpreter::normalize_sloppy_this(
 
 ///|
 // Prepare the lexical activation shared by legacy and resumable simple
-// UserFunc adapters. The default source may invoke guest code while resolving
-// the inherited [[ThrowTypeError]] binding; routing-neutral callers must pass a
-// value resolved before admission.
+// UserFunc adapters.
 fn Interpreter::prepare_user_func_activation(
   self : Interpreter,
   callee : Value,
   this_val : Value,
   args : Array[Value],
   data : FuncData,
-  throw_type_error_source~ : UserFuncThrowTypeErrorSource = ResolveInheritedThrowTypeError,
 ) -> PreparedUserFuncActivation raise Error {
   let func_env = Environment::new(parent=Some(data.closure))
   func_env.is_var_scope = true
@@ -1420,17 +1410,7 @@ fn Interpreter::prepare_user_func_activation(
   }
   if !params_include_arguments(data.params, None) {
     // Create arguments object unless a formal parameter is named `arguments`.
-    let tte_val : Value? = match throw_type_error_source {
-      // Preserve the legacy lookup order exactly for ordinary callers.
-      ResolveInheritedThrowTypeError =>
-        if func_env.has("[[ThrowTypeError]]") {
-          Some(func_env.get("[[ThrowTypeError]]"))
-        } else {
-          None
-        }
-      // Trusted callers resolve this before entering the routing-neutral path.
-      UsePreResolvedThrowTypeError(value) => value
-    }
+    let tte_val : Value? = self.realm_state.throw_type_error
     func_env.def(
       "arguments",
       make_arguments_object(
@@ -1682,11 +1662,7 @@ fn Interpreter::call_value_impl(
           if !ext_params_include_arguments(data.params, data.rest_param) {
             // Create arguments object before binding params so defaults can reference it,
             // unless a formal parameter is named `arguments`.
-            let tte_val2 : Value? = if param_env.has("[[ThrowTypeError]]") {
-              Some(param_env.get("[[ThrowTypeError]]"))
-            } else {
-              None
-            }
+            let tte_val2 : Value? = self.realm_state.throw_type_error
             param_env.def(
               "arguments",
               make_arguments_object(

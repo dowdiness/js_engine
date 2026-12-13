@@ -3,7 +3,7 @@ fn receiver_recursion_sealed_fixture(
   source_identity~ : String? = None,
 ) -> (Interpreter, Array[@ast.Stmt], TrustedReceiverRecursionRegistry) raise {
   let interp = Interpreter::new()
-  interp.realm_state.active_source_identity.val = source_identity
+  interp.realm_state.active_source_identity = source_identity
   let stmts = @parser.parse(
       "function step(n){if(n===0)return this.marker;return 1+this.step(n-1);}" +
       "let receiver={marker:0,step:step};receiver.step(256);",
@@ -27,7 +27,7 @@ fn receiver_recursion_computed_sealed_fixture(
   source_identity~ : String? = None,
 ) -> (Interpreter, Array[@ast.Stmt], TrustedReceiverRecursionRegistry) raise {
   let interp = Interpreter::new()
-  interp.realm_state.active_source_identity.val = source_identity
+  interp.realm_state.active_source_identity = source_identity
   let stmts = @parser.parse(
       "function step(n){if(n===0)return this[\"marker\"];return 1+this[\"step\"](n-1);}" +
       "let receiver={[\"marker\"]:0,[\"step\"]:step};receiver[\"step\"](256);",
@@ -51,7 +51,7 @@ fn receiver_recursion_escaped_computed_sealed_fixture(
   source_identity~ : String? = None,
 ) -> (Interpreter, Array[@ast.Stmt], TrustedReceiverRecursionRegistry) raise {
   let interp = Interpreter::new()
-  interp.realm_state.active_source_identity.val = source_identity
+  interp.realm_state.active_source_identity = source_identity
   let stmts = @parser.parse(
       "function step(n){if(n===0)return this[\"\\x6darker\"];return 1+this[\"\\x73tep\"](n-1);}" +
       "let receiver={[\"\\x6darker\"]:0,[\"\\x73tep\"]:step};receiver[\"\\x73tep\"](256);",
@@ -730,7 +730,7 @@ fn mutual_receiver_sealed_fixture(
   source_identity~ : String? = None,
 ) -> (Interpreter, Array[@ast.Stmt], TrustedMutualReceiverRecursionRegistry) raise {
   let interp = Interpreter::new()
-  interp.realm_state.active_source_identity.val = source_identity
+  interp.realm_state.active_source_identity = source_identity
   let stmts = @parser.parse(
       MUTUAL_RECEIVER_RECURSION_SOURCE,
       goal=@token.Script,
@@ -947,25 +947,6 @@ test "mutual receiver recursion trust seals location-callee pairings" {
       )
     }),
     content="rejected",
-  )
-}
-
-///|
-test "mutual receiver recursion trust revalidates ThrowTypeError identity" {
-  let (interp, _, registry) = mutual_receiver_sealed_fixture()
-  interp.global.def_builtin(
-    "[[ThrowTypeError]]",
-    make_native_func(name="replacement ThrowTypeError", _args => Undefined),
-  )
-  let outcome = try {
-    ignore(registry.require_receiver(interp))
-    "accepted"
-  } catch {
-    InvalidActivationDispatchShell(message) => message
-  }
-  inspect(
-    outcome,
-    content="mutual receiver recursion ThrowTypeError binding changed after sealing",
   )
 }
 

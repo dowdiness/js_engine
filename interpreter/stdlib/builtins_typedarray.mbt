@@ -364,6 +364,7 @@ fn is_shape_only_bigint_typedarray_empty_request(args : Array[Value]) -> Bool {
 ///|
 fn install_shape_only_bigint_typedarray_constructor(
   env : Environment,
+  realm_state : @runtime.RealmState,
   type_name : String,
   ta_proto : Value,
   func_proto : Value,
@@ -447,7 +448,7 @@ fn install_shape_only_bigint_typedarray_constructor(
     _ => ()
   }
   env.def_builtin(type_name, ctor)
-  env.def_builtin("[[\{type_name}Constructor]]", ctor)
+  realm_state.typedarray_constructors[type_name] = ctor
 }
 
 ///|
@@ -658,7 +659,7 @@ fn validate_typedarray_result_length(
 ///
 /// `default_ctor` should be the concrete TA constructor that matches the
 /// receiver's [[TypedArrayName]] (Int8Array for Int8Array, etc.). Callers
-/// resolve it via the intrinsic slot `[[<class_name>Constructor]]`, not the
+/// resolve it via `RealmState.typedarray_constructors`, not the
 /// mutable global, so user reassignments don't shift the species default.
 fn typed_array_species_constructor(
   interp : @runtime.Interpreter,
@@ -733,8 +734,12 @@ pub fn typed_array_species_create(
   // `Int8Array = Uint8Array` (or any non-constructable value) and silently
   // poison the default species path. The intrinsic slot is registered under
   // a name JS source cannot rebind.
-  let default_ctor = interp.global.get("[[\{class_name}Constructor]]") catch {
-    _ => Undefined
+  let default_ctor = match interp.realm_state.get_typedarray_ctor(class_name) {
+    Some(ctor) => ctor
+    None =>
+      raise @errors.InternalError(
+        message="missing intrinsic TypedArray constructor for \{class_name}",
+      )
   }
   let ctor = typed_array_species_constructor(interp, exemplar, default_ctor)
   let loc = @token.Loc::default()
@@ -3046,7 +3051,7 @@ pub fn setup_typedarray_builtins(
     }
     _ => ()
   }
-  env.def_builtin("[[TypedArrayConstructor]]", ta_ctor)
+  realm_state.typedarray_constructor = Some(ta_ctor)
 
   // --- Create individual TypedArray constructors ---
   let type_names = [
@@ -3454,16 +3459,15 @@ pub fn setup_typedarray_builtins(
     env.def_builtin(type_name, ctor)
     // §22.2.4.7 TypedArraySpeciesCreate uses the *intrinsic* TA constructor as
     // its default — independent of the writable global binding. Stash a
-    // reference under a name that JS source cannot reach (the `[[…]]`
-    // brackets aren't valid identifier characters), so user code reassigning
+    // reference on `RealmState.typedarray_constructors`, so user code reassigning
     // `Int8Array = Uint8Array` doesn't drift the species default.
-    env.def_builtin("[[\{type_name}Constructor]]", ctor)
+    realm_state.typedarray_constructors[type_name] = ctor
   }
 
   install_shape_only_bigint_typedarray_constructor(
-    env, "BigInt64Array", ta_proto, func_proto,
+    env, realm_state, "BigInt64Array", ta_proto, func_proto,
   )
   install_shape_only_bigint_typedarray_constructor(
-    env, "BigUint64Array", ta_proto, func_proto,
+    env, realm_state, "BigUint64Array", ta_proto, func_proto,
   )
 }

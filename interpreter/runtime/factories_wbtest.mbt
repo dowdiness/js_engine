@@ -99,7 +99,7 @@ test "function realm packed array has Null slots for absent prototypes" {
 ///|
 test "source identity shares the packed function metadata lookup" {
   let realm_state = RealmState()
-  realm_state.active_source_identity.val = Some("source.js")
+  realm_state.active_source_identity = Some("source.js")
   let func = make_native_func(
     name="identified",
     realm_state=Some(realm_state),
@@ -157,7 +157,7 @@ test "source observation blocks the fast path and restores its barrier" {
   if fast_path_allowed_during_observation.val {
     fail("source observation must force the failure-recording call path")
   }
-  if realm_state.active_overrides.val is Some(_) {
+  if realm_state.active_overrides is Some(_) {
     fail("source observation must restore the previous override state")
   }
   if !realm_fast_path_allowed(func, realm_state) {
@@ -168,13 +168,13 @@ test "source observation blocks the fast path and restores its barrier" {
 ///|
 test "unattributed nested failure is claimed by an identified outer frame" {
   let realm_state = RealmState()
-  realm_state.active_source_identity.val = Some("outer.js")
+  realm_state.active_source_identity = Some("outer.js")
   let identified = make_native_func(
     name="identified",
     realm_state=Some(realm_state),
     fn(_args) { Undefined },
   )
-  realm_state.active_source_identity.val = None
+  realm_state.active_source_identity = None
   let observed = observe_source_failure(realm_state, fn() raise {
     with_active_callee_realm_value(realm_state, identified, fn() raise {
       with_active_callee_realm_value(realm_state, unmarked_callable(), fn() raise {
@@ -274,7 +274,7 @@ test "explicit callee realm scopes preserve layered restoration order" {
     realm_state,
     FunctionRealmProtos(object_proto=Some(caller_object_proto)),
   )
-  realm_state.active_source_identity.val = Some("callee.js")
+  realm_state.active_source_identity = Some("callee.js")
   let callee = stamp_function_realm_with(
     make_native_func(name="callee", realm_state=Some(realm_state), fn(_args) {
       Undefined
@@ -282,7 +282,7 @@ test "explicit callee realm scopes preserve layered restoration order" {
     callee_function_proto,
     callee_object_proto,
   )
-  realm_state.active_source_identity.val = Some("caller.js")
+  realm_state.active_source_identity = Some("caller.js")
 
   let cleared = begin_cleared_active_callee_realm(realm_state)
   if active_realm_protos(realm_state).object_proto is Some(_) {
@@ -293,7 +293,7 @@ test "explicit callee realm scopes preserve layered restoration order" {
     Some(found) if strict_equal(found, callee_object_proto) => ()
     _ => fail("callee scope must install its stamped realm")
   }
-  if realm_state.active_source_identity.val != Some("callee.js") {
+  if realm_state.active_source_identity != Some("callee.js") {
     fail("callee scope must install its source identity")
   }
 
@@ -301,7 +301,7 @@ test "explicit callee realm scopes preserve layered restoration order" {
   if active_realm_protos(realm_state).object_proto is Some(_) {
     fail("inner scope must restore the outer cleared realm")
   }
-  if realm_state.active_source_identity.val != Some("caller.js") {
+  if realm_state.active_source_identity != Some("caller.js") {
     fail("inner scope must restore the caller source identity")
   }
   finish_cleared_active_callee_realm(realm_state, cleared)
@@ -320,7 +320,7 @@ test "explicit callee realm scope records the original failure before restore" {
     realm_state,
     FunctionRealmProtos(object_proto=Some(caller_object_proto)),
   )
-  realm_state.active_source_identity.val = Some("callee.js")
+  realm_state.active_source_identity = Some("callee.js")
   let callee = stamp_function_realm_with(
     make_native_func(name="callee", realm_state=Some(realm_state), fn(_args) {
       Undefined
@@ -328,7 +328,7 @@ test "explicit callee realm scope records the original failure before restore" {
     test_proto("callee function"),
     callee_object_proto,
   )
-  realm_state.active_source_identity.val = Some("caller.js")
+  realm_state.active_source_identity = Some("caller.js")
   let thrown : Error = @errors.TypeError(message="scope sentinel")
 
   let observed : Result[Unit, SourceObservedFailure] = observe_source_failure(
@@ -360,7 +360,7 @@ test "explicit callee realm scope records the original failure before restore" {
     Some(found) if strict_equal(found, caller_object_proto) => ()
     _ => fail("failure cleanup must restore the caller realm override")
   }
-  if realm_state.active_source_identity.val != Some("caller.js") {
+  if realm_state.active_source_identity != Some("caller.js") {
     fail("failure cleanup must restore the caller source identity")
   }
 }
@@ -382,7 +382,7 @@ test "explicit scope finish preserves the source-observation realm barrier" {
     let active = begin_active_callee_realm_value(realm_state, callee)
     finish_active_callee_realm_value(realm_state, active, failure=None)
     finish_cleared_active_callee_realm(realm_state, cleared)
-    barrier_preserved.val = realm_state.active_overrides.val is Some(_) &&
+    barrier_preserved.val = realm_state.active_overrides is Some(_) &&
       !realm_fast_path_allowed(callee, realm_state)
     Undefined
   })
@@ -390,7 +390,7 @@ test "explicit scope finish preserves the source-observation realm barrier" {
   if !barrier_preserved.val {
     fail("scope finish must preserve the observer's Some(empty) barrier")
   }
-  if realm_state.active_overrides.val is Some(_) {
+  if realm_state.active_overrides is Some(_) {
     fail("observer exit must restore the exact prior override state")
   }
   if !realm_fast_path_allowed(callee, realm_state) {
@@ -408,7 +408,7 @@ test "nested explicit failures retain the deepest identified callee" {
   )
   let outer_function_proto = test_proto("outer function")
   let outer_object_proto = test_proto("outer object")
-  realm_state.active_source_identity.val = Some("outer.js")
+  realm_state.active_source_identity = Some("outer.js")
   let outer = stamp_function_realm_with(
     make_native_func(name="outer", realm_state=Some(realm_state), fn(_args) {
       Undefined
@@ -416,7 +416,7 @@ test "nested explicit failures retain the deepest identified callee" {
     outer_function_proto,
     outer_object_proto,
   )
-  realm_state.active_source_identity.val = Some("inner.js")
+  realm_state.active_source_identity = Some("inner.js")
   let inner = stamp_function_realm_with(
     make_native_func(name="inner", realm_state=Some(realm_state), fn(_args) {
       Undefined
@@ -424,7 +424,7 @@ test "nested explicit failures retain the deepest identified callee" {
     test_proto("inner function"),
     test_proto("inner object"),
   )
-  realm_state.active_source_identity.val = Some("caller.js")
+  realm_state.active_source_identity = Some("caller.js")
   let thrown : Error = @errors.TypeError(message="nested sentinel")
 
   let observed : Result[Unit, SourceObservedFailure] = observe_source_failure(
@@ -444,7 +444,7 @@ test "nested explicit failures retain the deepest identified callee" {
         Some(found) if strict_equal(found, outer_object_proto) => ()
         _ => fail("inner cleanup must restore the outer callee realm")
       }
-      if realm_state.active_source_identity.val != Some("outer.js") {
+      if realm_state.active_source_identity != Some("outer.js") {
         fail("inner cleanup must restore the outer source identity")
       }
       finish_active_callee_realm_value(
@@ -471,7 +471,7 @@ test "nested explicit failures retain the deepest identified callee" {
     Some(found) if strict_equal(found, caller_object_proto) => ()
     _ => fail("nested cleanup must restore the caller realm")
   }
-  if realm_state.active_source_identity.val != Some("caller.js") {
+  if realm_state.active_source_identity != Some("caller.js") {
     fail("nested cleanup must restore the caller source identity")
   }
 }

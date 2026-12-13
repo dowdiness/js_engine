@@ -331,7 +331,7 @@ test "completed step normalization failure cleans child before delivery" {
   )
   assert_true(physical_equal(error, delivered))
   json_inspect(events, content=["attempt:cleared", "release:cleared", "deliver"])
-  assert_true(interp.realm_state.active_overrides.val is None)
+  assert_true(interp.realm_state.active_overrides is None)
 }
 
 ///|

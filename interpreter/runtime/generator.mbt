@@ -811,11 +811,7 @@ fn create_generator_instance(
         )
       _ => {
         // Strict mode or complex params: unmapped arguments object.
-        let tte_val : Value? = if func_env.has("[[ThrowTypeError]]") {
-          Some(func_env.get("[[ThrowTypeError]]"))
-        } else {
-          None
-        }
+        let tte_val : Value? = interp.realm_state.throw_type_error
         make_arguments_object(
           interp.realm_state,
           interp.realm_state.well_known_symbols,

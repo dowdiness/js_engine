@@ -8,7 +8,6 @@ priv enum OwnedReceiverCall {
 ///|
 priv struct OwnedReceiverCallValidation {
   data : FuncData
-  throw_type_error : Value?
 }
 
 ///|
@@ -38,7 +37,7 @@ fn OwnedReceiverCall::validate_call(
   interp : Interpreter,
   request : DispatchCallRequest,
 ) -> OwnedReceiverCallValidation raise InvalidActivationDispatchShell {
-  let throw_type_error = match self {
+  match self {
     OwnedFixedReceiverCall(registry) => {
       guard request.loc == registry.plan.recipe.root_member_loc ||
         request.loc == registry.plan.recipe.recursive_call_loc else {
@@ -57,7 +56,6 @@ fn OwnedReceiverCall::validate_call(
           "receiver activation requires exactly one argument",
         )
       }
-      registry.throw_type_error
     }
     OwnedChangingReceiverCall(registry) => {
       guard request.loc == registry.root_call_loc ||
@@ -77,7 +75,6 @@ fn OwnedReceiverCall::validate_call(
           "receiver activation requires exactly one argument",
         )
       }
-      registry.throw_type_error
     }
     OwnedMutualReceiverCall(registry) => {
       let _ = registry.require_call(
@@ -92,7 +89,6 @@ fn OwnedReceiverCall::validate_call(
           "mutual receiver activation requires exactly one argument",
         )
       }
-      registry.throw_type_error
     }
   }
   guard request.callee is Object(callee_object) &&
@@ -101,5 +97,5 @@ fn OwnedReceiverCall::validate_call(
       "receiver activation lost its exact UserFunc provenance",
     )
   }
-  { data, throw_type_error, }
+  { data, }
 }

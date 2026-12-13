@@ -39,7 +39,7 @@ fn canonical_proxy_constructor_construct(
 
 ///|
 pub fn make_canonical_proxy_constructor(realm_state : RealmState) -> Value {
-  match realm_state.canonical_proxy_constructor.val {
+  match realm_state.canonical_proxy_constructor {
     Some(existing) => existing
     None => {
       let fixed_descriptor : PropDescriptor = {
@@ -69,7 +69,7 @@ pub fn make_canonical_proxy_constructor(realm_state : RealmState) -> Value {
         extensible: true,
         arraybuffer_state: None,
       })
-      realm_state.canonical_proxy_constructor.val = Some(proxy_constructor)
+      realm_state.canonical_proxy_constructor = Some(proxy_constructor)
       proxy_constructor
     }
   }
@@ -81,7 +81,7 @@ fn RealmState::canonical_proxy_constructor_matches(
   self : RealmState,
   candidate : Value,
 ) -> Bool {
-  match (self.canonical_proxy_constructor.val, candidate) {
+  match (self.canonical_proxy_constructor, candidate) {
     (Some(Object(expected)), Object(actual)) => physical_equal(expected, actual)
     _ => false
   }

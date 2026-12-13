@@ -179,10 +179,8 @@ fn remember_array_for_each_intrinsic(
   guard ctor_name == "Array" else { return }
   match proto {
     Object(data) => {
-      realm_state.canonical_array_for_each.val = data.bag.properties.get(
-        "forEach",
-      )
-      realm_state.canonical_array_map.val = data.bag.properties.get("map")
+      realm_state.canonical_array_for_each = data.bag.properties.get("forEach")
+      realm_state.canonical_array_map = data.bag.properties.get("map")
     }
     _ => ()
   }

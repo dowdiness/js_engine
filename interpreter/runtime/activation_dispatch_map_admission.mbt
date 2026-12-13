@@ -911,7 +911,6 @@ fn array_map_plan_matches(
 ///|
 priv struct ArrayMapRecursionPreflight {
   plan : ArrayMapRecursionPlan
-  throw_type_error_snapshot : CallbackFreeBindingSnapshot
   expected_global_object : ObjectData
   expected_array_prototype : Value
   expected_array_constructor : Value
@@ -949,7 +948,6 @@ priv struct ArrayMapDescriptorShape {
 #warnings("-unused_value")
 fn ArrayMapRecursionPreflight::ArrayMapRecursionPreflight(
   plan~ : ArrayMapRecursionPlan,
-  throw_type_error_snapshot~ : CallbackFreeBindingSnapshot,
   expected_global_object~ : ObjectData,
   expected_array_prototype~ : Value,
   expected_array_constructor~ : Value,
@@ -960,7 +958,6 @@ fn ArrayMapRecursionPreflight::ArrayMapRecursionPreflight(
 ) -> ArrayMapRecursionPreflight {
   {
     plan,
-    throw_type_error_snapshot,
     expected_global_object,
     expected_array_prototype,
     expected_array_constructor,
@@ -1192,7 +1189,7 @@ fn array_map_existing_forward_binding_is_compatible(
               )
               is Some(_) &&
               function_source_identity(binding.value) ==
-              interp.realm_state.active_source_identity.val
+              interp.realm_state.active_source_identity
             _ => false
           }
         _ => false
@@ -1250,7 +1247,7 @@ fn array_map_existing_step_binding_is_compatible(
                   )
                   is Some(_) &&
                   function_source_identity(binding.value) ==
-                  interp.realm_state.active_source_identity.val
+                  interp.realm_state.active_source_identity
               }
             }
             _ => false
@@ -1288,24 +1285,16 @@ fn Interpreter::preflight_array_map_recursion_program(
     Some(snapshot) => snapshot
     None => return None
   }
-  let throw_type_error_snapshot = numeric_recursion_callback_free_throw_type_error(
-    self.global,
-  )
-  match throw_type_error_snapshot {
-    CallbackFreeBindingUnsafe => return None
-    _ => ()
-  }
   Some(
     ArrayMapRecursionPreflight(
       plan~,
-      throw_type_error_snapshot~,
       expected_global_object~,
       expected_array_prototype=array_prototype,
       expected_array_constructor=array_constructor,
       expected_map_method=map_method,
       expected_map_method_descriptor=map_method_descriptor,
       expected_species~,
-      expected_source_identity=self.realm_state.active_source_identity.val,
+      expected_source_identity=self.realm_state.active_source_identity,
     ),
   )
 }
@@ -1335,7 +1324,6 @@ priv struct TrustedArrayMapRecursionRegistry {
   expected_map_method : Value
   expected_map_method_descriptor : ArrayMapDescriptorShape
   expected_species : ArrayMapSpeciesSnapshot
-  expected_throw_type_error : Value?
 }
 
 ///|
@@ -1351,7 +1339,6 @@ fn TrustedArrayMapRecursionRegistry::TrustedArrayMapRecursionRegistry(
   expected_map_method~ : Value,
   expected_map_method_descriptor~ : ArrayMapDescriptorShape,
   expected_species~ : ArrayMapSpeciesSnapshot,
-  expected_throw_type_error~ : Value?,
 ) -> TrustedArrayMapRecursionRegistry {
   {
     plan,
@@ -1364,7 +1351,6 @@ fn TrustedArrayMapRecursionRegistry::TrustedArrayMapRecursionRegistry(
     expected_map_method,
     expected_map_method_descriptor,
     expected_species,
-    expected_throw_type_error,
   }
 }
 
@@ -1705,16 +1691,6 @@ fn array_map_next_body_matches(
 }
 
 ///|
-fn array_map_registry_throw_type_error(
-  snapshot : CallbackFreeBindingSnapshot,
-) -> Value? {
-  match snapshot {
-    CallbackFreeBindingPresent(value) => Some(value)
-    CallbackFreeBindingMissing | CallbackFreeBindingUnsafe => None
-  }
-}
-
-///|
 #warnings("-unused_value")
 fn Interpreter::seal_array_map_recursion_registry(
   self : Interpreter,
@@ -1836,8 +1812,5 @@ fn Interpreter::seal_array_map_recursion_registry(
     expected_map_method=preflight.expected_map_method,
     expected_map_method_descriptor=preflight.expected_map_method_descriptor,
     expected_species=preflight.expected_species,
-    expected_throw_type_error=array_map_registry_throw_type_error(
-      preflight.throw_type_error_snapshot,
-    ),
   )
 }

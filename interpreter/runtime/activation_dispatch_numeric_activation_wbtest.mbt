@@ -588,7 +588,7 @@ test "numeric setup rejection retains state until exactly one rollback" {
 ///|
 test "numeric abrupt cleanup records callee source before restoring its caller" {
   let interp = Interpreter::new()
-  interp.realm_state.active_source_identity.val = Some("numeric.js")
+  interp.realm_state.active_source_identity = Some("numeric.js")
   let stmts = @parser.parse(
       "function f(n){if(n===0)return 0;return 1+f(n-1);}f(256);",
       goal=@token.Script,
@@ -607,7 +607,7 @@ test "numeric abrupt cleanup records callee source before restoring its caller" 
     interp,
     numeric_registry=Some(registry),
   )
-  interp.realm_state.active_source_identity.val = Some("caller.js")
+  interp.realm_state.active_source_identity = Some("caller.js")
   let thrown : Error = @errors.TypeError(message="numeric failure")
   let observed : Result[Unit, SourceObservedFailure] = observe_source_failure(
     interp.realm_state,
@@ -633,7 +633,7 @@ test "numeric abrupt cleanup records callee source before restoring its caller" 
     }
     Ok(_) => fail("expected the numeric source failure")
   }
-  match interp.realm_state.active_source_identity.val {
+  match interp.realm_state.active_source_identity {
     Some(source) => inspect(source, content="caller.js")
     None => fail("expected the caller source identity to be restored")
   }

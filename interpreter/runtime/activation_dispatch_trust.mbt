@@ -12,7 +12,6 @@ priv struct NumericRecursionPreflight {
   plan : NumericRecursionPlan
   previous_entry_object : ObjectData?
   previous_peer_object : ObjectData?
-  throw_type_error_snapshot : CallbackFreeBindingSnapshot
   expected_global_object : ObjectData
   expected_realm_protos : FunctionRealmProtos
   expected_source_identity : String?
@@ -56,8 +55,6 @@ priv struct TrustedNumericRecursionRegistry {
   program_plan : NumericRecursionPlan?
   entry : TrustedNumericRecursionFunction
   peer : TrustedNumericRecursionFunction?
-  throw_type_error : Value?
-  throw_type_error_snapshot : CallbackFreeBindingSnapshot
   expected_global_object : ObjectData
 }
 
@@ -66,18 +63,9 @@ fn TrustedNumericRecursionRegistry::TrustedNumericRecursionRegistry(
   program_plan~ : NumericRecursionPlan? = None,
   entry~ : TrustedNumericRecursionFunction,
   peer~ : TrustedNumericRecursionFunction?,
-  throw_type_error~ : Value?,
-  throw_type_error_snapshot~ : CallbackFreeBindingSnapshot,
   expected_global_object~ : ObjectData,
 ) -> TrustedNumericRecursionRegistry {
-  {
-    program_plan,
-    entry,
-    peer,
-    throw_type_error,
-    throw_type_error_snapshot,
-    expected_global_object,
-  }
+  { program_plan, entry, peer, expected_global_object, }
 }
 
 ///|
@@ -85,7 +73,6 @@ fn NumericRecursionPreflight::NumericRecursionPreflight(
   plan~ : NumericRecursionPlan,
   previous_entry_object~ : ObjectData?,
   previous_peer_object~ : ObjectData?,
-  throw_type_error_snapshot~ : CallbackFreeBindingSnapshot,
   expected_global_object~ : ObjectData,
   expected_realm_protos~ : FunctionRealmProtos,
   expected_source_identity~ : String?,
@@ -94,7 +81,6 @@ fn NumericRecursionPreflight::NumericRecursionPreflight(
     plan,
     previous_entry_object,
     previous_peer_object,
-    throw_type_error_snapshot,
     expected_global_object,
     expected_realm_protos,
     expected_source_identity,
@@ -117,13 +103,6 @@ fn numeric_recursion_existing_binding_snapshot(
     }
     Some(_) => (false, None)
   }
-}
-
-///|
-fn numeric_recursion_callback_free_throw_type_error(
-  env : Environment,
-) -> CallbackFreeBindingSnapshot {
-  callback_free_binding_snapshot(env, "[[ThrowTypeError]]")
 }
 
 ///|
@@ -229,24 +208,16 @@ fn Interpreter::preflight_numeric_recursion_program(
     None => (true, None)
   }
   guard peer_ok else { return None }
-  let throw_type_error_snapshot = numeric_recursion_callback_free_throw_type_error(
-    self.global,
-  )
-  match throw_type_error_snapshot {
-    CallbackFreeBindingUnsafe => return None
-    _ => ()
-  }
   Some(
     NumericRecursionPreflight(
       plan~,
       previous_entry_object~,
       previous_peer_object~,
-      throw_type_error_snapshot~,
       expected_global_object~,
       expected_realm_protos=function_realm_protos_from_realm_state(
         self.realm_state,
       ),
-      expected_source_identity=self.realm_state.active_source_identity.val,
+      expected_source_identity=self.realm_state.active_source_identity,
     ),
   )
 }
@@ -262,35 +233,6 @@ fn Interpreter::preflight_dispatchable_numeric_recursion_program(
       self.preflight_numeric_recursion_program(plan)
     None => None
     Some(_) => None
-  }
-}
-
-///|
-fn numeric_recursion_callback_free_binding_snapshots_match(
-  expected : CallbackFreeBindingSnapshot,
-  actual : CallbackFreeBindingSnapshot,
-) -> Bool {
-  match (expected, actual) {
-    (CallbackFreeBindingMissing, CallbackFreeBindingMissing) => true
-    (
-      CallbackFreeBindingPresent(expected_value),
-      CallbackFreeBindingPresent(actual_value),
-    ) => same_value(expected_value, actual_value)
-    _ => false
-  }
-}
-
-///|
-fn numeric_recursion_throw_type_error_value(
-  snapshot : CallbackFreeBindingSnapshot,
-) -> Value? raise InvalidActivationDispatchShell {
-  match snapshot {
-    CallbackFreeBindingMissing => None
-    CallbackFreeBindingPresent(value) => Some(value)
-    CallbackFreeBindingUnsafe =>
-      invalid_activation_dispatch_shell(
-        "numeric recursion ThrowTypeError binding became callback-capable",
-      )
   }
 }
 
@@ -677,20 +619,6 @@ fn Interpreter::seal_numeric_recursion_registry(
       "numeric recursion global changed after callback-free preflight",
     )
   }
-  let throw_type_error_snapshot = numeric_recursion_callback_free_throw_type_error(
-    self.global,
-  )
-  guard numeric_recursion_callback_free_binding_snapshots_match(
-    preflight.throw_type_error_snapshot,
-    throw_type_error_snapshot,
-  ) else {
-    invalid_activation_dispatch_shell(
-      "numeric recursion ThrowTypeError binding changed after callback-free preflight",
-    )
-  }
-  let throw_type_error = numeric_recursion_throw_type_error_value(
-    throw_type_error_snapshot,
-  )
   let sealed_plan = match classify_numeric_recursion_program(stmts) {
     Some(found) => found
     None =>
@@ -729,8 +657,6 @@ fn Interpreter::seal_numeric_recursion_registry(
     program_plan=Some(sealed_plan),
     entry~,
     peer~,
-    throw_type_error~,
-    throw_type_error_snapshot~,
     expected_global_object=preflight.expected_global_object,
   )
 }
@@ -778,14 +704,6 @@ fn TrustedNumericRecursionRegistry::revalidate_metadata(
     physical_equal(actual_global_object, self.expected_global_object) else {
     invalid_activation_dispatch_shell(
       "numeric recursion trusted global changed after sealing",
-    )
-  }
-  guard numeric_recursion_callback_free_binding_snapshots_match(
-    self.throw_type_error_snapshot,
-    numeric_recursion_callback_free_throw_type_error(interp.global),
-  ) else {
-    invalid_activation_dispatch_shell(
-      "numeric recursion ThrowTypeError binding changed after sealing",
     )
   }
 }

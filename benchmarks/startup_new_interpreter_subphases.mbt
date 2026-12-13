@@ -1160,7 +1160,7 @@ fn run_startup_new_interpreter_subphases() -> Array[BenchResult] raise {
       time_realm_stamp_setup_builtins_env,
     ),
     run_realm_stamp_setup_root("object", ["Object"]),
-    run_realm_stamp_setup_root("function", ["Function", "[[ThrowTypeError]]"]),
+    run_realm_stamp_setup_root("function", ["Function"]),
     run_realm_stamp_setup_root("array", ["Array"]),
     run_realm_stamp_setup_root("primitive_constructors", [
       "String", "Number", "Boolean", "Symbol",
@@ -1172,11 +1172,8 @@ fn run_startup_new_interpreter_subphases() -> Array[BenchResult] raise {
     run_realm_stamp_setup_root("regexp", ["RegExp"]),
     run_realm_stamp_setup_root("map_set", ["Map", "Set"]),
     run_realm_stamp_setup_root("arraybuffer_typedarray_dataview", [
-      "ArrayBuffer", "DataView", "[[TypedArrayConstructor]]", "Int8Array", "[[Int8ArrayConstructor]]",
-      "Uint8Array", "[[Uint8ArrayConstructor]]", "Uint8ClampedArray", "[[Uint8ClampedArrayConstructor]]",
-      "Int16Array", "[[Int16ArrayConstructor]]", "Uint16Array", "[[Uint16ArrayConstructor]]",
-      "Int32Array", "[[Int32ArrayConstructor]]", "Uint32Array", "[[Uint32ArrayConstructor]]",
-      "Float32Array", "[[Float32ArrayConstructor]]", "Float64Array", "[[Float64ArrayConstructor]]",
+      "ArrayBuffer", "DataView", "Int8Array", "Uint8Array", "Uint8ClampedArray",
+      "Int16Array", "Uint16Array", "Int32Array", "Uint32Array", "Float32Array", "Float64Array",
     ]),
     run_realm_stamp_setup_root("global_functions", [
       "eval", "isNaN", "isFinite", "parseInt", "parseFloat", "encodeURIComponent",
