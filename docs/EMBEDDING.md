@@ -12,6 +12,23 @@ process or address-space isolation or capability filtering. `ExecutionPolicy`
 budgets and `InterruptionHandle` provide cooperative execution limits rather
 than security isolation.
 
+## Installation
+
+Add `dowdiness/js_engine` to your project:
+
+```sh
+moon add dowdiness/js_engine
+```
+
+Import the root package (and optionally `web_apis` or `shell`) in `moon.pkg`:
+
+```moonbit
+import {
+  "dowdiness/js_engine",
+  "dowdiness/js_engine/web_apis", // optional: console, timers, queueMicrotask
+}
+```
+
 ## Quick start (`Agent` and `Realm`)
 
 Create an `Agent` (which owns a shared Job Queue, optional `HostHooks`, and
@@ -152,11 +169,18 @@ the active call:
 
 ## Public-surface overview
 
-| Package | Public symbols |
-|---|---|
-| `dowdiness/js_engine` | `Agent` (`Agent`, `create_realm`, `drain_jobs`, `has_pending_jobs`, `with_policy`, `check_budget`, `state`, `terminal_cause`, `close`), `AgentState`, `Realm` (`agent`, `global_this`, `undefined`, `null`, `create_object`, `parse_script`, `evaluate_script`, `eval`, `eval_as`, `parse_module`, `evaluate_module`, `evaluate_modules`, `module_namespace`, `get`, `set`, `define_global`, `create_function`, `define_function`, `enqueue_job`, `detach_array_buffer`), `Script`, `Module`, `Value`, `ValueKind`, `IntoValue`, `FromValue`, `CallContext`, `HostHooks`, `ModuleSource`, `RejectionOperation`, `ExecutionPolicy`, `ExecutionPolicyError`, `InterruptionHandle`, `EngineError`, `Diagnostic`, `FailureKind`, `Operation`, `Phase`, `EngineIntegrity`, `RetainedEffects`, `PendingJobs`, `SourceLocation`, `SourcePosition` |
-| `dowdiness/js_engine/web_apis` | `install_all`, `install_console`, `install_timers`, `install_queue_microtask`, `Console`, `ConsoleMode`, `ConsoleOutput`, `ConsoleOutputKind`, `Timers` |
-| `dowdiness/js_engine/shell` | `Shell`, `ScriptSource`, `ShellError` |
+| Area | Package | Key symbols |
+|---|---|---|
+| **Agent & lifecycle** | `dowdiness/js_engine` | `Agent`, `AgentState`, `create_realm`, `drain_jobs`, `has_pending_jobs`, `with_policy`, `check_budget`, `state`, `terminal_cause`, `close` |
+| **Realm, scripts & modules** | `dowdiness/js_engine` | `Realm`, `Script`, `Module`, `eval`, `eval_as`, `parse_script`, `evaluate_script`, `parse_module`, `evaluate_module`, `evaluate_modules`, `module_namespace`, `global_this`, `get` / `set`, `define_global`, `enqueue_job`, `detach_array_buffer` |
+| **Values & conversions** | `dowdiness/js_engine` | `Value`, `ValueKind`, `IntoValue`, `FromValue`, `call`, `call_as`, `call_method`, `construct`, `to_json`, `to_array`, `own_keys` |
+| **Host callbacks & hooks** | `dowdiness/js_engine` | `CallContext`, `HostHooks`, `ModuleSource`, `RejectionOperation`, `Realm::define_function`, `Realm::create_function` |
+| **Limits & diagnostics** | `dowdiness/js_engine` | `ExecutionPolicy`, `ExecutionPolicyError`, `InterruptionHandle`, `EngineError`, `Diagnostic`, `FailureKind`, `Operation`, `Phase`, `EngineIntegrity`, `RetainedEffects`, `PendingJobs`, `SourceLocation`, `SourcePosition` |
+| **Web APIs** | `dowdiness/js_engine/web_apis` | `install_all`, `install_console`, `install_timers`, `install_queue_microtask`, `Console`, `ConsoleMode`, `ConsoleOutput`, `ConsoleOutputKind`, `Timers` |
+| **Shell** | `dowdiness/js_engine/shell` | `Shell`, `ScriptSource`, `ShellError` |
+
+Run `moon ide outline <package>` or inspect `pkg.generated.mbti` for exact
+signatures and parameter labels.
 
 ## Bounded execution (`ExecutionPolicy` and `InterruptionHandle`)
 
@@ -269,15 +293,27 @@ Every `Diagnostic` reports `kind : FailureKind`, `operation : Operation`,
 (`Reusable`, `Discard`, `Unknown`), `retained_effects : RetainedEffects`, and
 `pending_jobs : PendingJobs`.
 
+```moonbit
+let outcome = try {
+  Ok(realm.eval("throw new Error('boom')"))
+} catch {
+  @js_engine.Thrown(val, diag) => {
+    let msg : String = val.get_as("message")
+    Err("JS threw \{msg} (integrity=\{diag.integrity})")
+  }
+  @js_engine.ParseFailed(diag) => Err("syntax error: \{diag.message}")
+  @js_engine.Terminated(_, diag) => Err("stopped (\{diag.kind})")
+  err => Err("other error: \{err}")
+}
+```
+
 ## Four-target support
 
-The repository's adoption workflow checks and tests the facade from a standalone
-[external-consumer module](../integration/external_consumer/) on MoonBit's
-`native`, `js`, `wasm`, and `wasm-gc` targets. Its workspace resolves
-`dowdiness/js_engine` to the checkout under review, and the architecture audit
-rejects direct imports of internal packages. Four-target support means the
-public facade and the behaviors documented here are tested for equivalent data,
-failure categories, state retention, and queue ordering on all four targets.
+`dowdiness/js_engine` and `dowdiness/js_engine/web_apis` are tested on
+MoonBit's `native`, `js`, `wasm`, and `wasm-gc` targets. Four-target support
+means the public APIs and documented semantics behave equivalently—producing
+the same values, failure categories, state retention, and job-queue
+ordering—across all four targets.
 
 It does not promise browser APIs, a DOM, browser compatibility, identical
 diagnostic formatting, or target-specific platform services.

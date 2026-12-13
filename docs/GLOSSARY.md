@@ -1,11 +1,14 @@
 # Project Glossary
 
-Domain-specific terms used in `js_engine`, organized by specification origin
-and implementation layer.
+Domain-specific terms used in `js_engine`. **Part 1** covers public embedding
+and ECMAScript/WHATWG concepts for all users; **Part 2** covers internal engine
+and MoonBit terms for contributors reading the source code.
 
 ---
 
-## Embedding & Execution Model (ECMA-262)
+## Part 1: Embedding & Language Concepts
+
+### Embedding & Execution Model (ECMA-262)
 
 | Term | Aliases / Related | Definition |
 |------|-------------------|------------|
@@ -21,9 +24,7 @@ and implementation layer.
 
 **Spec reference:** <https://tc39.es/ecma262/#sec-executable-code-and-execution-contexts>
 
----
-
-## Optional Web APIs & Event Loop (WHATWG)
+### Optional Web APIs & Event Loop (WHATWG)
 
 | Term | Aliases / Related | Definition |
 |------|-------------------|------------|
@@ -36,9 +37,7 @@ and implementation layer.
 
 **Spec reference:** <https://html.spec.whatwg.org/multipage/webappapis.html#event-loops>
 
----
-
-## Promises & Iterators (ECMAScript)
+### Promises & Iterators (ECMAScript)
 
 | Term | Aliases / Related | Definition |
 |------|-------------------|------------|
@@ -55,7 +54,9 @@ and implementation layer.
 
 ---
 
-## Runtime Internals
+## Part 2: Engine Internals & MoonBit Terms
+
+### Runtime Internals
 
 | Term | Aliases / Related | Definition |
 |------|-------------------|------------|
@@ -77,9 +78,7 @@ and implementation layer.
 
 **Spec reference:** <https://tc39.es/ecma262/#sec-ecmascript-data-types-and-values>
 
----
-
-## MoonBit Terms
+### MoonBit Terms
 
 | Term | Aliases / Related | Definition |
 |------|-------------------|------------|

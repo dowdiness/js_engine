@@ -392,4 +392,4 @@ make test262-report ARGS="--with-editions"
 ```
 
 Use [ROADMAP.md](ROADMAP.md) for the latest checked-in status snapshot and
-[supported-features.md](supported-features.md) for dated per-category snapshots.
+[supported-features.md](supported-features.md) for per-edition pass rates and the current skip list.

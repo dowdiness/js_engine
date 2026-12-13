@@ -251,9 +251,8 @@ Use `Interpreter::new` directly only when you must alter builtin installation
 itself (replace a builtin, omit Annex B wiring, omit the test harness, or share
 an explicit `AgentState`).
 
-Do **not** confuse `Interpreter::new`'s `setup_builtins` callback with
-`@stdlib.setup_builtins` (different signature). Prefer
-`@stdlib.setup_builtins_with_realm_state`.
+Custom `setup_builtins` callbacks can call
+`@stdlib.setup_builtins_with_realm_state` directly.
 
 `Interpreter::new` accepts:
 
