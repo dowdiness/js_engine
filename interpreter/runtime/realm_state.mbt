@@ -103,6 +103,8 @@ pub(all) struct RealmState {
   mut typedarray_constructor : Value?
   // Concrete TypedArray constructors keyed by [[TypedArrayName]] (e.g. "Int8Array").
   typedarray_constructors : Map[String, Value]
+  // Cached tagged template objects keyed by parse site (ECMA-262 §13.2.8.4 [[TemplateMap]]).
+  template_object_cache : Map[String, Value]
   arraybuffer_state : ArrayBufferState
   weakmap : WeakCollectionState[(Value, Value)]
   weakset : WeakCollectionState[Value]
@@ -160,6 +162,7 @@ pub fn RealmState::from_symbols(symbols : SymbolState) -> RealmState {
     async_generator_function_prototype: None,
     typedarray_constructor: None,
     typedarray_constructors: Map([]),
+    template_object_cache: Map([]),
     arraybuffer_state,
     weakmap: WeakCollectionState(),
     weakset: WeakCollectionState(),
@@ -418,8 +421,8 @@ fn make_arraybuffer_with_backing(
   prototype : Value,
 ) -> Value {
   let state = realm_state.arraybuffer_state
-  let id = state.id_counter.val
-  state.id_counter.val = id + 1
+  let id = state.id_counter
+  state.id_counter = id + 1
   let byte_length = backing.length()
   state.store[id] = backing
   Value::Object({

@@ -3798,7 +3798,7 @@ fn Interpreter::prepare_executor_activation(
   let ctx : ExecContext = { strict, current_generator: None, }
   let env = Environment::new(parent=Some(closure))
   env.is_var_scope = true
-  env.def_builtin("[[EvalMethodContext]]", Bool(is_method))
+  env.eval_method_context = Some(is_method)
   let effective_this = if strict {
     this_value
   } else {

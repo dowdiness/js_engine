@@ -625,7 +625,7 @@ pub(all) enum ArrayBufferExtractError {
 }
 
 pub(all) struct ArrayBufferState {
-  id_counter : @ref.Ref[Int32]
+  mut id_counter : Int32
   store : Map[Int32, Array[Int32]]
   detached : Map[Int32, Bool]
 }
@@ -701,7 +701,6 @@ pub(all) struct ClassConstructorData {
   super_ctor : Value?
   ctor_fn : (Array[@ast.Param], String?, Array[@ast.Stmt])?
   closure : Environment
-  super_proto : Value
   instance_fields : Array[ClassFieldInit]
   private_instance_fields : Array[ClassFieldInit]
   materializer : FunctionMaterializer?
@@ -737,6 +736,13 @@ pub(all) enum DelegationState {
   ClosingForThrow
 }
 
+pub(all) struct DerivedConstructorState {
+  active_class_function : Value
+  pending_this : Value
+  init_instance_fields : Value?
+  mut this_initialized_by_super : Bool
+}
+
 pub struct DestructurePlan {
   // private fields
 }
@@ -754,7 +760,13 @@ pub(all) struct Environment {
   mut interpreter_context : Interpreter?
   mut private_env : PrivateEnvironment?
   error_class_names : Map[String, Unit]
-  markers : Map[String, Bool]
+  mut eval_deletable_vars : @set.Set[String]?
+  mut eval_function_reconcile : Bool
+  mut eval_method_context : Bool?
+  mut home_object : Value?
+  mut derived_constructor : DerivedConstructorState?
+  mut in_class_field_initializer : Bool
+  mut for_of_resume_value : Value?
 }
 pub fn Environment::assign(Self, String, Value) -> Unit raise
 pub fn Environment::assign_var(Self, String, Value) -> Unit raise
@@ -1200,7 +1212,7 @@ pub(all) struct Interpreter {
   mut module_exports : Map[String, Value]
   mut module_export_bindings : Array[(String, String)]
   generator_objects : Map[Int32, GeneratorObject]
-  gen_id_counter : @ref.Ref[Int32]
+  mut gen_id_counter : Int32
   mut stdlib_hooks : StdlibHooks
   mut in_nonarrow_param_default_eval : Bool
   mut param_default_eval_var_conflicts : @set.Set[String]?
@@ -1483,6 +1495,7 @@ pub(all) struct RealmState {
   mut async_generator_function_prototype : Value?
   mut typedarray_constructor : Value?
   typedarray_constructors : Map[String, Value]
+  template_object_cache : Map[String, Value]
   arraybuffer_state : ArrayBufferState
   weakmap : WeakCollectionState[(Value, Value)]
   weakset : WeakCollectionState[Value]
@@ -1622,7 +1635,7 @@ pub(all) struct SymbolData {
 }
 
 pub(all) struct SymbolState {
-  symbol_id_counter : @ref.Ref[Int32]
+  mut symbol_id_counter : Int32
   all_symbols : Map[Int32, SymbolData]
   global_symbol_registry : Map[String, SymbolData]
   symbol_registry_reverse : Map[Int32, String]

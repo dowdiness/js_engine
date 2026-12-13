@@ -308,12 +308,8 @@ fn proxy_get_recursion_trap_matches_syntax(
     physical_equal(parent, interp.global) &&
     data.closure.with_object is None &&
     !data.closure.is_var_scope &&
-    data.closure.bindings.get("[[HomeObject]]") is Some(home_binding) &&
-    home_binding.initialized &&
-    proxy_get_recursion_object_identity_matches(
-      trusted.handler,
-      home_binding.value,
-    ) else {
+    data.closure.home_object is Some(home_object) &&
+    proxy_get_recursion_object_identity_matches(trusted.handler, home_object) else {
     return false
   }
   classify_proxy_get_recursion_body(

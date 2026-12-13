@@ -2,22 +2,16 @@
 /// Resolve the target of a `super.x` / `super[k]` access (ES2022 §13.3.7.1
 /// MakeSuperPropertyReference).
 ///
-/// Per spec, super resolves via the method's [[HomeObject]] at *call* time by
-/// invoking its [[GetPrototypeOf]] internal method. The Proxy arm preserves a
-/// possible getPrototypeOf trap before the later property [[Get]]/[[Set]].
-/// [[SuperPrototype]] remains only as a fallback for legacy constructor-call
-/// environments that do not yet carry a [[HomeObject]].
+/// Per spec, super resolves via [[HomeObject]] at *call* time by invoking its
+/// [[GetPrototypeOf]] internal method. The Proxy arm preserves a possible
+/// getPrototypeOf trap before the later property [[Get]]/[[Set]].
 fn Interpreter::resolve_super_target(
   self : Interpreter,
   env : Environment,
 ) -> Value raise Error {
-  let home = env.get("[[HomeObject]]") catch { _ => Undefined }
-  match home {
-    Object(_) | Array(_) | Proxy(_) =>
-      return object_get_prototype_of(self, home)
-    _ => ()
-  }
-  env.get("[[SuperPrototype]]") catch {
+  match env.find_home_object() {
+    Some(Object(_) | Array(_) | Proxy(_) as home) =>
+      object_get_prototype_of(self, home)
     _ => Undefined
   }
 }
@@ -33,7 +27,7 @@ fn Interpreter::require_super_target(
     Undefined =>
       raise @errors.ReferenceError(
         message=access +
-          " used but no [[SuperPrototype]] in scope at line \{loc.line}",
+          " used but no [[HomeObject]] in scope at line \{loc.line}",
       )
     Null =>
       raise @errors.TypeError(
@@ -149,7 +143,7 @@ pub fn Interpreter::eval_super_property(
   match super_proto {
     Undefined =>
       raise @errors.ReferenceError(
-        message="super.prop used but no [[SuperPrototype]] in scope at line \{loc.line}",
+        message="super.prop used but no [[HomeObject]] in scope at line \{loc.line}",
       )
     Null =>
       raise @errors.TypeError(
@@ -171,7 +165,7 @@ pub fn Interpreter::eval_super_computed_property(
   match super_proto {
     Undefined =>
       raise @errors.ReferenceError(
-        message="super[expr] used but no [[SuperPrototype]] in scope at line \{loc.line}",
+        message="super[expr] used but no [[HomeObject]] in scope at line \{loc.line}",
       )
     Null =>
       raise @errors.TypeError(
@@ -194,7 +188,7 @@ pub fn Interpreter::eval_super_property_call_reference(
   match super_proto {
     Undefined =>
       raise @errors.ReferenceError(
-        message="super.prop used but no [[SuperPrototype]] in scope at line \{loc.line}",
+        message="super.prop used but no [[HomeObject]] in scope at line \{loc.line}",
       )
     Null =>
       raise @errors.TypeError(
@@ -221,7 +215,7 @@ pub fn Interpreter::eval_super_computed_call_reference(
   match super_proto {
     Undefined =>
       raise @errors.ReferenceError(
-        message="super[expr] used but no [[SuperPrototype]] in scope at line \{loc.line}",
+        message="super[expr] used but no [[HomeObject]] in scope at line \{loc.line}",
       )
     Null =>
       raise @errors.TypeError(
@@ -550,51 +544,18 @@ fn tagged_template_cache_key(
 }
 
 ///|
-// Per-interpreter template-object cache. It is stored as an internal global
-// binding so it follows the Interpreter/global lifetime, and all access stays
-// behind Interpreter methods rather than a module-level mutable table.
-const TEMPLATE_OBJECT_CACHE_BINDING = "[[TemplateObjectCache]]"
-
-///|
-fn Interpreter::get_template_object_cache(self : Interpreter) -> ObjectData {
-  match self.global.bindings.get(TEMPLATE_OBJECT_CACHE_BINDING) {
-    Some(binding) =>
-      match binding.value {
-        Object(data) => return data
-        _ => ()
-      }
-    None => ()
-  }
-  let cache_data : ObjectData = {
-    bag: PropertyBag(),
-    prototype: Null,
-    callable: None,
-    class_name: "Object",
-    extensible: true,
-    arraybuffer_state: None,
-  }
-  self.global.bindings[TEMPLATE_OBJECT_CACHE_BINDING] = {
-    value: Object(cache_data),
-    kind: VarBinding,
-    initialized: true,
-    annex_b_hoisted: false,
-    is_parameter: false,
-  }
-  cache_data
-}
-
-///|
+// Per-realm tagged template object cache (ECMA-262 §13.2.8.4 [[TemplateMap]]),
+// stored on `RealmState.template_object_cache`.
 pub fn Interpreter::get_cached_tagged_template_object(
   self : Interpreter,
   key : String,
   quasis : Array[(String, String?)],
 ) -> Value {
-  let cache = self.get_template_object_cache()
-  match cache.bag.properties.get(key) {
+  match self.realm_state.template_object_cache.get(key) {
     Some(value) => value
     None => {
       let value = make_tagged_template_object(quasis)
-      cache.bag.properties[key] = value
+      self.realm_state.template_object_cache[key] = value
       value
     }
   }
@@ -1487,7 +1448,7 @@ fn Interpreter::eval_expr(
       }
       let home_object : Value = Object(object_data)
       let method_env = Environment::new(parent=Some(env))
-      method_env.def_builtin("[[HomeObject]]", home_object)
+      method_env.home_object = Some(home_object)
       for prop in props {
         match prop {
           Spread(spread_expr) => {
@@ -1603,7 +1564,7 @@ fn Interpreter::eval_expr(
       match super_proto {
         Undefined =>
           raise @errors.ReferenceError(
-            message="super.prop used but no [[SuperPrototype]] in scope at line \{loc.line}",
+            message="super.prop used but no [[HomeObject]] in scope at line \{loc.line}",
           )
         _ => {
           let value = self.eval_expr(ctx, value_expr, env)
@@ -1630,7 +1591,7 @@ fn Interpreter::eval_expr(
       match super_proto {
         Undefined =>
           raise @errors.ReferenceError(
-            message="super[expr] used but no [[SuperPrototype]] in scope at line \{loc.line}",
+            message="super[expr] used but no [[HomeObject]] in scope at line \{loc.line}",
           )
         _ => {
           let value = self.eval_expr(ctx, value_expr, env)
@@ -2004,9 +1965,9 @@ fn Interpreter::eval_expr(
       // SuperCall steps 3-5: read the active class function's current
       // [[Prototype]] before evaluating Arguments, but defer IsConstructor
       // validation until after argument evaluation.
-      let super_ctor = get_active_super_constructor(env, loc)
+      let (derived_ctor, super_ctor) = get_active_super_constructor(env, loc)
       let args = self.eval_args_with_spread(ctx, arg_exprs, env)
-      self.eval_super_dispatch(super_ctor, args, env, loc)
+      self.eval_super_dispatch(derived_ctor, super_ctor, args, env, loc)
     }
     SuperMember(prop, loc) => self.eval_super_property(env, prop, loc)
     SuperComputedMember(key_expr, loc) => {
@@ -2032,17 +1993,18 @@ fn Interpreter::eval_expr(
 fn get_active_super_constructor(
   env : Environment,
   loc : @token.Loc,
-) -> Value raise Error {
-  let active_function = env.get("[[ActiveClassFunction]]") catch {
-    _ =>
+) -> (DerivedConstructorState, Value) raise Error {
+  let state = match env.find_derived_constructor() {
+    Some(state) => state
+    None =>
       raise @errors.ReferenceError(
         message=format_loc_context(
           "super() called but no active class function is in scope", loc,
         ),
       )
   }
-  match active_function {
-    Object(data) => data.prototype
+  match state.active_class_function {
+    Object(data) => (state, data.prototype)
     _ =>
       raise @errors.ReferenceError(
         message=format_loc_context(
@@ -2055,10 +2017,10 @@ fn get_active_super_constructor(
 ///|
 fn Interpreter::construct_and_bind_super(
   self : Interpreter,
+  derived_ctor : DerivedConstructorState,
   super_ctor : Value,
   args : Array[Value],
   super_new_target : Value,
-  this_val : Value,
   env : Environment,
   loc : @token.Loc,
 ) -> Value raise Error {
@@ -2071,17 +2033,15 @@ fn Interpreter::construct_and_bind_super(
   match super_result {
     Object(_) | Array(_) | Map(_) | Set(_) | Promise(_) | Proxy(_) => {
       env.initialize_in_chain("this", super_result)
-      if env.has("[[InitInstanceFields]]") {
-        let init_fn = env.get("[[InitInstanceFields]]")
+      if derived_ctor.init_instance_fields is Some(init_fn) {
         let _ = self.call_value(init_fn, super_result, [], loc)
       }
       super_result
     }
     _ => {
-      env.initialize_in_chain("this", this_val)
-      if env.has("[[InitInstanceFields]]") {
-        let init_fn = env.get("[[InitInstanceFields]]")
-        let _ = self.call_value(init_fn, this_val, [], loc)
+      env.initialize_in_chain("this", derived_ctor.pending_this)
+      if derived_ctor.init_instance_fields is Some(init_fn) {
+        let _ = self.call_value(init_fn, derived_ctor.pending_this, [], loc)
       }
       env.get("this")
     }
@@ -2089,13 +2049,14 @@ fn Interpreter::construct_and_bind_super(
 }
 
 ///|
-// Dispatch a super() call. The selected super constructor was captured before
-// argument evaluation. This function validates it afterward, reads
-// [[PendingThis]]/this and <new.target> from `env`, runs the constructor,
-// updates env.this, applies env.[[InitInstanceFields]], and returns the resolved
-// this value. It calls itself recursively for implicit derived constructors.
+// Dispatch a super() call. The derived constructor state and selected super
+// constructor were captured before argument evaluation. This function validates
+// the super constructor afterward, reads `<new.target>` from `env`, runs the
+// constructor, initializes `this`, runs any deferred instance-field initializer,
+// and returns the resolved `this` value.
 fn Interpreter::eval_super_dispatch(
   self : Interpreter,
+  derived_ctor : DerivedConstructorState,
   super_ctor : Value,
   args : Array[Value],
   env : Environment,
@@ -2105,11 +2066,6 @@ fn Interpreter::eval_super_dispatch(
     raise @errors.TypeError(
       message=format_loc_context("super constructor is not a constructor", loc),
     )
-  }
-  let this_val = if env.has("[[PendingThis]]") {
-    env.get("[[PendingThis]]")
-  } else {
-    env.get("this")
   }
   let super_new_target = env.get("<new.target>") catch { _ => Undefined }
   match super_ctor {
@@ -2121,7 +2077,7 @@ fn Interpreter::eval_super_dispatch(
           // allocation timing, return-value replacement, and field setup in a
           // single implementation.
           self.construct_and_bind_super(
-            super_ctor, args, super_new_target, this_val, env, loc,
+            derived_ctor, super_ctor, args, super_new_target, env, loc,
           )
         _ =>
           raise @errors.ReferenceError(
@@ -2133,7 +2089,7 @@ fn Interpreter::eval_super_dispatch(
       }
     Proxy(_) =>
       self.construct_and_bind_super(
-        super_ctor, args, super_new_target, this_val, env, loc,
+        derived_ctor, super_ctor, args, super_new_target, env, loc,
       )
     Null =>
       // `extends null`: super() attempts Construct(null, ...) → TypeError
@@ -2983,7 +2939,7 @@ pub fn eval_delete_identifier(
     None =>
       match env.resolve_binding_env(name) {
         Some(target_env) =>
-          if target_env.has_marker_in_chain(eval_deletable_var_marker(name)) {
+          if target_env.is_eval_deletable_var(name) {
             // Only delete if target_env actually has the eval-created var
             // binding. resolve_binding_env may have returned a shadowing
             // let/const from an inner scope — we must not delete that.

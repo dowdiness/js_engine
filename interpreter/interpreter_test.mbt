@@ -15412,8 +15412,8 @@ test "ArrayBuffer backing store is isolated across interpreters" {
   )
   let _ = interp_b.run(prog_b.stmts)
 
-  assert_eq(interp_a.realm_state.arraybuffer_state.id_counter.val, 1)
-  assert_eq(interp_b.realm_state.arraybuffer_state.id_counter.val, 1)
+  assert_eq(interp_a.realm_state.arraybuffer_state.id_counter, 1)
+  assert_eq(interp_b.realm_state.arraybuffer_state.id_counter, 1)
   json_inspect(host_a.output, content=["77", "undefined"])
   json_inspect(host_b.output, content=["0", "1"])
 }
@@ -19976,6 +19976,50 @@ test "simple UserFunc in with-Proxy does not leak ThrowTypeError and restores pa
     #|console.log(log.join("|"));
   let output = run_output(src)
   json_inspect(output, content=["body:ran|gate:SyntaxError|after:restored"])
+}
+
+///|
+/// Internal environment slots (`[[HomeObject]]`, `[[SuperPrototype]]`,
+/// `[[ActiveClassFunction]]`, `[[PendingThis]]`, `[[InitInstanceFields]]`,
+/// `[[InClassFieldInitializer]]`) must never leak to guest Proxy `has`/`get`
+/// traps on an enclosing `with (scope)` object.
+test "super and class internals do not leak to enclosing with-Proxy traps" {
+  let src =
+    #|var leaked = [];
+    #|var scope = new Proxy({}, {
+    #|  has: function(t, k) {
+    #|    if (typeof k === "string" && k.startsWith("[[")) {
+    #|      leaked.push("has:" + k);
+    #|      return true;
+    #|    }
+    #|    return false;
+    #|  },
+    #|  get: function(t, k) {
+    #|    if (typeof k === "string" && k.startsWith("[[")) {
+    #|      leaked.push("get:" + k);
+    #|    }
+    #|    return undefined;
+    #|  }
+    #|});
+    #|var out = [];
+    #|with (scope) {
+    #|  class Base {
+    #|    constructor(v) { this.v = v; }
+    #|    m() { return this.v + 1; }
+    #|  }
+    #|  class Derived extends Base {
+    #|    f = eval("10");
+    #|    constructor(v) {
+    #|      super(v);
+    #|      out.push(super.m());
+    #|    }
+    #|  }
+    #|  var d = new Derived(41);
+    #|  out.push(d.f);
+    #|}
+    #|console.log(out.join(",") + "|" + leaked.join(","));
+  let output = run_output(src)
+  json_inspect(output, content=["42,10|"])
 }
 
 ///|

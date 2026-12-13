@@ -126,7 +126,6 @@ pub(all) struct ClassConstructorData {
   super_ctor : Value? // super constructor when class uses `extends`
   ctor_fn : (Array[@ast.Param], String?, Array[@ast.Stmt])? // (params, rest_name, body); None = no explicit ctor
   closure : Environment // lexical environment where the class was defined
-  super_proto : Value // super class's prototype (bound as [[SuperPrototype]])
   instance_fields : Array[ClassFieldInit] // instance field initializers, run before ctor body
   private_instance_fields : Array[ClassFieldInit] // private instance field initializers, run before ctor body
   materializer : FunctionMaterializer? // defining-source capability for deferred constructor execution
@@ -208,14 +207,14 @@ pub fn PropertyBag::PropertyBag() -> PropertyBag {
 
 ///|
 pub(all) struct ArrayBufferState {
-  id_counter : Ref[Int32]
+  mut id_counter : Int32
   store : Map[Int32, Array[Int32]]
   detached : Map[Int32, Bool]
 }
 
 ///|
 pub fn ArrayBufferState::ArrayBufferState() -> ArrayBufferState {
-  { id_counter: { val: 0, }, store: Map([]), detached: Map([]), }
+  { id_counter: 0, store: Map([]), detached: Map([]), }
 }
 
 ///|

@@ -57,7 +57,7 @@ fn Interpreter::bind_function_decl_value(
     Some(VarBinding) => env.assign(name, func_val)
     Some(_) => () // §B.3.3.3 conflict: leave outer lex binding intact
     None =>
-      if env.has_marker_in_chain(eval_deletable_var_marker(name)) &&
+      if env.is_eval_deletable_var(name) &&
         !env.has_var(name) &&
         env.parent is Some(p) &&
         physical_equal(p, env.find_var_env()) {
@@ -84,9 +84,6 @@ fn Interpreter::bind_function_decl_value(
     }
   }
 }
-
-///|
-const FOR_OF_RESUME_VALUE_BINDING = "[[ForOfResumeValue]]"
 
 ///|
 fn[T] exec_stmt_rethrow_with_handler(
@@ -194,25 +191,14 @@ fn restore_for_of_resume_state(gen_opt : GeneratorObject?) -> (Value, Value) {
 
 ///|
 fn save_for_of_resume_value(loop_env : Environment, value : Value) -> Unit {
-  loop_env.bindings[FOR_OF_RESUME_VALUE_BINDING] = {
-    value,
-    kind: VarBinding,
-    initialized: true,
-    annex_b_hoisted: false,
-    is_parameter: false,
-  }
+  loop_env.for_of_resume_value = Some(value)
 }
 
 ///|
 fn take_for_of_resume_value(loop_env : Environment) -> Value? {
-  match loop_env.bindings.get(FOR_OF_RESUME_VALUE_BINDING) {
-    Some(binding) => {
-      let value = binding.value
-      let _ = loop_env.bindings.remove(FOR_OF_RESUME_VALUE_BINDING)
-      Some(value)
-    }
-    None => None
-  }
+  let value = loop_env.for_of_resume_value
+  loop_env.for_of_resume_value = None
+  value
 }
 
 ///|
@@ -312,8 +298,7 @@ fn Interpreter::exec_stmt(
             self.mirror_to_global(name, value)
           }
         }
-      } else if bk == VarBinding &&
-        env.has_marker_in_chain(eval_deletable_var_marker(name)) {
+      } else if bk == VarBinding && env.is_eval_deletable_var(name) {
         // Marker exists — check if the binding was deleted by a prior
         // `delete` in the same eval.
         if env.has_var(name) {

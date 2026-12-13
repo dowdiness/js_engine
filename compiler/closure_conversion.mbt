@@ -412,7 +412,7 @@ fn compile_object_lit(
     }
     let home_object = Value::Object(object_data)
     let method_env = Environment::new(parent=Some(env))
-    method_env.def_builtin("[[HomeObject]]", home_object)
+    method_env.home_object = Some(home_object)
     for prop in compiled {
       match prop {
         StaticProto(value_fn) => {
@@ -1565,7 +1565,7 @@ fn call_compiled_func(
     let func_ctx : ExecContext = { strict, current_generator: None, }
     let func_env = Environment::new(parent=Some(closure))
     func_env.is_var_scope = true
-    func_env.def_builtin("[[EvalMethodContext]]", Value::Bool(is_method))
+    func_env.eval_method_context = Some(is_method)
     let effective_this = if strict {
       this_val
     } else {
