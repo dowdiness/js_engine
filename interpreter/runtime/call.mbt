@@ -408,7 +408,7 @@ fn current_eval_super_context(env : Environment) -> (Bool, Bool) {
       Function(is_method~, ..) => return (is_method, false)
       DerivedConstructor(..) => return (true, true)
       MethodHome(_) | ClassFieldInitializer => return (true, false)
-      Plain | BaseConstructor(..) | EvalReconcile | ForOfResume(_) => ()
+      Plain | With(_) | BaseConstructor(..) | EvalReconcile => ()
     }
   }
   (false, false)
@@ -1371,10 +1371,11 @@ fn Interpreter::prepare_user_func_activation(
   this_val : Value,
   args : Array[Value],
   data : FuncData,
+  new_target~ : Value = Undefined,
 ) -> PreparedUserFuncActivation raise Error {
   let func_env = Environment::new(
     parent=Some(data.closure),
-    scope_kind=Function(new_target=Undefined, is_method=data.is_method),
+    scope_kind=Function(new_target~, is_method=data.is_method),
   )
   func_env.is_var_scope = true
   let func_strict = data.strict

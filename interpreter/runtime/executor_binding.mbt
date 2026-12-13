@@ -42,9 +42,9 @@ fn environment_requires_managed_binding(
   env : Environment,
   name : String,
 ) -> Bool {
-  match env.with_object {
-    Some(_) => true
-    None =>
+  match env.scope_kind {
+    With(_) => true
+    _ =>
       match env.bindings.get(name) {
         Some(_) => false
         None =>
@@ -61,9 +61,9 @@ fn binding_assignment_requires_managed_resolution(
   env : Environment,
   name : String,
 ) -> Bool {
-  match env.with_object {
-    Some(_) => true
-    None =>
+  match env.scope_kind {
+    With(_) => true
+    _ =>
       match env.bindings.get(name) {
         Some(_) => false
         None =>
@@ -555,8 +555,8 @@ fn ExecutorBindingFrame::step_environment(
   env : Environment,
   interp : Interpreter,
 ) -> ExecutorActivationStep raise Error {
-  match env.with_object {
-    Some(obj) => {
+  match env.scope_kind {
+    With(obj) => {
       let operation = ExecutorDeleteHasPropertyOperation(
         target=obj,
         key=String_(self.request.name),
@@ -575,7 +575,7 @@ fn ExecutorBindingFrame::step_environment(
         }
       }
     }
-    None =>
+    _ =>
       match env.bindings.get(self.request.name) {
         Some(_) => {
           let value = executor_binding_synchronous(interp, {

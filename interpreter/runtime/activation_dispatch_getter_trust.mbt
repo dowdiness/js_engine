@@ -268,7 +268,7 @@ fn getter_recursion_user_func_matches_syntax(
     data.source_text == trusted.expected_source_text &&
     data.closure.parent is Some(parent) &&
     physical_equal(parent, interp.global) &&
-    data.closure.with_object is None &&
+    !(data.closure.scope_kind is With(_)) &&
     !data.closure.is_var_scope &&
     data.closure.scope_kind is MethodHome(home_object) &&
     getter_recursion_target_identity_matches(trusted.holder, home_object) else {

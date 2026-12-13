@@ -152,6 +152,7 @@ fn save_for_of_resume_state(
   next_method : Value,
   loop_env : Environment,
   yield_base : Int32,
+  resume_value~ : Value? = None,
 ) -> Unit {
   match gen_opt {
     Some(g) => {
@@ -159,6 +160,7 @@ fn save_for_of_resume_state(
       g.for_of_next = next_method
       g.for_of_iterator_stack.push(iterator)
       g.for_of_next_stack.push(next_method)
+      g.for_of_resume_value_stack.push(resume_value)
       g.for_of_resume = true
       g.loop_env_stack.push(loop_env)
       g.loop_yield_base_stack.push(yield_base)
@@ -168,11 +170,14 @@ fn save_for_of_resume_state(
 }
 
 ///|
-fn restore_for_of_resume_state(gen_opt : GeneratorObject?) -> (Value, Value) {
+fn restore_for_of_resume_state(
+  gen_opt : GeneratorObject?,
+) -> (Value, Value, Value?) {
   match gen_opt {
     Some(g) => {
       let iterator = g.for_of_iterator_stack.pop().unwrap()
       let next_method = g.for_of_next_stack.pop().unwrap()
+      let resume_value = g.for_of_resume_value_stack.pop().unwrap_or(None)
       if g.for_of_iterator_stack.length() > 0 {
         let idx = g.for_of_iterator_stack.length() - 1
         g.for_of_iterator = g.for_of_iterator_stack[idx]
@@ -183,25 +188,9 @@ fn restore_for_of_resume_state(gen_opt : GeneratorObject?) -> (Value, Value) {
         g.for_of_next = Undefined
         g.for_of_resume = false
       }
-      (iterator, next_method)
+      (iterator, next_method, resume_value)
     }
     None => abort("unreachable: for-of resume without generator")
-  }
-}
-
-///|
-fn save_for_of_resume_value(loop_env : Environment, value : Value) -> Unit {
-  loop_env.scope_kind = ForOfResume(value)
-}
-
-///|
-fn take_for_of_resume_value(loop_env : Environment) -> Value? {
-  match loop_env.scope_kind {
-    ForOfResume(value) => {
-      loop_env.scope_kind = Plain
-      Some(value)
-    }
-    _ => None
   }
 }
 
@@ -817,7 +806,8 @@ fn Interpreter::exec_stmt(
       }
       let (iterator, next_method) = if resuming_for_of {
         // Restore saved iterator state
-        restore_for_of_resume_state(gen_opt)
+        let (it, nm, _) = restore_for_of_resume_state(gen_opt)
+        (it, nm)
       } else {
         if var_kind is Some(LetKind) || var_kind is Some(ConstKind) {
           let loop_env = Environment::new(parent=Some(env))
@@ -1094,7 +1084,11 @@ fn Interpreter::exec_stmt(
         Some(g) => g.for_of_resume
         None => false
       }
-      let (iterator, next_method) : (Value, Value) = if resuming_for_of {
+      let (iterator, next_method, restored_resume_value) : (
+        Value,
+        Value,
+        Value?,
+      ) = if resuming_for_of {
         restore_for_of_resume_state(gen_opt)
       } else {
         // Per spec §14.7.5.12 ForIn/OfHeadEvaluation step 2: for let/const
@@ -1153,7 +1147,7 @@ fn Interpreter::exec_stmt(
             )
         }
 
-        (iterator, self.get_iterator_next_method(iterator, loc))
+        (iterator, self.get_iterator_next_method(iterator, loc), None)
       }
 
       // Iterate using the iterator protocol
@@ -1166,7 +1160,7 @@ fn Interpreter::exec_stmt(
             gen_opt,
             Environment::new(parent=Some(env)),
           )
-          match take_for_of_resume_value(saved_env) {
+          match restored_resume_value {
             Some(value) => (value, saved_env, true)
             None => (Undefined, saved_env, false)
           }
@@ -1200,9 +1194,13 @@ fn Interpreter::exec_stmt(
                 },
                 fn(e) raise {
                   if e is YieldSignal(_) {
-                    save_for_of_resume_value(body_env, value)
                     save_for_of_resume_state(
-                      gen_opt, iterator, next_method, body_env, binding_yield_base,
+                      gen_opt,
+                      iterator,
+                      next_method,
+                      body_env,
+                      binding_yield_base,
+                      resume_value=Some(value),
                     )
                   } else if e is GeneratorReturnSignal(_) {
                     // §7.4.9: return completion — outer loop close error replaces it
@@ -1225,9 +1223,13 @@ fn Interpreter::exec_stmt(
                 fn() raise { self.assign_pattern(ctx, pattern, value, env) },
                 fn(e) raise {
                   if e is YieldSignal(_) {
-                    save_for_of_resume_value(body_env, value)
                     save_for_of_resume_state(
-                      gen_opt, iterator, next_method, body_env, binding_yield_base,
+                      gen_opt,
+                      iterator,
+                      next_method,
+                      body_env,
+                      binding_yield_base,
+                      resume_value=Some(value),
                     )
                   } else if e is GeneratorReturnSignal(_) {
                     // §7.4.9: return completion — outer loop close error replaces it
@@ -1334,7 +1336,11 @@ fn Interpreter::exec_stmt(
         Some(g) => g.for_of_resume
         None => false
       }
-      let (iterator, next_method) : (Value, Value) = if resuming_for_of {
+      let (iterator, next_method, restored_resume_value) : (
+        Value,
+        Value,
+        Value?,
+      ) = if resuming_for_of {
         restore_for_of_resume_state(gen_opt)
       } else {
         let iterable = self.eval_expr(ctx, iterable_expr, env)
@@ -1367,7 +1373,7 @@ fn Interpreter::exec_stmt(
               message="Result of the Symbol.iterator method is not an object",
             )
         }
-        (iterator, self.get_iterator_next_method(iterator, loc))
+        (iterator, self.get_iterator_next_method(iterator, loc), None)
       }
       let mut completion : Value = Undefined
       let mut first_resume = resuming_for_of
@@ -1378,7 +1384,7 @@ fn Interpreter::exec_stmt(
             gen_opt,
             Environment::new(parent=Some(env)),
           )
-          match take_for_of_resume_value(saved_env) {
+          match restored_resume_value {
             Some(value) => (value, saved_env, true)
             None => (Undefined, saved_env, false)
           }
@@ -1399,9 +1405,13 @@ fn Interpreter::exec_stmt(
             fn() raise { self.assign_to_expr(ctx, lhs_expr, value, env) },
             fn(e) {
               if e is YieldSignal(_) {
-                save_for_of_resume_value(body_env, value)
                 save_for_of_resume_state(
-                  gen_opt, iterator, next_method, body_env, assignment_yield_base,
+                  gen_opt,
+                  iterator,
+                  next_method,
+                  body_env,
+                  assignment_yield_base,
+                  resume_value=Some(value),
                 )
               } else {
                 close_iterator_throw(self, iterator, loc)
@@ -1814,8 +1824,7 @@ fn Interpreter::exec_stmt(
       }
       // Create an object environment record with live object reference
       // Property lookups/assignments go directly through the object
-      let with_env = Environment::new(parent=Some(env))
-      with_env.with_object = Some(obj)
+      let with_env = Environment::new(parent=Some(env), scope_kind=With(obj))
       self.exec_stmt(ctx, body, with_env)
     }
     AsyncForOfStmt(var_kind, name, iterable_expr, body, loc) => {
@@ -1844,10 +1853,11 @@ fn Interpreter::exec_stmt(
           }
           _ => ()
         }
-        let (it, nm) = restore_for_of_resume_state(gen_opt)
+        let (it, nm, _) = restore_for_of_resume_state(gen_opt)
         (it, nm)
       } else if resuming_for_of {
-        restore_for_of_resume_state(gen_opt)
+        let (it, nm, _) = restore_for_of_resume_state(gen_opt)
+        (it, nm)
       } else {
         if var_kind is Some(LetKind) || var_kind is Some(ConstKind) {
           let loop_env = Environment::new(parent=Some(env))
@@ -2023,7 +2033,11 @@ fn Interpreter::exec_stmt(
         Some(g) => g.for_of_awaiting_next
         _ => false
       }
-      let (iterator, next_method) : (Value, Value) = if awaiting_next {
+      let (iterator, next_method, restored_resume_value) : (
+        Value,
+        Value,
+        Value?,
+      ) = if awaiting_next {
         match gen_opt {
           Some(g) => {
             g.for_of_awaiting_next = false
@@ -2033,8 +2047,8 @@ fn Interpreter::exec_stmt(
           }
           _ => ()
         }
-        let (it, nm) = restore_for_of_resume_state(gen_opt)
-        (it, nm)
+        let (it, nm, _) = restore_for_of_resume_state(gen_opt)
+        (it, nm, None)
       } else if resuming_for_of {
         restore_for_of_resume_state(gen_opt)
       } else {
@@ -2064,7 +2078,7 @@ fn Interpreter::exec_stmt(
           }
           None => ()
         }
-        (async_iter, nm)
+        (async_iter, nm, None)
       }
       let mut first_resume = resuming_for_of && !awaiting_next
       let mut is_awaiting = awaiting_next
@@ -2076,7 +2090,7 @@ fn Interpreter::exec_stmt(
             gen_opt,
             Environment::new(parent=Some(env)),
           )
-          match take_for_of_resume_value(saved_env) {
+          match restored_resume_value {
             Some(v) => (v, saved_env, true)
             None => (Undefined, saved_env, false)
           }
@@ -2131,9 +2145,13 @@ fn Interpreter::exec_stmt(
                 },
                 fn(e) {
                   if e is YieldSignal(_) {
-                    save_for_of_resume_value(body_env, value)
                     save_for_of_resume_state(
-                      gen_opt, iterator, next_method, body_env, binding_yield_base,
+                      gen_opt,
+                      iterator,
+                      next_method,
+                      body_env,
+                      binding_yield_base,
+                      resume_value=Some(value),
                     )
                   } else {
                     close_iterator_throw(self, iterator, loc)
@@ -2146,9 +2164,13 @@ fn Interpreter::exec_stmt(
                 fn() raise { self.assign_pattern(ctx, pattern, value, env) },
                 fn(e) {
                   if e is YieldSignal(_) {
-                    save_for_of_resume_value(body_env, value)
                     save_for_of_resume_state(
-                      gen_opt, iterator, next_method, body_env, binding_yield_base,
+                      gen_opt,
+                      iterator,
+                      next_method,
+                      body_env,
+                      binding_yield_base,
+                      resume_value=Some(value),
                     )
                   } else {
                     close_iterator_throw(self, iterator, loc)
@@ -2182,7 +2204,11 @@ fn Interpreter::exec_stmt(
         Some(g) => g.for_of_awaiting_next
         _ => false
       }
-      let (iterator, next_method) : (Value, Value) = if awaiting_next {
+      let (iterator, next_method, restored_resume_value) : (
+        Value,
+        Value,
+        Value?,
+      ) = if awaiting_next {
         match gen_opt {
           Some(g) => {
             g.for_of_awaiting_next = false
@@ -2192,8 +2218,8 @@ fn Interpreter::exec_stmt(
           }
           _ => ()
         }
-        let (it, nm) = restore_for_of_resume_state(gen_opt)
-        (it, nm)
+        let (it, nm, _) = restore_for_of_resume_state(gen_opt)
+        (it, nm, None)
       } else if resuming_for_of {
         restore_for_of_resume_state(gen_opt)
       } else {
@@ -2207,7 +2233,7 @@ fn Interpreter::exec_stmt(
           }
           None => ()
         }
-        (async_iter, nm)
+        (async_iter, nm, None)
       }
       let mut first_resume = resuming_for_of && !awaiting_next
       let mut is_awaiting = awaiting_next
@@ -2219,7 +2245,7 @@ fn Interpreter::exec_stmt(
             gen_opt,
             Environment::new(parent=Some(env)),
           )
-          match take_for_of_resume_value(saved_env) {
+          match restored_resume_value {
             Some(v) => (v, saved_env, true)
             None => (Undefined, saved_env, false)
           }
@@ -2261,9 +2287,13 @@ fn Interpreter::exec_stmt(
             fn() raise { self.assign_to_expr(ctx, lhs_expr, value, env) },
             fn(e) {
               if e is YieldSignal(_) {
-                save_for_of_resume_value(body_env, value)
                 save_for_of_resume_state(
-                  gen_opt, iterator, next_method, body_env, assignment_yield_base,
+                  gen_opt,
+                  iterator,
+                  next_method,
+                  body_env,
+                  assignment_yield_base,
+                  resume_value=Some(value),
                 )
               } else {
                 close_iterator_throw(self, iterator, loc)

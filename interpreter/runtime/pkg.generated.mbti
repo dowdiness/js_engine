@@ -755,7 +755,6 @@ pub(all) struct Environment {
   bindings : Map[String, Binding]
   parent : Environment?
   mut is_var_scope : Bool
-  mut with_object : Value?
   mut realm_state : RealmState?
   mut interpreter_context : Interpreter?
   mut private_env : PrivateEnvironment?
@@ -1147,6 +1146,7 @@ pub(all) struct GeneratorObject {
   mut for_of_next : Value
   for_of_iterator_stack : Array[Value]
   for_of_next_stack : Array[Value]
+  for_of_resume_value_stack : Array[Value?]
   mut for_of_resume : Bool
   mut for_of_awaiting_next : Bool
   dstr_iterator_stack : Array[Value]
@@ -1584,13 +1584,13 @@ pub(all) struct RuntimeIteratorPrototypeCaches {
 
 pub(all) enum ScopeKind {
   Plain
+  With(Value)
   Function(new_target~ : Value, is_method~ : Bool)
   BaseConstructor(new_target~ : Value)
   DerivedConstructor(new_target~ : Value, state~ : DerivedConstructorState)
   MethodHome(Value)
   ClassFieldInitializer
   EvalReconcile
-  ForOfResume(Value)
 }
 
 pub(all) struct SetData {

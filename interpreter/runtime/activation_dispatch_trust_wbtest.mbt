@@ -208,7 +208,7 @@ test "numeric recursion trust preflight rejects a with global without traps" {
     Map([]),
     true,
   )
-  interp.global.with_object = Some(
+  interp.global.scope_kind = With(
     Proxy({
       target: Some(target),
       handler: Some(handler),
@@ -984,7 +984,7 @@ test "numeric recursion trust rejects a noncanonical global at seal without trap
     Map([]),
     true,
   )
-  interp.global.with_object = Some(
+  interp.global.scope_kind = With(
     Proxy({
       target: Some(target),
       handler: Some(handler),

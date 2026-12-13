@@ -75,6 +75,7 @@ pub(all) struct GeneratorObject {
   mut for_of_next : Value // last saved next method (compat/debug)
   for_of_iterator_stack : Array[Value]
   for_of_next_stack : Array[Value]
+  for_of_resume_value_stack : Array[Value?]
   mut for_of_resume : Bool // true if resuming inside for-of
   // For-await-of: flag to distinguish next-await from body-yield on resume.
   // The for_of_iterator/next stacks above are shared with sync for-of.
@@ -104,6 +105,7 @@ fn complete_generator(gen : GeneratorObject) -> Unit {
   gen.for_of_next = Undefined
   gen.for_of_iterator_stack.clear()
   gen.for_of_next_stack.clear()
+  gen.for_of_resume_value_stack.clear()
   gen.for_of_resume = false
   gen.for_of_awaiting_next = false
   gen.dstr_iterator_stack.clear()
@@ -1026,6 +1028,7 @@ fn create_generator_instance(
       for_of_next: Undefined,
       for_of_iterator_stack: [],
       for_of_next_stack: [],
+      for_of_resume_value_stack: [],
       for_of_resume: false,
       for_of_awaiting_next: false,
       dstr_iterator_stack: [],

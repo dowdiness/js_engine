@@ -968,7 +968,7 @@ fn PrimitiveProgramDispatchShell::execute_array_map_body_statement(
     )
   }
   guard step.env.parent is Some(_) &&
-    step.env.with_object is None &&
+    !(step.env.scope_kind is With(_)) &&
     step.env.is_var_scope else {
     invalid_activation_dispatch_shell(
       "array map body activation lost its lexical environment",

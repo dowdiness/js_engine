@@ -4238,7 +4238,7 @@ test "tree admission rejects with proxy closures without preflight traps" {
     true,
   )
   let proxy_closure = Environment::new(parent=Some(interp.global))
-  proxy_closure.with_object = Some(
+  proxy_closure.scope_kind = With(
     Proxy({
       target: Some(proxy_target),
       handler: Some(proxy_handler),

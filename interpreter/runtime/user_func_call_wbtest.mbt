@@ -62,7 +62,7 @@ fn user_func_call_test_proxy_closure(
     true,
   )
   let closure = Environment::new(parent=Some(interp.global))
-  closure.with_object = Some(
+  closure.scope_kind = With(
     Value::Proxy({
       target: Some(target),
       handler: Some(handler),
