@@ -1,10 +1,10 @@
-# Stable embedding guide
+# Embedding Guide
 
-This guide is the supported starting point for embedding trusted JavaScript in
-a MoonBit application using the `v0.10.0` ECMA-262 facade (`dowdiness/js_engine`)
-and its optional companion packages (`dowdiness/js_engine/web_apis` and
-`dowdiness/js_engine/shell`). It does not require `Interpreter`, runtime
-`Value`, parser, AST, or realm internals.
+This guide covers embedding trusted JavaScript in a MoonBit application using
+the root `dowdiness/js_engine` package and its companion packages
+(`dowdiness/js_engine/web_apis` and `dowdiness/js_engine/shell`). It does not
+require `Interpreter`, internal runtime `Value` types, parser, AST, or realm
+internals.
 
 Trusted scripts receive the JavaScript runtime and built-ins configured by
 `js_engine`. This API is **not a security sandbox**: it does not provide
@@ -244,9 +244,8 @@ callback raises an uncaught JavaScript exception during `Agent::drain_jobs` or
 - Unstarted jobs or later timers remain queued.
 - Intervals that throw are consumed without re-registering.
 
-See [docs/decisions/engine-checkpoint-failure-matrix.md](decisions/engine-checkpoint-failure-matrix.md)
-for scope and non-goals. Discard the `Agent` after an unexpected checkpoint
-failure rather than relying on partial queue state.
+Discard the `Agent` after an unexpected checkpoint failure rather than relying
+on partial queue state.
 
 ## Agent lifecycle and reuse after failure
 
@@ -268,9 +267,7 @@ Errors surface as `EngineError`:
 Every `Diagnostic` reports `kind : FailureKind`, `operation : Operation`,
 `phase : Phase`, optional `source_name` / `location`, `integrity : EngineIntegrity`
 (`Reusable`, `Discard`, `Unknown`), `retained_effects : RetainedEffects`, and
-`pending_jobs : PendingJobs`. See
-[docs/decisions/engine-failure-reuse-matrix.md](decisions/engine-failure-reuse-matrix.md)
-for the failure/reuse baseline.
+`pending_jobs : PendingJobs`.
 
 ## Four-target support
 
@@ -287,11 +284,8 @@ diagnostic formatting, or target-specific platform services.
 
 ## Advanced integrations
 
-Hosts that intentionally need custom native functions beyond `CallContext`,
-raw runtime values, or direct interpreter wiring should see
-[docs/advanced-embedding.md](advanced-embedding.md). Those internal APIs may
-evolve with runtime internals.
+Hosts that need custom host objects with private host slots or direct
+interpreter wiring should see [docs/advanced-embedding.md](advanced-embedding.md).
+Those internal APIs may evolve with runtime internals.
 
-See also the runnable [Rule Engine example](../example/rule_engine/),
-[docs/design/ecma262-api-overhaul.md](design/ecma262-api-overhaul.md), and the
-[embedded runtime vision](design/embedded-runtime-vision.md).
+See also the runnable [Rule Engine example](../example/rule_engine/).

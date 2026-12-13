@@ -1,9 +1,9 @@
 # js_engine
 
-A pure [MoonBit](https://www.moonbitlang.com/), cross-target embedded JavaScript engine. The stateful engine and CLI use the verified bytecode candidate by default and fall back to the tree-walking executor for unsupported source. It runs on MoonBit's native, JavaScript, Wasm, and Wasm-GC targets.
+A pure [MoonBit](https://www.moonbitlang.com/), cross-target embedded JavaScript engine. Eligible code executes on a verified bytecode VM by default with automatic fallback to a tree-walking evaluator, and runs on MoonBit's `native`, `js`, `wasm`, and `wasm-gc` targets.
 
 - Conformance on [test262](https://github.com/tc39/test262): each file is run in strict and non-strict modes and reported per mode. Do not sum the modes. Generate current numbers from CI artifacts with `make test262-report`; see [docs/TEST262.md](docs/TEST262.md).
-- Cross-target embedding: the same `Agent` / `Realm` API is tested on native, JavaScript, Wasm, and Wasm-GC.
+- Cross-target embedding: the `Agent` / `Realm` embedding API is tested on `native`, `js`, `wasm`, and `wasm-gc`.
 - Benchmark dashboard: https://dowdiness.github.io/js_engine/benchmarks/
 - Interactive [JavaScript Playground](https://dowdiness.github.io/js_engine/playground/).
 
@@ -33,12 +33,12 @@ Pass a script filename to run a file, and put script arguments after `--`:
 moon run cmd/main -- path/to/script.js -- first --second
 ```
 
-The shell provides `load()`, `read()` / `readFile()`, `print()`, `console`,
+The CLI shell provides `load()`, `read()` / `readFile()`, `print()`, `console`,
 `arguments`, `scriptArgs`, and monotonic `performance.now()`. `load()` evaluates
 in the current realm and resolves nested relative paths from the loading file.
 `read(path, "binary")` returns an `ArrayBuffer`.
-File execution installs the argument globals even when no arguments are passed.
-Eval mode installs them only when arguments follow `--`.
+File execution installs the argument globals even when no arguments are passed;
+eval mode installs them only when arguments follow `--`.
 
 More sample programs live in [`example/`](example/).
 
@@ -70,11 +70,7 @@ test "README stateful rule engine" {
 }
 ```
 
-Each `Realm` owns isolated globals and intrinsics while sharing its parent `Agent`'s Job Queue, `HostHooks`, and `ExecutionPolicy`. Value marshalling (`IntoValue` / `FromValue` and `Value::to_json()`) copies plain data directly without consulting mutable `JSON`, getters, `toJSON`, or Proxy traps, and rejects values from other `Agent`s with `ForeignValue`. This API is intended for trusted application scripts, not as a security sandbox. See [`example/rule_engine/`](example/rule_engine/) for the runnable example.
-
-For optional WHATWG host globals (`console`, `setTimeout` / `setInterval`, `queueMicrotask`), install them explicitly onto a `Realm` via `dowdiness/js_engine/web_apis` (`install_all`, `install_console`, `install_timers`, `install_queue_microtask`) — a pure ECMA-262 `Realm` omits them by default. For CLI/harness-style script loading, use `dowdiness/js_engine/shell` (`Shell`, `ScriptSource`, `ShellError`).
-
-See the [stable embedding guide](docs/EMBEDDING.md) for `Agent` / `Realm` / `Value` semantics, ES module loading via `HostHooks`, `ExecutionPolicy` budgets, Job Queue checkpoints, `Diagnostic` fields, and four-target guarantees, and [docs/design/ecma262-api-overhaul.md](docs/design/ecma262-api-overhaul.md) for the package-boundary design.
+Each `Realm` owns isolated globals and intrinsics while sharing its parent `Agent`'s Job Queue, `HostHooks`, and `ExecutionPolicy`. Value marshalling (`IntoValue` / `FromValue` and `Value::to_json()`) copies plain data directly without consulting mutable `JSON`, getters, `toJSON`, or Proxy traps, and rejects values from other `Agent`s with `ForeignValue`. This API is intended for trusted application scripts, not as a security sandbox. See [`example/rule_engine/`](example/rule_engine/) for a runnable example.
 
 For one-shot evaluation, create an `Agent` and `Realm` and call `realm.eval`:
 
@@ -87,17 +83,31 @@ test "README quick eval" {
 }
 ```
 
-The public entry points are organized across three packages:
+#### Optional Web APIs and Shell Host
 
-- **Root ECMA-262 facade (`dowdiness/js_engine`):** `Agent` (`create_realm`, `drain_jobs`, `has_pending_jobs`, `with_policy`, `check_budget`, `state`, `close`), `Realm` (`eval`, `eval_as`, `parse_script`, `evaluate_script`, `parse_module`, `evaluate_module`, `evaluate_modules`, `module_namespace`, `global_this`, `get`/`set`, `define_global`, `define_function`, `create_function`, `create_object`, `enqueue_job`, `detach_array_buffer`), opaque `Value` (`ValueKind`, `IntoValue`, `FromValue`, `call`, `call_as`, `call_method`, `construct`, `get`/`set`, `to_json`, `to_array`, `own_keys`), `CallContext`, `HostHooks`, `ModuleSource`, `ExecutionPolicy`, `InterruptionHandle`, and unified `EngineError` / `Diagnostic`.
+A pure ECMA-262 `Realm` omits WHATWG host globals (`console`, `setTimeout` / `setInterval`, `queueMicrotask`) by default. Install them explicitly via `dowdiness/js_engine/web_apis`, or use `dowdiness/js_engine/shell` for CLI/harness-style script loading:
+
+```moonbit nocheck
+let agent = @js_engine.Agent()
+let realm = agent.create_realm()
+let (console, timers) = @web_apis.install_all(realm)
+ignore(realm.eval("setTimeout(() => console.log('hi'), 0)"))
+ignore(agent.drain_jobs())
+timers.run_all()
+// console.take_output() == ["hi"]
+```
+
+The public embedding surface spans three packages:
+
+- **Root ECMA-262 facade (`dowdiness/js_engine`):** `Agent`, `Realm`, `Script`, `Module`, `Value` (`ValueKind`, `IntoValue`, `FromValue`), `CallContext`, `HostHooks`, `ModuleSource`, `RejectionOperation`, `ExecutionPolicy`, `InterruptionHandle`, `EngineError`, and `Diagnostic`.
 - **Optional Web APIs (`dowdiness/js_engine/web_apis`):** `install_all`, `install_console` (`ConsoleMode`, `Console`, `ConsoleOutput`, `ConsoleOutputKind`), `install_timers` (`Timers`), and `install_queue_microtask`.
 - **Shell host (`dowdiness/js_engine/shell`):** `Shell`, `ScriptSource`, and `ShellError`.
 
-### Embedding (custom host objects)
+See the [embedding guide](docs/EMBEDDING.md) for ES module loading, `ExecutionPolicy` budgets, Job Queue checkpoints, `Diagnostic` fields, and four-target guarantees.
 
-For DOM-style globals and native methods, create a wired interpreter and inject
-bindings — do not reverse-engineer `Interpreter::new` / `setup_builtins` unless
-you need to replace builtin installation itself:
+### Low-level runtime integration
+
+For custom host objects with private host slots or direct interpreter wiring, use `@interpreter` and `@runtime`:
 
 ```moonbit nocheck
 let interp = @interpreter.new_interpreter()
@@ -108,18 +118,18 @@ let document = @runtime.make_host_object(
   methods={ "querySelector": query_selector },
 )
 interp.global.def_builtin("document", document)
-// Then parse, interp.run, interp.run_microtasks(), interp.run_timers().
+let prog = @parser.parse(code)
+let result = interp.run(prog.stmts)
+interp.drain_jobs()
 ```
 
-Full advanced cookbook (`make_*_func` + `realm_state`, errors, host slots,
-`globalThis`, custom `setup_builtins`):
-[docs/advanced-embedding.md](docs/advanced-embedding.md).
+See [docs/advanced-embedding.md](docs/advanced-embedding.md) for the full cookbook (`make_*_func`, `realm_state`, host slots, errors, and `globalThis`).
 
 ## Supported Language
 
-Core ES5 plus selected ES6+ features: `let` / `const` / `var`, arrow functions, closures, classes, `for` / `while` / `for-in` / `for-of`, `try` / `catch` / `finally`, template literals, destructuring, spread / rest, ES Modules, Promises + microtasks, `setTimeout` / `setInterval`, ES6 Proxy (13 traps) + Reflect API (13 methods), TypedArrays (9 types), ArrayBuffer, DataView, RegExp, JSON, Map / Set / WeakMap / WeakSet, generators, Symbols.
+Core ECMAScript (ES5 through ES2025 coverage): `let` / `const` / `var`, arrow functions, closures, classes (including private fields and static blocks), `for` / `while` / `for-in` / `for-of` / `for-await-of`, `try` / `catch` / `finally`, template literals, destructuring, spread / rest, ES Modules, Promises + microtasks, ES6 Proxy (13 traps) + Reflect API (13 methods), TypedArrays (9 types), `ArrayBuffer`, `DataView`, `RegExp` (including lookbehind and named groups), `JSON`, `Map` / `Set` / `WeakMap` / `WeakSet`, generators, async generators, and `Symbol`.
 
-For the full per-category breakdown, see [docs/supported-features.md](docs/supported-features.md).
+Optional host globals (`console`, `setTimeout` / `setInterval`, `queueMicrotask`) are provided by `dowdiness/js_engine/web_apis`. For the full per-edition breakdown and skipped features, see [docs/supported-features.md](docs/supported-features.md).
 
 ## Conformance
 
@@ -183,7 +193,7 @@ lexer/          Tokenizer
 ast/            AST node definitions
 parser/         Recursive descent parser with Pratt precedence
 static_semantics/  Early-error and declaration-fact analysis
-compiler/       Bytecode compiler plus legacy closure-conversion experiments
+compiler/       Verified bytecode VM, compiler, and candidate routing
 interpreter/    Wiring layer for runtime + standard library
 interpreter/runtime/  Tree-walking evaluator, value model, host state
 interpreter/stdlib/   JavaScript built-ins
@@ -208,10 +218,12 @@ Run the test262 conformance suite with `make test262`. See [docs/TEST262.md](doc
 
 ## Documentation
 
-- [docs/README.md](docs/README.md) — start here for deeper material
-- [docs/development.md](docs/development.md) — maintainer workflow and generated files
-- [docs/ROADMAP.md](docs/ROADMAP.md) — current status and active roadmap
-- [docs/supported-features.md](docs/supported-features.md) — per-category conformance, Annex B, and missing features
+- [docs/README.md](docs/README.md) — documentation index
+- [docs/EMBEDDING.md](docs/EMBEDDING.md) — embedding guide for `Agent`, `Realm`, `Value`, `HostHooks`, and `web_apis`
+- [docs/advanced-embedding.md](docs/advanced-embedding.md) — low-level `@interpreter` and `@runtime` host-object cookbook
+- [docs/development.md](docs/development.md) — maintainer workflow, benchmarks, and generated files
+- [docs/ROADMAP.md](docs/ROADMAP.md) — current conformance status and active priorities
+- [docs/supported-features.md](docs/supported-features.md) — per-edition conformance and current Test262 skip list
 - [docs/GLOSSARY.md](docs/GLOSSARY.md) — terminology used in the code and docs
 - [AGENTS.md](AGENTS.md) — MoonBit coding conventions (also used by AI agents)
 

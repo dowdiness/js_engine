@@ -245,44 +245,31 @@ Skip policy has three layers. All decisions live in
 3. **Executed failures** — no skip entry; the test runs and may fail.
 
 The authoritative list is the JSON file. Run `make test262-validate-skips` after
-editing it. The rough groupings below mirror the current metadata; verify at tip
-before citing.
+editing it.
 
-### Shipped areas no longer blanket-skipped
+### Current skip categories
 
-These used to appear in `skip_features` but are now executed (pass or fail):
-
-- **Async iteration core** — `for await`, async iterators, and async generators
-  ship (PR #494+). There is no `async-iteration` feature skip.
-- **RegExp lookbehind** — `(?<=...)` / `(?<!...)` ship (PR #493). There is no
-  `regexp-lookbehind` feature skip.
-- **Class private members** — `#` parsing, brands, and private storage ship (PR
-  #527+). No class-private feature tags remain in `skip_features`.
-
-Remaining async gaps are **path skips**: 146 `for-await-of` files with rationale
-`async-generator destructuring in for-await-of`, plus one legacy
-`star-iterable.js` spec-draft exception. Class-private and broader async
-conformance gaps beyond those paths are **executed failures** — use
-`make test262-filter` to investigate.
-
-### Current feature skips (`skip_features`)
+The shared metadata defines 37 `skip_features`, 2 `skip_flags`
+(`CanBlockIsFalse`, `CanBlockIsTrue`), and 147 `skip_path_suffixes` (146
+`for-await-of` async-generator destructuring exceptions plus 1 legacy
+`star-iterable.js` spec-draft exception):
 
 - **BigInt**, **Temporal**, **ShadowRealm**, **SharedArrayBuffer**, **Atomics**,
   **Float16Array**, **FinalizationRegistry**, **WeakRef**, **IsHTMLDDA**
 - **Top-level await**: `top-level-await` (plain `async-functions` is implemented
-  and not skipped)
+  and executed)
 - **Advanced RegExp**: `regexp-unicode-property-escapes`, `regexp-match-indices`,
   `regexp-v-flag`, `regexp-modifiers`, `RegExp.escape` (named groups and
-  lookbehind are implemented — see PR #47 and PR #493)
+  lookbehind are implemented and executed)
 - **Dynamic / special imports**: `import.meta`, `dynamic-import`,
   `import-attributes`, `json-modules`, `source-phase-imports`,
   `source-phase-imports-module-source`, `json-parse-with-source`,
   `await-dictionary`
-- **Intl normative optional**, **decorators**, **iterator-helpers**,
-  **iterator-sequencing**, **joint-iteration**, **explicit-resource-management**,
-  **tail-call-optimization**, **hashbang**, **for-in-order**, **caller**,
-  **cross-realm**, **immutable-arraybuffer**, **resizable-arraybuffer**,
-  **arraybuffer-transfer**
+- **Other skipped features**: `intl-normative-optional`, `decorators`,
+  `iterator-helpers`, `iterator-sequencing`, `joint-iteration`,
+  `explicit-resource-management`, `tail-call-optimization`, `hashbang`,
+  `for-in-order`, `caller`, `cross-realm`, `immutable-arraybuffer`,
+  `resizable-arraybuffer`, `arraybuffer-transfer`
 
 Skipped files explain part of the gap between Passed / Executed and Passed /
 Discovered. Removing a blanket feature skip grows Executed; until those tests

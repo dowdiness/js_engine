@@ -41,16 +41,18 @@ interfaces:
 
 | Package | Responsibility |
 |---|---|
-| `.` | User-facing facade over parse, interpreter execution, module execution, and the opt-in compiled path. |
+| `.` | Root pure ECMA-262 embedding facade (`Agent`, `Realm`, `Value`, `HostHooks`, `Diagnostic`). |
+| `web_apis` | Optional WHATWG `console`, timers (`setTimeout`/`setInterval`), and `queueMicrotask` installers. |
+| `shell` | Script-loading and CLI-harness `Shell` host. |
 | `token` | Token kinds, source locations, and literal provenance tags. |
 | `errors` | JavaScript error variants and formatting helpers. |
 | `ast` | Public AST node definitions consumed by parser, static semantics, compiler, and runtime. |
 | `lexer` | Source text to token stream. |
 | `parser` | Token stream to AST. |
 | `static_semantics` | Early-error checks and declaration-fact analysis. |
-| `compiler` | Default bytecode candidate pipeline plus legacy closure-conversion experiments. |
+| `compiler` | Default verified bytecode VM, compiler, and candidate routing. |
 | `interpreter` | Wiring layer that creates a runtime interpreter with stdlib hooks. |
-| `interpreter/runtime` | Tree-walking evaluator, value model, environments, property dispatch, modules, event-loop state. |
+| `interpreter/runtime` | Tree-walking evaluator, value model, environments, property dispatch, modules, job queue state. |
 | `interpreter/stdlib` | JavaScript built-ins and stdlib/runtime hook implementations. |
 | `benchmarks` | Benchmark workloads, benchmark tests, and benchmark CLI. |
 | `cmd/main` | User-facing CLI executable. |
@@ -97,7 +99,7 @@ profiles for every supported target, without host stack-size overrides.
 Its eight matrix cells feed the stable `stack-safety-required` check, which
 fails unless the matrix result is exactly `success`.
 Validate that the Make target, workflow matrix, selected suites, required
-direct-comma workload, and the exact #790 retained-argument mixed-call result
+direct-comma workload, and the retained-argument mixed-call stack-safety test
 remain wired as intended with:
 
 ```bash
@@ -237,22 +239,22 @@ V8 and SpiderMonkey generation 1 are also compatible. A launch error, timeout,
 or signal termination is recorded as `probe_failed`; the diagnostic artifact
 is preserved and the corresponding workflow job fails.
 
-To reproduce the Stage 1 stable-embedding usage baselines, run:
+To reproduce the stable-embedding usage baselines, run:
 
 ```bash
 make embedding-baseline
 ```
 
 The command prints the MoonBit version, target, release mode, and sampling
-policy before running two fixed scenarios:
+policy before running two fixed scenarios using `Agent` and `Realm`:
 
-- `embedding/one_shot/run_rule` includes fresh runtime construction, builtin
-  setup, parsing, evaluation, and display-string conversion. It excludes
-  process startup.
-- `embedding/persistent/call_json_rule` starts after `Engine` construction and
-  rule-source evaluation. Each measured operation includes argument conversion,
-  a synchronous call that mutates Engine-owned state, and result conversion
-  through the strict JSON bridge.
+- `embedding/one_shot/run_rule` includes fresh `Agent` / `Realm` construction,
+  builtin setup, parsing, evaluation, and result conversion. It excludes process
+  startup.
+- `embedding/persistent/call_json_rule` starts after `Agent` / `Realm`
+  construction and rule-source evaluation. Each measured operation includes
+  argument conversion, a synchronous call that mutates Realm-owned state, and
+  result conversion through the strict JSON bridge.
 
 Both use 10 outer runs with auto-calibrated inner runs. They are different usage
 envelopes, so do not divide their results to claim that one API is faster than
@@ -305,7 +307,7 @@ post-merge baselines or exploratory follow-up work; use paired, same-runner
 base/head measurements for optimization claims.
 
 The `startup/tiny_program` benchmark is the low-noise guardrail for interpreter
-startup and built-in installation. It intentionally measures `run("1 + 1")` in
+startup and built-in installation. It intentionally measures `"1 + 1"` in
 process so CI trend data is not dominated by Node process spawn time. To split
 that in-process path into independently measured phases on the JS target, run:
 
