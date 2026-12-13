@@ -2,21 +2,18 @@
 /// Resolve the target of a `super.x` / `super[k]` access (ES2022 §13.3.7.1
 /// MakeSuperPropertyReference).
 ///
-/// Per spec, super resolves via the method's [[HomeObject]] at *call* time by
-/// invoking its [[GetPrototypeOf]] internal method. The Proxy arm preserves a
-/// possible getPrototypeOf trap before the later property [[Get]]/[[Set]].
-/// [[SuperPrototype]] remains only as a fallback for legacy constructor-call
-/// environments that do not yet carry a [[HomeObject]].
+/// Per spec, super resolves via [[HomeObject]] at *call* time by invoking its
+/// [[GetPrototypeOf]] internal method. The Proxy arm preserves a possible
+/// getPrototypeOf trap before the later property [[Get]]/[[Set]].
 fn Interpreter::resolve_super_target(
   self : Interpreter,
   env : Environment,
 ) -> Value raise Error {
   match env.find_home_object() {
     Some(Object(_) | Array(_) | Proxy(_) as home) =>
-      return object_get_prototype_of(self, home)
-    _ => ()
+      object_get_prototype_of(self, home)
+    _ => Undefined
   }
-  env.find_super_prototype().unwrap_or(Undefined)
 }
 
 ///|
@@ -30,7 +27,7 @@ fn Interpreter::require_super_target(
     Undefined =>
       raise @errors.ReferenceError(
         message=access +
-          " used but no [[SuperPrototype]] in scope at line \{loc.line}",
+          " used but no [[HomeObject]] in scope at line \{loc.line}",
       )
     Null =>
       raise @errors.TypeError(
@@ -146,7 +143,7 @@ pub fn Interpreter::eval_super_property(
   match super_proto {
     Undefined =>
       raise @errors.ReferenceError(
-        message="super.prop used but no [[SuperPrototype]] in scope at line \{loc.line}",
+        message="super.prop used but no [[HomeObject]] in scope at line \{loc.line}",
       )
     Null =>
       raise @errors.TypeError(
@@ -168,7 +165,7 @@ pub fn Interpreter::eval_super_computed_property(
   match super_proto {
     Undefined =>
       raise @errors.ReferenceError(
-        message="super[expr] used but no [[SuperPrototype]] in scope at line \{loc.line}",
+        message="super[expr] used but no [[HomeObject]] in scope at line \{loc.line}",
       )
     Null =>
       raise @errors.TypeError(
@@ -191,7 +188,7 @@ pub fn Interpreter::eval_super_property_call_reference(
   match super_proto {
     Undefined =>
       raise @errors.ReferenceError(
-        message="super.prop used but no [[SuperPrototype]] in scope at line \{loc.line}",
+        message="super.prop used but no [[HomeObject]] in scope at line \{loc.line}",
       )
     Null =>
       raise @errors.TypeError(
@@ -218,7 +215,7 @@ pub fn Interpreter::eval_super_computed_call_reference(
   match super_proto {
     Undefined =>
       raise @errors.ReferenceError(
-        message="super[expr] used but no [[SuperPrototype]] in scope at line \{loc.line}",
+        message="super[expr] used but no [[HomeObject]] in scope at line \{loc.line}",
       )
     Null =>
       raise @errors.TypeError(
@@ -1568,7 +1565,7 @@ fn Interpreter::eval_expr(
       match super_proto {
         Undefined =>
           raise @errors.ReferenceError(
-            message="super.prop used but no [[SuperPrototype]] in scope at line \{loc.line}",
+            message="super.prop used but no [[HomeObject]] in scope at line \{loc.line}",
           )
         _ => {
           let value = self.eval_expr(ctx, value_expr, env)
@@ -1595,7 +1592,7 @@ fn Interpreter::eval_expr(
       match super_proto {
         Undefined =>
           raise @errors.ReferenceError(
-            message="super[expr] used but no [[SuperPrototype]] in scope at line \{loc.line}",
+            message="super[expr] used but no [[HomeObject]] in scope at line \{loc.line}",
           )
         _ => {
           let value = self.eval_expr(ctx, value_expr, env)
@@ -1998,8 +1995,8 @@ fn get_active_super_constructor(
   env : Environment,
   loc : @token.Loc,
 ) -> Value raise Error {
-  let active_function = match env.find_active_class_function() {
-    Some(value) => value
+  let active_function = match env.find_derived_constructor() {
+    Some(state) => state.active_class_function
     None =>
       raise @errors.ReferenceError(
         message=format_loc_context(
@@ -2034,17 +2031,21 @@ fn Interpreter::construct_and_bind_super(
     loc,
     new_target=Some(super_new_target),
   )
+  let init_instance_fields = match env.find_derived_constructor() {
+    Some(state) => state.init_instance_fields
+    None => None
+  }
   match super_result {
     Object(_) | Array(_) | Map(_) | Set(_) | Promise(_) | Proxy(_) => {
       env.initialize_in_chain("this", super_result)
-      if env.find_init_instance_fields() is Some(init_fn) {
+      if init_instance_fields is Some(init_fn) {
         let _ = self.call_value(init_fn, super_result, [], loc)
       }
       super_result
     }
     _ => {
       env.initialize_in_chain("this", this_val)
-      if env.find_init_instance_fields() is Some(init_fn) {
+      if init_instance_fields is Some(init_fn) {
         let _ = self.call_value(init_fn, this_val, [], loc)
       }
       env.get("this")
@@ -2070,8 +2071,8 @@ fn Interpreter::eval_super_dispatch(
       message=format_loc_context("super constructor is not a constructor", loc),
     )
   }
-  let this_val = match env.find_pending_this() {
-    Some(pending) => pending
+  let this_val = match env.find_derived_constructor() {
+    Some(state) => state.pending_this
     None => env.get("this")
   }
   let super_new_target = env.get("<new.target>") catch { _ => Undefined }
@@ -2946,7 +2947,7 @@ pub fn eval_delete_identifier(
     None =>
       match env.resolve_binding_env(name) {
         Some(target_env) =>
-          if target_env.has_marker_in_chain(eval_deletable_var_marker(name)) {
+          if target_env.is_eval_deletable_var(name) {
             // Only delete if target_env actually has the eval-created var
             // binding. resolve_binding_env may have returned a shadowing
             // let/const from an inner scope — we must not delete that.

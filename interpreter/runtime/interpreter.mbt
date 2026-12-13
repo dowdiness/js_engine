@@ -573,7 +573,7 @@ fn should_reconcile_eval_function_decl(
   env : Environment,
   name : String,
 ) -> Bool {
-  env.has_marker(EVAL_FUNCTION_RECONCILE_MARKER) && env.has_var(name)
+  env.eval_function_reconcile && env.has_var(name)
 }
 
 ///|

@@ -147,27 +147,10 @@ fn Interpreter::create_class(
   // method environments so all methods, fields, and nested classes inherit it.
   let priv_env = PrivateEnvironment::new(outer=env.private_env)
   class_env.private_env = Some(priv_env)
-  // Create shared method environments before their [[HomeObject]] values exist.
-  // The snapshot bindings remain as legacy/direct-eval markers and as fallbacks
-  // for constructor-call environments; normal class methods use [[HomeObject]].
-  let instance_method_env : Environment = {
-    let menv = Environment::new(parent=Some(class_env))
-    let instance_super : Value = match super_ctor {
-      Some(_) => super_proto
-      None => self.realm_state.get_obj_proto()
-    }
-    menv.super_prototype = Some(instance_super)
-    menv
-  }
-  let static_method_env : Environment = {
-    let menv = Environment::new(parent=Some(class_env))
-    let static_super : Value = match super_ctor {
-      Some(sc) => sc
-      None => self.realm_state.get_func_proto()
-    }
-    menv.super_prototype = Some(static_super)
-    menv
-  }
+  // Shared method environments whose [[HomeObject]] slots are populated once
+  // `proto` and `class_obj` exist below.
+  let instance_method_env = Environment::new(parent=Some(class_env))
+  let static_method_env = Environment::new(parent=Some(class_env))
   // Generate private brand symbol for this class declaration
   let private_brand : Value = if name != "" {
     Value::Symbol(self.realm_state.symbols.new_symbol(Some("[\{name}]")))
@@ -682,7 +665,6 @@ fn Interpreter::create_class(
           super_ctor,
           ctor_fn,
           closure: instance_method_env,
-          super_proto,
           instance_fields,
           private_instance_fields,
           materializer: ctor_materializer,

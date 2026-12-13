@@ -142,6 +142,22 @@ pub fn PrivateEnvironment::resolve(
 }
 
 ///|
+/// Per-call state attached to a derived class constructor's environment.
+/// Groups the fields that only exist together during `super()` evaluation so
+/// ordinary block/function scopes do not carry them and partial states are
+/// unrepresentable.
+pub(all) struct DerivedConstructorState {
+  /// Active derived class constructor for `super()` GetSuperConstructor.
+  active_class_function : Value
+  /// Pre-`super()` instance held by a derived class constructor environment.
+  pending_this : Value
+  /// Deferred instance-field initializer invoked after `super()` establishes `this`.
+  init_instance_fields : Value?
+  /// True once `super()` has bound `this` via BindThisValue.
+  mut this_initialized_by_super : Bool
+}
+
+///|
 pub(all) struct Environment {
   bindings : Map[String, Binding]
   parent : Environment?
@@ -155,43 +171,25 @@ pub(all) struct Environment {
   /// stdlib init time; consumed by Error.isError.  Stored per-Environment so
   /// future Realm work isolates correctly.
   error_class_names : Map[String, Unit]
-  /// Internal marker names used for scope metadata that must not collide with
-  /// real JavaScript bindings. Static markers use a fixed key; eval-created
-  /// deletable vars use `eval_deletable_var_marker(name)` per binding.
-  markers : Map[String, Bool]
+  /// Lazily allocated set of non-strict `eval`-created var names that remain
+  /// deletable in this scope.
+  mut eval_deletable_vars : @set.Set[String]?
+  /// True on a non-strict `eval` lexical environment that reconciles function
+  /// declarations into its enclosing var scope.
+  mut eval_function_reconcile : Bool
   /// Ordinary function boundary for PerformEval's super-property check:
   /// Some(true) = method, Some(false) = non-method function, None = transparent
   /// (arrow, block, class, global).
   mut eval_method_context : Bool?
-  /// ECMA-262 [[HomeObject]] for method super property resolution.
+  /// ECMA-262 [[HomeObject]] for method and constructor super property resolution.
   mut home_object : Value?
-  /// Super prototype for class constructor environments.
-  mut super_prototype : Value?
-  /// Active derived class constructor for super() GetSuperConstructor.
-  mut active_class_function : Value?
-  /// Pre-super() instance held by a derived class constructor environment.
-  mut pending_this : Value?
-  /// Deferred instance-field initializer invoked after super() establishes `this`.
-  mut init_instance_fields : Value?
+  /// Derived class constructor state (present only on derived constructor envs).
+  mut derived_constructor : DerivedConstructorState?
   /// True inside a class field initializer scope (for PerformEval super/arguments rules).
   mut in_class_field_initializer : Bool
   /// Saved generator resume value for a for-of loop environment.
   mut for_of_resume_value : Value?
 }
-
-///|
-const EVAL_DELETABLE_VAR_PREFIX = "[[EvalDeletableVar]]:"
-
-///|
-fn eval_deletable_var_marker(name : String) -> String {
-  EVAL_DELETABLE_VAR_PREFIX + name
-}
-
-///|
-const EVAL_FUNCTION_RECONCILE_MARKER = "[[EvalFunctionReconcile]]"
-
-///|
-const THIS_INITIALIZED_BY_SUPER_MARKER = "[[ThisInitializedBySuper]]"
 
 ///|
 pub fn Environment::new(parent~ : Environment? = None) -> Environment {
@@ -209,110 +207,78 @@ pub fn Environment::new(parent~ : Environment? = None) -> Environment {
     interpreter_context,
     private_env,
     error_class_names: Map([]),
-    markers: Map([]),
+    eval_deletable_vars: None,
+    eval_function_reconcile: false,
     eval_method_context: None,
     home_object: None,
-    super_prototype: None,
-    active_class_function: None,
-    pending_this: None,
-    init_instance_fields: None,
+    derived_constructor: None,
     in_class_field_initializer: false,
     for_of_resume_value: None,
   }
 }
 
 ///|
+fn[T] Environment::find_in_chain(
+  self : Environment,
+  extract : (Environment) -> T?,
+) -> T? {
+  let mut cur : Environment? = Some(self)
+  while cur is Some(env) {
+    if extract(env) is Some(v) {
+      return Some(v)
+    }
+    cur = env.parent
+  }
+  None
+}
+
+///|
 fn Environment::find_home_object(self : Environment) -> Value? {
-  let mut cur : Environment? = Some(self)
-  while cur is Some(env) {
-    if env.home_object is Some(v) {
-      return Some(v)
-    }
-    cur = env.parent
-  }
-  None
+  self.find_in_chain(fn(env) { env.home_object })
 }
 
 ///|
-fn Environment::find_super_prototype(self : Environment) -> Value? {
-  let mut cur : Environment? = Some(self)
-  while cur is Some(env) {
-    if env.super_prototype is Some(v) {
-      return Some(v)
-    }
-    cur = env.parent
-  }
-  None
-}
-
-///|
-fn Environment::find_active_class_function(self : Environment) -> Value? {
-  let mut cur : Environment? = Some(self)
-  while cur is Some(env) {
-    if env.active_class_function is Some(v) {
-      return Some(v)
-    }
-    cur = env.parent
-  }
-  None
-}
-
-///|
-fn Environment::find_pending_this(self : Environment) -> Value? {
-  let mut cur : Environment? = Some(self)
-  while cur is Some(env) {
-    if env.pending_this is Some(v) {
-      return Some(v)
-    }
-    cur = env.parent
-  }
-  None
-}
-
-///|
-fn Environment::find_init_instance_fields(self : Environment) -> Value? {
-  let mut cur : Environment? = Some(self)
-  while cur is Some(env) {
-    if env.init_instance_fields is Some(v) {
-      return Some(v)
-    }
-    cur = env.parent
-  }
-  None
+fn Environment::find_derived_constructor(
+  self : Environment,
+) -> DerivedConstructorState? {
+  self.find_in_chain(fn(env) { env.derived_constructor })
 }
 
 ///|
 fn Environment::is_in_class_field_initializer(self : Environment) -> Bool {
-  let mut cur : Environment? = Some(self)
-  while cur is Some(env) {
+  self.find_in_chain(fn(env) {
     if env.in_class_field_initializer {
-      return true
+      Some(())
+    } else {
+      None
     }
-    cur = env.parent
+  })
+  is Some(_)
+}
+
+///|
+fn Environment::mark_eval_deletable_var(
+  self : Environment,
+  name : String,
+) -> Unit {
+  match self.eval_deletable_vars {
+    Some(vars) => vars.insert(name)
+    None => self.eval_deletable_vars = Some(Set([name]))
   }
-  false
 }
 
 ///|
-fn Environment::set_marker(self : Environment, name : String) -> Unit {
-  self.markers[name] = true
-}
-
-///|
-fn Environment::has_marker(self : Environment, name : String) -> Bool {
-  self.markers.contains(name)
-}
-
-///|
-fn Environment::has_marker_in_chain(self : Environment, name : String) -> Bool {
-  if self.markers.contains(name) {
-    true
-  } else {
-    match self.parent {
-      Some(parent) => parent.has_marker_in_chain(name)
-      None => false
+fn Environment::is_eval_deletable_var(
+  self : Environment,
+  name : String,
+) -> Bool {
+  self.find_in_chain(fn(env) {
+    match env.eval_deletable_vars {
+      Some(vars) if vars.contains(name) => Some(())
+      _ => None
     }
-  }
+  })
+  is Some(_)
 }
 
 ///|
@@ -489,9 +455,10 @@ pub fn Environment::initialize_in_chain(
   match self.bindings.get(name) {
     Some(binding) => {
       if name == "this" {
-        let initialized_by_super = self.has_marker(
-          THIS_INITIALIZED_BY_SUPER_MARKER,
-        )
+        let initialized_by_super = match self.derived_constructor {
+          Some(state) => state.this_initialized_by_super
+          None => false
+        }
         if binding.initialized &&
           (binding.kind == LetBinding || initialized_by_super) {
           raise @errors.ReferenceError(
@@ -502,7 +469,9 @@ pub fn Environment::initialize_in_chain(
       binding.value = value
       binding.initialized = true
       if name == "this" {
-        self.set_marker(THIS_INITIALIZED_BY_SUPER_MARKER)
+        if self.derived_constructor is Some(state) {
+          state.this_initialized_by_super = true
+        }
       }
     }
     None =>

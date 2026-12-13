@@ -126,7 +126,6 @@ pub(all) struct ClassConstructorData {
   super_ctor : Value? // super constructor when class uses `extends`
   ctor_fn : (Array[@ast.Param], String?, Array[@ast.Stmt])? // (params, rest_name, body); None = no explicit ctor
   closure : Environment // lexical environment where the class was defined
-  super_proto : Value // super class's prototype (bound as [[SuperPrototype]])
   instance_fields : Array[ClassFieldInit] // instance field initializers, run before ctor body
   private_instance_fields : Array[ClassFieldInit] // private instance field initializers, run before ctor body
   materializer : FunctionMaterializer? // defining-source capability for deferred constructor execution

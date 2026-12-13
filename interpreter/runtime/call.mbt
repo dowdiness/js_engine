@@ -406,10 +406,10 @@ fn current_eval_super_context(env : Environment) -> (Bool, Bool) {
   match env.eval_method_context {
     Some(is_method) => (is_method, false)
     None => {
-      if env.active_class_function is Some(_) {
+      if env.derived_constructor is Some(_) {
         return (true, true)
       }
-      if env.super_prototype is Some(_) || env.in_class_field_initializer {
+      if env.home_object is Some(_) || env.in_class_field_initializer {
         return (true, false)
       }
       match env.parent {
@@ -585,7 +585,7 @@ fn Interpreter::perform_eval_unscoped(
     // Per §B.3.4, catch environments are transparent for this check. Our env
     // model does not distinguish catch envs from other block envs, so that
     // edge case remains a known gap (see agent-todo).
-    exec_env.set_marker(EVAL_FUNCTION_RECONCILE_MARKER)
+    exec_env.eval_function_reconcile = true
     {
       let mut this_lex = exec_env
       while !this_lex.is_var_scope {
@@ -604,7 +604,7 @@ fn Interpreter::perform_eval_unscoped(
     }
     for name in var_names {
       if !var_env.bindings.contains(name) {
-        var_env.set_marker(eval_deletable_var_marker(name))
+        var_env.mark_eval_deletable_var(name)
       }
     }
     // Non-strict eval: hoist var/function to the variable environment (leak),

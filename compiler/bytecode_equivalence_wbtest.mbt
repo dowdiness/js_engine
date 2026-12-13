@@ -2873,11 +2873,11 @@ test "bytecode object methods capture super computed keys" {
 test "bytecode super property outside methods shares runtime errors" {
   inspect(
     bytecode_compare("super.x;"),
-    content="throw:ReferenceError: super.prop used but no [[SuperPrototype]] in scope at line 1",
+    content="throw:ReferenceError: super.prop used but no [[HomeObject]] in scope at line 1",
   )
   inspect(
     bytecode_compare("super['x'];"),
-    content="throw:ReferenceError: super[expr] used but no [[SuperPrototype]] in scope at line 1",
+    content="throw:ReferenceError: super[expr] used but no [[HomeObject]] in scope at line 1",
   )
 }
 

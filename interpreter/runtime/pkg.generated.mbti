@@ -701,7 +701,6 @@ pub(all) struct ClassConstructorData {
   super_ctor : Value?
   ctor_fn : (Array[@ast.Param], String?, Array[@ast.Stmt])?
   closure : Environment
-  super_proto : Value
   instance_fields : Array[ClassFieldInit]
   private_instance_fields : Array[ClassFieldInit]
   materializer : FunctionMaterializer?
@@ -737,6 +736,13 @@ pub(all) enum DelegationState {
   ClosingForThrow
 }
 
+pub(all) struct DerivedConstructorState {
+  active_class_function : Value
+  pending_this : Value
+  init_instance_fields : Value?
+  mut this_initialized_by_super : Bool
+}
+
 pub struct DestructurePlan {
   // private fields
 }
@@ -754,13 +760,11 @@ pub(all) struct Environment {
   mut interpreter_context : Interpreter?
   mut private_env : PrivateEnvironment?
   error_class_names : Map[String, Unit]
-  markers : Map[String, Bool]
+  mut eval_deletable_vars : @set.Set[String]?
+  mut eval_function_reconcile : Bool
   mut eval_method_context : Bool?
   mut home_object : Value?
-  mut super_prototype : Value?
-  mut active_class_function : Value?
-  mut pending_this : Value?
-  mut init_instance_fields : Value?
+  mut derived_constructor : DerivedConstructorState?
   mut in_class_field_initializer : Bool
   mut for_of_resume_value : Value?
 }

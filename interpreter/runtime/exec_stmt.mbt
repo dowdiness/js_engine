@@ -57,7 +57,7 @@ fn Interpreter::bind_function_decl_value(
     Some(VarBinding) => env.assign(name, func_val)
     Some(_) => () // §B.3.3.3 conflict: leave outer lex binding intact
     None =>
-      if env.has_marker_in_chain(eval_deletable_var_marker(name)) &&
+      if env.is_eval_deletable_var(name) &&
         !env.has_var(name) &&
         env.parent is Some(p) &&
         physical_equal(p, env.find_var_env()) {
@@ -298,8 +298,7 @@ fn Interpreter::exec_stmt(
             self.mirror_to_global(name, value)
           }
         }
-      } else if bk == VarBinding &&
-        env.has_marker_in_chain(eval_deletable_var_marker(name)) {
+      } else if bk == VarBinding && env.is_eval_deletable_var(name) {
         // Marker exists — check if the binding was deleted by a prior
         // `delete` in the same eval.
         if env.has_var(name) {
