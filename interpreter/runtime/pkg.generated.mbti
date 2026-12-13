@@ -1641,12 +1641,11 @@ pub(all) struct SymbolState {
   all_symbols : Map[Int32, SymbolData]
   global_symbol_registry : Map[String, SymbolData]
   symbol_registry_reverse : Map[Int32, String]
-  mut well_known_symbols_cache : WellKnownSymbols?
+  well_known_symbols : WellKnownSymbols
 }
 pub fn SymbolState::get_symbol_by_id(Self, Int32) -> SymbolData?
-pub fn SymbolState::new() -> Self
+pub fn SymbolState::new(initial_id? : Int32) -> Self
 pub fn SymbolState::new_symbol(Self, String?) -> SymbolData
-pub fn SymbolState::well_known_symbols(Self) -> WellKnownSymbols
 
 pub(all) enum Value {
   Number(Double)

@@ -70,17 +70,41 @@ pub(all) struct SymbolState {
   all_symbols : Map[Int32, SymbolData]
   global_symbol_registry : Map[String, SymbolData]
   symbol_registry_reverse : Map[Int32, String]
-  mut well_known_symbols_cache : WellKnownSymbols?
+  well_known_symbols : WellKnownSymbols
 }
 
 ///|
-pub fn SymbolState::new() -> SymbolState {
+pub fn SymbolState::new(initial_id~ : Int32 = 0) -> SymbolState {
+  let all_symbols : Map[Int32, SymbolData] = Map([])
+  let mut next_id : Int32 = initial_id
+  fn alloc(desc : String) -> SymbolData {
+    let id = next_id
+    next_id += 1
+    let sym : SymbolData = { id, description: Some(desc), }
+    all_symbols[id] = sym
+    sym
+  }
+  let well_known_symbols : WellKnownSymbols = {
+    iterator: alloc("Symbol.iterator"),
+    to_primitive: alloc("Symbol.toPrimitive"),
+    to_string_tag: alloc("Symbol.toStringTag"),
+    has_instance: alloc("Symbol.hasInstance"),
+    is_concat_spreadable: alloc("Symbol.isConcatSpreadable"),
+    species: alloc("Symbol.species"),
+    match_sym: alloc("Symbol.match"),
+    match_all: alloc("Symbol.matchAll"),
+    replace: alloc("Symbol.replace"),
+    search: alloc("Symbol.search"),
+    split: alloc("Symbol.split"),
+    unscopables: alloc("Symbol.unscopables"),
+    async_iterator: alloc("Symbol.asyncIterator"),
+  }
   {
-    symbol_id_counter: 0,
-    all_symbols: Map([]),
+    symbol_id_counter: next_id,
+    all_symbols,
     global_symbol_registry: Map([]),
     symbol_registry_reverse: Map([]),
-    well_known_symbols_cache: None,
+    well_known_symbols,
   }
 }
 
@@ -126,39 +150,6 @@ pub(all) struct WellKnownSymbols {
   species : SymbolData
   split : SymbolData
   unscopables : SymbolData
-}
-
-///|
-fn WellKnownSymbols::WellKnownSymbols(
-  symbols : SymbolState,
-) -> WellKnownSymbols {
-  {
-    iterator: symbols.new_symbol(Some("Symbol.iterator")),
-    to_primitive: symbols.new_symbol(Some("Symbol.toPrimitive")),
-    to_string_tag: symbols.new_symbol(Some("Symbol.toStringTag")),
-    has_instance: symbols.new_symbol(Some("Symbol.hasInstance")),
-    is_concat_spreadable: symbols.new_symbol(Some("Symbol.isConcatSpreadable")),
-    species: symbols.new_symbol(Some("Symbol.species")),
-    match_sym: symbols.new_symbol(Some("Symbol.match")),
-    match_all: symbols.new_symbol(Some("Symbol.matchAll")),
-    replace: symbols.new_symbol(Some("Symbol.replace")),
-    search: symbols.new_symbol(Some("Symbol.search")),
-    split: symbols.new_symbol(Some("Symbol.split")),
-    unscopables: symbols.new_symbol(Some("Symbol.unscopables")),
-    async_iterator: symbols.new_symbol(Some("Symbol.asyncIterator")),
-  }
-}
-
-///|
-pub fn SymbolState::well_known_symbols(self : SymbolState) -> WellKnownSymbols {
-  match self.well_known_symbols_cache {
-    Some(symbols) => symbols
-    None => {
-      let symbols = WellKnownSymbols(self)
-      self.well_known_symbols_cache = Some(symbols)
-      symbols
-    }
-  }
 }
 
 ///|

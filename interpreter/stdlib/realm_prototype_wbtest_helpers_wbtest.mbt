@@ -11,9 +11,7 @@ fn new_realm_state() -> @runtime.RealmState {
 
 ///|
 fn shifted_realm_state() -> @runtime.RealmState {
-  let symbols = @runtime.SymbolState::new()
-  let _ = symbols.new_symbol(Some("offset"))
-  @runtime.RealmState::from_symbols(symbols)
+  @runtime.RealmState::from_symbols(@runtime.SymbolState::new(initial_id=1))
 }
 
 ///|

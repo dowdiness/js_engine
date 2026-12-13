@@ -32,7 +32,7 @@ fn setup_symbol_builtins(
   // Well-known symbols are allocated from the SymbolState passed to public
   // setup, so standalone setup_builtins reserves the same IDs Symbol() uses.
   let symbols = realm_state.symbols
-  let well_known = symbols.well_known_symbols()
+  let well_known = symbols.well_known_symbols
   let iterator_sym = well_known.iterator
   let to_primitive_sym = well_known.to_primitive
   let to_string_tag_sym = well_known.to_string_tag

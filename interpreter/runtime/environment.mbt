@@ -217,16 +217,28 @@ pub fn Environment::new(parent~ : Environment? = None) -> Environment {
 }
 
 ///|
+fn Environment::ancestors(self : Environment) -> Iter[Environment] {
+  let mut cur : Environment? = Some(self)
+  Iter(fn() {
+    match cur {
+      Some(env) => {
+        cur = env.parent
+        Some(env)
+      }
+      None => None
+    }
+  })
+}
+
+///|
 fn[T] Environment::find_in_chain(
   self : Environment,
   extract : (Environment) -> T?,
 ) -> T? {
-  let mut cur : Environment? = Some(self)
-  while cur is Some(env) {
+  for env in self.ancestors() {
     if extract(env) is Some(v) {
       return Some(v)
     }
-    cur = env.parent
   }
   None
 }
@@ -250,14 +262,7 @@ fn Environment::find_derived_constructor(
 
 ///|
 fn Environment::is_in_class_field_initializer(self : Environment) -> Bool {
-  self.find_in_chain(fn(env) {
-    if env.in_class_field_initializer {
-      Some(())
-    } else {
-      None
-    }
-  })
-  is Some(_)
+  self.ancestors().any(fn(env) { env.in_class_field_initializer })
 }
 
 ///|
@@ -276,13 +281,9 @@ fn Environment::is_eval_deletable_var(
   self : Environment,
   name : String,
 ) -> Bool {
-  self.find_in_chain(fn(env) {
-    match env.eval_deletable_vars {
-      Some(vars) if vars.contains(name) => Some(())
-      _ => None
-    }
-  })
-  is Some(_)
+  self
+  .ancestors()
+  .any(fn(env) { env.eval_deletable_vars is Some(vars) && vars.contains(name) })
 }
 
 ///|

@@ -132,7 +132,7 @@ pub fn RealmState::from_symbols(symbols : SymbolState) -> RealmState {
   })
   {
     symbols,
-    well_known_symbols: symbols.well_known_symbols(),
+    well_known_symbols: symbols.well_known_symbols,
     runtime_iterator_prototypes: RuntimeIteratorPrototypeCaches(),
     active_overrides: None,
     active_source_identity: None,
