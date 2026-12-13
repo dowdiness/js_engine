@@ -3,7 +3,7 @@
 A pure [MoonBit](https://www.moonbitlang.com/), cross-target embedded JavaScript engine. The stateful engine and CLI use the verified bytecode candidate by default and fall back to the tree-walking executor for unsupported source. It runs on MoonBit's native, JavaScript, Wasm, and Wasm-GC targets.
 
 - Conformance on [test262](https://github.com/tc39/test262): each file is run in strict and non-strict modes and reported per mode. Do not sum the modes. Generate current numbers from CI artifacts with `make test262-report`; see [docs/TEST262.md](docs/TEST262.md).
-- Cross-target embedding: the same stateful `Engine` API is tested on native, JavaScript, Wasm, and Wasm-GC.
+- Cross-target embedding: the same `Agent` / `Realm` API is tested on native, JavaScript, Wasm, and Wasm-GC.
 - Benchmark dashboard: https://dowdiness.github.io/js_engine/benchmarks/
 - Interactive [JavaScript Playground](https://dowdiness.github.io/js_engine/playground/).
 
@@ -70,21 +70,13 @@ test "README stateful rule engine" {
 }
 ```
 
-`Engine` keeps one global realm alive across calls. Its strict JSON boundary copies plain data directly: it does not consult a mutable global `JSON`, call getters or `toJSON`, or execute Proxy traps. Promise results and non-JSON values are rejected. This API is intended for trusted application scripts, not as a security sandbox. See [`example/rule_engine/`](example/rule_engine/) for the runnable example.
+Each `Realm` owns isolated globals and intrinsics while sharing its parent `Agent`'s Job Queue, `HostHooks`, and `ExecutionPolicy`. Value marshalling (`IntoValue` / `FromValue` and `Value::to_json()`) copies plain data directly without consulting mutable `JSON`, getters, `toJSON`, or Proxy traps, and rejects values from other `Agent`s with `ForeignValue`. This API is intended for trusted application scripts, not as a security sandbox. See [`example/rule_engine/`](example/rule_engine/) for the runnable example.
 
-For application-owned Host Capabilities and lifecycle checks, configure
-`Host` directly with `ConsoleMode`, `load_script`, and `on_timer`, then
-execute through a `Session` (or scoped `Host::with_session`).
-This higher-level path automatically completes the Promise-job checkpoint for
-each Hosted Turn. Console output, Script Resources, and application-scheduled
-one-shot timers cross purpose-specific typed boundaries without exposing
-Runtime Values. See the [stable embedding guide](docs/EMBEDDING.md#application-embedding-with-selected-host-capabilities).
+For optional WHATWG host globals (`console`, `setTimeout` / `setInterval`, `queueMicrotask`), install them explicitly onto a `Realm` via `dowdiness/js_engine/web_apis` (`install_all`, `install_console`, `install_timers`, `install_queue_microtask`) — a pure ECMA-262 `Realm` omits them by default. For CLI/harness-style script loading, use `dowdiness/js_engine/shell` (`Shell`, `ScriptSource`, `ShellError`).
 
-The [stable embedding guide](docs/EMBEDDING.md) defines the JSON boundary,
-lookup rules, queue checkpoints, retained-state behavior, error reuse limits,
-and four-target contract.
+See the [stable embedding guide](docs/EMBEDDING.md) for `Agent` / `Realm` / `Value` semantics, ES module loading via `HostHooks`, `ExecutionPolicy` budgets, Job Queue checkpoints, `Diagnostic` fields, and four-target guarantees, and [docs/design/ecma262-api-overhaul.md](docs/design/ecma262-api-overhaul.md) for the package-boundary design.
 
-For one-shot evaluation, the existing facade remains available:
+For one-shot evaluation, create an `Agent` and `Realm` and call `realm.eval`:
 
 ```mbt check
 ///|
@@ -95,21 +87,11 @@ test "README quick eval" {
 }
 ```
 
-The public entry points are defined in [`js_engine.mbt`](js_engine.mbt) and
-classified in the stable guide:
+The public entry points are organized across three packages:
 
-- **Stable embedding:** `run`; `Engine`, `EngineError(Diagnostic)`, typed
-  `Engine::call` / `Engine::define_global` (`&ToJson` / `FromJson`), explicit-queue
-  methods (`drain_microtasks`, `run_timers`), and structured diagnostics
-  (`Diagnostic`, `FailureKind`, `Operation`, `Phase`, `SessionState`); plus
-  `Host`, `ConsoleMode`, `Session`, `Host::with_session`, and their typed Host
-  Capability contracts listed in the guide.
-- **Staged Stage 4 availability:** optional `policy?` parameter on
-  `Engine::eval`, `Engine::call_json`, `Engine::call`,
-  `Engine::drain_microtasks`, and `Engine::run_timers`, together with
-  `ExecutionPolicy`, `ExecutionPolicyError`, and `InterruptionHandle`.
-- **Compatibility:** `run_module` / `run_modules`; their export maps expose
-  raw runtime values.
+- **Root ECMA-262 facade (`dowdiness/js_engine`):** `Agent` (`create_realm`, `drain_jobs`, `has_pending_jobs`, `with_policy`, `check_budget`, `state`, `close`), `Realm` (`eval`, `eval_as`, `parse_script`, `evaluate_script`, `parse_module`, `evaluate_module`, `evaluate_modules`, `module_namespace`, `global_this`, `get`/`set`, `define_global`, `define_function`, `create_function`, `create_object`, `enqueue_job`, `detach_array_buffer`), opaque `Value` (`ValueKind`, `IntoValue`, `FromValue`, `call`, `call_as`, `call_method`, `construct`, `get`/`set`, `to_json`, `to_array`, `own_keys`), `CallContext`, `HostHooks`, `ModuleSource`, `ExecutionPolicy`, `InterruptionHandle`, and unified `EngineError` / `Diagnostic`.
+- **Optional Web APIs (`dowdiness/js_engine/web_apis`):** `install_all`, `install_console` (`ConsoleMode`, `Console`, `ConsoleOutput`, `ConsoleOutputKind`), `install_timers` (`Timers`), and `install_queue_microtask`.
+- **Shell host (`dowdiness/js_engine/shell`):** `Shell`, `ScriptSource`, and `ShellError`.
 
 ### Embedding (custom host objects)
 
@@ -143,27 +125,27 @@ For the full per-category breakdown, see [docs/supported-features.md](docs/suppo
 
 <!-- Refresh: make test262-report ARGS="--format=readme" -->
 
-Test262 conformance by edition — CI run [34565324046](https://github.com/dowdiness/js_engine/actions/runs/34565324046), tip `9c7ab4e`, 2026-09-11. P/E = passed ÷ executed (excludes skipped tests). Refresh: `make test262-report ARGS="--format=readme"`.
+Test262 conformance by edition — CI run [49114418850](https://github.com/dowdiness/js_engine/actions/runs/49114418850), tip `37f7170`, 2026-12-13. P/E = passed ÷ executed (excludes skipped tests). Refresh: `make test262-report ARGS="--format=readme"`.
 
 ### strict
 
 | Edition | Discovered | Skipped | Executed | Passed | Failed | Timeout/Err | Passed / Executed | Passed / Discovered |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Pre-ES2015 (baseline) | 13,281 | 0 | 13,279 | 13,096 | 183 | 2 | 98.6% | 98.6% |
-| ES2015 | 10,300 | 161 | 10,137 | 10,043 | 94 | 2 | 99.1% | 97.5% |
+| Pre-ES2015 (baseline) | 13,281 | 0 | 13,279 | 13,106 | 173 | 2 | 98.7% | 98.7% |
+| ES2015 | 10,300 | 161 | 10,137 | 10,047 | 90 | 2 | 99.1% | 97.5% |
 | ES2016 | 100 | 0 | 100 | 100 | 0 | 0 | 100.0% | 100.0% |
 | ES2017 | 736 | 344 | 392 | 392 | 0 | 0 | 100.0% | 53.3% |
-| ES2018 | 4,725 | 727 | 3,998 | 3,825 | 173 | 0 | 95.7% | 81.0% |
+| ES2018 | 4,725 | 727 | 3,998 | 3,829 | 169 | 0 | 95.8% | 81.0% |
 | ES2019 | 128 | 0 | 128 | 109 | 19 | 0 | 85.2% | 85.2% |
 | ES2020 | 1,784 | 1,537 | 247 | 244 | 3 | 0 | 98.8% | 13.7% |
 | ES2021 | 468 | 128 | 340 | 332 | 8 | 0 | 97.6% | 70.9% |
-| ES2022 | 5,065 | 34 | 5,031 | 2,765 | 2,266 | 0 | 55.0% | 54.6% |
+| ES2022 | 5,065 | 34 | 5,031 | 2,830 | 2,201 | 0 | 56.3% | 55.9% |
 | ES2023 | 254 | 33 | 221 | 218 | 3 | 0 | 98.6% | 85.8% |
-| ES2024 | 1,072 | 866 | 206 | 194 | 12 | 0 | 94.2% | 18.1% |
+| ES2024 | 1,072 | 866 | 206 | 196 | 10 | 0 | 95.1% | 18.3% |
 | ES2025 | 1,148 | 779 | 369 | 296 | 73 | 0 | 80.2% | 25.8% |
-| Annex B | 365 | 44 | 321 | 267 | 54 | 0 | 83.2% | 73.2% |
+| Annex B | 365 | 44 | 321 | 273 | 48 | 0 | 85.0% | 74.8% |
 | Stage 3 | 5,531 | 5,519 | 12 | 6 | 6 | 0 | 50.0% | 0.1% |
-| **Total** | **44,986** | **10,201** | **34,781** | **31,887** | **2,894** | **4** | **91.7%** | **70.9%** |
+| **Total** | **44,986** | **10,201** | **34,781** | **31,978** | **2,803** | **4** | **91.9%** | **71.1%** |
 
 _Fully-skipped buckets (no tests executed) folded into Total: Unmapped (29)._
 
@@ -171,27 +153,30 @@ _Fully-skipped buckets (no tests executed) folded into Total: Unmapped (29)._
 
 | Edition | Discovered | Skipped | Executed | Passed | Failed | Timeout/Err | Passed / Executed | Passed / Discovered |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Pre-ES2015 (baseline) | 13,917 | 0 | 13,915 | 13,613 | 302 | 2 | 97.8% | 97.8% |
-| ES2015 | 10,788 | 160 | 10,626 | 10,515 | 111 | 2 | 99.0% | 97.5% |
+| Pre-ES2015 (baseline) | 13,917 | 0 | 13,915 | 13,667 | 248 | 2 | 98.2% | 98.2% |
+| ES2015 | 10,788 | 160 | 10,626 | 10,521 | 105 | 2 | 99.0% | 97.5% |
 | ES2016 | 100 | 0 | 100 | 100 | 0 | 0 | 100.0% | 100.0% |
 | ES2017 | 775 | 344 | 431 | 431 | 0 | 0 | 100.0% | 55.6% |
-| ES2018 | 4,781 | 735 | 4,046 | 3,873 | 173 | 0 | 95.7% | 81.0% |
+| ES2018 | 4,781 | 735 | 4,046 | 3,877 | 169 | 0 | 95.8% | 81.1% |
 | ES2019 | 127 | 0 | 127 | 108 | 19 | 0 | 85.0% | 85.0% |
 | ES2020 | 1,984 | 1,604 | 380 | 377 | 3 | 0 | 99.2% | 19.0% |
 | ES2021 | 444 | 128 | 316 | 308 | 8 | 0 | 97.5% | 69.4% |
-| ES2022 | 5,361 | 296 | 5,065 | 2,788 | 2,277 | 0 | 55.0% | 52.0% |
+| ES2022 | 5,361 | 296 | 5,065 | 2,856 | 2,209 | 0 | 56.4% | 53.3% |
 | ES2023 | 277 | 56 | 221 | 218 | 3 | 0 | 98.6% | 78.7% |
-| ES2024 | 1,077 | 870 | 207 | 194 | 13 | 0 | 93.7% | 18.0% |
+| ES2024 | 1,077 | 870 | 207 | 196 | 11 | 0 | 94.7% | 18.2% |
 | ES2025 | 1,180 | 813 | 367 | 294 | 73 | 0 | 80.1% | 24.9% |
-| Annex B | 1,156 | 44 | 1,112 | 911 | 201 | 0 | 81.9% | 78.8% |
+| Annex B | 1,156 | 44 | 1,112 | 917 | 195 | 0 | 82.5% | 79.3% |
 | Stage 3 | 5,696 | 5,593 | 103 | 10 | 93 | 0 | 9.7% | 0.2% |
-| **Total** | **47,692** | **10,672** | **37,016** | **33,740** | **3,276** | **4** | **91.1%** | **70.7%** |
+| **Total** | **47,692** | **10,672** | **37,016** | **33,880** | **3,136** | **4** | **91.5%** | **71.0%** |
 
 _Fully-skipped buckets (no tests executed) folded into Total: Unmapped (29)._
 
 ## Package Structure
 
 ```
+./              Root ECMA-262 facade (`Agent`, `Realm`, `Value`, `HostHooks`, `Diagnostic`)
+web_apis/       Optional WHATWG `console`, timers, and `queueMicrotask` installers
+shell/          CLI and test-harness `Shell` host
 token/          Token types and source locations
 errors/         JavaScript error variants and formatting helpers
 lexer/          Tokenizer
@@ -206,7 +191,7 @@ cmd/main/       CLI entry point
 cmd/test262_runner/  Native test262 runner
 cmd/report_test262/  CI artifact report generator
 benchmarks/     Benchmark workloads and runner
-example/rule_engine/  Canonical stateful JSON rule-engine embedding
+example/rule_engine/  Canonical stateful `Agent`/`Realm` rule-engine embedding
 ```
 
 ## Development

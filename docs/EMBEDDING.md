@@ -1,339 +1,297 @@
 # Stable embedding guide
 
 This guide is the supported starting point for embedding trusted JavaScript in
-a MoonBit application. It uses only the root `@js_engine` facade and does not
-require `Interpreter`, runtime `Value`, parser, AST, or realm internals.
+a MoonBit application using the `v0.10.0` ECMA-262 facade (`dowdiness/js_engine`)
+and its optional companion packages (`dowdiness/js_engine/web_apis` and
+`dowdiness/js_engine/shell`). It does not require `Interpreter`, runtime
+`Value`, parser, AST, or realm internals.
 
 Trusted scripts receive the JavaScript runtime and built-ins configured by
 `js_engine`. This API is **not a security sandbox**: it does not provide
-process or address-space isolation or capability filtering. The bounded
-operations described below are staged Stage 4 availability slices, not complete
-execution guardrails or security isolation.
+process or address-space isolation or capability filtering. `ExecutionPolicy`
+budgets and `InterruptionHandle` provide cooperative execution limits rather
+than security isolation.
 
-## Choose one-shot or persistent execution
+## Quick start (`Agent` and `Realm`)
 
-Use `run` when each source string is independent:
+Create an `Agent` (which owns a shared Job Queue, optional `HostHooks`, and
+default `ExecutionPolicy`), then create one or more `Realm`s from it. Each
+`Realm` has isolated globals and intrinsics while sharing the parent `Agent`'s
+Job Queue and hooks.
+
+### One-shot evaluation
 
 ```moonbit
-let (output, result) = @js_engine.run("console.log(1 + 2); 6 * 7")
-// output == ["3"]
-// result == "42"
+let agent = @js_engine.Agent()
+let realm = agent.create_realm()
+let sum : Int32 = realm.eval_as("1 + 2")
+// sum == 3
 ```
 
-`run` creates a fresh interpreter, evaluates one script, drains all queued
-microtasks, then runs the timer queue with a microtask checkpoint after each
-timer. It returns captured console output and the JavaScript result converted
-to the runtime's display string. The result string is not a JSON bridge.
+`Realm::eval` returns an opaque `Value`; `Realm::eval_as` decodes the result
+through `FromValue`.
 
-Use `Engine` when calls must share JavaScript state or when the host must choose
-when queued work advances:
+### Persistent state and callable functions
 
 ```moonbit
-let engine = @js_engine.Engine()
-engine.eval(
-  #|let evaluations = 0;
-  #|function allow(request) {
-  #|  evaluations += 1;
-  #|  return { allowed: request.role === "admin", evaluations };
-  #|}
+let agent = @js_engine.Agent()
+let realm = agent.create_realm()
+ignore(
+  realm.eval(
+    #|let evaluations = 0;
+    #|function allow(request) {
+    #|  evaluations += 1;
+    #|  return { allowed: request.role === "admin", evaluations };
+    #|}
+  ),
 )
+let allow = realm["allow"]
 let request = Json::object({ "role": Json::string("admin") })
-let decision = engine.call_json("allow", [request])
+let decision = allow.call([request]).to_json()
 ```
 
-One `Engine` owns one realm. Repeated `eval` and `call_json` calls observe the
-same globals and lexical bindings. Separate engines do not share those
-bindings. `eval` and `call_json` do not run pending microtasks or timers.
+Repeated `eval` and `Value::call` / `Value::call_as` calls observe the same
+globals and lexical bindings within a `Realm`. Separate `Realm`s do not share
+those bindings. `eval` and `call` do not drain pending Promise jobs
+automatically; call `agent.drain_jobs()` explicitly when queued jobs should run.
 
-## Application embedding with selected Host Capabilities
+### Reusable scripts
 
-Use `Host` and `Session` for application integrations that
-need an explicit Host Capability Set, per-Session service bindings, lifecycle
-checks, and automatic Promise-job checkpoints. A `Host` is an
-immutable, reusable plan. Each created `Session` owns an independent
-Realm and accepts only one Hosted Turn at a time.
+Use `Realm::parse_script` and `Realm::evaluate_script` when the same classic
+script will be evaluated multiple times:
 
 ```moonbit
-let output : Array[String] = []
-let host = @js_engine.Host(
-  console=@js_engine.ConsoleMode::Capture(event => output.push(event.text)),
-)
-let result : Int = host.with_session(session => {
-  session.eval(
-    #|let count = 0;
-    #|function next() { return ++count; }
-    #|Promise.resolve().then(() => console.log("ready"));
-  )
-  session.call("next", [])
-})
-json_inspect(output, content=["ready"])
-assert_eq(result, 1)
+let script = realm.parse_script("count += 1; count", name="inc.js")
+let first = realm.evaluate_script(script).as_int()
+let second = realm.evaluate_script(script).as_int()
 ```
 
-Capabilities are configured directly on `Host` so invalid capability/handler
-combinations are unrepresentable and `Host::open_session()` is infallible:
+### ES modules and `HostHooks`
 
-| `Host` option | Meaning | JavaScript surface |
-|---|---|---|
-| `console=ConsoleMode::Disabled` (default) / `Discard` / `Capture(handler)` | Controls whether `console` is installed and how output is delivered | ordinary `console` global with `assert`, `debug`, `error`, `info`, `log`, and `warn` |
-| `load_script=resolver` | Installs `load(request)` backed by `resolver` | `load(request)` |
-| `on_timer=scheduler` | Installs one-shot timers backed by `scheduler` | `setTimeout` and `clearTimeout` |
+Use `Realm::parse_module`, `Realm::evaluate_module`, `Realm::evaluate_modules`,
+and `Realm::module_namespace` to load and evaluate ES modules. Implement
+`HostHooks::load_imported_module` on the `Agent`'s hooks to resolve `import`
+specifiers:
 
-Console output is delivered as rendered text with a distinct `Log`, `Debug`,
-`Info`, `Warn`, or `Error` kind. An Execution Session does not retain the
-low-level Engine compatibility output buffer: omitting the optional sink
-discards Console output.
+```moonbit
+pub(open) trait HostHooks {
+  load_imported_module(Self, referrer : String?, specifier : String) -> ModuleSource raise = _
+  promise_rejection_tracker(Self, promise : Value, operation : RejectionOperation) -> Unit = _
+  ensure_can_compile_strings(Self, realm : Realm) -> Unit raise = _
+}
+```
 
-A Script Resource resolver receives a `ScriptRequest` containing an
-opaque request and optional opaque referrer. Returning `Some(ScriptSource)`
-loads its source under its identity. Returning `None` produces a JavaScript
-`Error` that script code may catch. Raising from the resolver is a Host Failure
-and faults only the invoking Session.
+- `load_imported_module` returns `ModuleSource(specifier~, source~)`.
+- `promise_rejection_tracker` observes unhandled or handled Promise rejections
+  with `RejectionOperation`.
+- `ensure_can_compile_strings` can raise to block dynamic code generation such
+  as `eval` or `Function(...)` (surfacing as a JavaScript `EvalError`).
 
-The timer scheduler receives a `ScheduledTimer` with a non-negative delay and
-an opaque `TimerTask`. It does not receive a Runtime Value or JavaScript
-callback. The application later passes the token to
-`Session::run_timer`; the Session checks ownership and
-lifecycle, consumes the token exactly once, runs the callback as a new Hosted
-Turn, and performs the required Promise-job checkpoint. Timer tasks never run
-as part of the checkpoint that ends the scheduling turn. Closing or faulting a
-Session invalidates all of its outstanding tokens.
+For multi-module graphs with cyclic imports and live bindings,
+`Realm::evaluate_modules(sources)` parses, links, instantiates, and evaluates
+an `Array[ModuleSource]` in dependency order.
 
-`eval`, `call_json`, `call`, and `run_timer` report
-`SessionError`. Parse, JavaScript, and data-copy failures retain the
-full `Diagnostic`. A reusable diagnostic returns the Session to its
-available state; discard, unknown, Host Failure, and Promise-job checkpoint
-failure fault it. Requests against a running, closed, or faulted Session are
-rejected before starting JavaScript. An application may close an available or
-faulted Session, but closing a running Session is rejected.
+## Optional Web APIs (`dowdiness/js_engine/web_apis`)
 
-## Root public-surface classification
+A pure ECMA-262 `Realm` omits WHATWG host globals (`console`, `setTimeout`,
+`clearTimeout`, `setInterval`, `clearInterval`, `queueMicrotask`) by default.
+Install them explicitly with `@web_apis`:
 
-The generated root interface is classified as follows. Stable embedding APIs
-are the model for new application integrations. Compatibility and
-advanced/internal APIs remain public today but expose runtime representations
-or experimental execution paths and are not used by this guide.
+```moonbit
+let agent = @js_engine.Agent()
+let realm = agent.create_realm()
+let (console, timers) = @web_apis.install_all(realm)
+ignore(
+  realm.eval(
+    #|setTimeout(() => console.log("tick"), 0);
+    #|queueMicrotask(() => console.log("micro"));
+  ),
+)
+ignore(agent.drain_jobs())
+timers.run_all()
+// console.take_output() == ["micro", "tick"]
+```
 
-| Classification | Root entry points |
+- `install_console(realm, mode?)` installs `console` (`assert`, `debug`,
+  `error`, `info`, `log`, `warn`). `ConsoleMode::Capture` (default) buffers
+  entries in `Console` (`output()`, `take_output()`, `take_entries()`,
+  `clear()`); `ConsoleMode::Sink((ConsoleOutputKind, String) -> Unit raise)`
+  streams each entry directly to a host callback.
+- `install_timers(realm)` installs `setTimeout`, `clearTimeout`, `setInterval`,
+  and `clearInterval`, returning a `Timers` handle (`has_pending()`,
+  `pending_count()`, `run_next(policy?)`, `run_all(policy?)`, `clear()`).
+- `install_queue_microtask(realm)` installs `queueMicrotask`.
+- `install_all(realm, console_mode?)` installs all three and returns
+  `(Console, Timers)`.
+
+## Host functions and `CallContext`
+
+Expose MoonBit callbacks to JavaScript via `Realm::define_function` (attaches to
+the global environment and `globalThis`) or `Realm::create_function` (returns an
+unattached function `Value`):
+
+```moonbit
+realm.define_function("hostAdd", fn(ctx, args) raise {
+  let a = args[0].as_int()
+  let b = args[1].as_int()
+  @js_engine.IntoValue::into_value(a + b, ctx.realm())
+})
+```
+
+Inside a host callback, `CallContext` provides re-entrant operations scoped to
+the active call:
+
+- `ctx.realm()` — the owning `Realm`
+- `ctx.eval(source, realm?)` — evaluate JS source
+- `ctx.call(callee, args, this?)`, `ctx.call_method(obj, name, args)`,
+  `ctx.construct(ctor, args)` — invoke or construct JS values
+- `ctx.get(obj, key)` / `ctx.set(obj, key, value)` — read/write properties
+- `ctx.throw_value(val)` — throw a catchable JavaScript exception
+- `ctx.terminate(err)` — terminate execution immediately with an uncatchable
+  host error
+
+## Public-surface overview
+
+| Package | Public symbols |
 |---|---|
-| **Stable embedding** | `run`; `EngineError(Diagnostic)`; `Engine`, `Engine::Engine`, `Engine::eval`, `Engine::call`, `Engine::call_json`, `Engine::define_global`, `Engine::define_global_json`, `Engine::take_output`, `Engine::has_pending_microtasks`, `Engine::has_pending_timers`, `Engine::drain_microtasks`, `Engine::run_timers`; `Host`, `ConsoleMode`, `Host::open_session`, `Host::with_session`, `Session`, `SessionError`; `ConsoleOutputKind`, `ConsoleOutput`, `ScriptRequest`, `ScriptSource`, `ScheduledTimer`, `TimerTask` |
-| **Stable shell** | `Shell`, `Shell::Shell`, `Shell::eval`, `Shell::run_file`, `Shell::run_modules`, `Shell::set_arguments`, `Shell::take_output`, `Shell::drain_jobs` |
-| **Stable diagnostics** | `Diagnostic` (readonly fields); `FailureKind`, `Operation`, `Phase`, `SessionState`, `EngineIntegrity`, `RetainedEffects`, `PendingJobs`; `SourceLocation`, `SourcePosition` |
-| **Staged Stage 4 availability** | optional `policy?` parameter on `Engine::eval`, `Engine::call`, `Engine::call_json`, `Engine::drain_microtasks`, `Engine::run_timers`; `ExecutionPolicy`, `ExecutionPolicyError`, `InterruptionHandle` |
-| **Compatibility** | `run_module`, `run_modules` |
+| `dowdiness/js_engine` | `Agent` (`Agent`, `create_realm`, `drain_jobs`, `has_pending_jobs`, `with_policy`, `check_budget`, `state`, `terminal_cause`, `close`), `AgentState`, `Realm` (`agent`, `global_this`, `undefined`, `null`, `create_object`, `parse_script`, `evaluate_script`, `eval`, `eval_as`, `parse_module`, `evaluate_module`, `evaluate_modules`, `module_namespace`, `get`, `set`, `define_global`, `create_function`, `define_function`, `enqueue_job`, `detach_array_buffer`), `Script`, `Module`, `Value`, `ValueKind`, `IntoValue`, `FromValue`, `CallContext`, `HostHooks`, `ModuleSource`, `RejectionOperation`, `ExecutionPolicy`, `ExecutionPolicyError`, `InterruptionHandle`, `EngineError`, `Diagnostic`, `FailureKind`, `Operation`, `Phase`, `EngineIntegrity`, `RetainedEffects`, `PendingJobs`, `SourceLocation`, `SourcePosition` |
+| `dowdiness/js_engine/web_apis` | `install_all`, `install_console`, `install_timers`, `install_queue_microtask`, `Console`, `ConsoleMode`, `ConsoleOutput`, `ConsoleOutputKind`, `Timers` |
+| `dowdiness/js_engine/shell` | `Shell`, `ScriptSource`, `ShellError` |
 
-`run_module` and `run_modules` are compatibility APIs because their export maps
-contain raw runtime `Value`s. The module-level event-loop helpers are
-advanced/internal because they accept or return a raw `Interpreter`.
-`run_compiled` is an opt-in closure-conversion prototype.
+## Bounded execution (`ExecutionPolicy` and `InterruptionHandle`)
 
-## Staged Stage 4 bounded operations
+Configure a default `ExecutionPolicy` when constructing `Agent(policy~)`, pass
+`policy~` per operation (`Realm::eval`, `Realm::eval_as`,
+`Realm::evaluate_script`, `Realm::evaluate_module`, `Realm::evaluate_modules`,
+`Value::call`, `Value::call_as`, `Value::call_method`, `Value::construct`,
+`Agent::drain_jobs`, `Timers::run_next`, `Timers::run_all`), or share one
+budget across multiple `Realm`s and event-loop steps with
+`Agent::with_policy(policy, body)`:
 
-Passing `policy~` to `Engine::eval`, `Engine::call_json` / `Engine::call`,
-`Engine::drain_microtasks`, and `Engine::run_timers` enables staged Stage 4
-availability guardrails.
-They install one fresh operation-scoped policy around the currently observed
-runtime paths and return structured guardrail diagnostics. They do
-**not** claim complete execution accounting, protection from every native or
-host loop, rollback, or process isolation. Hosts must discard an Engine after
-an `Unknown` or `Discard` guardrail failure.
+```moonbit
+let interruption = @js_engine.InterruptionHandle()
+let policy = @js_engine.ExecutionPolicy::new(200L, 100L, interruption).unwrap()
+// Fails with EngineError::Terminated(_, diag) where diag.kind == ExecutionLimit
+ignore(realm.eval("while (true) {}", policy~))
+```
 
-`Engine::call_json(..., policy~)` keeps one policy across global lookup, lookup
-getters, direct host-JSON argument copying, target execution, and direct result
-copying. Direct JSON copying remains outside execution accounting and does not
-consult mutable `JSON`, invoke `toJSON`, getters, or Proxy traps. Guardrail
-failures report operation `call-json`, phase `lookup` or `execute`, integrity
-`unknown`, retained effects `may-remain`, and the actual pending-job snapshot
-made after control unwinds. All operations raise `EngineError(Diagnostic)` with structured fields.
+Host schedulers can call `agent.check_budget()` before dequeuing the next task
+so an interrupted or exhausted policy leaves remaining tasks queued.
 
-`Engine::drain_microtasks(policy~)` resets one policy at checkpoint
-entry and shares it across the complete FIFO drain, including jobs appended by
-earlier jobs. Empty detection is free. A dispatch limit or interruption is
-observed before selection; completed jobs remain consumed, while the rejected
-job and later jobs retain FIFO order. Once a job is selected, a later
-activation or callback failure never restores it. Failures report operation
-`microtask-checkpoint`, phase `microtask-dispatch`, integrity `discard`, retained
-effects `may-remain`, and the actual pending-job snapshot after the policy has
-unwound. Promise reactions, `then` getters, and thenable jobs propagate
-non-JavaScript execution-limit or interruption failures to this boundary rather
-than converting them into ordinary Promise rejections. Existing bounded
-accounting gaps outside microtask queue dispatch remain tracked separately.
+`ExecutionPolicy` installs cooperative step, stack-depth, and interruption
+checks around observed runtime paths. It does **not** guarantee complete
+execution accounting, protection from host-side loops, rollback, or process
+isolation. Discard an `Agent` after a `Terminated` or `HostFailed` failure when
+`Diagnostic.integrity` is `Discard` or `Unknown`.
 
-## Strict JSON boundary
+## Values, conversions, and strict JSON boundary
 
-`Engine::call_json(name, args)` copies MoonBit `Json` arguments into the engine,
-calls a synchronous JavaScript function, and copies its return value back to
-MoonBit `Json`. The argument and result conversion itself does not consult the
-mutable global `JSON` object, call getters or `toJSON`, or execute Proxy traps.
+`Value` is an opaque handle bound to its `Agent` and `Realm`. Mixing a `Value`
+into another `Agent` raises `EngineError::ForeignValue`.
+
+Built-in `IntoValue` and `FromValue` implementations support:
+
+- `Unit` (`undefined`), `Bool`, `Int32`, `Int64`, `Double`, `String`
+- `T?` (`None` ↔ `null` / `undefined`)
+- `Bytes` and `BytesView` (marshalled as ECMA-262 `ArrayBuffer`)
+- `Array[T]`, `Map[String, T]`
+- `@json.Json`
+
+`Value::to_json()` copies plain JavaScript data into MoonBit `Json` without
+consulting mutable global `JSON`, invoking getters or `toJSON`, or executing
+Proxy traps:
 
 | Direction | Accepted |
 |---|---|
-| MoonBit to JavaScript | JSON `null`, booleans, strings, finite numbers, arrays, and string-keyed objects, recursively |
-| JavaScript to MoonBit | `null`, booleans, strings, finite numbers, dense ordinary arrays without custom properties, and plain non-callable objects whose prototype is `Object.prototype` or `null`, recursively |
+| MoonBit `Json` to JavaScript | `null`, booleans, strings, finite numbers, arrays, and string-keyed objects, recursively |
+| JavaScript to MoonBit `Json` | `null`, booleans, strings, finite numbers, dense ordinary arrays without custom properties, and plain non-callable objects whose prototype is `Object.prototype` or `null`, recursively |
 
-The JavaScript result is rejected with `JsonConversionError` if it contains or
-is `undefined`, a non-finite number, `Symbol`, function, Promise, Proxy, Map,
-Set, sparse or customized array, cycle, accessor, non-enumerable or symbol
-property, object with internal/host state, or non-plain object. A non-finite
-MoonBit JSON number is also rejected. Conversion is deliberately stricter than
-`JSON.stringify`; unsupported values are errors rather than omitted or coerced.
+Unsupported JavaScript values (`undefined`, non-finite numbers, `Symbol`,
+functions, Promises, Proxies, Maps, Sets, sparse or customized arrays, cycles,
+accessors, non-enumerable or symbol properties, objects with internal/host
+state, or non-plain objects) raise `EngineError::ConversionFailed(Diagnostic)`.
+Promises are not awaited; call `agent.drain_jobs()` and inspect settled results
+afterward.
 
-Promises are not awaited. Run an explicit microtask checkpoint and call a
-synchronous JSON-returning function afterward when a script uses promises.
+## Globals (`Realm::set` vs `Realm::define_global`)
 
-## Inject host-owned JSON
+- `realm["name"] = value` (`Realm::set`) performs ordinary property assignment
+  on `globalThis`.
+- `realm.define_global(name, value)` converts `value` via `IntoValue` and
+  publishes it as both an immutable global binding and a non-writable,
+  enumerable, non-configurable own property on `globalThis`. Attempting to
+  redefine an existing global binding, own property, or non-extensible
+  `globalThis` raises `EngineError::GlobalConflict(Diagnostic)`.
 
-`Engine::define_global_json(name, value)` copies MoonBit `Json` into the Engine and
-publishes the copy as both an immutable global binding and an own property of
-`globalThis`:
+## Explicit Job Queue checkpoints
 
-```moonbit
-let policy = Json::object({
-  "adminRole": Json::string("admin"),
-  "readAction": Json::string("read"),
-})
-engine.define_global_json("hostPolicy", policy)
-engine.eval(
-  #|function allow(request) {
-  #|  return request.role === hostPolicy.adminRole ||
-  #|    request.action === globalThis.hostPolicy.readAction;
-  #|}
-)
-```
+Script and function calls leave Promise reaction jobs and `Realm::enqueue_job`
+tasks queued until the host drains them:
 
-The `globalThis` property is non-writable, enumerable, and non-configurable.
-These attributes prevent replacing the injected top-level value; nested arrays
-and objects remain normal mutable JavaScript values. Each Engine receives its
-own recursive copy, so mutation inside one Engine does not alter the MoonBit
-input or another Engine.
-
-Injection rejects an existing global binding, an existing own property, a
-second injection using the same name, or a non-extensible global object. It
-does not replace or update an existing name. Inherited properties do not
-collide and may be shadowed by the injected own property.
-
-The operation returns `Result[Unit, Diagnostic]`. JSON conversion failure
-reports kind `json-conversion-error`, operation `inject-json`, phase
-`conversion`. A name or extensibility conflict reports kind
-`injection-conflict`, operation `inject-json`, phase `define`. Expected
-failures report a reusable Engine, no retained effects, and the current pending
-job snapshot.
-
-Like `call_json` argument conversion, injection uses the direct realm bridge.
-It does not consult the mutable global `JSON` object or invoke getters,
-setters, Proxy traps, or `toJSON`, and it does not advance microtasks or timers.
-
-## `call_json` name lookup
-
-Lookup uses the following order:
-
-1. the Engine's global environment bindings, including top-level declarations;
-2. an **own** property of the Engine's `globalThis` object.
-
-A binding wins over a same-named `globalThis` property. Inherited properties of
-the global object are not exports. Missing names raise `MissingGlobal`; values
-that exist but are not callable raise `NotCallable`. The host supplies
-`undefined` as the call's `this` argument; normal JavaScript call semantics
-still apply, including non-strict `this` normalization.
-
-An own accessor property on `globalThis` is resolved with normal JavaScript
-property access, so its getter runs before the callable check. The getter's
-return value becomes the candidate function; a non-callable result raises
-`NotCallable`, and a thrown value raises `JavaScriptException`. Getter side
-effects are retained. This lookup behavior is separate from the strict JSON
-conversion above, which does not execute getters or other conversion hooks.
-
-## Explicit queue checkpoints
-
-Persistent calls leave queued jobs pending until the host advances them:
-
-- `has_pending_microtasks()` and `has_pending_timers()` report queue presence.
-- `drain_microtasks()` drains microtasks until the queue is empty,
-  including microtasks queued by other microtasks. Its `Bool` result says
-  whether microtasks remain after a successful checkpoint; the normal complete
-  drain returns `false`.
-- `run_timers()` runs the pending timer queue. Timers run by delay and
-  insertion order, and each timer is followed by a complete microtask
-  checkpoint before the next timer. It returns `Unit`.
-
-Neither `eval` nor `call_json` performs any of these steps implicitly. This
-lets the MoonBit host decide when queued JavaScript receives execution time.
+- `agent.has_pending_jobs()` reports whether the shared Job Queue is non-empty.
+- `agent.drain_jobs(policy?)` drains queued jobs in FIFO order across all
+  `Realm`s belonging to the `Agent`, returning `false` when the queue is empty
+  and `true` if jobs remain.
 
 ## Checkpoint failure baseline
 
-Checkpoint recovery is not a supported contract. The following matrix records
-current observations so that hosts can diagnose a failure and future runtime
-changes can be compared against a fixed baseline.
+Checkpoint recovery is not a supported contract. When a microtask or timer
+callback raises an uncaught JavaScript exception during `Agent::drain_jobs` or
+`Timers::run_next` / `Timers::run_all`:
 
-| JavaScript exception from | Observed state after failure | Diagnostic retry observation |
-|---|---|---|
-| A microtask | Completed mutations remain. The completed prefix and throwing job are consumed; unstarted jobs, including jobs appended before the throw, remain queued. | Only retained unstarted jobs drain. The completed prefix and throwing job do not replay. |
-| A timer callback | The failing timer is consumed. Microtasks and timers queued by it remain, as do later timers. | After an explicit microtask drain, an existing later timer runs before the newly queued timer. The failing timer does not replay. |
-| The microtask checkpoint after a timer | The current timer and dispatched microtasks are consumed. Unstarted microtasks and the next timer remain. | The next timer runs before its checkpoint drains only the retained unstarted microtasks. The throwing job does not replay. |
-| An interval callback | The interval is consumed without being re-registered. | Another timer checkpoint does not invoke it again. |
+- Completed state mutations before the throw remain; the throwing job or timer
+  is consumed and does not replay.
+- Unstarted jobs or later timers remain queued.
+- Intervals that throw are consumed without re-registering.
 
-The retries and synchronous `call_json` snapshots used to make these
-observations are diagnostic probes, not supported recovery procedures. After a
-checkpoint raises an error, discard the `Engine` rather than continuing to use
-it. See the [checkpoint failure decision record](decisions/engine-checkpoint-failure-matrix.md)
-for scope and non-goals.
+See [docs/decisions/engine-checkpoint-failure-matrix.md](decisions/engine-checkpoint-failure-matrix.md)
+for scope and non-goals. Discard the `Agent` after an unexpected checkpoint
+failure rather than relying on partial queue state.
 
-Microtask dispatch and timer/interval lifecycle bookkeeping are implemented by
-private queue-policy cores. The timer extraction does not change the observed
-timer or interval semantics. JavaScript callback execution and error
-propagation remain in the runtime shell, and the discard-on-failure requirement
-is unchanged.
+## Agent lifecycle and reuse after failure
 
-## Reusing an Engine after failure
+`Agent::state()` tracks the lifecycle as `Available`, `Running`, `Closed`, or
+`Faulted`. Calling `agent.close()` transitions an `Available` or `Faulted`
+`Agent` to `Closed` (rejecting calls while `Running` with
+`InvalidState(Running, _)`).
 
-The failures below do not poison the `Engine`; the host may use it again.
-However, an `Engine` does not roll back JavaScript work. State changes and
-queued jobs survive if they happened before the failure.
+Errors surface as `EngineError`:
 
-| Failure | What happened before the failure | Jobs left pending |
-|---|---|---|
-| `ParseError` from `eval` | The rejected source did not run. Earlier state is unchanged. | Jobs that were already queued. |
-| `JavaScriptException` from `eval` or `call_json` | Code before the throw ran. This can include a getter used to find a `call_json` target. | Jobs queued before the throw. |
-| `MissingGlobal` | No JavaScript lookup code or target ran. | Not yet characterized. |
-| `NotCallable` | The target did not run. A `globalThis` getter may have run while finding it. | Not yet characterized. |
-| Argument `JsonConversionError` | Callee lookup ran, but the target did not. Any lookup-getter effects remain. | Earlier jobs and jobs queued by the getter. |
-| Result `JsonConversionError` | The target ran before its result was converted. Its effects remain. | Jobs queued by the target. |
+- **Reusable failures** (`ParseFailed`, `Thrown`, `ConversionFailed`,
+  `GlobalConflict`, `TypeMismatch`, `ForeignValue`, `ExpiredCallback`): keep
+  the `Agent` in `Available`. State mutations and jobs queued before the throw
+  are **not** rolled back.
+- **Faulting failures** (`Terminated`, `HostFailed`): transition the `Agent` to
+  `Faulted` (recording `Agent::terminal_cause()`), and subsequent operations
+  raise `EngineError::InvalidState(Faulted, _)`.
 
-Use `drain_microtasks()` and `run_timers()` when the surviving
-jobs should run. Neither `eval` nor `call_json` runs them automatically.
-
-Recovery from `InternalError` is not supported. As described above, an error
-raised by a queue checkpoint also requires discarding the `Engine`. The staged
-bounded slices report interruption and execution-budget failures through
-`Diagnostic`; the unbounded compatibility APIs do not gain implicit
-limits.
-
-The [failure/reuse decision record](decisions/engine-failure-reuse-matrix.md)
-explains why this behavior is part of the embedding baseline.
-
-`take_output()` returns a copy of accumulated console output and clears the
-Engine's output buffer.
+Every `Diagnostic` reports `kind : FailureKind`, `operation : Operation`,
+`phase : Phase`, optional `source_name` / `location`, `integrity : EngineIntegrity`
+(`Reusable`, `Discard`, `Unknown`), `retained_effects : RetainedEffects`, and
+`pending_jobs : PendingJobs`. See
+[docs/decisions/engine-failure-reuse-matrix.md](decisions/engine-failure-reuse-matrix.md)
+for the failure/reuse baseline.
 
 ## Four-target support
 
-The repository's adoption workflow checks and tests the Engine scenario from a
-standalone [external-consumer module](../integration/external_consumer/) on
-MoonBit's `native`, `js`, `wasm`, and `wasm-gc` targets. Its workspace resolves
+The repository's adoption workflow checks and tests the facade from a standalone
+[external-consumer module](../integration/external_consumer/) on MoonBit's
+`native`, `js`, `wasm`, and `wasm-gc` targets. Its workspace resolves
 `dowdiness/js_engine` to the checkout under review, and the architecture audit
 rejects direct imports of internal packages. Four-target support means the
-stable facade and the behaviors documented here are expected to have equivalent
-data, failure categories, state retention, and queue ordering on all four
-targets.
+public facade and the behaviors documented here are tested for equivalent data,
+failure categories, state retention, and queue ordering on all four targets.
 
 It does not promise browser APIs, a DOM, browser compatibility, identical
 diagnostic formatting, or target-specific platform services.
 
 ## Advanced integrations
 
-Hosts that intentionally need custom native functions, host objects, raw
-runtime values, or direct interpreter wiring should use the
-[advanced embedding cookbook](advanced-embedding.md). Those APIs are outside
-the stable embedding surface and may evolve with runtime internals.
+Hosts that intentionally need custom native functions beyond `CallContext`,
+raw runtime values, or direct interpreter wiring should see
+[docs/advanced-embedding.md](advanced-embedding.md). Those internal APIs may
+evolve with runtime internals.
 
-See also the runnable [Rule Engine example](../example/rule_engine/) and the
+See also the runnable [Rule Engine example](../example/rule_engine/),
+[docs/design/ecma262-api-overhaul.md](design/ecma262-api-overhaul.md), and the
 [embedded runtime vision](design/embedded-runtime-vision.md).

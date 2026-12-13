@@ -6,23 +6,23 @@ and the older [archive/phase-history.md](archive/phase-history.md).
 
 ## Current Status
 
-**Test262** — CI run [29452024184](https://github.com/dowdiness/js_engine/actions/runs/29452024184) on tag tip `71e07d0`, 2026-07-15. Each test file is run twice (strict + non-strict); the two are reported separately because summing would double-count files.
+**Test262** — CI run [49114418850](https://github.com/dowdiness/js_engine/actions/runs/49114418850) on tip `37f7170`, 2026-12-13. Each test file is run twice (strict + non-strict); the two are reported separately because summing would double-count files.
 
-| Mode | Discovered | Skipped | Executed | Passed | Failed | Timeouts/Err | Passed / Executed | Passed / Discovered |
+| Mode | Discovered | Skipped | Executed | Passed | Failed | Timeouts | Passed / Executed | Passed / Discovered |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| strict | 44,986 | 10,201 | 34,773 | 31,513 | 3,260 | 12 | **90.6%** | 70.1% |
-| non-strict | 47,692 | 10,672 | 37,003 | 33,331 | 3,672 | 17 | **90.1%** | 69.9% |
+| strict | 44,986 | 10,201 | 34,781 | 31,978 | 2,803 | 3 | **91.9%** | 71.1% |
+| non-strict | 47,692 | 10,672 | 37,016 | 33,880 | 3,136 | 3 | **91.5%** | 71.0% |
 
-CI regression baseline: `test262-baseline.json` (min 30,487 non-strict / 28,672 strict passed, updated 2026-07-05; currently +2,844 / +2,841 above).
+CI regression baseline: `test262-baseline.json` (min 33,780 non-strict / 31,878 strict passed, updated 2026-12-14; currently +100 / +100 above).
 
-_Note: the runner reports timeout and error outcomes together in the `Timeout/Err` column; inspect the results JSON for details._
+_Note: 2 runner error(s) excluded from the Timeouts column; inspect results JSON for details._
 
 To refresh this block, run `make test262-report`; do not copy numbers from
 other documentation. For release notes, use `make test262-report
 ARGS="--format=changelog"`.
 
-ES2015 specifically: strict **98.1%** P/E (9,942 / 10,131; 161 skipped),
-non-strict **97.9%** P/E (10,400 / 10,620; 160 skipped) — the roadmap 95%
+ES2015 specifically: strict **99.1%** P/E (10,047 / 10,137; 161 skipped),
+non-strict **99.0%** P/E (10,521 / 10,626; 160 skipped) — the roadmap 95%
 ES2015 target is achieved.
 
 
@@ -44,7 +44,7 @@ iterator helpers, and other entries in `scripts/test262_skip_metadata.json`
 `skip_features`. Async iteration and class-private syntax are no longer blanket-
 skipped; remaining gaps show up as path-specific exceptions (146 async-generator
 destructuring `for-await-of` paths) or executed-but-failing tests (for example
-ES2022 at 53.8% strict Passed / Executed in the latest CI run). Implementing a
+ES2022 at 56.3% strict Passed / Executed in the latest CI run). Implementing a
 still-skipped feature narrows the gap between the two rates — and can briefly
 lower Passed / Executed as previously skipped tests start executing and failing.
 
