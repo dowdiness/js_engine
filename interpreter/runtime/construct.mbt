@@ -69,7 +69,7 @@ fn Interpreter::eval_class_field_initializer(
       // `[[InClassFieldInitializer]]` marker is consumed by perform_eval
       // (§19.2.1.1) to forbid `Contains arguments` in the eval source.
       init_env.def_builtin("<new.target>", Undefined)
-      init_env.def_builtin("[[InClassFieldInitializer]]", Bool(true))
+      init_env.in_class_field_initializer = true
       let field_ctx : ExecContext = { strict: true, current_generator: None, }
       // A retained class may be constructed under an unrelated candidate
       // activation. Restore the capability captured by its defining source
@@ -1030,7 +1030,7 @@ fn Interpreter::construct_user_func(
   let new_obj = make_constructor_instance(proto, "Object")
   let func_env = Environment::new(parent=Some(data.closure))
   func_env.is_var_scope = true
-  func_env.def_builtin("[[EvalMethodContext]]", Bool(false))
+  func_env.eval_method_context = Some(false)
   func_env.def("this", new_obj, LetBinding)
   func_env.def("<new.target>", new_target, LetBinding)
   for i = 0; i < data.params.length(); i = i + 1 {
@@ -1129,7 +1129,7 @@ fn Interpreter::construct_user_func_ext(
   }
   let param_env = Environment::new(parent=Some(self_name_env))
   param_env.is_var_scope = true
-  param_env.def_builtin("[[EvalMethodContext]]", Bool(false))
+  param_env.eval_method_context = Some(false)
   param_env.def("this", new_obj, LetBinding)
   param_env.def("<new.target>", new_target, LetBinding)
   if !ext_params_include_arguments(data.params, data.rest_param) {
@@ -1227,18 +1227,17 @@ fn Interpreter::construct_class_constructor(
       // Keep the active class function, not a snapshot of its
       // [[Prototype]]. Each SuperCall performs GetSuperConstructor
       // immediately before evaluating that call's arguments.
-      ctor_env.def_builtin("[[ActiveClassFunction]]", ctor)
-      ctor_env.def_builtin("[[SuperPrototype]]", super_proto)
+      ctor_env.active_class_function = Some(ctor)
+      ctor_env.super_prototype = Some(super_proto)
       // Store the new instance for super() to use
-      ctor_env.def_builtin("[[PendingThis]]", new_obj)
+      ctor_env.pending_this = Some(new_obj)
       // For explicit constructors: fields are deferred; super() will
-      // call [[InitInstanceFields]] after establishing `this`.
+      // call init_instance_fields after establishing `this`.
       // For implicit constructors (ctor_fn=None): fields are applied
       // directly at each return/fallthrough site in the None arm below.
       if ctor_fn is Some(_) &&
         (instance_fields.length() > 0 || private_instance_fields.length() > 0) {
-        ctor_env.def_builtin(
-          "[[InitInstanceFields]]",
+        ctor_env.init_instance_fields = Some(
           make_instance_fields_init(
             instance_fields,
             private_instance_fields,
@@ -1250,9 +1249,9 @@ fn Interpreter::construct_class_constructor(
     }
     None => {
       ctor_env.def_builtin("this", new_obj)
-      // Keep [[SuperPrototype]] directly available to constructor
+      // Keep super_prototype directly available to constructor
       // parameter defaults that evaluate super.prop.
-      ctor_env.def_builtin("[[SuperPrototype]]", super_proto)
+      ctor_env.super_prototype = Some(super_proto)
       // Base class: initialize instance fields before constructor body
       self.install_instance_fields(new_obj, instance_fields)
       self.install_private_fields(

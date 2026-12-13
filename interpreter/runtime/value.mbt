@@ -208,14 +208,14 @@ pub fn PropertyBag::PropertyBag() -> PropertyBag {
 
 ///|
 pub(all) struct ArrayBufferState {
-  id_counter : Ref[Int32]
+  mut id_counter : Int32
   store : Map[Int32, Array[Int32]]
   detached : Map[Int32, Bool]
 }
 
 ///|
 pub fn ArrayBufferState::ArrayBufferState() -> ArrayBufferState {
-  { id_counter: { val: 0, }, store: Map([]), detached: Map([]), }
+  { id_counter: 0, store: Map([]), detached: Map([]), }
 }
 
 ///|

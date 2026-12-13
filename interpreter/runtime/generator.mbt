@@ -777,7 +777,7 @@ fn create_generator_instance(
   if !is_arrow {
     // Every non-arrow generator-family call is a PerformEval boundary.
     // Methods authorize their own lexical super; ordinary functions stop lookup.
-    func_env.def_builtin("[[EvalMethodContext]]", Bool(is_method))
+    func_env.eval_method_context = Some(is_method)
     let effective_this = if !strict {
       match this_val {
         Undefined | Null => interp.global_this
@@ -991,8 +991,8 @@ fn create_generator_instance(
       param_source~,
     )
     hoist_block_tdz(body, body_exec_env)
-    let gen_id = interp.gen_id_counter.val
-    interp.gen_id_counter.val = gen_id + 1
+    let gen_id = interp.gen_id_counter
+    interp.gen_id_counter = gen_id + 1
     let gen_obj : GeneratorObject = {
       id: gen_id,
       state: SuspendedStart,

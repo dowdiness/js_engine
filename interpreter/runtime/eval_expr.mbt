@@ -11,15 +11,12 @@ fn Interpreter::resolve_super_target(
   self : Interpreter,
   env : Environment,
 ) -> Value raise Error {
-  let home = env.get("[[HomeObject]]") catch { _ => Undefined }
-  match home {
-    Object(_) | Array(_) | Proxy(_) =>
+  match env.find_home_object() {
+    Some(Object(_) | Array(_) | Proxy(_) as home) =>
       return object_get_prototype_of(self, home)
     _ => ()
   }
-  env.get("[[SuperPrototype]]") catch {
-    _ => Undefined
-  }
+  env.find_super_prototype().unwrap_or(Undefined)
 }
 
 ///|
@@ -553,48 +550,16 @@ fn tagged_template_cache_key(
 // Per-interpreter template-object cache. It is stored as an internal global
 // binding so it follows the Interpreter/global lifetime, and all access stays
 // behind Interpreter methods rather than a module-level mutable table.
-const TEMPLATE_OBJECT_CACHE_BINDING = "[[TemplateObjectCache]]"
-
-///|
-fn Interpreter::get_template_object_cache(self : Interpreter) -> ObjectData {
-  match self.global.bindings.get(TEMPLATE_OBJECT_CACHE_BINDING) {
-    Some(binding) =>
-      match binding.value {
-        Object(data) => return data
-        _ => ()
-      }
-    None => ()
-  }
-  let cache_data : ObjectData = {
-    bag: PropertyBag(),
-    prototype: Null,
-    callable: None,
-    class_name: "Object",
-    extensible: true,
-    arraybuffer_state: None,
-  }
-  self.global.bindings[TEMPLATE_OBJECT_CACHE_BINDING] = {
-    value: Object(cache_data),
-    kind: VarBinding,
-    initialized: true,
-    annex_b_hoisted: false,
-    is_parameter: false,
-  }
-  cache_data
-}
-
-///|
 pub fn Interpreter::get_cached_tagged_template_object(
   self : Interpreter,
   key : String,
   quasis : Array[(String, String?)],
 ) -> Value {
-  let cache = self.get_template_object_cache()
-  match cache.bag.properties.get(key) {
+  match self.realm_state.template_object_cache.get(key) {
     Some(value) => value
     None => {
       let value = make_tagged_template_object(quasis)
-      cache.bag.properties[key] = value
+      self.realm_state.template_object_cache[key] = value
       value
     }
   }
@@ -1487,7 +1452,7 @@ fn Interpreter::eval_expr(
       }
       let home_object : Value = Object(object_data)
       let method_env = Environment::new(parent=Some(env))
-      method_env.def_builtin("[[HomeObject]]", home_object)
+      method_env.home_object = Some(home_object)
       for prop in props {
         match prop {
           Spread(spread_expr) => {
@@ -2033,8 +1998,9 @@ fn get_active_super_constructor(
   env : Environment,
   loc : @token.Loc,
 ) -> Value raise Error {
-  let active_function = env.get("[[ActiveClassFunction]]") catch {
-    _ =>
+  let active_function = match env.find_active_class_function() {
+    Some(value) => value
+    None =>
       raise @errors.ReferenceError(
         message=format_loc_context(
           "super() called but no active class function is in scope", loc,
@@ -2071,16 +2037,14 @@ fn Interpreter::construct_and_bind_super(
   match super_result {
     Object(_) | Array(_) | Map(_) | Set(_) | Promise(_) | Proxy(_) => {
       env.initialize_in_chain("this", super_result)
-      if env.has("[[InitInstanceFields]]") {
-        let init_fn = env.get("[[InitInstanceFields]]")
+      if env.find_init_instance_fields() is Some(init_fn) {
         let _ = self.call_value(init_fn, super_result, [], loc)
       }
       super_result
     }
     _ => {
       env.initialize_in_chain("this", this_val)
-      if env.has("[[InitInstanceFields]]") {
-        let init_fn = env.get("[[InitInstanceFields]]")
+      if env.find_init_instance_fields() is Some(init_fn) {
         let _ = self.call_value(init_fn, this_val, [], loc)
       }
       env.get("this")
@@ -2106,10 +2070,9 @@ fn Interpreter::eval_super_dispatch(
       message=format_loc_context("super constructor is not a constructor", loc),
     )
   }
-  let this_val = if env.has("[[PendingThis]]") {
-    env.get("[[PendingThis]]")
-  } else {
-    env.get("this")
+  let this_val = match env.find_pending_this() {
+    Some(pending) => pending
+    None => env.get("this")
   }
   let super_new_target = env.get("<new.target>") catch { _ => Undefined }
   match super_ctor {

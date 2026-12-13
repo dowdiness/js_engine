@@ -270,9 +270,8 @@ fn getter_recursion_user_func_matches_syntax(
     physical_equal(parent, interp.global) &&
     data.closure.with_object is None &&
     !data.closure.is_var_scope &&
-    data.closure.bindings.get("[[HomeObject]]") is Some(home_binding) &&
-    home_binding.initialized &&
-    getter_recursion_target_identity_matches(trusted.holder, home_binding.value) else {
+    data.closure.home_object is Some(home_object) &&
+    getter_recursion_target_identity_matches(trusted.holder, home_object) else {
     return false
   }
   classify_getter_recursion_body(

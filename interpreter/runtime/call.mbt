@@ -403,18 +403,13 @@ fn Interpreter::bind_ext_params_and_exec_body(
 /// Ordinary functions install an explicit boundary; arrows do not, so only
 /// arrows inherit the surrounding method or constructor's lexical super.
 fn current_eval_super_context(env : Environment) -> (Bool, Bool) {
-  match env.bindings.get("[[EvalMethodContext]]") {
-    Some(binding) =>
-      match binding.value {
-        Bool(is_method) => (is_method, false)
-        _ => (false, false)
-      }
+  match env.eval_method_context {
+    Some(is_method) => (is_method, false)
     None => {
-      if env.bindings.contains("[[ActiveClassFunction]]") {
+      if env.active_class_function is Some(_) {
         return (true, true)
       }
-      if env.bindings.contains("[[SuperPrototype]]") ||
-        env.bindings.contains("[[InClassFieldInitializer]]") {
+      if env.super_prototype is Some(_) || env.in_class_field_initializer {
         return (true, false)
       }
       match env.parent {
@@ -490,7 +485,7 @@ fn Interpreter::perform_eval_unscoped(
     (false, false)
   }
   let in_class_field_initializer = if direct {
-    caller_env.has("[[InClassFieldInitializer]]")
+    caller_env.is_in_class_field_initializer()
   } else {
     false
   }
@@ -1381,7 +1376,7 @@ fn Interpreter::prepare_user_func_activation(
 ) -> PreparedUserFuncActivation raise Error {
   let func_env = Environment::new(parent=Some(data.closure))
   func_env.is_var_scope = true
-  func_env.def_builtin("[[EvalMethodContext]]", Bool(data.is_method))
+  func_env.eval_method_context = Some(data.is_method)
   let func_strict = data.strict
   let func_ctx : ExecContext = { strict: func_strict, current_generator: None, }
   if func_strict {
@@ -1638,7 +1633,7 @@ fn Interpreter::call_value_impl(
           }
           let param_env = Environment::new(parent=Some(self_name_env))
           param_env.is_var_scope = true
-          param_env.def_builtin("[[EvalMethodContext]]", Bool(data.is_method))
+          param_env.eval_method_context = Some(data.is_method)
           let func_strict = data.strict
           let func_ctx : ExecContext = {
             strict: func_strict,

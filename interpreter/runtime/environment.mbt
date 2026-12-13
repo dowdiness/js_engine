@@ -159,6 +159,24 @@ pub(all) struct Environment {
   /// real JavaScript bindings. Static markers use a fixed key; eval-created
   /// deletable vars use `eval_deletable_var_marker(name)` per binding.
   markers : Map[String, Bool]
+  /// Ordinary function boundary for PerformEval's super-property check:
+  /// Some(true) = method, Some(false) = non-method function, None = transparent
+  /// (arrow, block, class, global).
+  mut eval_method_context : Bool?
+  /// ECMA-262 [[HomeObject]] for method super property resolution.
+  mut home_object : Value?
+  /// Super prototype for class constructor environments.
+  mut super_prototype : Value?
+  /// Active derived class constructor for super() GetSuperConstructor.
+  mut active_class_function : Value?
+  /// Pre-super() instance held by a derived class constructor environment.
+  mut pending_this : Value?
+  /// Deferred instance-field initializer invoked after super() establishes `this`.
+  mut init_instance_fields : Value?
+  /// True inside a class field initializer scope (for PerformEval super/arguments rules).
+  mut in_class_field_initializer : Bool
+  /// Saved generator resume value for a for-of loop environment.
+  mut for_of_resume_value : Value?
 }
 
 ///|
@@ -192,7 +210,87 @@ pub fn Environment::new(parent~ : Environment? = None) -> Environment {
     private_env,
     error_class_names: Map([]),
     markers: Map([]),
+    eval_method_context: None,
+    home_object: None,
+    super_prototype: None,
+    active_class_function: None,
+    pending_this: None,
+    init_instance_fields: None,
+    in_class_field_initializer: false,
+    for_of_resume_value: None,
   }
+}
+
+///|
+fn Environment::find_home_object(self : Environment) -> Value? {
+  let mut cur : Environment? = Some(self)
+  while cur is Some(env) {
+    if env.home_object is Some(v) {
+      return Some(v)
+    }
+    cur = env.parent
+  }
+  None
+}
+
+///|
+fn Environment::find_super_prototype(self : Environment) -> Value? {
+  let mut cur : Environment? = Some(self)
+  while cur is Some(env) {
+    if env.super_prototype is Some(v) {
+      return Some(v)
+    }
+    cur = env.parent
+  }
+  None
+}
+
+///|
+fn Environment::find_active_class_function(self : Environment) -> Value? {
+  let mut cur : Environment? = Some(self)
+  while cur is Some(env) {
+    if env.active_class_function is Some(v) {
+      return Some(v)
+    }
+    cur = env.parent
+  }
+  None
+}
+
+///|
+fn Environment::find_pending_this(self : Environment) -> Value? {
+  let mut cur : Environment? = Some(self)
+  while cur is Some(env) {
+    if env.pending_this is Some(v) {
+      return Some(v)
+    }
+    cur = env.parent
+  }
+  None
+}
+
+///|
+fn Environment::find_init_instance_fields(self : Environment) -> Value? {
+  let mut cur : Environment? = Some(self)
+  while cur is Some(env) {
+    if env.init_instance_fields is Some(v) {
+      return Some(v)
+    }
+    cur = env.parent
+  }
+  None
+}
+
+///|
+fn Environment::is_in_class_field_initializer(self : Environment) -> Bool {
+  let mut cur : Environment? = Some(self)
+  while cur is Some(env) {
+    if env.in_class_field_initializer {
+      return true
+    }
+    cur = env.parent
+  }
+  false
 }
 
 ///|

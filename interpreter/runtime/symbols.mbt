@@ -66,7 +66,7 @@ pub fn is_object_value(v : Value) -> Bool {
 /// Passed through setup functions so that closures can capture it
 /// without needing an Interpreter reference.
 pub(all) struct SymbolState {
-  symbol_id_counter : Ref[Int32]
+  mut symbol_id_counter : Int32
   all_symbols : Map[Int32, SymbolData]
   global_symbol_registry : Map[String, SymbolData]
   symbol_registry_reverse : Map[Int32, String]
@@ -76,7 +76,7 @@ pub(all) struct SymbolState {
 ///|
 pub fn SymbolState::new() -> SymbolState {
   {
-    symbol_id_counter: { val: 0, },
+    symbol_id_counter: 0,
     all_symbols: Map([]),
     global_symbol_registry: Map([]),
     symbol_registry_reverse: Map([]),
@@ -90,8 +90,8 @@ pub fn SymbolState::new_symbol(
   self : SymbolState,
   description : String?,
 ) -> SymbolData {
-  let id = self.symbol_id_counter.val
-  self.symbol_id_counter.val = id + 1
+  let id = self.symbol_id_counter
+  self.symbol_id_counter = id + 1
   let sym : SymbolData = { id, description, }
   self.all_symbols[id] = sym
   sym

@@ -114,7 +114,7 @@ fn make_startup_interpreter_core() -> StartupInterpreterCore {
     module_exports: Map([]),
     module_export_bindings: [],
     generator_objects: Map([]),
-    gen_id_counter: { val: 0, },
+    gen_id_counter: 0,
     stdlib_hooks: make_startup_stdlib_hooks(),
     in_nonarrow_param_default_eval: false,
     param_default_eval_var_conflicts: None,

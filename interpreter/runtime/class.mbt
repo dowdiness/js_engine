@@ -156,7 +156,7 @@ fn Interpreter::create_class(
       Some(_) => super_proto
       None => self.realm_state.get_obj_proto()
     }
-    menv.def_builtin("[[SuperPrototype]]", instance_super)
+    menv.super_prototype = Some(instance_super)
     menv
   }
   let static_method_env : Environment = {
@@ -165,7 +165,7 @@ fn Interpreter::create_class(
       Some(sc) => sc
       None => self.realm_state.get_func_proto()
     }
-    menv.def_builtin("[[SuperPrototype]]", static_super)
+    menv.super_prototype = Some(static_super)
     menv
   }
   // Generate private brand symbol for this class declaration
@@ -699,8 +699,8 @@ fn Interpreter::create_class(
   // Method closures share these mutable environments, so binding the completed
   // home objects here makes GetSuperBase observe their live [[Prototype]] values
   // on every evaluation, including after Object.setPrototypeOf.
-  instance_method_env.def_builtin("[[HomeObject]]", proto)
-  static_method_env.def_builtin("[[HomeObject]]", class_obj)
+  instance_method_env.home_object = Some(proto)
+  static_method_env.home_object = Some(class_obj)
   // Set prototype.constructor to point to the class (non-enumerable per spec)
   if !constructor_overridden {
     match proto {

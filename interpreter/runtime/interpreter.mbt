@@ -63,7 +63,7 @@ pub(all) struct Interpreter {
   mut module_export_bindings : Array[(String, String)] // deferred: (export_name, local_binding_name)
   // Generator runtime state
   generator_objects : Map[Int32, GeneratorObject] // live generator instances keyed by ID
-  gen_id_counter : Ref[Int32] // monotonically increasing ID for new generator instances
+  mut gen_id_counter : Int32 // monotonically increasing ID for new generator instances
   // Stdlib dispatch hooks — populated by the wiring layer in the root package
   mut stdlib_hooks : StdlibHooks
   // §19.2.1.3 (#A.6): true while the current function frame is evaluating
@@ -113,7 +113,7 @@ pub fn Interpreter::new(
     module_exports: Map([]),
     module_export_bindings: [],
     generator_objects: Map([]),
-    gen_id_counter: { val: 0, },
+    gen_id_counter: 0,
     stdlib_hooks,
     in_nonarrow_param_default_eval: false,
     param_default_eval_var_conflicts: None,
