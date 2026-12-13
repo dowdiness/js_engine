@@ -52,7 +52,7 @@ moon add dowdiness/js_engine
 
 Then import the root package (and optionally `web_apis` or `shell`) in your `moon.pkg`:
 
-```moonbit nocheck
+```
 import {
   "dowdiness/js_engine",
   "dowdiness/js_engine/web_apis", // optional: console, timers, queueMicrotask
@@ -150,7 +150,7 @@ Optional host globals (`console`, `setTimeout` / `setInterval`, `queueMicrotask`
 
 ## Conformance
 
-<!-- Refresh: make test262-report ARGS="--format=readme" -->
+<!-- Refresh headline summary from: make test262-report ARGS="--format=table" (full per-edition tables live in docs/supported-features.md via --format=readme) -->
 
 Test262 headline — CI run [49114418850](https://github.com/dowdiness/js_engine/actions/runs/49114418850), tip `37f7170`, 2026-12-13. Each test file is run twice (strict + non-strict); modes are reported separately because summing would double-count files.
 

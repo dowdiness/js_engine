@@ -22,7 +22,7 @@ moon add dowdiness/js_engine
 
 Import the root package (and optionally `web_apis` or `shell`) in `moon.pkg`:
 
-```moonbit
+```
 import {
   "dowdiness/js_engine",
   "dowdiness/js_engine/web_apis", // optional: console, timers, queueMicrotask
@@ -297,10 +297,8 @@ Every `Diagnostic` reports `kind : FailureKind`, `operation : Operation`,
 let outcome = try {
   Ok(realm.eval("throw new Error('boom')"))
 } catch {
-  @js_engine.Thrown(val, diag) => {
-    let msg : String = val.get_as("message")
-    Err("JS threw \{msg} (integrity=\{diag.integrity})")
-  }
+  @js_engine.Thrown(val, diag) =>
+    Err("JS threw \{val.to_string()} (integrity=\{diag.integrity})")
   @js_engine.ParseFailed(diag) => Err("syntax error: \{diag.message}")
   @js_engine.Terminated(_, diag) => Err("stopped (\{diag.kind})")
   err => Err("other error: \{err}")
