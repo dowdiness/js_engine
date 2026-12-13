@@ -11,7 +11,7 @@ test "issue 892 stable reaction queue uses a managed callable" {
   assert_eq(interp.agent.job_queue.length(), 1)
   let task = interp.agent.job_queue[0]
   match task.callback {
-    @runtime.Object({ callable: Some(@runtime.ExecutorCallable(_)), .. }) => ()
+    @runtime.Object({ kind: Callable(@runtime.ExecutorCallable(_)), .. }) => ()
     _ => fail("Promise reaction queue entry must be an executor callable")
   }
   assert_eq(task.args.length(), 1)

@@ -4,7 +4,7 @@ test "issue 966 candidate native guard fails closed without route fallback" {
   let native_guard : Value = Value::Object({
     bag: PropertyBag::PropertyBag(),
     prototype: Value::Null,
-    callable: Some(
+    kind: Callable(
       Callable::NonConstructableCallable("issue-966-native-progress", fn(
         _args,
       ) raise {
@@ -14,7 +14,6 @@ test "issue 966 candidate native guard fails closed without route fallback" {
     ),
     class_name: "Function",
     extensible: true,
-    arraybuffer_state: None,
   })
   interp.global.def_builtin("testNativeGuard", native_guard)
   let source = "testNativeGuard();"

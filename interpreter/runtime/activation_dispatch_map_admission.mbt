@@ -982,8 +982,8 @@ fn array_map_method_descriptor_is_canonical(desc : PropDescriptor) -> Bool {
 fn array_map_method_callable_is_canonical(value : Value) -> Bool {
   match value {
     Object(data) =>
-      match data.callable {
-        Some(InterpreterCallable(name, _)) => name == "map"
+      match data.kind {
+        Callable(InterpreterCallable(name, _)) => name == "map"
         _ => false
       }
     _ => false
@@ -1000,7 +1000,7 @@ fn array_map_intrinsic_values(
   }
   let array_prototype = interp.realm_state.get_array_proto()
   guard array_prototype is Object(proto_data) else { return None }
-  guard proto_data.class_name == "Array" && proto_data.callable is None else {
+  guard proto_data.class_name == "Array" && !(proto_data.kind is Callable(_)) else {
     return None
   }
   let map_method = match proto_data.bag.properties.get("map") {
@@ -1026,8 +1026,8 @@ fn array_map_intrinsic_values(
 fn array_map_species_getter_is_canonical(getter : Value) -> Bool {
   match getter {
     Object(data) =>
-      match data.callable {
-        Some(MethodCallable(name, _)) => name == "get [Symbol.species]"
+      match data.kind {
+        Callable(MethodCallable(name, _)) => name == "get [Symbol.species]"
         _ => false
       }
     _ => false
@@ -1174,8 +1174,8 @@ fn array_map_existing_forward_binding_is_compatible(
     Some(binding) if binding.initialized =>
       match binding.value {
         Object(data) =>
-          match data.callable {
-            Some(UserFunc(func)) =>
+          match data.kind {
+            Callable(UserFunc(func)) =>
               func.name == Some(plan.forward_function_name) &&
               !func.strict &&
               !func.has_name_binding &&
@@ -1208,8 +1208,8 @@ fn array_map_existing_step_binding_is_compatible(
     Some(binding) if binding.initialized =>
       match binding.value {
         Object(data) =>
-          match data.callable {
-            Some(UserFunc(func)) => {
+          match data.kind {
+            Callable(UserFunc(func)) => {
               let common = func.name == Some(plan.function_name) &&
                 !func.strict &&
                 !func.has_name_binding &&
@@ -1656,8 +1656,8 @@ fn array_map_forward_function_is_sealed(
 ) -> Bool {
   match value {
     Object(data) =>
-      match data.callable {
-        Some(UserFunc(func)) =>
+      match data.kind {
+        Callable(UserFunc(func)) =>
           func.name == Some(plan.forward_function_name) &&
           !func.strict &&
           !func.has_name_binding &&
@@ -1715,7 +1715,7 @@ fn Interpreter::seal_array_map_recursion_registry(
       )
   }
   guard step_function is Object(step_data) &&
-    step_data.callable is Some(UserFunc(data)) &&
+    step_data.kind is Callable(UserFunc(data)) &&
     data.name == Some(preflight.plan.function_name) &&
     !data.strict &&
     !data.has_name_binding &&

@@ -18,16 +18,23 @@ test "callback-free binding classifier distinguishes local outcomes" {
   let namespace_cache = make_object(
     Map([]),
     Null,
-    None,
+    Ordinary,
     MODULE_NAMESPACE_CACHE_CLASS,
     Map([]),
     false,
   )
-  let module_tdz = make_object(Map([]), Null, None, "ModuleTDZ", Map([]), false)
+  let module_tdz = make_object(
+    Map([]),
+    Null,
+    Ordinary,
+    "ModuleTDZ",
+    Map([]),
+    false,
+  )
   let export_cell = make_object(
     Map([]),
     Null,
-    None,
+    Ordinary,
     "ModuleExportCell",
     Map([]),
     false,

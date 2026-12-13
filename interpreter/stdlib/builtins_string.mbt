@@ -2241,14 +2241,15 @@ pub fn setup_string_prototype(
               let meth_val = get_string_method(s, mname, realm_state, annex_b~)
               match meth_val {
                 Object(fdata) =>
-                  match fdata.callable {
-                    Some(NativeCallable(_, f)) => f(args)
-                    Some(NativeCallableWithContext(_, f)) => f(Call, args)
-                    Some(NonConstructableCallable(_, f)) => f(args)
-                    Some(NonConstructableInterpreterCallable(_, f)) =>
+                  match fdata.kind {
+                    Callable(NativeCallable(_, f)) => f(args)
+                    Callable(NativeCallableWithContext(_, f)) => f(Call, args)
+                    Callable(NonConstructableCallable(_, f)) => f(args)
+                    Callable(NonConstructableInterpreterCallable(_, f)) =>
                       f(interp, args)
-                    Some(InterpreterCallable(_, f)) => f(interp, this_val, args)
-                    Some(InterpreterCallableWithContext(_, f)) =>
+                    Callable(InterpreterCallable(_, f)) =>
+                      f(interp, this_val, args)
+                    Callable(InterpreterCallableWithContext(_, f)) =>
                       f(interp, Call, this_val, args)
                     _ => Undefined
                   }

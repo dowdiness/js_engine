@@ -51,10 +51,9 @@ fn setup_json_builtins(
             host_slots: Map([]),
           },
           prototype: interp.realm_state.get_obj_proto(),
-          callable: None,
+          kind: Ordinary,
           class_name: "Object",
           extensible: true,
-          arraybuffer_state: None,
         })
         return json_internalize(root, "", args[1], interp)
       }
@@ -157,10 +156,9 @@ fn setup_json_builtins(
           host_slots: Map([]),
         },
         prototype: Null,
-        callable: None,
+        kind: Ordinary,
         class_name: "Object",
         extensible: true,
-        arraybuffer_state: None,
       })
       let seen : Array[Value] = []
       json_stringify_value(
@@ -203,10 +201,9 @@ fn setup_json_builtins(
         host_slots: Map([]),
       },
       prototype: obj_proto,
-      callable: None,
+      kind: Ordinary,
       class_name: "JSON",
       extensible: true,
-      arraybuffer_state: None,
     }),
   )
 }
@@ -394,10 +391,9 @@ fn json_parse(input : String, interp : Interpreter) -> Value raise Error {
           host_slots: Map([]),
         },
         prototype: obj_proto,
-        callable: None,
+        kind: Ordinary,
         class_name: "Object",
         extensible: true,
-        arraybuffer_state: None,
       })
     }
     while true {
@@ -444,10 +440,9 @@ fn json_parse(input : String, interp : Interpreter) -> Value raise Error {
         host_slots: Map([]),
       },
       prototype: obj_proto,
-      callable: None,
+      kind: Ordinary,
       class_name: "Object",
       extensible: true,
-      arraybuffer_state: None,
     })
   }
   and parse_array = fn() -> Value raise Error {

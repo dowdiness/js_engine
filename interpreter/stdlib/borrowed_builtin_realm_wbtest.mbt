@@ -126,7 +126,7 @@ test "borrowed Object.prototype.isPrototypeOf honors array prototype override" {
   let custom_proto = @runtime.make_object(
     Map([]),
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -190,7 +190,7 @@ test "Map and Set property lookup uses target realm prototype" {
   let active_map_proto = @runtime.make_object(
     Map([]),
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -198,7 +198,7 @@ test "Map and Set property lookup uses target realm prototype" {
   let active_set_proto = @runtime.make_object(
     Map([]),
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,

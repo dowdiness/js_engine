@@ -93,8 +93,8 @@ fn Interpreter::eval_args_with_spread(
 fn is_eval_function(val : Value) -> Bool {
   match val {
     Object(obj_data) =>
-      match obj_data.callable {
-        Some(NonConstructableCallable("eval", _)) => true
+      match obj_data.kind {
+        Callable(NonConstructableCallable("eval", _)) => true
         _ => false
       }
     _ => false
@@ -858,15 +858,15 @@ fn call_forwarding_decision(
 ) -> CallForwardingDecision {
   match callee {
     Object(data) =>
-      match data.callable {
+      match data.kind {
         // `FuncCallMethod(Undefined)` is the runtime-owned identity for the
         // exact Function.prototype.call intrinsic. Fallback `.call` wrappers
         // capture callable Objects, so their target can never be Undefined.
-        Some(FuncCallMethod(Undefined)) => {
+        Callable(FuncCallMethod(Undefined)) => {
           let call_this = if args.length() > 0 { args[0] } else { Undefined }
           Forward(this_val, call_this, call_forwarding_args(args))
         }
-        Some(FuncCallMethod(target)) => {
+        Callable(FuncCallMethod(target)) => {
           let call_this = if args.length() > 0 { args[0] } else { Undefined }
           Forward(target, call_this, call_forwarding_args(args))
         }
@@ -874,12 +874,12 @@ fn call_forwarding_decision(
         // exact Function.prototype.apply intrinsic. Its target is the
         // current receiver, just as the exact Function.prototype.call
         // intrinsic above forwards its current receiver.
-        Some(FuncApplyMethod(Undefined)) => {
+        Callable(FuncApplyMethod(Undefined)) => {
           let call_this = if args.length() > 0 { args[0] } else { Undefined }
           let arg_array = if args.length() > 1 { args[1] } else { Undefined }
           PrepareApply(this_val, call_this, arg_array)
         }
-        Some(FuncApplyMethod(target)) => {
+        Callable(FuncApplyMethod(target)) => {
           let call_this = if args.length() > 0 { args[0] } else { Undefined }
           let arg_array = if args.length() > 1 { args[1] } else { Undefined }
           PrepareApply(target, call_this, arg_array)
@@ -923,10 +923,10 @@ fn mapped_arguments_accessor(desc : PropDescriptor) -> Bool {
   match (desc.getter, desc.setter) {
     (
       Some(
-        Object({ callable: Some(NativeCallable("[[MappedArgGetter]]", _)), .. }),
+        Object({ kind: Callable(NativeCallable("[[MappedArgGetter]]", _)), .. }),
       ),
       Some(
-        Object({ callable: Some(NativeCallable("[[MappedArgSetter]]", _)), .. }),
+        Object({ kind: Callable(NativeCallable("[[MappedArgSetter]]", _)), .. }),
       ),
     ) => true
     _ => false
@@ -938,7 +938,7 @@ fn mapped_arguments_value(desc : PropDescriptor) -> Value raise Error {
   match desc.getter {
     Some(
       Object(
-        { callable: Some(NativeCallable("[[MappedArgGetter]]", getter)), .. },
+        { kind: Callable(NativeCallable("[[MappedArgGetter]]", getter)), .. },
       ),
     ) => getter([])
     _ => Undefined
@@ -1076,7 +1076,7 @@ fn Interpreter::try_tree_executor_admitted_call(
   loc : @token.Loc,
 ) -> Value? raise Error {
   guard callee is Object(object_data) else { return None }
-  guard object_data.callable is Some(UserFunc(data)) else { return None }
+  guard object_data.kind is Callable(UserFunc(data)) else { return None }
   // Candidate-owned functions carry their own executor-neutral capability;
   // they must never be re-admitted into the legacy tree executor gate.
   guard data.materializer is None else { return None }
@@ -1237,10 +1237,9 @@ fn box_primitive_call_this(value : Value, realm_state : RealmState) -> Value {
           host_slots: Map([]),
         },
         prototype: get_string_proto(realm_state=Some(realm_state)),
-        callable: None,
+        kind: Ordinary,
         class_name: "String",
         extensible: true,
-        arraybuffer_state: None,
       })
     }
     Number(n) =>
@@ -1254,10 +1253,9 @@ fn box_primitive_call_this(value : Value, realm_state : RealmState) -> Value {
           host_slots: Map([]),
         },
         prototype: get_number_proto(realm_state=Some(realm_state)),
-        callable: None,
+        kind: Ordinary,
         class_name: "Number",
         extensible: true,
-        arraybuffer_state: None,
       })
     Bool(b) =>
       Object({
@@ -1270,10 +1268,9 @@ fn box_primitive_call_this(value : Value, realm_state : RealmState) -> Value {
           host_slots: Map([]),
         },
         prototype: get_boolean_proto(realm_state=Some(realm_state)),
-        callable: None,
+        kind: Ordinary,
         class_name: "Boolean",
         extensible: true,
-        arraybuffer_state: None,
       })
     Symbol(sym) =>
       Object({
@@ -1286,10 +1283,9 @@ fn box_primitive_call_this(value : Value, realm_state : RealmState) -> Value {
           host_slots: Map([]),
         },
         prototype: get_symbol_proto(realm_state=Some(realm_state)),
-        callable: None,
+        kind: Ordinary,
         class_name: "Symbol",
         extensible: true,
-        arraybuffer_state: None,
       })
     _ => value
   }
@@ -1456,7 +1452,7 @@ fn Interpreter::call_value_impl(
       let target = get_proxy_target(proxy_data)
       fn check_callable(v : Value) -> Bool {
         match v {
-          Object(t_data) => t_data.callable is Some(_)
+          Object(t_data) => t_data.kind is Callable(_)
           Proxy(pd) =>
             match pd.target {
               Some(inner) => check_callable(inner)
@@ -1484,8 +1480,8 @@ fn Interpreter::call_value_impl(
       }
     }
     Object(obj_data) =>
-      match obj_data.callable {
-        Some(BoundFunc(target, bound_this, bound_args)) => {
+      match obj_data.kind {
+        Callable(BoundFunc(target, bound_this, bound_args)) => {
           let all_args : Array[Value] = []
           for a in bound_args {
             all_args.push(a)
@@ -1495,9 +1491,9 @@ fn Interpreter::call_value_impl(
           }
           return self.call_value(target, bound_this, all_args, loc)
         }
-        Some(FuncCallMethod(_)) =>
+        Callable(FuncCallMethod(_)) =>
           raise @errors.TypeError(message="is not a function")
-        Some(FuncApplyMethod(target)) => {
+        Callable(FuncApplyMethod(target)) => {
           let effective_target = if target is Undefined {
             this_val
           } else {
@@ -1517,7 +1513,7 @@ fn Interpreter::call_value_impl(
           }
           return self.call_value(effective_target, call_this, call_args, loc)
         }
-        Some(ExecutorCallable(executable)) =>
+        Callable(ExecutorCallable(executable)) =>
           return self.run_executor_function(
             executable,
             callee,
@@ -1525,18 +1521,18 @@ fn Interpreter::call_value_impl(
             this_val,
             args,
           )
-        Some(ConstructorOnlyCallable(name, _)) =>
+        Callable(ConstructorOnlyCallable(name, _)) =>
           raise @errors.TypeError(
             message=name + " constructor cannot be invoked without 'new'",
           )
-        Some(ClassConstructor({ name, .. })) =>
+        Callable(ClassConstructor({ name, .. })) =>
           raise @errors.TypeError(
             message="Class constructor " +
               name +
               " cannot be invoked without 'new'",
           )
-        Some(c) => c
-        None => raise @errors.TypeError(message="is not a function")
+        Callable(c) => c
+        _ => raise @errors.TypeError(message="is not a function")
       }
     _ => raise @errors.TypeError(message="is not a function")
   }

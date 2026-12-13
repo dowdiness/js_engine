@@ -123,7 +123,7 @@ fn constructor_recursion_own_prototype(
   callee : Value,
 ) -> (Value, PropDescriptor)? {
   match callee {
-    Object({ callable: Some(UserFunc(_)), bag, .. }) =>
+    Object({ kind: Callable(UserFunc(_)), bag, .. }) =>
       match
         (bag.properties.get("prototype"), bag.descriptors.get("prototype")) {
         (Some(value), Some(descriptor)) if !descriptor.is_accessor &&
@@ -164,7 +164,7 @@ fn constructor_recursion_function_matches(
 ) -> Bool {
   guard candidate is Object(actual_object) &&
     actual_object.class_name == "Function" &&
-    actual_object.callable is Some(UserFunc(actual_data)) &&
+    actual_object.kind is Callable(UserFunc(actual_data)) &&
     constructor_recursion_value_identity(trusted.callee, candidate) &&
     physical_equal(actual_data.params, trusted.params) &&
     physical_equal(actual_data.body, trusted.body) &&
@@ -314,7 +314,7 @@ fn Interpreter::seal_constructor_recursion_registry(
         )
     }
     let (data, _) = match callee {
-      Object({ callable: Some(UserFunc(data)), .. }) => (data, callee)
+      Object({ kind: Callable(UserFunc(data)), .. }) => (data, callee)
       _ =>
         invalid_activation_dispatch_shell(
           "constructor recursion declaration is not an ordinary UserFunc",

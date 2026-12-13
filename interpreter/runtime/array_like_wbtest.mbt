@@ -151,10 +151,9 @@ test "to_array_like_length: keeps max-safe object length as Int64" {
   let obj = Object({
     bag,
     prototype: Null,
-    callable: None,
+    kind: Ordinary,
     class_name: "Object",
     extensible: true,
-    arraybuffer_state: None,
   })
   let len = to_array_like_length(obj)
   guard len == 9007199254740991L else {

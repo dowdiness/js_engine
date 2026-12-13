@@ -339,10 +339,10 @@ test "receiver recursion trust seals the exact object and UserFunc identities" {
     fail("trusted callee must remain an Object")
   }
   inspect(receiver_data.class_name, content="Object")
-  inspect(receiver_data.callable is None, content="true")
+  inspect(!(receiver_data.kind is Callable(_)), content="true")
   inspect(callee_data.class_name, content="Function")
-  match callee_data.callable {
-    Some(UserFunc(data)) => {
+  match callee_data.kind {
+    Callable(UserFunc(data)) => {
       match data.name {
         Some(name) => inspect(name, content="step")
         None => fail("trusted UserFunc must retain its name")
@@ -488,7 +488,7 @@ test "receiver recursion trust rejects escaped-mode drift at every access site" 
 test "receiver recursion trust rejects computed body key location drift" {
   let (body_interp, _, body_registry) = receiver_recursion_computed_sealed_fixture()
   guard body_registry.trusted.callee
-    is Object({ callable: Some(UserFunc(body_data)), .. }) else {
+    is Object({ kind: Callable(UserFunc(body_data)), .. }) else {
     fail("expected the sealed computed UserFunc")
   }
   let shifted_body = match
@@ -583,7 +583,7 @@ test "receiver recursion trust rejects receiver descriptor and value drift" {
 test "receiver recursion trust rejects function body drift" {
   let (body_interp, _, body_registry) = receiver_recursion_sealed_fixture()
   guard body_registry.trusted.callee
-    is Object({ callable: Some(UserFunc(body_data)), .. }) else {
+    is Object({ kind: Callable(UserFunc(body_data)), .. }) else {
     fail("expected the sealed UserFunc")
   }
   body_data.body[0] = @parser.parse("return 0;", goal=@token.Script).stmts[0]
@@ -599,7 +599,7 @@ test "receiver recursion trust rejects function body drift" {
 test "receiver recursion trust rejects equivalent body at a different source location" {
   let (body_interp, _, body_registry) = receiver_recursion_sealed_fixture()
   guard body_registry.trusted.callee
-    is Object({ callable: Some(UserFunc(body_data)), .. }) else {
+    is Object({ kind: Callable(UserFunc(body_data)), .. }) else {
     fail("expected the sealed UserFunc")
   }
   let shifted_body = match
@@ -623,7 +623,7 @@ test "receiver recursion trust rejects equivalent body at a different source loc
 test "receiver recursion trust rejects equivalent recursive body at a different source location" {
   let (body_interp, _, body_registry) = receiver_recursion_sealed_fixture()
   guard body_registry.trusted.callee
-    is Object({ callable: Some(UserFunc(body_data)), .. }) else {
+    is Object({ kind: Callable(UserFunc(body_data)), .. }) else {
     fail("expected the sealed UserFunc")
   }
   let shifted_body = match
@@ -681,7 +681,7 @@ test "receiver recursion trust rejects source and realm metadata drift" {
   realm_metadata.elements[REALM_PROTO_IDX_OBJECT] = make_object(
     Map([]),
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -835,7 +835,7 @@ test "mutual receiver recursion trust rejects both function body identities" {
   for node in [MutualReceiverLeft, MutualReceiverRight] {
     let (interp, _, registry) = mutual_receiver_sealed_fixture()
     let trusted = mutual_receiver_registry_function(registry, node)
-    guard trusted.callee is Object({ callable: Some(UserFunc(data)), .. }) else {
+    guard trusted.callee is Object({ kind: Callable(UserFunc(data)), .. }) else {
       fail("expected the sealed mutual UserFunc")
     }
     let source = match node {
@@ -954,7 +954,7 @@ test "mutual receiver recursion trust seals location-callee pairings" {
 test "mutual receiver recursion trust rejects parameter, binding, and mirror drift" {
   let (parameter_interp, _, parameter_registry) = mutual_receiver_sealed_fixture()
   guard parameter_registry.left.callee
-    is Object({ callable: Some(UserFunc(parameter_data)), .. }) else {
+    is Object({ kind: Callable(UserFunc(parameter_data)), .. }) else {
     fail("expected the sealed left UserFunc")
   }
   parameter_data.params[0] = "drifted"
@@ -1034,7 +1034,7 @@ test "mutual receiver recursion trust rejects source and realm metadata drift" {
   realm_metadata.elements[REALM_PROTO_IDX_OBJECT] = make_object(
     Map([]),
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,

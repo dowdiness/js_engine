@@ -835,9 +835,9 @@ fn Interpreter::exec_stmt(
         // Get the iterator object by calling the iterator method
         let it = match iterator_method {
           Object(data) =>
-            match data.callable {
-              Some(_) => self.call_value(iterator_method, iterable, [], loc)
-              None =>
+            match data.kind {
+              Callable(_) => self.call_value(iterator_method, iterable, [], loc)
+              _ =>
                 raise @errors.TypeError(
                   message="Result of the Symbol.iterator method is not an object",
                 )
@@ -1125,9 +1125,9 @@ fn Interpreter::exec_stmt(
         // Get the iterator object
         let iterator = match iterator_method {
           Object(data) =>
-            match data.callable {
-              Some(_) => self.call_value(iterator_method, iterable, [], loc)
-              None =>
+            match data.kind {
+              Callable(_) => self.call_value(iterator_method, iterable, [], loc)
+              _ =>
                 raise @errors.TypeError(
                   message="Result of the Symbol.iterator method is not an object",
                 )
@@ -1352,9 +1352,9 @@ fn Interpreter::exec_stmt(
         )
         let iterator = match iterator_method {
           Object(data) =>
-            match data.callable {
-              Some(_) => self.call_value(iterator_method, iterable, [], loc)
-              None =>
+            match data.kind {
+              Callable(_) => self.call_value(iterator_method, iterable, [], loc)
+              _ =>
                 raise @errors.TypeError(
                   message="Result of the Symbol.iterator method is not an object",
                 )
@@ -1775,10 +1775,9 @@ fn Interpreter::exec_stmt(
               host_slots: Map([]),
             },
             prototype: str_proto,
-            callable: None,
+            kind: Ordinary,
             class_name: "String",
             extensible: true,
-            arraybuffer_state: None,
           })
         }
         Number(n) => {
@@ -1794,10 +1793,9 @@ fn Interpreter::exec_stmt(
               host_slots: Map([]),
             },
             prototype: num_proto,
-            callable: None,
+            kind: Ordinary,
             class_name: "Number",
             extensible: true,
-            arraybuffer_state: None,
           })
         }
         Bool(b) => {
@@ -1813,10 +1811,9 @@ fn Interpreter::exec_stmt(
               host_slots: Map([]),
             },
             prototype: bool_proto,
-            callable: None,
+            kind: Ordinary,
             class_name: "Boolean",
             extensible: true,
-            arraybuffer_state: None,
           })
         }
         Object(_) => raw_obj
@@ -2383,11 +2380,7 @@ pub fn collect_for_in_keys(
             interp.observe_execution_step()
             let k = i.to_string()
             if !seen.contains(k) &&
-              (interp.stdlib_hooks.typedarray_is_valid_index)(
-                data,
-                i,
-                interp.realm_state,
-              ) {
+              (interp.stdlib_hooks.typedarray_is_valid_index)(data, i) {
               seen.insert(k)
               keys.push(k)
             }

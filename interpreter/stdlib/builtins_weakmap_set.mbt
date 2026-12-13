@@ -375,7 +375,7 @@ fn setup_weakmap_builtins(
               }
               // Check callbackfn is callable before validating key (per spec order)
               let cb_is_callable = match callbackfn {
-                Object(od) => od.callable is Some(_)
+                Object(od) => od.kind is Callable(_)
                 _ => false
               }
               if !cb_is_callable {
@@ -488,10 +488,9 @@ fn setup_weakmap_builtins(
       host_slots: Map([]),
     },
     prototype: @runtime.get_obj_proto(realm_state=Some(realm_state)),
-    callable: None,
+    kind: Ordinary,
     class_name: "WeakMap",
     extensible: true,
-    arraybuffer_state: None,
   })
 
   // WeakMap constructor
@@ -510,10 +509,9 @@ fn setup_weakmap_builtins(
       let wm_data : ObjectData = {
         bag: @runtime.PropertyBag(),
         prototype: wm_proto,
-        callable: None,
+        kind: Ordinary,
         class_name: "WeakMap",
         extensible: true,
-        arraybuffer_state: None,
       }
       set_weakmap_id(realm_state, wm_data, id)
       let wm_obj : Value = Object(wm_data)
@@ -537,10 +535,10 @@ fn setup_weakmap_builtins(
             )
             let iterator = match iterator_method {
               Object(data) =>
-                match data.callable {
-                  Some(_) =>
+                match data.kind {
+                  Callable(_) =>
                     interp.call_value(iterator_method, iterable, [], loc)
-                  None =>
+                  _ =>
                     raise @errors.TypeError(
                       message="Result of the Symbol.iterator method is not an object",
                     )
@@ -742,10 +740,9 @@ fn setup_weakset_builtins(
       host_slots: Map([]),
     },
     prototype: @runtime.get_obj_proto(realm_state=Some(realm_state)),
-    callable: None,
+    kind: Ordinary,
     class_name: "WeakSet",
     extensible: true,
-    arraybuffer_state: None,
   })
 
   // WeakSet constructor
@@ -764,10 +761,9 @@ fn setup_weakset_builtins(
       let ws_data : ObjectData = {
         bag: @runtime.PropertyBag(),
         prototype: ws_proto,
-        callable: None,
+        kind: Ordinary,
         class_name: "WeakSet",
         extensible: true,
-        arraybuffer_state: None,
       }
       set_weakset_id(realm_state, ws_data, id)
       let ws_obj : Value = Object(ws_data)
@@ -791,10 +787,10 @@ fn setup_weakset_builtins(
             )
             let iterator = match iterator_method {
               Object(data) =>
-                match data.callable {
-                  Some(_) =>
+                match data.kind {
+                  Callable(_) =>
                     interp.call_value(iterator_method, iterable, [], loc)
-                  None =>
+                  _ =>
                     raise @errors.TypeError(
                       message="Result of the Symbol.iterator method is not an object",
                     )

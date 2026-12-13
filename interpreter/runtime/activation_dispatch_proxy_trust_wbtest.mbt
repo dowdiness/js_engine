@@ -122,7 +122,7 @@ test "Proxy get trust preflight requires fresh bindings and native constructor p
     Object({
       bag: PropertyBag(),
       prototype: Null,
-      callable: Some(
+      kind: Callable(
         ConstructorOnlyCallable(
           PROXY_GET_RECURSION_CONSTRUCTOR_NAME,
           proxy_get_recursion_trust_construct,
@@ -130,7 +130,6 @@ test "Proxy get trust preflight requires fresh bindings and native constructor p
       ),
       class_name: "Function",
       extensible: true,
-      arraybuffer_state: None,
     }),
   )
   inspect(
@@ -305,7 +304,7 @@ test "Proxy get trust rejects constructor drift before sealing" {
     Object({
       bag: PropertyBag(),
       prototype: Null,
-      callable: Some(
+      kind: Callable(
         ConstructorOnlyCallable(
           PROXY_GET_RECURSION_CONSTRUCTOR_NAME,
           proxy_get_recursion_trust_construct,
@@ -313,7 +312,6 @@ test "Proxy get trust rejects constructor drift before sealing" {
       ),
       class_name: "Function",
       extensible: true,
-      arraybuffer_state: None,
     }),
   )
   proxy_get_recursion_trust_execute_root_setup(interp, stmts)

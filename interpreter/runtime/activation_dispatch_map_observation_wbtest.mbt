@@ -59,7 +59,7 @@ fn map_observation_test_fixture_for_source(
   let array_proto = make_object(
     { "map": map_method },
     Null,
-    None,
+    Ordinary,
     "Array",
     Map([]),
     true,
@@ -73,12 +73,11 @@ fn map_observation_test_fixture_for_source(
   let array_constructor = Object({
     bag: PropertyBag(),
     prototype: Null,
-    callable: Some(
+    kind: Callable(
       ConstructorOnlyCallable("Array", map_observation_array_construct),
     ),
     class_name: "Function",
     extensible: true,
-    arraybuffer_state: None,
   })
   match array_constructor {
     Object(ctor_data) => {
@@ -247,7 +246,7 @@ test "array map direct post-seal body drift rejects before executing" {
   shell.array_map_registry = Some(registry)
   let replacement = @parser.parse("if(t===1)return 9;", goal=@token.Script).stmts[0]
   match registry.step_function {
-    Object({ callable: Some(UserFunc(data)), .. }) => {
+    Object({ kind: Callable(UserFunc(data)), .. }) => {
       let original = data.body[0]
       data.body[0] = replacement
       let request = DispatchCallRequest(
@@ -293,7 +292,7 @@ test "array map forwarding function body drift rejects before executing" {
   let registry = interp.seal_array_map_recursion_registry(preflight, stmts)
   shell.array_map_registry = Some(registry)
   match registry.forward_function {
-    Some(Object({ callable: Some(UserFunc(data)), .. })) => {
+    Some(Object({ kind: Callable(UserFunc(data)), .. })) => {
       let original = data.body[1]
       data.body[1] = @parser.parse("return u(0);", goal=@token.Script).stmts[0]
       let request = DispatchCallRequest(
@@ -340,11 +339,11 @@ test "array map forwarding function closure drift rejects before executing" {
     Some(original) => {
       let lookalike = match original {
         Object(object_data) =>
-          match object_data.callable {
-            Some(UserFunc(data)) =>
+          match object_data.kind {
+            Callable(UserFunc(data)) =>
               Object({
                 ..object_data,
-                callable: Some(
+                kind: Callable(
                   UserFunc({ ..data, closure: Environment::new(), }),
                 ),
               })
@@ -476,7 +475,7 @@ test "array map forwarding requests own arguments in source order" {
   }
 
   let forward_stmt = match registry.forward_function {
-    Some(Object({ callable: Some(UserFunc(data)), .. })) => data.body[1]
+    Some(Object({ kind: Callable(UserFunc(data)), .. })) => data.body[1]
     _ => fail("expected the retained forwarding function body")
   }
   let forward_env = Environment::new(parent=Some(interp.global))
@@ -546,7 +545,7 @@ test "array map forwarding step body drift rejects before executing" {
   let registry = interp.seal_array_map_recursion_registry(preflight, stmts)
   shell.array_map_registry = Some(registry)
   match registry.step_function {
-    Object({ callable: Some(UserFunc(data)), .. }) => {
+    Object({ kind: Callable(UserFunc(data)), .. }) => {
       let original = data.body[0]
       data.body[0] = @parser.parse("if(n===1)return 9;", goal=@token.Script).stmts[0]
       let request = DispatchCallRequest(
@@ -611,7 +610,7 @@ test "array map forwarding callback body drift rejects before executing" {
   shell.array_map_states.push(state)
   shell.array_map_activation_envs.push(interp.global)
   match callback {
-    Object({ callable: Some(UserFunc(data)), .. }) => {
+    Object({ kind: Callable(UserFunc(data)), .. }) => {
       let original = data.body[0]
       data.body[0] = @parser.parse("return f(0);", goal=@token.Script).stmts[0]
       let request = DispatchCallRequest(

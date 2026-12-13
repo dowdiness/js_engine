@@ -728,8 +728,7 @@ pub fn descriptor_to_value(
     },
     prototype: get_obj_proto(realm_state~),
     extensible: true,
-    arraybuffer_state: None,
-    callable: None,
+    kind: Ordinary,
     class_name: "Object",
   })
 }
@@ -786,16 +785,8 @@ fn Interpreter::typedarray_get_own_property_pair(
       match classify_typedarray_string_key(s) {
         Some(idx) =>
           if idx >= 0 &&
-            (self.stdlib_hooks.typedarray_is_valid_index)(
-              data,
-              idx,
-              self.realm_state,
-            ) {
-            let value = (self.stdlib_hooks.typedarray_get_index)(
-              data,
-              idx,
-              self.realm_state,
-            )
+            (self.stdlib_hooks.typedarray_is_valid_index)(data, idx) {
+            let value = (self.stdlib_hooks.typedarray_get_index)(data, idx)
             if value is Undefined {
               None
             } else {
@@ -846,11 +837,7 @@ fn Interpreter::typedarray_define_own_property_numeric(
       match classify_typedarray_string_key(s) {
         Some(idx) => {
           if idx < 0 ||
-            !(self.stdlib_hooks.typedarray_is_valid_index)(
-              data,
-              idx,
-              self.realm_state,
-            ) {
+            !(self.stdlib_hooks.typedarray_is_valid_index)(data, idx) {
             return Some(false)
           }
           if partial.is_accessor() {
@@ -871,12 +858,7 @@ fn Interpreter::typedarray_define_own_property_numeric(
           match partial.value {
             Some(value) => {
               let num = self.to_number(value)
-              (self.stdlib_hooks.typedarray_set_index)(
-                data,
-                idx,
-                num,
-                self.realm_state,
-              )
+              (self.stdlib_hooks.typedarray_set_index)(data, idx, num)
             }
             None => ()
           }

@@ -753,7 +753,7 @@ fn direct_return_recursion_trusted_declaration(
       )
     _ => ()
   }
-  guard object_identity.callable is Some(UserFunc(data)) else {
+  guard object_identity.kind is Callable(UserFunc(data)) else {
     invalid_activation_dispatch_shell(
       "direct-return declaration did not hoist an ordinary UserFunc",
     )
@@ -852,7 +852,7 @@ fn direct_return_leaf_trusted_declaration(
       )
     _ => ()
   }
-  guard object_identity.callable is Some(UserFunc(data)) else {
+  guard object_identity.kind is Callable(UserFunc(data)) else {
     invalid_activation_dispatch_shell(
       "direct-return leaf did not hoist an ordinary UserFunc",
     )
@@ -961,7 +961,7 @@ fn direct_return_wrapper_trusted_declaration(
       )
     _ => ()
   }
-  guard object_identity.callable is Some(UserFunc(data)) else {
+  guard object_identity.kind is Callable(UserFunc(data)) else {
     invalid_activation_dispatch_shell(
       "direct-return wrapper did not hoist an ordinary UserFunc",
     )
@@ -1159,7 +1159,7 @@ fn SealedDirectReturnProgram::require_callee(
     )
   }
   guard actual.class_name == "Function" &&
-    actual.callable is Some(UserFunc(data)) &&
+    actual.kind is Callable(UserFunc(data)) &&
     data.name == Some(self.entry.syntax.name) &&
     data.params.length() == 1 &&
     data.params[0] == self.entry.syntax.parameter &&
@@ -1248,7 +1248,7 @@ fn SealedDirectReturnProgram::require_helper(
     )
   }
   guard actual.class_name == "Function" &&
-    actual.callable is Some(UserFunc(data)) &&
+    actual.kind is Callable(UserFunc(data)) &&
     data.name == Some(helper.syntax.name) &&
     direct_return_leaf_parameters_match(helper.syntax.parameters, data.params) &&
     physical_equal(data.params, helper.params) &&
@@ -1360,7 +1360,7 @@ fn SealedDirectReturnProgram::require_wrapper(
     )
   }
   guard actual.class_name == "Function" &&
-    actual.callable is Some(UserFunc(data)) &&
+    actual.kind is Callable(UserFunc(data)) &&
     data.name == Some(wrapper.plan.syntax.name) &&
     data.params.is_empty() &&
     data.params == wrapper.params &&

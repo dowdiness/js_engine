@@ -209,10 +209,9 @@ fn fresh_object_data() -> ObjectData {
   {
     bag: @runtime.PropertyBag(),
     prototype: Null,
-    callable: None,
+    kind: Ordinary,
     class_name: "Object",
     extensible: true,
-    arraybuffer_state: None,
   }
 }
 

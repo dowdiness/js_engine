@@ -124,7 +124,14 @@ test "changing-receiver admission rejects observable receiver shapes" {
     fail("expected an ordinary root receiver")
   }
   let proxy_target = proxy_root.bag.properties["next"]
-  let proxy_handler = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let proxy_handler = make_object(
+    Map([]),
+    Null,
+    Ordinary,
+    "Object",
+    Map([]),
+    true,
+  )
   proxy_root.bag.properties["next"] = Proxy({
     target: Some(proxy_target),
     handler: Some(proxy_handler),

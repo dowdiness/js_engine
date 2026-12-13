@@ -68,7 +68,7 @@ test "Array.includes observes before indexed getter work" {
   let getter = @runtime.make_object(
     Map([]),
     Null,
-    Some(
+    Callable(
       NonConstructableCallable("issue-959-array-includes-getter", fn(args) {
         match args {
           [String_("activation")] | [String_("release")] => return Undefined
@@ -118,7 +118,7 @@ test "Array.includes observation interrupts before indexed getter work" {
   let getter = @runtime.make_object(
     Map([]),
     Null,
-    Some(
+    Callable(
       NonConstructableCallable("issue-959-array-includes-raising-getter", fn(
         _args,
       ) {

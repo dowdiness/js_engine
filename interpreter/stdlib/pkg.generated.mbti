@@ -30,7 +30,7 @@ pub fn get_set_method(@runtime.SetData, String, @runtime.RealmState) -> @runtime
 
 pub fn get_string_method(String, String, @runtime.RealmState, annex_b? : Bool) -> @runtime.Value
 
-pub fn get_typedarray_prop(@runtime.ObjectData, String, @runtime.RealmState) -> @runtime.Value
+pub fn get_typedarray_prop(@runtime.ObjectData, String) -> @runtime.Value
 
 pub fn get_weakmap_method(String, @runtime.RealmState) -> @runtime.Value
 
@@ -106,17 +106,17 @@ pub fn typed_array_bytes_per_element(String) -> Int32
 
 pub fn typed_array_species_create(@runtime.Interpreter, @runtime.Value, Array[@runtime.Value]) -> @runtime.Value raise
 
-pub fn typedarray_get_index(@runtime.ObjectData, Int32, @runtime.RealmState) -> @runtime.Value
+pub fn typedarray_get_index(@runtime.ObjectData, Int32) -> @runtime.Value
 
-pub fn typedarray_is_valid_index(@runtime.ObjectData, Int32, @runtime.RealmState) -> Bool
+pub fn typedarray_is_valid_index(@runtime.ObjectData, Int32) -> Bool
 
-pub fn typedarray_set_index(@runtime.ObjectData, Int32, Double, @runtime.RealmState) -> Unit
+pub fn typedarray_set_index(@runtime.ObjectData, Int32, Double) -> Unit
 
 pub fn utf16_length(String) -> Int32
 
-pub fn validate_typed_array(@runtime.Value, String, @runtime.RealmState) -> (@runtime.ObjectData, Int32) raise
+pub fn validate_typed_array(@runtime.Value, String) -> (@runtime.ObjectData, Int32) raise
 
-pub fn validate_typedarray_buffer(@runtime.ObjectData, @runtime.RealmState) -> Unit raise
+pub fn validate_typedarray_buffer(@runtime.ObjectData) -> Unit raise
 
 // Errors
 

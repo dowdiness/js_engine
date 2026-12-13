@@ -153,8 +153,8 @@ fn tree_executor_resolve_call(
       }
       guard receiver is Object(data) &&
         data.class_name == "Object" &&
-        data.callable is None &&
-        data.arraybuffer_state is None &&
+        !(data.kind is Callable(_)) &&
+        !(data.kind is ArrayBufferBacked(_)) &&
         data.bag.internal_slots.is_empty() &&
         data.bag.host_slots.is_empty() else {
         return None
@@ -365,8 +365,8 @@ fn TreeExecutorGraphAdmission::TreeExecutorGraphAdmission(
 ///|
 fn tree_executor_callable_proof(callable : Value) -> TreeExecutorCallableProof? {
   guard callable is Object(object_data) else { return None }
-  match object_data.callable {
-    Some(UserFunc(data)) =>
+  match object_data.kind {
+    Callable(UserFunc(data)) =>
       match executor_activation_capability_summary(data.params, data.body) {
         Some(summary) if summary.parameter_count == data.params.length() =>
           Some(
@@ -382,7 +382,7 @@ fn tree_executor_callable_proof(callable : Value) -> TreeExecutorCallableProof? 
           )
         _ => None
       }
-    Some(ExecutorCallable(data)) =>
+    Callable(ExecutorCallable(data)) =>
       match data.activation_capability_summary {
         Some(summary) if summary.parameter_count == data.params.length() =>
           Some(

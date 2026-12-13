@@ -1598,7 +1598,7 @@ test "direct-return trust rejects post-seal UserFunc mutation" {
   interp.prepare_root_program_execution(stmts, interp.global, false)
   let program = interp.seal_direct_return_program(preflight, stmts)
   let callee = program.entry.callee
-  guard callee is Object({ callable: Some(UserFunc(data)), .. }) else {
+  guard callee is Object({ kind: Callable(UserFunc(data)), .. }) else {
     fail("expected a trusted direct-return UserFunc")
   }
 
@@ -1649,7 +1649,7 @@ test "direct-return trust rejects post-seal leaf mutation" {
     Some(found) => found
     None => fail("expected a trusted direct-return leaf")
   }
-  guard leaf.callee is Object({ callable: Some(UserFunc(data)), .. }) else {
+  guard leaf.callee is Object({ kind: Callable(UserFunc(data)), .. }) else {
     fail("expected a trusted direct-return leaf UserFunc")
   }
   let original_stmt = data.body[0]
@@ -1681,7 +1681,7 @@ test "direct-return trust rejects post-seal closed leaf location drift" {
     Some(found) => found
     None => fail("expected a trusted direct-return leaf")
   }
-  guard leaf.callee is Object({ callable: Some(UserFunc(data)), .. }) else {
+  guard leaf.callee is Object({ kind: Callable(UserFunc(data)), .. }) else {
     fail("expected a trusted direct-return leaf UserFunc")
   }
   let original_stmt = data.body[0]
@@ -1864,7 +1864,7 @@ test "direct-return bound leaf rejects a changed prepared parameter" {
     Some(found) => found
     None => fail("expected a trusted bound direct-return leaf")
   }
-  guard leaf.callee is Object({ callable: Some(UserFunc(data)), .. }) else {
+  guard leaf.callee is Object({ kind: Callable(UserFunc(data)), .. }) else {
     fail("expected a trusted bound direct-return leaf UserFunc")
   }
   let gate = interp.begin_simple_user_func_parameter_gate()
@@ -1915,7 +1915,7 @@ test "direct-return argument vector validates every prepared binding" {
     Some(found) => found
     None => fail("expected a trusted ordered direct-return leaf")
   }
-  guard leaf.callee is Object({ callable: Some(UserFunc(data)), .. }) else {
+  guard leaf.callee is Object({ kind: Callable(UserFunc(data)), .. }) else {
     fail("expected a trusted ordered direct-return UserFunc")
   }
   let gate = interp.begin_simple_user_func_parameter_gate()
@@ -2005,7 +2005,7 @@ test "direct-return trust revalidates binding and mirror after sealing" {
   interp.prepare_root_program_execution(stmts, interp.global, false)
   let program = interp.seal_direct_return_program(preflight, stmts)
   let callee = program.entry.callee
-  guard callee is Object({ callable: Some(UserFunc(data)), .. }) &&
+  guard callee is Object({ kind: Callable(UserFunc(data)), .. }) &&
     interp.global.bindings.get("f") is Some(binding) &&
     interp.global_this is Object(global_object) else {
     fail("expected trusted direct-return global UserFunc provenance")
@@ -2095,7 +2095,7 @@ test "direct-return wrapped trust rejects post-seal root mutations before observ
     TrustedDirectReturnEntryRoot =>
       fail("expected a trusted wrapped direct-return root")
   }
-  guard wrapper.callee is Object({ callable: Some(UserFunc(data)), .. }) &&
+  guard wrapper.callee is Object({ kind: Callable(UserFunc(data)), .. }) &&
     interp.global.bindings.get("entry") is Some(binding) &&
     interp.global_this is Object(global_object) else {
     fail("expected trusted wrapped root provenance")

@@ -68,7 +68,7 @@ test "Array.indexOf observes before indexed getter work" {
   let getter = @runtime.make_object(
     Map([]),
     Null,
-    Some(
+    Callable(
       NonConstructableCallable("issue-961-array-indexof-getter", fn(args) {
         match args {
           [String_("activation")] | [String_("release")] => return Undefined
@@ -118,7 +118,7 @@ test "Array.indexOf observation interrupts before indexed property work" {
   let getter = @runtime.make_object(
     Map([]),
     Null,
-    Some(
+    Callable(
       NonConstructableCallable("issue-961-array-indexof-raising-getter", fn(
         _args,
       ) {
@@ -181,7 +181,7 @@ test "Array.indexOf observation interrupts before Proxy has/get" {
   let get_trap = @runtime.make_object(
     Map([]),
     Null,
-    Some(
+    Callable(
       NonConstructableCallable("issue-961-array-indexof-proxy-get", fn(
         args,
       ) raise {
@@ -202,7 +202,7 @@ test "Array.indexOf observation interrupts before Proxy has/get" {
   let has_trap = @runtime.make_object(
     Map([]),
     Null,
-    Some(
+    Callable(
       NonConstructableCallable("issue-961-array-indexof-proxy-has", fn(args) {
         let key = match args[1] {
           String_(value) => value
@@ -219,7 +219,7 @@ test "Array.indexOf observation interrupts before Proxy has/get" {
   let handler = @runtime.make_object(
     Map([("get", get_trap), ("has", has_trap)]),
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,

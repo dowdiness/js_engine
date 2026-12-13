@@ -71,14 +71,14 @@ fn make_startup_stdlib_hooks() -> StdlibHooks {
     make_regexp_object: (realm_state, pattern, flags) => {
       @stdlib.make_regexp_object_with_realm_state(pattern, flags, realm_state)
     },
-    typedarray_get_index: fn(data, idx, realm_state) {
-      @stdlib.typedarray_get_index(data, idx, realm_state)
+    typedarray_get_index: fn(data, idx) {
+      @stdlib.typedarray_get_index(data, idx)
     },
-    typedarray_set_index: fn(data, idx, val, realm_state) {
-      @stdlib.typedarray_set_index(data, idx, val, realm_state)
+    typedarray_set_index: fn(data, idx, val) {
+      @stdlib.typedarray_set_index(data, idx, val)
     },
-    typedarray_is_valid_index: fn(data, idx, realm_state) {
-      @stdlib.typedarray_is_valid_index(data, idx, realm_state)
+    typedarray_is_valid_index: fn(data, idx) {
+      @stdlib.typedarray_is_valid_index(data, idx)
     },
     create_realm: fn() { @interpreter.new_interpreter() },
   }
@@ -89,10 +89,9 @@ fn make_startup_global_object() -> Value {
   Value::Object({
     bag: @runtime.PropertyBag(),
     prototype: Value::Null,
-    callable: None,
+    kind: Ordinary,
     class_name: "global",
     extensible: true,
-    arraybuffer_state: None,
   })
 }
 
@@ -113,8 +112,6 @@ fn make_startup_interpreter_core() -> StartupInterpreterCore {
     module_registry: Map([]),
     module_exports: Map([]),
     module_export_bindings: [],
-    generator_objects: Map([]),
-    gen_id_counter: 0,
     stdlib_hooks: make_startup_stdlib_hooks(),
     in_nonarrow_param_default_eval: false,
     param_default_eval_var_conflicts: None,
@@ -360,11 +357,9 @@ fn startup_stamp_realm_functions_in_value(
       if startup_stamp_realm_object_seen_at_depth(data, depth, visited_objects) {
         return
       }
-      match data.callable {
-        Some(_) =>
-          @runtime.stamp_function_realm(value, realm_state=Some(realm_state))
-          |> ignore
-        None => ()
+      if data.kind is Callable(_) {
+        @runtime.stamp_function_realm(value, realm_state=Some(realm_state))
+        |> ignore
       }
       startup_stamp_realm_functions_in_bag(
         data.bag,
@@ -500,10 +495,9 @@ fn make_startup_harness_agent_object(core : StartupInterpreterCore) -> Value {
       host_slots: Map([]),
     },
     prototype: Value::Null,
-    callable: None,
+    kind: Ordinary,
     class_name: "Object",
     extensible: true,
-    arraybuffer_state: None,
   })
 }
 
@@ -556,10 +550,9 @@ fn bind_startup_harness_dollar262(
       host_slots: Map([]),
     },
     prototype: Value::Null,
-    callable: None,
+    kind: Ordinary,
     class_name: "Object",
     extensible: true,
-    arraybuffer_state: None,
   })
   core.global.def_builtin("$262", dollar262)
   match core.global_this {

@@ -101,7 +101,7 @@ fn FromAsync::sync_call(
       let result = @runtime.make_object(
         { "value": Undefined, "done": Bool(true) },
         self.realm.get_obj_proto(),
-        None,
+        Ordinary,
         "Object",
         Map([]),
         true,
@@ -122,7 +122,7 @@ fn FromAsync::sync_call(
         let result = @runtime.make_object(
           { "value": args[0], "done": Bool(done) },
           self.realm.get_obj_proto(),
-          None,
+          Ordinary,
           "Object",
           Map([]),
           true,

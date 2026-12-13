@@ -92,7 +92,7 @@ fn OwnedReceiverCall::validate_call(
     }
   }
   guard request.callee is Object(callee_object) &&
-    callee_object.callable is Some(UserFunc(data)) else {
+    callee_object.kind is Callable(UserFunc(data)) else {
     invalid_activation_dispatch_shell(
       "receiver activation lost its exact UserFunc provenance",
     )

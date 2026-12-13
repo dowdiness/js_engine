@@ -190,10 +190,9 @@ fn setup_symbol_builtins(
       host_slots: Map([]),
     },
     prototype: @runtime.get_obj_proto(realm_state=Some(realm_state)),
-    callable: None,
+    kind: Ordinary,
     class_name: "Symbol",
     extensible: true,
-    arraybuffer_state: None,
   })
 
   // Symbol constructor properties
@@ -293,7 +292,7 @@ fn setup_symbol_builtins(
       host_slots: Map([]),
     },
     prototype: Null,
-    callable: Some(
+    kind: Callable(
       InterpreterCallableWithContext("Symbol", fn(
         _interp,
         context,
@@ -320,7 +319,6 @@ fn setup_symbol_builtins(
     ),
     class_name: "Function",
     extensible: true,
-    arraybuffer_state: None,
   })
   @runtime.install_realm_pinned_builtin_constructor(
     env,

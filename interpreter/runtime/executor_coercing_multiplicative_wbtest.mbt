@@ -223,8 +223,8 @@ test "coercing multiplicative converts left before right exactly once" {
       Number(2.0)
     },
   )
-  let left = make_object(Map([]), Null, None, "Left", Map([]), true)
-  let right = make_object(Map([]), Null, None, "Right", Map([]), true)
+  let left = make_object(Map([]), Null, Ordinary, "Left", Map([]), true)
+  let right = make_object(Map([]), Null, Ordinary, "Right", Map([]), true)
   match left {
     Object(data) =>
       data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = left_hook
@@ -257,7 +257,7 @@ test "coercing multiplicative left Symbol failure leaves right untouched" {
       Number(2.0)
     },
   )
-  let right = make_object(Map([]), Null, None, "Right", Map([]), true)
+  let right = make_object(Map([]), Null, Ordinary, "Right", Map([]), true)
   match right {
     Object(data) =>
       data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = right_hook
@@ -302,8 +302,8 @@ test "coercing multiplicative retains left effects when right throws" {
       raise @errors.TypeError(message="right conversion failed")
     },
   )
-  let left = make_object(Map([]), Null, None, "Left", Map([]), true)
-  let right = make_object(Map([]), Null, None, "Right", Map([]), true)
+  let left = make_object(Map([]), Null, Ordinary, "Left", Map([]), true)
+  let right = make_object(Map([]), Null, Ordinary, "Right", Map([]), true)
   match left {
     Object(data) =>
       data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = left_hook
@@ -339,7 +339,7 @@ test "multiplicative object conversion falls back from valueOf toString" {
   let value_of_result = make_object(
     Map([]),
     Null,
-    None,
+    Ordinary,
     "ValueOfResult",
     Map([]),
     true,
@@ -354,7 +354,7 @@ test "multiplicative object conversion falls back from valueOf toString" {
     realm_state=Some(interp.realm_state),
     fn(_this_value, _args) { String_("4") },
   )
-  let object = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let object = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
   match object {
     Object(data) => {
       data.bag.properties["valueOf"] = value_of
@@ -421,7 +421,7 @@ test "coercing multiplicative observes Array own and inherited hooks" {
   let proto = make_object(
     Map([]),
     Null,
-    None,
+    Ordinary,
     "MultiplicativeArrayPrototype",
     Map([]),
     true,
@@ -488,7 +488,7 @@ test "coercing multiplicative routes Proxy conversion through get" {
   let target = make_object(
     Map([]),
     Null,
-    None,
+    Ordinary,
     "MultiplicativeTarget",
     Map([]),
     true,
@@ -496,7 +496,7 @@ test "coercing multiplicative routes Proxy conversion through get" {
   let handler = make_object(
     { "get": get_trap },
     Null,
-    None,
+    Ordinary,
     "MultiplicativeHandler",
     Map([]),
     true,

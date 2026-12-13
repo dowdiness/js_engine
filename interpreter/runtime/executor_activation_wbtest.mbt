@@ -57,7 +57,14 @@ test "activation restores caller realm and source after return or failure" {
   for phase in ["return", "start", "step"] {
     let interp = Interpreter::new()
     let thrown : Error = @errors.RangeError(message="realm probe")
-    let prototype = make_object(Map([]), Null, None, "Object", Map([]), true)
+    let prototype = make_object(
+      Map([]),
+      Null,
+      Ordinary,
+      "Object",
+      Map([]),
+      true,
+    )
     interp.realm_state.active_source_identity = Some("callee.js")
     let callee = stamp_function_realm_with_protos(
       make_executor_function(
@@ -602,7 +609,7 @@ test "issue 936 ordinary array numeric computed call completes synchronously" {
 
 ///|
 test "property key conversion has a dedicated activation request" {
-  let key = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let key = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
   match begin_executor_property_key(key, @token.Loc::default()) {
     ExecutorPropertyKeyCompleted(_) =>
       fail("object property key must suspend for guest conversion")
@@ -616,8 +623,8 @@ test "property key conversion has a dedicated activation request" {
 
 ///|
 test "computed call preparation suspends on a computed property get" {
-  let target = make_object(Map([]), Null, None, "Object", Map([]), true)
-  let key = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let target = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
+  let key = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
   match
     begin_executor_computed_call_preparation(target, key, @token.Loc::default()) {
     ExecutorComputedCallPreparationCompleted(_) =>
@@ -713,10 +720,12 @@ fn make_direct_property_getter_target(
   Object({
     bag,
     prototype: Null,
-    callable: None,
+    kind: match arraybuffer_state {
+      Some(state) => ArrayBufferBacked(state)
+      None => Ordinary
+    },
     class_name: "Object",
     extensible: true,
-    arraybuffer_state,
   })
 }
 
@@ -747,10 +756,12 @@ fn make_direct_property_setter_target(
   Object({
     bag,
     prototype: Null,
-    callable: None,
+    kind: match arraybuffer_state {
+      Some(state) => ArrayBufferBacked(state)
+      None => Ordinary
+    },
     class_name: "Object",
     extensible: true,
-    arraybuffer_state,
   })
 }
 
@@ -836,7 +847,7 @@ fn make_coercing_addition_object_for_wb(
   to_string : Value?,
   to_string_getter : Value?,
 ) -> Value raise Error {
-  let object = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let object = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
   match object {
     Object(data) => {
       match symbol_value {
@@ -1056,10 +1067,9 @@ test "computed property admission seals only primitive string own accessors" {
   let object_key = Object({
     bag: PropertyBag::PropertyBag(),
     prototype: Null,
-    callable: None,
+    kind: Ordinary,
     class_name: "Object",
     extensible: true,
-    arraybuffer_state: None,
   })
   let proxy_receiver = Proxy({
     target: Some(target),
@@ -1070,20 +1080,18 @@ test "computed property admission seals only primitive string own accessors" {
   let inherited_receiver = Object({
     bag: PropertyBag::PropertyBag(),
     prototype: target,
-    callable: None,
+    kind: Ordinary,
     class_name: "Object",
     extensible: true,
-    arraybuffer_state: None,
   })
   let data_bag = PropertyBag::PropertyBag()
   data_bag.properties["x"] = Number(2.0)
   let data_receiver = Object({
     bag: data_bag,
     prototype: Null,
-    callable: None,
+    kind: Ordinary,
     class_name: "Object",
     extensible: true,
-    arraybuffer_state: None,
   })
   let array_receiver = make_array([])
   assert_true(
@@ -1150,10 +1158,9 @@ test "static property getter exotic fallback runs once and preserves identity" {
   let sentinel = Object({
     bag: PropertyBag::PropertyBag(),
     prototype: Null,
-    callable: None,
+    kind: Ordinary,
     class_name: "Object",
     extensible: true,
-    arraybuffer_state: None,
   })
   let starts : Ref[Int32] = { val: 0, }
   let getter = make_executor_function(
@@ -2009,7 +2016,7 @@ test "executor function retains an inspectable neutral payload before entry" {
     constructable=false,
   )
   match function {
-    Object({ callable: Some(ExecutorCallable(executable)), .. }) => {
+    Object({ kind: Callable(ExecutorCallable(executable)), .. }) => {
       inspect(starts.val, content="0")
       inspect(steps.val, content="0")
       let source_args = [Number(1.0)]
@@ -2064,14 +2071,13 @@ test "activation coordinator does not redeliver fallback completion failures" {
   let ctor = Object({
     bag: PropertyBag::PropertyBag(),
     prototype: Null,
-    callable: Some(
+    kind: Callable(
       ConstructorOnlyCallable("normal-construct", fn(_interp, _args) {
         Number(2.0)
       }),
     ),
     class_name: "Function",
     extensible: true,
-    arraybuffer_state: None,
   })
   assert_executor_activation_delivery_error(
     RecoverConstruct(ctor),
@@ -2213,14 +2219,13 @@ test "activation coordinator delivers synchronous fallback construct errors to t
   let ctor = Object({
     bag: PropertyBag::PropertyBag(),
     prototype: Null,
-    callable: Some(
+    kind: Callable(
       ConstructorOnlyCallable("construct-error", fn(_interp, _args) raise {
         raise sentinel
       }),
     ),
     class_name: "Function",
     extensible: true,
-    arraybuffer_state: None,
   })
   let root = ExecutorActivationRecoverRequestFrame(
       request=RecoverConstruct(ctor),
@@ -2396,15 +2401,15 @@ test "cleanup failure still releases every remaining owned activation" {
     constructable=false,
   )
   let leaf_executable = match leaf {
-    Object({ callable: Some(ExecutorCallable(executable)), .. }) => executable
+    Object({ kind: Callable(ExecutorCallable(executable)), .. }) => executable
     _ => fail("cleanup leaf must retain executor data")
   }
   let parent_executable = match parent {
-    Object({ callable: Some(ExecutorCallable(executable)), .. }) => executable
+    Object({ kind: Callable(ExecutorCallable(executable)), .. }) => executable
     _ => fail("cleanup parent must retain executor data")
   }
   let root_executable = match root {
-    Object({ callable: Some(ExecutorCallable(executable)), .. }) => executable
+    Object({ kind: Callable(ExecutorCallable(executable)), .. }) => executable
     _ => fail("cleanup root must retain executor data")
   }
   let root_entry = interp.start_executor_activation(
@@ -2539,10 +2544,9 @@ test "legacy call enters an admitted child without replaying abrupt effects" {
   let guest_value = Object({
     bag: PropertyBag::PropertyBag(),
     prototype: Null,
-    callable: None,
+    kind: Ordinary,
     class_name: "Object",
     extensible: true,
-    arraybuffer_state: None,
   })
   let sentinel : Error = JsException(guest_value)
   let child = make_classified_executor_function(
@@ -4104,7 +4108,7 @@ test "tree admission rejects executor object results before parent effects" {
   let object_result = make_object(
     { "valueOf": value_of },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -4205,7 +4209,7 @@ test "tree admission rejects with proxy closures without preflight traps" {
   )
   let peer = interp.global.get("proxyPeer")
   let template = match interp.global.get("proxyTemplate") {
-    Object({ callable: Some(UserFunc(data)), .. }) => data
+    Object({ kind: Callable(UserFunc(data)), .. }) => data
     _ => fail("expected proxy closure template")
   }
   let has_calls : Ref[Int32] = { val: 0, }
@@ -4228,11 +4232,18 @@ test "tree admission rejects with proxy closures without preflight traps" {
       _ => Undefined
     }
   })
-  let proxy_target = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let proxy_target = make_object(
+    Map([]),
+    Null,
+    Ordinary,
+    "Object",
+    Map([]),
+    true,
+  )
   let proxy_handler = make_object(
     { "has": has_trap, "get": get_trap },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -4579,10 +4590,9 @@ test "property activation setter returns original RHS and releases scope" {
   let rhs = Object({
     bag: PropertyBag::PropertyBag(),
     prototype: Null,
-    callable: None,
+    kind: Ordinary,
     class_name: "Object",
     extensible: true,
-    arraybuffer_state: None,
   })
   let events : Array[String] = []
   let control = ExecutionControl(
@@ -4706,7 +4716,7 @@ test "coercing addition start selects completion or suspension" {
     ExecutorCoercingAdditionSuspended(_) =>
       fail("primitive string addition must not create a child frame")
   }
-  let object = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let object = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
   match begin_executor_coercing_addition(object, Number(2.0), loc) {
     ExecutorCoercingAdditionSuspended(_) => ()
     ExecutorCoercingAdditionCompleted(_) =>
@@ -4785,7 +4795,7 @@ test "coercing subtraction start selects completion or suspension" {
     ExecutorCoercingSubtractionSuspended(_) =>
       fail("primitive string subtraction must not create a child frame")
   }
-  let object = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let object = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
   match begin_executor_coercing_subtraction(object, Number(2.0), loc) {
     ExecutorCoercingSubtractionSuspended(_) => ()
     ExecutorCoercingSubtractionCompleted(_) =>
@@ -4825,7 +4835,7 @@ test "coercing subtraction uses number hint and original receiver" {
       Number(7.0)
     },
   )
-  let object = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let object = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
   receiver.val = object
   match object {
     Object(data) =>
@@ -4864,8 +4874,8 @@ test "coercing subtraction converts left before right without duplicates" {
       Number(2.0)
     },
   )
-  let left = make_object(Map([]), Null, None, "Object", Map([]), true)
-  let right = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let left = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
+  let right = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
   match left {
     Object(data) =>
       data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = left_hook
@@ -4890,7 +4900,7 @@ test "coercing subtraction converts left before right without duplicates" {
 test "coercing subtraction uses valueOf then toString fallback" {
   let interp = Interpreter::new()
   let events : Array[String] = []
-  let fallback = make_object(Map([]), Null, None, "Fallback", Map([]), true)
+  let fallback = make_object(Map([]), Null, Ordinary, "Fallback", Map([]), true)
   let value_of = make_method_func(
     name="valueOf",
     realm_state=Some(interp.realm_state),
@@ -4910,7 +4920,7 @@ test "coercing subtraction uses valueOf then toString fallback" {
   let object = make_object(
     { "valueOf": value_of, "toString": to_string },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -4946,8 +4956,8 @@ test "coercing subtraction leaves right untouched after left throw" {
       Number(2.0)
     },
   )
-  let left = make_object(Map([]), Null, None, "Object", Map([]), true)
-  let right = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let left = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
+  let right = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
   match left {
     Object(data) =>
       data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = left_hook
@@ -4984,7 +4994,7 @@ test "coercing subtraction leaves right untouched after left Symbol TypeError" {
       Number(2.0)
     },
   )
-  let right = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let right = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
   match right {
     Object(data) =>
       data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = right_hook
@@ -5023,8 +5033,8 @@ test "coercing subtraction retains left effects when right throws" {
       raise @errors.TypeError(message="right conversion failed")
     },
   )
-  let left = make_object(Map([]), Null, None, "Object", Map([]), true)
-  let right = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let left = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
+  let right = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
   match left {
     Object(data) =>
       data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = left_hook
@@ -5052,13 +5062,20 @@ test "coercing subtraction retains left effects when right throws" {
 ///|
 test "coercing subtraction rejects an object ToPrimitive result" {
   let interp = Interpreter::new()
-  let result_object = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let result_object = make_object(
+    Map([]),
+    Null,
+    Ordinary,
+    "Object",
+    Map([]),
+    true,
+  )
   let hook = make_method_func(
     name="objectToPrimitive",
     realm_state=Some(interp.realm_state),
     fn(_this_value, _args) { result_object },
   )
-  let object = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let object = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
   match object {
     Object(data) =>
       data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = hook
@@ -5145,7 +5162,7 @@ test "coercing subtraction reuses one interpreter after a suspended run" {
         value
       },
     )
-    let object = make_object(Map([]), Null, None, "Object", Map([]), true)
+    let object = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
     match object {
       Object(data) =>
         data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = hook
@@ -5211,11 +5228,18 @@ test "coercing subtraction routes Proxy conversion lookups through guest activat
     ),
     constructable=false,
   )
-  let proxy_target = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let proxy_target = make_object(
+    Map([]),
+    Null,
+    Ordinary,
+    "Object",
+    Map([]),
+    true,
+  )
   let proxy_handler = make_object(
     { "get": get_trap },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -5246,7 +5270,7 @@ test "coercing addition routes Proxy conversion lookups through guest activation
   let interp = Interpreter::new()
   let events : Array[String] = []
   let receiver : Ref[Value] = { val: Undefined, }
-  let fallback = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let fallback = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
   let value_of = make_executor_function(
     Some("proxy valueOf"),
     [],
@@ -5286,11 +5310,18 @@ test "coercing addition routes Proxy conversion lookups through guest activation
     ),
     constructable=false,
   )
-  let proxy_target = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let proxy_target = make_object(
+    Map([]),
+    Null,
+    Ordinary,
+    "Object",
+    Map([]),
+    true,
+  )
   let proxy_handler = make_object(
     { "get": get_trap },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -5333,7 +5364,7 @@ test "coercing addition uses default hint and original receiver" {
       Number(4.0)
     },
   )
-  let object = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let object = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
   receiver.val = object
   match object {
     Object(data) =>
@@ -5356,7 +5387,7 @@ test "coercing addition uses default hint and original receiver" {
 test "coercing addition uses valueOf then toString fallback" {
   let interp = Interpreter::new()
   let events : Array[String] = []
-  let fallback = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let fallback = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
   let value_of = make_method_func(
     name="valueOf",
     realm_state=Some(interp.realm_state),
@@ -5376,7 +5407,7 @@ test "coercing addition uses valueOf then toString fallback" {
   let object = make_object(
     { "valueOf": value_of, "toString": to_string },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -5400,7 +5431,7 @@ test "ToPrimitive default and number preserve valueOf then toString fallback" {
   let default_fallback = make_object(
     Map([]),
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -5424,7 +5455,7 @@ test "ToPrimitive default and number preserve valueOf then toString fallback" {
   let default_object = make_object(
     { "valueOf": default_value_of, "toString": default_to_string },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -5444,7 +5475,7 @@ test "ToPrimitive default and number preserve valueOf then toString fallback" {
   let number_fallback = make_object(
     Map([]),
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -5468,7 +5499,7 @@ test "ToPrimitive default and number preserve valueOf then toString fallback" {
   let number_object = make_object(
     { "valueOf": number_value_of, "toString": number_to_string },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -5476,7 +5507,7 @@ test "ToPrimitive default and number preserve valueOf then toString fallback" {
   let target = make_object(
     { "x": number_object },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -5691,7 +5722,14 @@ test "coercing addition propagates toString call throw" {
 test "coercing addition rejects object result from toString fallback" {
   let interp = Interpreter::new()
   let events : Array[String] = []
-  let result_object = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let result_object = make_object(
+    Map([]),
+    Null,
+    Ordinary,
+    "Object",
+    Map([]),
+    true,
+  )
   let to_string = make_executor_function(
     Some("object toString"),
     [],
@@ -5741,8 +5779,8 @@ test "coercing addition stops on left abrupt completion" {
       Number(2.0)
     },
   )
-  let left = make_object(Map([]), Null, None, "Object", Map([]), true)
-  let right = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let left = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
+  let right = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
   match left {
     Object(data) =>
       data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = left_hook
@@ -5787,8 +5825,8 @@ test "coercing addition keeps left effects when right throws" {
       raise @errors.TypeError(message="right conversion failed")
     },
   )
-  let left = make_object(Map([]), Null, None, "Object", Map([]), true)
-  let right = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let left = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
+  let right = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
   match left {
     Object(data) =>
       data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = left_hook
@@ -5825,7 +5863,7 @@ test "coercing addition converts both operands before Symbol TypeError" {
       Number(2.0)
     },
   )
-  let right = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let right = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
   match right {
     Object(data) =>
       data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = right_hook
@@ -5852,13 +5890,20 @@ test "coercing addition converts both operands before Symbol TypeError" {
 ///|
 test "coercing addition rejects an object ToPrimitive result" {
   let interp = Interpreter::new()
-  let result_object = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let result_object = make_object(
+    Map([]),
+    Null,
+    Ordinary,
+    "Object",
+    Map([]),
+    true,
+  )
   let hook = make_method_func(
     name="objectToPrimitive",
     realm_state=Some(interp.realm_state),
     fn(_this_value, _args) { result_object },
   )
-  let object = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let object = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
   match object {
     Object(data) =>
       data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = hook
@@ -6075,10 +6120,9 @@ test "property-set fallback covers native inherited proxy data getter primitive 
   let rhs = Object({
     bag: PropertyBag::PropertyBag(),
     prototype: Null,
-    callable: None,
+    kind: Ordinary,
     class_name: "Object",
     extensible: true,
-    arraybuffer_state: None,
   })
   let native_calls : Ref[Int32] = { val: 0, }
   let native_setter = make_native_func(name="nativeSetter", fn(_args) {
@@ -6096,10 +6140,9 @@ test "property-set fallback covers native inherited proxy data getter primitive 
   let inherited_target = Object({
     bag: PropertyBag::PropertyBag(),
     prototype: inherited_proto,
-    callable: None,
+    kind: Ordinary,
     class_name: "Object",
     extensible: true,
-    arraybuffer_state: None,
   })
   let inherited_result = run_executor_property_set_root_for_wb(
     interp, inherited_target, "x", rhs, false,
@@ -6119,11 +6162,18 @@ test "property-set fallback covers native inherited proxy data getter primitive 
       _ => fail("proxy set trap must receive target, key, value, receiver")
     }
   })
-  let proxy_target = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let proxy_target = make_object(
+    Map([]),
+    Null,
+    Ordinary,
+    "Object",
+    Map([]),
+    true,
+  )
   let proxy_handler = make_object(
     { "set": proxy_setter },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -6145,10 +6195,9 @@ test "property-set fallback covers native inherited proxy data getter primitive 
   let data_target = Object({
     bag: data_bag,
     prototype: Null,
-    callable: None,
+    kind: Ordinary,
     class_name: "Object",
     extensible: true,
-    arraybuffer_state: None,
   })
   let data_result = run_executor_property_set_root_for_wb(
     interp, data_target, "x", rhs, false,
@@ -6198,10 +6247,9 @@ test "property-set fallback covers native inherited proxy data getter primitive 
   let typed_target = Object({
     bag: PropertyBag::PropertyBag(),
     prototype: Null,
-    callable: None,
     class_name: "Uint8Array",
     extensible: true,
-    arraybuffer_state: Some(ArrayBufferState::ArrayBufferState()),
+    kind: ArrayBufferBacked(ArrayBufferState::ArrayBufferState()),
   })
   let typed_result = run_executor_property_set_root_for_wb(
     interp, typed_target, "x", rhs, false,

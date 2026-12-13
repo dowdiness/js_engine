@@ -176,11 +176,12 @@ pub fn to_array_like_length(val : Value) -> Int64 raise {
             Some(desc) =>
               match desc.getter {
                 Some(Object(getter_data)) =>
-                  match getter_data.callable {
-                    Some(NativeCallable(_, f)) => Some(f([]))
-                    Some(NativeCallableWithContext(_, f)) => Some(f(Call, []))
-                    Some(NonConstructableCallable(_, f)) => Some(f([]))
-                    Some(MethodCallable(_, f)) => Some(f(Object(data), []))
+                  match getter_data.kind {
+                    Callable(NativeCallable(_, f)) => Some(f([]))
+                    Callable(NativeCallableWithContext(_, f)) =>
+                      Some(f(Call, []))
+                    Callable(NonConstructableCallable(_, f)) => Some(f([]))
+                    Callable(MethodCallable(_, f)) => Some(f(Object(data), []))
                     _ => None
                   }
                 _ => None
@@ -259,17 +260,20 @@ pub fn get_array_like_element(val : Value, index : Int64) -> Value {
         Some(desc) =>
           match desc.getter {
             Some(Object(getter_data)) =>
-              match getter_data.callable {
-                Some(NativeCallable(_, f)) => Some(f([])) catch { _ => None }
-                Some(NativeCallableWithContext(_, f)) =>
-                  Some(f(Call, [])) catch {
-                    _ => None
-                  }
-                Some(NonConstructableCallable(_, f)) =>
+              match getter_data.kind {
+                Callable(NativeCallable(_, f)) =>
                   Some(f([])) catch {
                     _ => None
                   }
-                Some(MethodCallable(_, f)) =>
+                Callable(NativeCallableWithContext(_, f)) =>
+                  Some(f(Call, [])) catch {
+                    _ => None
+                  }
+                Callable(NonConstructableCallable(_, f)) =>
+                  Some(f([])) catch {
+                    _ => None
+                  }
+                Callable(MethodCallable(_, f)) =>
                   Some(f(Object(data), [])) catch {
                     _ => None
                   }

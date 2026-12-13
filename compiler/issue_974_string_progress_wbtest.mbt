@@ -7,7 +7,7 @@ fn issue974_native_string_object(
   let to_string : Value = Value::Object({
     bag: PropertyBag::PropertyBag(),
     prototype: Value::Null,
-    callable: Some(
+    kind: Callable(
       Callable::NonConstructableCallable(name, fn(_args) {
         calls.val += 1
         Value::String_(result)
@@ -15,17 +15,15 @@ fn issue974_native_string_object(
     ),
     class_name: "Function",
     extensible: true,
-    arraybuffer_state: None,
   })
   let bag = PropertyBag::PropertyBag()
   bag.properties["toString"] = to_string
   Value::Object({
     bag,
     prototype: Value::Null,
-    callable: None,
+    kind: Ordinary,
     class_name: "Object",
     extensible: true,
-    arraybuffer_state: None,
   })
 }
 
@@ -83,7 +81,7 @@ test "candidate String.concat coerces a throwing first argument before output" {
   let throwing_to_string : Value = Value::Object({
     bag: PropertyBag::PropertyBag(),
     prototype: Value::Null,
-    callable: Some(
+    kind: Callable(
       Callable::NonConstructableCallable("issue-974-concat-throwing-toString", fn(
         _args,
       ) raise {
@@ -94,7 +92,6 @@ test "candidate String.concat coerces a throwing first argument before output" {
     ),
     class_name: "Function",
     extensible: true,
-    arraybuffer_state: None,
   })
   let first_arg : Value = Value::Object({
     bag: {
@@ -103,10 +100,9 @@ test "candidate String.concat coerces a throwing first argument before output" {
       bag
     },
     prototype: Value::Null,
-    callable: None,
+    kind: Ordinary,
     class_name: "Object",
     extensible: true,
-    arraybuffer_state: None,
   })
   interp.global.def_builtin("issue974ConcatThrowingArg", first_arg)
   ignore(
@@ -379,7 +375,7 @@ test "candidate String replace observes native callback boundary" {
   let native_callback : Value = Value::Object({
     bag: PropertyBag::PropertyBag(),
     prototype: Value::Null,
-    callable: Some(
+    kind: Callable(
       Callable::NonConstructableCallable("issue-974-native-replace", fn(_args) {
         callback_calls.val += 1
         Value::String_("x")
@@ -387,7 +383,6 @@ test "candidate String replace observes native callback boundary" {
     ),
     class_name: "Function",
     extensible: true,
-    arraybuffer_state: None,
   })
   interp.global.def_builtin("issue974NativeReplace", native_callback)
   ignore(

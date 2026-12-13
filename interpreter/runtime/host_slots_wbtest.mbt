@@ -5,10 +5,9 @@ fn empty_object_data() -> ObjectData {
   {
     bag: PropertyBag(),
     prototype: Null,
-    callable: None,
+    kind: Ordinary,
     class_name: "Object",
     extensible: true,
-    arraybuffer_state: None,
   }
 }
 

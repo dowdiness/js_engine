@@ -1086,11 +1086,10 @@ fn Interpreter::typedarray_set_dispatch(
   if strict_equal(obj, receiver) {
     let num = self.to_number(value)
     if idx >= 0 {
-      (self.stdlib_hooks.typedarray_set_index)(data, idx, num, self.realm_state)
+      (self.stdlib_hooks.typedarray_set_index)(data, idx, num)
     }
     value
-  } else if idx < 0 ||
-    !(self.stdlib_hooks.typedarray_is_valid_index)(data, idx, self.realm_state) {
+  } else if idx < 0 || !(self.stdlib_hooks.typedarray_is_valid_index)(data, idx) {
     value
   } else {
     let landing_key = match key {
@@ -2121,23 +2120,26 @@ pub fn get_bound_func_name(target : Value) -> String {
       if prop_name != "" {
         return "bound " + prop_name
       }
-      match td.callable {
-        Some(UserFunc(fd)) => "bound " + fd.name.unwrap_or("")
-        Some(UserFuncExt(fd)) => "bound " + fd.name.unwrap_or("")
-        Some(NativeCallable(n, _)) | Some(NativeCallableWithContext(n, _)) =>
+      match td.kind {
+        Callable(UserFunc(fd)) => "bound " + fd.name.unwrap_or("")
+        Callable(UserFuncExt(fd)) => "bound " + fd.name.unwrap_or("")
+        Callable(NativeCallable(n, _) | NativeCallableWithContext(n, _)) =>
           "bound " + n
-        Some(NonConstructableCallable(n, _)) => "bound " + n
-        Some(BoundFunc(inner, _, _)) => "bound " + get_bound_func_name(inner)
-        Some(ArrowFunc(fd)) => "bound " + fd.name.unwrap_or("")
-        Some(ArrowFuncExt(fd)) => "bound " + fd.name.unwrap_or("")
-        Some(ClassConstructor({ name: n, .. })) => "bound " + n
-        Some(MethodCallable(n, _)) => "bound " + n
-        Some(InterpreterCallable(n, _))
-        | Some(InterpreterCallableWithContext(n, _)) => "bound " + n
-        Some(ExecutorCallable(executable)) => "bound " + executable.name()
-        Some(NonConstructableInterpreterCallable(n, _)) => "bound " + n
-        Some(_) => "bound "
-        None => "bound "
+        Callable(NonConstructableCallable(n, _)) => "bound " + n
+        Callable(BoundFunc(inner, _, _)) =>
+          "bound " + get_bound_func_name(inner)
+        Callable(ArrowFunc(fd)) => "bound " + fd.name.unwrap_or("")
+        Callable(ArrowFuncExt(fd)) => "bound " + fd.name.unwrap_or("")
+        Callable(ClassConstructor({ name: n, .. })) => "bound " + n
+        Callable(MethodCallable(n, _)) => "bound " + n
+        Callable(
+          InterpreterCallable(n, _)
+          | InterpreterCallableWithContext(n, _),
+        ) => "bound " + n
+        Callable(ExecutorCallable(executable)) => "bound " + executable.name()
+        Callable(NonConstructableInterpreterCallable(n, _)) => "bound " + n
+        Callable(_) => "bound "
+        _ => "bound "
       }
     }
     _ => "bound "
@@ -2207,9 +2209,9 @@ pub fn get_function_length(target : Value) -> Int32 {
       match data.bag.properties.get("length") {
         Some(Number(n)) => if n <= 0.0 { 0 } else { n.to_int() }
         _ =>
-          match data.callable {
-            Some(callable) => get_func_length(callable)
-            None => 0
+          match data.kind {
+            Callable(callable) => get_func_length(callable)
+            _ => 0
           }
       }
     _ => 0

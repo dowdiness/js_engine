@@ -126,7 +126,7 @@ fn Interpreter::numeric_recursion_apply_globals_are_canonical(
       ordinary_get_own_string_desc(function_proto.bag, "apply"),
     ) {
     (Some(Object(apply_data)), Some(apply_desc)) if !apply_desc.is_accessor &&
-      apply_data.callable is Some(FuncApplyMethod(Undefined)) => true
+      apply_data.kind is Callable(FuncApplyMethod(Undefined)) => true
     _ => false
   }
 }
@@ -158,7 +158,7 @@ fn Interpreter::numeric_recursion_apply_intrinsic_is_canonical(
       ordinary_get_own_string_desc(function_proto.bag, "apply"),
     ) {
     (Some(Object(apply_data)), Some(apply_desc)) if !apply_desc.is_accessor &&
-      apply_data.callable is Some(FuncApplyMethod(Undefined)) => true
+      apply_data.kind is Callable(FuncApplyMethod(Undefined)) => true
     _ => false
   }
 }
@@ -219,7 +219,7 @@ fn Interpreter::snapshot_direct_numeric_recursion_function(
     numeric_recursion_global_property_is_canonical(global_object, syntax.name) else {
     return None
   }
-  guard actual.callable is Some(UserFunc(data)) &&
+  guard actual.kind is Callable(UserFunc(data)) &&
     numeric_recursion_user_func_matches_syntax(self, syntax, data) else {
     return None
   }
@@ -294,7 +294,7 @@ fn Interpreter::preflight_direct_numeric_recursion_call(
         direct_numeric_recursion_global_candidate(self, peer_name)
         is Some(peer_candidate) &&
         peer_candidate is Object(peer_object) &&
-        peer_object.callable is Some(UserFunc(peer_data)) &&
+        peer_object.kind is Callable(UserFunc(peer_data)) &&
         classify_direct_numeric_recursion_user_func(peer_data)
         is Some((peer_syntax, peer_cycle)) else {
         return None

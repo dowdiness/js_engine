@@ -504,10 +504,9 @@ fn setup_math_builtins(
         host_slots: Map([]),
       },
       prototype: realm_state.get_obj_proto(),
-      callable: None,
+      kind: Ordinary,
       class_name: "Math",
       extensible: true,
-      arraybuffer_state: None,
     }),
   )
 }

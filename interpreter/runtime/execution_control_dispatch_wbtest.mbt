@@ -207,7 +207,7 @@ test "bounded native-progress failure bypasses JavaScript catch" {
   let native_guard = make_object(
     Map([]),
     Null,
-    Some(
+    Callable(
       NonConstructableCallable("test-native-progress-guard", fn(_args) raise {
         interp.reject_unobserved_native_progress()
         Undefined

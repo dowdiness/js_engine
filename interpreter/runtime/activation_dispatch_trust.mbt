@@ -360,7 +360,7 @@ fn numeric_recursion_trusted_declaration(
       )
     _ => ()
   }
-  guard object_identity.callable is Some(UserFunc(data)) else {
+  guard object_identity.kind is Callable(UserFunc(data)) else {
     invalid_activation_dispatch_shell(
       "numeric recursion declaration did not hoist a simple UserFunc",
     )
@@ -774,7 +774,7 @@ fn numeric_recursion_revalidate_trusted_function(
       "numeric recursion candidate diverged from its global mirror",
     )
   }
-  guard actual.callable is Some(UserFunc(data)) &&
+  guard actual.kind is Callable(UserFunc(data)) &&
     physical_equal(data.params, trusted.params) &&
     physical_equal(data.body, trusted.body) &&
     data.source_text == trusted.source_text &&

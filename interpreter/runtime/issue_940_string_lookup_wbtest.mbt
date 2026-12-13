@@ -3,7 +3,14 @@
 // property whose value is undefined and a genuinely absent property.
 test "issue 940 String lookup distinguishes Found undefined from Absent" {
   let interp = Interpreter::new()
-  let string_proto = make_object(Map([]), Null, None, "String", Map([]), true)
+  let string_proto = make_object(
+    Map([]),
+    Null,
+    Ordinary,
+    "String",
+    Map([]),
+    true,
+  )
   interp.realm_state.string_prototype = Some(string_proto)
   match string_proto {
     Object(data) => data.bag.properties["toUpperCase"] = Undefined
@@ -57,7 +64,7 @@ test "issue 940 absent String property retains guarded builtin fallback" {
   let empty_string_proto = make_object(
     Map([]),
     Null,
-    None,
+    Ordinary,
     "String",
     Map([]),
     true,

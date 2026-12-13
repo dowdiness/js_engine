@@ -341,8 +341,8 @@ pub fn setup_object_builtins(
         Object(data) =>
           match data.bag.properties.get("toString") {
             Some(Object(fn_data)) =>
-              match fn_data.callable {
-                Some(MethodCallable(_, f)) => f(this_val, [])
+              match fn_data.kind {
+                Callable(MethodCallable(_, f)) => f(this_val, [])
                 _ => Value::String_(this_val.to_string())
               }
             _ => Value::String_(this_val.to_string())
@@ -619,10 +619,9 @@ pub fn setup_object_builtins(
       host_slots: Map([]),
     },
     prototype: Null,
-    callable: None,
+    kind: Ordinary,
     class_name: "Object",
     extensible: true,
-    arraybuffer_state: None,
   })
   // Store Object.prototype so plain objects {} can link to it
   realm_state.object_prototype = Some(obj_proto)
@@ -680,10 +679,9 @@ pub fn setup_object_builtins(
             let obj = Value::Object({
               bag: @runtime.PropertyBag(),
               prototype: proto,
-              callable: None,
+              kind: Ordinary,
               class_name: "Object",
               extensible: true,
-              arraybuffer_state: None,
             })
             // Handle optional second argument (property descriptors)
             if args.length() > 1 {
@@ -937,7 +935,7 @@ pub fn setup_object_builtins(
         host_slots: Map([]),
       },
       prototype: Null,
-      callable: Some(
+      kind: Callable(
         InterpreterCallableWithContext("Object", fn(
           interp,
           context,
@@ -962,7 +960,7 @@ pub fn setup_object_builtins(
                 return @runtime.make_object(
                   Map([]),
                   instance_proto,
-                  None,
+                  Ordinary,
                   "Object",
                   Map([]),
                   true,
@@ -977,10 +975,9 @@ pub fn setup_object_builtins(
               Value::Object({
                 bag: @runtime.PropertyBag(),
                 prototype: obj_proto,
-                callable: None,
+                kind: Ordinary,
                 class_name: "Object",
                 extensible: true,
-                arraybuffer_state: None,
               })
             Value::String_(s) => {
               // ToObject: wrap string as boxed String object
@@ -1021,10 +1018,9 @@ pub fn setup_object_builtins(
                   host_slots: Map([]),
                 },
                 prototype: string_proto,
-                callable: None,
+                kind: Ordinary,
                 class_name: "String",
                 extensible: true,
-                arraybuffer_state: None,
               })
             }
             Value::Number(n) => {
@@ -1042,10 +1038,9 @@ pub fn setup_object_builtins(
                   host_slots: Map([]),
                 },
                 prototype: number_proto,
-                callable: None,
+                kind: Ordinary,
                 class_name: "Number",
                 extensible: true,
-                arraybuffer_state: None,
               })
             }
             Value::Bool(b) => {
@@ -1063,10 +1058,9 @@ pub fn setup_object_builtins(
                   host_slots: Map([]),
                 },
                 prototype: boolean_proto,
-                callable: None,
+                kind: Ordinary,
                 class_name: "Boolean",
                 extensible: true,
-                arraybuffer_state: None,
               })
             }
             Symbol(_) => {
@@ -1082,10 +1076,9 @@ pub fn setup_object_builtins(
                   host_slots: Map([]),
                 },
                 prototype: symbol_proto,
-                callable: None,
+                kind: Ordinary,
                 class_name: "Symbol",
                 extensible: true,
-                arraybuffer_state: None,
               })
             }
           }
@@ -1093,7 +1086,6 @@ pub fn setup_object_builtins(
       ),
       class_name: "Function",
       extensible: true,
-      arraybuffer_state: None,
     }),
   )
   object_ctor_ref.val = env.get("Object") catch { _ => Undefined }

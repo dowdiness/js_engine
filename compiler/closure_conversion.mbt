@@ -405,10 +405,9 @@ fn compile_object_lit(
     let object_data : ObjectData = {
       bag,
       prototype: default_obj_proto,
-      callable: None,
+      kind: Ordinary,
       class_name: "Object",
       extensible: true,
-      arraybuffer_state: None,
     }
     let home_object = Value::Object(object_data)
     let method_env = Environment::new(
@@ -1368,10 +1367,9 @@ fn make_compiled_func(
     Value::Object({
       bag: PropertyBag::PropertyBag(),
       prototype: @runtime.get_obj_proto(realm_state~),
-      callable: None,
+      kind: Ordinary,
       class_name: "Object",
       extensible: true,
-      arraybuffer_state: None,
     })
   } else {
     Value::Null
@@ -1417,7 +1415,7 @@ fn make_compiled_func(
         host_slots: Map([]),
       },
       prototype: @runtime.get_func_proto(realm_state~),
-      callable: Some(
+      kind: Callable(
         Callable::InterpreterCallableWithContext(func_name, fn(
           interp,
           context,
@@ -1465,7 +1463,6 @@ fn make_compiled_func(
       ),
       class_name: "Function",
       extensible: true,
-      arraybuffer_state: None,
     }),
     realm_state~,
   )
@@ -1504,10 +1501,9 @@ fn make_compiled_constructor_instance(proto : Value) -> Value {
   Value::Object({
     bag: PropertyBag::PropertyBag(),
     prototype: proto,
-    callable: None,
+    kind: Ordinary,
     class_name: "Object",
     extensible: true,
-    arraybuffer_state: None,
   })
 }
 
@@ -1701,8 +1697,8 @@ fn eval_compiled_direct_eval(
 fn is_global_eval_function(value : Value) -> Bool {
   match value {
     Value::Object(data) =>
-      match data.callable {
-        Some(Callable::NonConstructableCallable("eval", _)) => true
+      match data.kind {
+        Callable(Callable::NonConstructableCallable("eval", _)) => true
         _ => false
       }
     _ => false
@@ -1827,9 +1823,9 @@ fn eval_compiled_proxy_instanceof(
     _ =>
       match target {
         Value::Object(target_data) =>
-          match target_data.callable {
-            Some(_) => Value::Bool(false)
-            None =>
+          match target_data.kind {
+            Callable(_) => Value::Bool(false)
+            _ =>
               raise @errors.TypeError(
                 message="Right-hand side of 'instanceof' is not callable",
               )
@@ -1885,10 +1881,9 @@ fn make_arrow_func_ext(data : FuncDataExt, length : Int32) -> Value {
         host_slots: Map([]),
       },
       prototype: @runtime.get_func_proto(realm_state~),
-      callable: Some(Callable::ArrowFuncExt(data)),
+      kind: Callable(Callable::ArrowFuncExt(data)),
       class_name: "Function",
       extensible: true,
-      arraybuffer_state: None,
     }),
     realm_state~,
   )

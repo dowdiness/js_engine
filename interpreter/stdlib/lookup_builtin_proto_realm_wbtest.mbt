@@ -209,7 +209,7 @@ test "Array proto walk via Object-with-Array-prototype dispatches per realm" {
   let obj_a : Value = @runtime.make_object(
     Map([]),
     arr_a,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -217,7 +217,7 @@ test "Array proto walk via Object-with-Array-prototype dispatches per realm" {
   let obj_b : Value = @runtime.make_object(
     Map([]),
     arr_b,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -258,7 +258,7 @@ test "Array proto walk via computed-property on Object-with-Array-prototype disp
   let obj_a : Value = @runtime.make_object(
     Map([]),
     arr_a,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -266,7 +266,7 @@ test "Array proto walk via computed-property on Object-with-Array-prototype disp
   let obj_b : Value = @runtime.make_object(
     Map([]),
     arr_b,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,

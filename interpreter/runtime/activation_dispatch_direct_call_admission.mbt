@@ -71,7 +71,7 @@ fn classify_direct_numeric_recursion_call(
   }
   guard callee is Object(object_data) &&
     object_data.class_name == "Function" &&
-    object_data.callable is Some(UserFunc(data)) else {
+    object_data.kind is Callable(UserFunc(data)) else {
     return None
   }
   match classify_direct_numeric_recursion_user_func(data) {

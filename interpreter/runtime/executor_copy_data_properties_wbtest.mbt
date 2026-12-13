@@ -118,11 +118,11 @@ fn expect_copy_data_properties_error_for_wb(
 ///|
 test "RED managed CopyDataProperties copies one enumerable own property" {
   let interp = Interpreter::new()
-  let target = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let target = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
   let source = make_object(
     { "a": Number(1.0) },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -137,13 +137,13 @@ test "RED managed CopyDataProperties copies one enumerable own property" {
 ///|
 test "managed CopyDataProperties skips null undefined and non-enumerable values" {
   let interp = Interpreter::new()
-  let target = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let target = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
   run_executor_copy_data_properties_for_wb(interp, target, Null)
   run_executor_copy_data_properties_for_wb(interp, target, Undefined)
   let source = make_object(
     { "hidden": Number(1.0), "shown": Number(2.0) },
     Null,
-    None,
+    Ordinary,
     "Object",
     {
       "hidden": {
@@ -173,11 +173,11 @@ test "managed CopyDataProperties skips null undefined and non-enumerable values"
 ///|
 test "managed CopyDataProperties applies immutable exclusions before descriptor reads" {
   let interp = Interpreter::new()
-  let target = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let target = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
   let source = make_object(
     { "a": Number(1.0), "b": Number(2.0) },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -195,7 +195,7 @@ test "managed CopyDataProperties applies immutable exclusions before descriptor 
 ///|
 test "managed CopyDataProperties copies string primitive own enumerable indices" {
   let interp = Interpreter::new()
-  let target = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let target = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
   run_executor_copy_data_properties_for_wb(interp, target, String_("ab"))
   inspect(
     interp.get_computed_property(target, String_("0"), @token.Loc::default()),
@@ -215,7 +215,7 @@ test "managed CopyDataProperties preserves Proxy ownKeys descriptor get write or
   let target = make_object(
     { "a": Number(1.0), "b": Number(2.0) },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -233,7 +233,7 @@ test "managed CopyDataProperties preserves Proxy ownKeys descriptor get write or
     make_object(
       { "enumerable": Bool(true), "configurable": Bool(true) },
       Null,
-      None,
+      Ordinary,
       "Object",
       Map([]),
       true,
@@ -254,7 +254,7 @@ test "managed CopyDataProperties preserves Proxy ownKeys descriptor get write or
   let handler = make_object(
     { "ownKeys": own_keys, "getOwnPropertyDescriptor": get_own, "get": get },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -265,7 +265,7 @@ test "managed CopyDataProperties preserves Proxy ownKeys descriptor get write or
     is_callable: false,
     is_constructor: false,
   })
-  let output = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let output = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
   run_executor_copy_data_properties_for_wb(interp, output, source)
   json_inspect(events, content=[
     "ownKeys", "descriptor:a", "get:a", "descriptor:b", "get:b",
@@ -286,11 +286,11 @@ test "managed CopyDataProperties rejects duplicate Proxy ownKeys entries" {
   let own_keys = make_native_func(name="ownKeys", _args => {
     make_array([String_("a"), String_("a")])
   })
-  let target = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let target = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
   let handler = make_object(
     { "ownKeys": own_keys },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -301,7 +301,7 @@ test "managed CopyDataProperties rejects duplicate Proxy ownKeys entries" {
     is_callable: false,
     is_constructor: false,
   })
-  let output = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let output = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
   try {
     run_executor_copy_data_properties_for_wb(interp, output, source)
     fail("duplicate ownKeys entries must raise")
@@ -318,7 +318,7 @@ test "managed Proxy ownKeys reads array-like length and indices through Get" {
   let target = make_object(
     { "a": Number(7.0) },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -326,7 +326,7 @@ test "managed Proxy ownKeys reads array-like length and indices through Get" {
   let array_like = make_object(
     Map([]),
     Null,
-    None,
+    Ordinary,
     "Object",
     {
       "length": {
@@ -373,7 +373,7 @@ test "managed Proxy ownKeys reads array-like length and indices through Get" {
   let handler = make_object(
     { "ownKeys": own_keys },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -384,7 +384,7 @@ test "managed Proxy ownKeys reads array-like length and indices through Get" {
     is_callable: false,
     is_constructor: false,
   })
-  let output = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let output = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
   run_executor_copy_data_properties_for_wb(interp, output, source)
   json_inspect(events, content=["ownKeys", "length", "index"])
   inspect(
@@ -400,7 +400,7 @@ test "managed CopyDataProperties handles nested Proxy ownKeys exactly once per l
   let base = make_object(
     { "a": Number(3.0) },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -412,7 +412,7 @@ test "managed CopyDataProperties handles nested Proxy ownKeys exactly once per l
   let inner_handler = make_object(
     { "ownKeys": inner_keys },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -430,7 +430,7 @@ test "managed CopyDataProperties handles nested Proxy ownKeys exactly once per l
   let outer_handler = make_object(
     { "ownKeys": outer_keys },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -441,7 +441,7 @@ test "managed CopyDataProperties handles nested Proxy ownKeys exactly once per l
     is_callable: false,
     is_constructor: false,
   })
-  let output = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let output = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
   run_executor_copy_data_properties_for_wb(interp, output, source)
   json_inspect(events, content=["outer", "inner"])
   inspect(
@@ -459,7 +459,7 @@ test "managed CopyDataProperties rejects revoked Proxy sources" {
     is_callable: false,
     is_constructor: false,
   })
-  let output = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let output = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
   try {
     run_executor_copy_data_properties_for_wb(interp, output, source)
     fail("revoked Proxy source must raise")
@@ -475,7 +475,7 @@ test "managed CopyDataProperties enforces non-configurable Proxy ownKeys invaria
   let target = make_object(
     { "a": Number(1.0) },
     Null,
-    None,
+    Ordinary,
     "Object",
     {
       "a": {
@@ -493,7 +493,7 @@ test "managed CopyDataProperties enforces non-configurable Proxy ownKeys invaria
   let handler = make_object(
     { "ownKeys": own_keys },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -504,7 +504,7 @@ test "managed CopyDataProperties enforces non-configurable Proxy ownKeys invaria
     is_callable: false,
     is_constructor: false,
   })
-  let output = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let output = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
   try {
     run_executor_copy_data_properties_for_wb(interp, output, source)
     fail("missing non-configurable key must raise")
@@ -543,7 +543,7 @@ test "managed CopyDataProperties keeps one key snapshot across source mutation" 
   let source = make_object(
     { "a": Undefined, "b": Number(2.0), "c": Number(3.0) },
     Null,
-    None,
+    Ordinary,
     "Object",
     {
       "a": {
@@ -566,7 +566,7 @@ test "managed CopyDataProperties keeps one key snapshot across source mutation" 
     true,
   )
   source_ref.val = source
-  let output = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let output = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
   run_executor_copy_data_properties_for_wb(interp, output, source)
   inspect(
     interp.get_computed_property(output, String_("a"), @token.Loc::default()),
@@ -592,7 +592,7 @@ test "managed CopyDataProperties creates data properties for proto-named and sym
   let prototype = make_object(
     Map([]),
     Null,
-    None,
+    Ordinary,
     "Object",
     {
       "__proto__": {
@@ -606,12 +606,19 @@ test "managed CopyDataProperties creates data properties for proto-named and sym
     },
     true,
   )
-  let target = make_object(Map([]), prototype, None, "Object", Map([]), true)
+  let target = make_object(
+    Map([]),
+    prototype,
+    Ordinary,
+    "Object",
+    Map([]),
+    true,
+  )
   let symbol = interp.realm_state.symbols.new_symbol(Some("copy"))
   let source = make_object(
     { "__proto__": Number(1.0) },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -648,7 +655,7 @@ test "managed CopyDataProperties preserves abrupt ownKeys failure without replay
   let target = make_object(
     { "a": Number(0.0) },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -660,7 +667,7 @@ test "managed CopyDataProperties preserves abrupt ownKeys failure without replay
   let handler = make_object(
     { "ownKeys": own_keys },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -671,7 +678,7 @@ test "managed CopyDataProperties preserves abrupt ownKeys failure without replay
     is_callable: false,
     is_constructor: false,
   })
-  let output = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let output = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
   expect_copy_data_properties_error_for_wb(interp, output, source, sentinel)
   json_inspect(events, content=["ownKeys"])
   assert_true(interp.get_own_property(output, String_("a")) is None)
@@ -685,7 +692,7 @@ test "managed CopyDataProperties preserves abrupt trap-result Get failure" {
   let target = make_object(
     { "a": Number(0.0), "b": Number(0.0) },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -701,7 +708,7 @@ test "managed CopyDataProperties preserves abrupt trap-result Get failure" {
   let trap_result = make_object(
     Map([]),
     Null,
-    None,
+    Ordinary,
     "Object",
     {
       "length": {
@@ -722,7 +729,7 @@ test "managed CopyDataProperties preserves abrupt trap-result Get failure" {
   let handler = make_object(
     { "ownKeys": own_keys },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -733,7 +740,7 @@ test "managed CopyDataProperties preserves abrupt trap-result Get failure" {
     is_callable: false,
     is_constructor: false,
   })
-  let output = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let output = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
   expect_copy_data_properties_error_for_wb(interp, output, source, sentinel)
   json_inspect(events, content=["ownKeys", "length"])
   assert_true(interp.get_own_property(output, String_("a")) is None)
@@ -748,7 +755,7 @@ test "managed CopyDataProperties preserves abrupt trap-result index Get failure"
   let target = make_object(
     { "a": Number(7.0) },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -764,7 +771,7 @@ test "managed CopyDataProperties preserves abrupt trap-result index Get failure"
   let trap_result = make_object(
     Map([]),
     Null,
-    None,
+    Ordinary,
     "Object",
     {
       "length": {
@@ -802,7 +809,7 @@ test "managed CopyDataProperties preserves abrupt trap-result index Get failure"
   let handler = make_object(
     { "ownKeys": own_keys },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -813,7 +820,7 @@ test "managed CopyDataProperties preserves abrupt trap-result index Get failure"
     is_callable: false,
     is_constructor: false,
   })
-  let output = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let output = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
   expect_copy_data_properties_error_for_wb(interp, output, source, sentinel)
   json_inspect(events, content=["ownKeys", "length", "index"])
   assert_true(interp.get_own_property(output, String_("a")) is None)
@@ -827,7 +834,7 @@ test "managed CopyDataProperties retains a after descriptor trap failure on b" {
   let target = make_object(
     { "a": Number(1.0), "b": Number(2.0) },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -848,7 +855,7 @@ test "managed CopyDataProperties retains a after descriptor trap failure on b" {
     make_object(
       { "enumerable": Bool(true), "configurable": Bool(true) },
       Null,
-      None,
+      Ordinary,
       "Object",
       Map([]),
       true,
@@ -865,7 +872,7 @@ test "managed CopyDataProperties retains a after descriptor trap failure on b" {
   let handler = make_object(
     { "ownKeys": own_keys, "getOwnPropertyDescriptor": get_own, "get": get },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -876,7 +883,7 @@ test "managed CopyDataProperties retains a after descriptor trap failure on b" {
     is_callable: false,
     is_constructor: false,
   })
-  let output = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let output = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
   expect_copy_data_properties_error_for_wb(interp, output, source, sentinel)
   json_inspect(events, content=[
     "ownKeys", "descriptor:a", "get:a", "descriptor:b",
@@ -896,7 +903,7 @@ test "managed CopyDataProperties retains a after descriptor getter failure on b"
   let target = make_object(
     { "a": Number(1.0), "b": Number(2.0) },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -923,7 +930,7 @@ test "managed CopyDataProperties retains a after descriptor getter failure on b"
       make_object(
         Map([]),
         Null,
-        None,
+        Ordinary,
         "Object",
         {
           "enumerable": {
@@ -941,7 +948,7 @@ test "managed CopyDataProperties retains a after descriptor getter failure on b"
       make_object(
         { "enumerable": Bool(true), "configurable": Bool(true) },
         Null,
-        None,
+        Ordinary,
         "Object",
         Map([]),
         true,
@@ -959,7 +966,7 @@ test "managed CopyDataProperties retains a after descriptor getter failure on b"
   let handler = make_object(
     { "ownKeys": own_keys, "getOwnPropertyDescriptor": get_own, "get": get },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -970,7 +977,7 @@ test "managed CopyDataProperties retains a after descriptor getter failure on b"
     is_callable: false,
     is_constructor: false,
   })
-  let output = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let output = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
   expect_copy_data_properties_error_for_wb(interp, output, source, sentinel)
   json_inspect(events, content=[
     "ownKeys", "descriptor:a", "get:a", "descriptor:b", "enumerable:b",
@@ -990,7 +997,7 @@ test "managed CopyDataProperties retains a after source Proxy get failure on b" 
   let target = make_object(
     { "a": Number(1.0), "b": Number(2.0) },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -1008,7 +1015,7 @@ test "managed CopyDataProperties retains a after source Proxy get failure on b" 
     make_object(
       { "enumerable": Bool(true), "configurable": Bool(true) },
       Null,
-      None,
+      Ordinary,
       "Object",
       Map([]),
       true,
@@ -1028,7 +1035,7 @@ test "managed CopyDataProperties retains a after source Proxy get failure on b" 
   let handler = make_object(
     { "ownKeys": own_keys, "getOwnPropertyDescriptor": get_own, "get": get },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -1039,7 +1046,7 @@ test "managed CopyDataProperties retains a after source Proxy get failure on b" 
     is_callable: false,
     is_constructor: false,
   })
-  let output = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let output = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
   expect_copy_data_properties_error_for_wb(interp, output, source, sentinel)
   json_inspect(events, content=[
     "ownKeys", "descriptor:a", "get:a", "descriptor:b", "get:b",

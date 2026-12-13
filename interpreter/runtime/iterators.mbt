@@ -81,10 +81,9 @@ fn make_iterator_result_object(value : Value, done : Bool) -> Value {
       host_slots: Map([]),
     },
     prototype: Null,
-    callable: None,
+    kind: Ordinary,
     class_name: "Object",
     extensible: true,
-    arraybuffer_state: None,
   })
 }
 
@@ -104,10 +103,9 @@ fn make_iterator_result_object_with_proto(
       host_slots: Map([]),
     },
     prototype: proto,
-    callable: None,
+    kind: Ordinary,
     class_name: "Object",
     extensible: true,
-    arraybuffer_state: None,
   })
 }
 
@@ -234,10 +232,9 @@ fn make_iterator_proto_value(
       host_slots: Map([]),
     },
     prototype: realm_state.get_obj_proto(),
-    callable: None,
+    kind: Ordinary,
     class_name: "Iterator",
     extensible: true,
-    arraybuffer_state: None,
   })
 }
 
@@ -298,10 +295,9 @@ fn make_array_iterator_proto_value(
       host_slots: Map([]),
     },
     prototype: iterator_proto,
-    callable: None,
+    kind: Ordinary,
     class_name: "Array Iterator",
     extensible: true,
-    arraybuffer_state: None,
   })
 }
 
@@ -351,10 +347,9 @@ fn make_array_iterator_value_with_proto(
       host_slots: Map([]),
     },
     prototype: arr_iter_proto,
-    callable: None,
+    kind: Ordinary,
     class_name: "Array Iterator",
     extensible: true,
-    arraybuffer_state: None,
   })
 }
 
@@ -521,10 +516,9 @@ fn make_string_iterator_proto_value(
       host_slots: Map([]),
     },
     prototype: iterator_proto,
-    callable: None,
+    kind: Ordinary,
     class_name: "String Iterator",
     extensible: true,
-    arraybuffer_state: None,
   })
 }
 
@@ -570,10 +564,9 @@ fn make_string_iterator_value_with_proto(
       host_slots: Map([]),
     },
     prototype: str_iter_proto,
-    callable: None,
+    kind: Ordinary,
     class_name: "String Iterator",
     extensible: true,
-    arraybuffer_state: None,
   })
 }
 
@@ -621,10 +614,9 @@ fn make_async_iterator_proto_value(
       host_slots: Map([]),
     },
     prototype: realm_state.get_obj_proto(),
-    callable: None,
+    kind: Ordinary,
     class_name: "AsyncIterator",
     extensible: true,
-    arraybuffer_state: None,
   })
 }
 
@@ -979,10 +971,9 @@ fn make_async_from_sync_iterator_proto_value(
       host_slots: Map([]),
     },
     prototype: realm_state.get_async_iterator_proto(),
-    callable: None,
+    kind: Ordinary,
     class_name: "Async-from-Sync Iterator",
     extensible: true,
-    arraybuffer_state: None,
   })
 }
 
@@ -1028,10 +1019,9 @@ fn create_async_from_sync_iterator(
       host_slots: Map([]),
     },
     prototype: async_from_sync_proto,
-    callable: None,
+    kind: Ordinary,
     class_name: "Async-from-Sync Iterator",
     extensible: true,
-    arraybuffer_state: None,
   })
 }
 

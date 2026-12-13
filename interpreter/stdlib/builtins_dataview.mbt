@@ -260,7 +260,6 @@ fn validate_dataview_access(
   data : ObjectData,
   byte_offset : Int64,
   element_size : Int32,
-  realm_state : @runtime.RealmState,
 ) -> (Array[Int32], Int32) raise Error {
   if data.class_name != "DataView" {
     raise @errors.TypeError(
@@ -271,10 +270,9 @@ fn validate_dataview_access(
     Some(Value::Number(n)) => n.to_int()
     _ => raise @errors.TypeError(message="DataView access on invalid object")
   }
-  let storage_state = arraybuffer_state_from_data(
-    data,
-    realm_state.arraybuffer_state,
-  )
+  guard arraybuffer_state_from_data(data) is Some(storage_state) else {
+    raise @errors.TypeError(message="DataView access on invalid object")
+  }
   if is_arraybuffer_state_detached(storage_state, buf_id) {
     raise @errors.TypeError(
       message="Cannot perform DataView operation on a detached ArrayBuffer",
@@ -376,10 +374,11 @@ pub fn setup_dataview_builtins(
                         message="DataView accessor on invalid object",
                       )
                   }
-                  let storage_state = arraybuffer_state_from_data(
-                    data,
-                    realm_state.arraybuffer_state,
-                  )
+                  guard arraybuffer_state_from_data(data) is Some(storage_state) else {
+                    raise @errors.TypeError(
+                      message="DataView accessor on invalid object",
+                    )
+                  }
                   if is_arraybuffer_state_detached(storage_state, buf_id) {
                     raise @errors.TypeError(
                       message="Cannot access DataView property on a detached ArrayBuffer",
@@ -419,9 +418,7 @@ pub fn setup_dataview_builtins(
           } else {
             0
           }
-          let (bytes, actual_offset) = validate_dataview_access(
-            data, offset, 1, realm_state,
-          )
+          let (bytes, actual_offset) = validate_dataview_access(data, offset, 1)
           dataview_get_int8(bytes, actual_offset)
         }
         _ => raise @errors.TypeError(message="getInt8 called on non-DataView")
@@ -441,9 +438,7 @@ pub fn setup_dataview_builtins(
           } else {
             0
           }
-          let (bytes, actual_offset) = validate_dataview_access(
-            data, offset, 1, realm_state,
-          )
+          let (bytes, actual_offset) = validate_dataview_access(data, offset, 1)
           dataview_get_uint8(bytes, actual_offset)
         }
         _ => raise @errors.TypeError(message="getUint8 called on non-DataView")
@@ -464,9 +459,7 @@ pub fn setup_dataview_builtins(
             0
           }
           let le = get_little_endian(args, 1)
-          let (bytes, actual_offset) = validate_dataview_access(
-            data, offset, 2, realm_state,
-          )
+          let (bytes, actual_offset) = validate_dataview_access(data, offset, 2)
           dataview_get_int16(bytes, actual_offset, le)
         }
         _ => raise @errors.TypeError(message="getInt16 called on non-DataView")
@@ -487,9 +480,7 @@ pub fn setup_dataview_builtins(
             0
           }
           let le = get_little_endian(args, 1)
-          let (bytes, actual_offset) = validate_dataview_access(
-            data, offset, 2, realm_state,
-          )
+          let (bytes, actual_offset) = validate_dataview_access(data, offset, 2)
           dataview_get_uint16(bytes, actual_offset, le)
         }
         _ => raise @errors.TypeError(message="getUint16 called on non-DataView")
@@ -510,9 +501,7 @@ pub fn setup_dataview_builtins(
             0
           }
           let le = get_little_endian(args, 1)
-          let (bytes, actual_offset) = validate_dataview_access(
-            data, offset, 4, realm_state,
-          )
+          let (bytes, actual_offset) = validate_dataview_access(data, offset, 4)
           dataview_get_int32(bytes, actual_offset, le)
         }
         _ => raise @errors.TypeError(message="getInt32 called on non-DataView")
@@ -533,9 +522,7 @@ pub fn setup_dataview_builtins(
             0
           }
           let le = get_little_endian(args, 1)
-          let (bytes, actual_offset) = validate_dataview_access(
-            data, offset, 4, realm_state,
-          )
+          let (bytes, actual_offset) = validate_dataview_access(data, offset, 4)
           dataview_get_uint32(bytes, actual_offset, le)
         }
         _ => raise @errors.TypeError(message="getUint32 called on non-DataView")
@@ -556,9 +543,7 @@ pub fn setup_dataview_builtins(
             0
           }
           let le = get_little_endian(args, 1)
-          let (bytes, actual_offset) = validate_dataview_access(
-            data, offset, 4, realm_state,
-          )
+          let (bytes, actual_offset) = validate_dataview_access(data, offset, 4)
           dataview_get_float32(bytes, actual_offset, le)
         }
         _ =>
@@ -580,9 +565,7 @@ pub fn setup_dataview_builtins(
             0
           }
           let le = get_little_endian(args, 1)
-          let (bytes, actual_offset) = validate_dataview_access(
-            data, offset, 8, realm_state,
-          )
+          let (bytes, actual_offset) = validate_dataview_access(data, offset, 8)
           dataview_get_float64(bytes, actual_offset, le)
         }
         _ =>
@@ -610,9 +593,7 @@ pub fn setup_dataview_builtins(
           } else {
             0.0
           }
-          let (bytes, actual_offset) = validate_dataview_access(
-            data, offset, 1, realm_state,
-          )
+          let (bytes, actual_offset) = validate_dataview_access(data, offset, 1)
           dataview_set_int8(bytes, actual_offset, value)
           Undefined
         }
@@ -638,9 +619,7 @@ pub fn setup_dataview_builtins(
           } else {
             0.0
           }
-          let (bytes, actual_offset) = validate_dataview_access(
-            data, offset, 1, realm_state,
-          )
+          let (bytes, actual_offset) = validate_dataview_access(data, offset, 1)
           dataview_set_uint8(bytes, actual_offset, value)
           Undefined
         }
@@ -667,9 +646,7 @@ pub fn setup_dataview_builtins(
             0.0
           }
           let le = get_little_endian(args, 2)
-          let (bytes, actual_offset) = validate_dataview_access(
-            data, offset, 2, realm_state,
-          )
+          let (bytes, actual_offset) = validate_dataview_access(data, offset, 2)
           dataview_set_int16(bytes, actual_offset, value, le)
           Undefined
         }
@@ -696,9 +673,7 @@ pub fn setup_dataview_builtins(
             0.0
           }
           let le = get_little_endian(args, 2)
-          let (bytes, actual_offset) = validate_dataview_access(
-            data, offset, 2, realm_state,
-          )
+          let (bytes, actual_offset) = validate_dataview_access(data, offset, 2)
           dataview_set_uint16(bytes, actual_offset, value, le)
           Undefined
         }
@@ -725,9 +700,7 @@ pub fn setup_dataview_builtins(
             0.0
           }
           let le = get_little_endian(args, 2)
-          let (bytes, actual_offset) = validate_dataview_access(
-            data, offset, 4, realm_state,
-          )
+          let (bytes, actual_offset) = validate_dataview_access(data, offset, 4)
           dataview_set_int32(bytes, actual_offset, value, le)
           Undefined
         }
@@ -754,9 +727,7 @@ pub fn setup_dataview_builtins(
             0.0
           }
           let le = get_little_endian(args, 2)
-          let (bytes, actual_offset) = validate_dataview_access(
-            data, offset, 4, realm_state,
-          )
+          let (bytes, actual_offset) = validate_dataview_access(data, offset, 4)
           dataview_set_uint32(bytes, actual_offset, value, le)
           Undefined
         }
@@ -783,9 +754,7 @@ pub fn setup_dataview_builtins(
             interp.to_number(Undefined)
           }
           let le = get_little_endian(args, 2)
-          let (bytes, actual_offset) = validate_dataview_access(
-            data, offset, 4, realm_state,
-          )
+          let (bytes, actual_offset) = validate_dataview_access(data, offset, 4)
           dataview_set_float32(bytes, actual_offset, value, le)
           Undefined
         }
@@ -813,9 +782,7 @@ pub fn setup_dataview_builtins(
             interp.to_number(Undefined)
           }
           let le = get_little_endian(args, 2)
-          let (bytes, actual_offset) = validate_dataview_access(
-            data, offset, 8, realm_state,
-          )
+          let (bytes, actual_offset) = validate_dataview_access(data, offset, 8)
           dataview_set_float64(bytes, actual_offset, value, le)
           Undefined
         }
@@ -878,10 +845,9 @@ pub fn setup_dataview_builtins(
       host_slots: Map([]),
     },
     prototype: obj_proto,
-    callable: None,
+    kind: Ordinary,
     class_name: "Object",
     extensible: true,
-    arraybuffer_state: None,
   })
 
   // DataView constructor
@@ -919,7 +885,7 @@ pub fn setup_dataview_builtins(
       host_slots: Map([]),
     },
     prototype: Null,
-    callable: Some(
+    kind: Callable(
       InterpreterCallableWithContext("DataView", fn(
         interp,
         context,
@@ -942,10 +908,11 @@ pub fn setup_dataview_builtins(
               message="First argument to DataView constructor must be an ArrayBuffer",
             )
         }
-        let storage_state = arraybuffer_state_from_value(
-          buffer,
-          realm_state.arraybuffer_state,
-        )
+        guard arraybuffer_state_from_value(buffer) is Some(storage_state) else {
+          raise @errors.TypeError(
+            message="First argument to DataView constructor must be an ArrayBuffer",
+          )
+        }
         let byte_offset = if args.length() > 1 {
           match args[1] {
             Undefined => 0L
@@ -1020,16 +987,14 @@ pub fn setup_dataview_builtins(
             host_slots: Map([]),
           },
           prototype: proto,
-          callable: None,
           class_name: "DataView",
           extensible: true,
-          arraybuffer_state: Some(storage_state),
+          kind: ArrayBufferBacked(storage_state),
         })
       }),
     ),
     class_name: "Function",
     extensible: true,
-    arraybuffer_state: None,
   })
 
   // Link constructor

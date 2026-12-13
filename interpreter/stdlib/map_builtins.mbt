@@ -444,10 +444,9 @@ fn setup_map_builtins(
       host_slots: Map([]),
     },
     prototype: @runtime.get_obj_proto(realm_state=Some(realm_state)),
-    callable: None,
+    kind: Ordinary,
     class_name: "Map",
     extensible: true,
-    arraybuffer_state: None,
   })
 
   // Add Map.prototype[Symbol.iterator] = Map.prototype.entries
@@ -509,9 +508,10 @@ fn setup_map_builtins(
           )
           let iterator = match iterator_method {
             Object(data) =>
-              match data.callable {
-                Some(_) => interp.call_value(iterator_method, iterable, [], loc)
-                None =>
+              match data.kind {
+                Callable(_) =>
+                  interp.call_value(iterator_method, iterable, [], loc)
+                _ =>
                   raise @errors.TypeError(
                     message="Result of the Symbol.iterator method is not an object",
                   )

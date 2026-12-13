@@ -144,7 +144,7 @@ fn proxy_get_recursion_constructor_provenance(interp : Interpreter) -> Value? {
       !binding.is_parameter =>
       match (binding.value, interp.global_this) {
         (Object(data), Object(global_object)) if data.class_name == "Function" &&
-          data.callable is Some(ConstructorOnlyCallable(name, _)) &&
+          data.kind is Callable(ConstructorOnlyCallable(name, _)) &&
           name == PROXY_GET_RECURSION_CONSTRUCTOR_NAME &&
           interp.realm_state.canonical_proxy_constructor_matches(binding.value) &&
           global_object.bag.properties.get(PROXY_GET_RECURSION_CONSTRUCTOR_NAME)
@@ -238,10 +238,10 @@ fn proxy_get_recursion_empty_target_matches(
   match target {
     Object(data) =>
       data.class_name == "Object" &&
-      data.callable is None &&
+      !(data.kind is Callable(_)) &&
       same_value(data.prototype, expected_object_prototype) &&
       data.extensible &&
-      data.arraybuffer_state is None &&
+      !(data.kind is ArrayBufferBacked(_)) &&
       data.bag.properties.is_empty() &&
       data.bag.descriptors.is_empty() &&
       data.bag.symbol_properties.is_empty() &&
@@ -261,10 +261,10 @@ fn proxy_get_recursion_handler_matches(
   match handler {
     Object(data) =>
       data.class_name == "Object" &&
-      data.callable is None &&
+      !(data.kind is Callable(_)) &&
       same_value(data.prototype, expected_object_prototype) &&
       data.extensible &&
-      data.arraybuffer_state is None &&
+      !(data.kind is ArrayBufferBacked(_)) &&
       data.bag.properties.length() == 1 &&
       data.bag.properties.get(PROXY_GET_RECURSION_TRAP_NAME)
       is Some(actual_trap) &&
@@ -331,7 +331,7 @@ fn proxy_get_recursion_trap_provenance_matches(
   guard proxy_get_recursion_object_identity_matches(trusted.trap, candidate) &&
     candidate is Object(trap_data) &&
     trap_data.class_name == "Function" &&
-    trap_data.callable is Some(UserFunc(data)) &&
+    trap_data.kind is Callable(UserFunc(data)) &&
     proxy_get_recursion_trap_matches_syntax(interp, trusted, data) &&
     function_source_identity(candidate) == trusted.expected_source_identity &&
     numeric_recursion_realm_protos_match(
@@ -435,7 +435,7 @@ fn proxy_get_recursion_trusted_function(
       preflight.expected_object_prototype,
     ) &&
     trap is Object(trap_data) &&
-    trap_data.callable is Some(UserFunc(data)) else {
+    trap_data.kind is Callable(UserFunc(data)) else {
     invalid_activation_dispatch_shell(
       "Proxy get recursion root did not create its exact object graph",
     )

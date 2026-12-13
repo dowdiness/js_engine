@@ -94,21 +94,21 @@ test "direct numeric call admission rejects non-exact public call inputs" {
   )
   let non_exact_callees = match callee {
     Object(object_data) =>
-      match object_data.callable {
-        Some(UserFunc(data)) =>
+      match object_data.kind {
+        Callable(UserFunc(data)) =>
           [
-            Object({ ..object_data, callable: Some(ArrowFunc(data)), }),
+            Object({ ..object_data, kind: Callable(ArrowFunc(data)), }),
             Object({
               ..object_data,
-              callable: Some(UserFunc({ ..data, strict: true, })),
+              kind: Callable(UserFunc({ ..data, strict: true, })),
             }),
             Object({
               ..object_data,
-              callable: Some(UserFunc({ ..data, has_name_binding: true, })),
+              kind: Callable(UserFunc({ ..data, has_name_binding: true, })),
             }),
             Object({
               ..object_data,
-              callable: Some(UserFunc({ ..data, is_method: true, })),
+              kind: Callable(UserFunc({ ..data, is_method: true, })),
             }),
             Object({ ..object_data, class_name: "Callable", }),
           ]

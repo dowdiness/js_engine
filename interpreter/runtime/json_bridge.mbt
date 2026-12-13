@@ -47,7 +47,7 @@ pub fn json_to_realm_value(
       make_object(
         properties,
         realm_state.get_obj_proto(),
-        None,
+        Ordinary,
         "Object",
         Map([]),
         true,
@@ -130,7 +130,7 @@ fn json_bridge_value_to_json(
       let has_plain_prototype = data.prototype is Null ||
         strict_equal(data.prototype, object_prototype)
       guard data.class_name == "Object" &&
-        data.callable is None &&
+        !(data.kind is Callable(_)) &&
         has_plain_prototype else {
         raise JsonBridgeFailure(
           "only plain non-callable objects are accepted as JSON data",

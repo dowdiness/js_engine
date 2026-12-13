@@ -289,9 +289,9 @@ fn main {
                 Object(proto_data) =>
                   match proto_data.bag.properties.get("constructor") {
                     Some(Object(ctor_data)) =>
-                      match ctor_data.callable {
-                        Some(UserFunc(fd)) => fd.name
-                        Some(UserFuncExt(fd)) => fd.name
+                      match ctor_data.kind {
+                        Callable(UserFunc(fd)) => fd.name
+                        Callable(UserFuncExt(fd)) => fd.name
                         _ => None
                       }
                     _ => None

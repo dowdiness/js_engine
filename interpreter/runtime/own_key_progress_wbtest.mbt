@@ -7,7 +7,7 @@ const OWN_KEY_RUNTIME_SOURCE_SIZE = 5000
 fn own_key_runtime_typedarray_hooks() -> StdlibHooks {
   {
     ..default_stdlib_hooks(),
-    typedarray_is_valid_index: fn(data, index, _realm_state) {
+    typedarray_is_valid_index: fn(data, index) {
       let length = match data.bag.internal_slots.get(ArrayLength) {
         Some(Number(n)) => n.to_int()
         _ => 0
@@ -17,9 +17,9 @@ fn own_key_runtime_typedarray_hooks() -> StdlibHooks {
         Some(Number(n)) => n.to_int()
         _ => return false
       }
-      match data.arraybuffer_state {
-        Some(state) => !state.detached.contains(buffer_id)
-        None => false
+      match data.kind {
+        ArrayBufferBacked(state) => !state.detached.contains(buffer_id)
+        _ => false
       }
     },
   }
@@ -31,14 +31,7 @@ fn own_key_runtime_large_object(class_name : String) -> Value {
   for i in 0..<OWN_KEY_RUNTIME_SOURCE_SIZE {
     bag.properties["key-" + i.to_string()] = Number(i.to_double())
   }
-  Object({
-    bag,
-    prototype: Null,
-    callable: None,
-    class_name,
-    extensible: true,
-    arraybuffer_state: None,
-  })
+  Object({ bag, prototype: Null, kind: Ordinary, class_name, extensible: true, })
 }
 
 ///|
@@ -106,10 +99,9 @@ fn own_key_runtime_typed_array(detached : Bool) -> Value {
   Object({
     bag,
     prototype: Null,
-    callable: None,
     class_name: "Uint8Array",
     extensible: true,
-    arraybuffer_state: Some(storage),
+    kind: ArrayBufferBacked(storage),
   })
 }
 
@@ -178,7 +170,7 @@ fn own_key_runtime_nested_proxy(
   let base = make_object(
     { "trap-0": Number(9.0) },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -195,7 +187,7 @@ fn own_key_runtime_nested_proxy(
   let inner_handler = make_object(
     { "ownKeys": inner_trap },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -218,7 +210,7 @@ fn own_key_runtime_nested_proxy(
   let outer_handler = make_object(
     { "ownKeys": outer_trap },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -261,7 +253,7 @@ test "native own-key collection covers Module bags and typed arrays" {
   let reuse = make_object(
     { "reuse": Number(1.0) },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -288,7 +280,7 @@ test "nested Proxy ownKeys classifies a native prebuilt result" {
   let reuse = make_object(
     { "reuse": Number(1.0) },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -315,7 +307,7 @@ fn own_key_runtime_interrupting_source(
   make_object(
     { "0": Number(1.0), "x": Undefined },
     Null,
-    None,
+    Ordinary,
     "Object",
     {
       "x": {
@@ -365,7 +357,7 @@ fn own_key_runtime_descriptor_cancel_proxy(
   let base = make_object(
     { "x": Number(1.0) },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -384,7 +376,7 @@ fn own_key_runtime_descriptor_cancel_proxy(
           "writable": Bool(true),
         },
         Null,
-        None,
+        Ordinary,
         "Object",
         Map([]),
         true,
@@ -394,7 +386,7 @@ fn own_key_runtime_descriptor_cancel_proxy(
   let inner_handler = make_object(
     { "getOwnPropertyDescriptor": descriptor_trap },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -413,7 +405,7 @@ fn own_key_runtime_descriptor_cancel_proxy(
   let outer_handler = make_object(
     { "ownKeys": outer_own_keys },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -472,13 +464,13 @@ fn own_key_runtime_interrupting_index_proxy(
   let handler = make_object(
     { "ownKeys": own_keys },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
   )
   Proxy({
-    target: Some(make_object(Map([]), Null, None, "Object", Map([]), true)),
+    target: Some(make_object(Map([]), Null, Ordinary, "Object", Map([]), true)),
     handler: Some(handler),
     is_callable: false,
     is_constructor: false,
@@ -521,7 +513,14 @@ test "synchronous proxy ownKeys stops before native index classification" {
   ) catch {
     error => Err(error)
   }
-  let managed_target = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let managed_target = make_object(
+    Map([]),
+    Null,
+    Ordinary,
+    "Object",
+    Map([]),
+    true,
+  )
   let managed_result : Result[Unit, Error] = Ok(
     interp.with_execution_control(managed_control, () => {
       run_executor_copy_data_properties_for_wb(
@@ -579,7 +578,14 @@ test "Proxy ownKeys observes the final target descriptor cancellation" {
   ) catch {
     error => Err(error)
   }
-  let managed_target = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let managed_target = make_object(
+    Map([]),
+    Null,
+    Ordinary,
+    "Object",
+    Map([]),
+    true,
+  )
   let managed_result : Result[Unit, Error] = Ok(
     interp.with_execution_control(managed_control, () => {
       run_executor_copy_data_properties_for_wb(
@@ -622,8 +628,22 @@ test "native getter interruption stops before synchronous and managed writes" {
   let managed_source = own_key_runtime_interrupting_source(
     interp, managed_interruption, managed_calls,
   )
-  let sync_target = make_object(Map([]), Null, None, "Object", Map([]), true)
-  let managed_target = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let sync_target = make_object(
+    Map([]),
+    Null,
+    Ordinary,
+    "Object",
+    Map([]),
+    true,
+  )
+  let managed_target = make_object(
+    Map([]),
+    Null,
+    Ordinary,
+    "Object",
+    Map([]),
+    true,
+  )
   let sync_policy = ExecutionPolicy::new(1000L, 100L, sync_interruption).unwrap()
   let managed_policy = ExecutionPolicy::new(1000L, 100L, managed_interruption).unwrap()
   let sync_result : Result[Unit, Error] = Ok(
@@ -677,12 +697,19 @@ test "native getter interruption stops before synchronous and managed writes" {
   let reuse_source = make_object(
     { "x": Number(9.0) },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
   )
-  let reuse_target = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let reuse_target = make_object(
+    Map([]),
+    Null,
+    Ordinary,
+    "Object",
+    Map([]),
+    true,
+  )
   interp.copy_object_spread_properties(
     reuse_target,
     reuse_source,
@@ -713,7 +740,7 @@ test "managed native ownKeys result respects budget and reuses interpreter" {
   let unbounded_handler = make_object(
     { "ownKeys": unbounded_trap },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -723,7 +750,7 @@ test "managed native ownKeys result respects budget and reuses interpreter" {
       make_object(
         { "trap-0": Number(9.0) },
         Null,
-        None,
+        Ordinary,
         "Object",
         Map([]),
         true,
@@ -736,7 +763,7 @@ test "managed native ownKeys result respects budget and reuses interpreter" {
   let unbounded_target = make_object(
     Map([]),
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -768,7 +795,7 @@ test "managed native ownKeys result respects budget and reuses interpreter" {
   let bounded_handler = make_object(
     { "ownKeys": bounded_trap },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
@@ -778,7 +805,7 @@ test "managed native ownKeys result respects budget and reuses interpreter" {
       make_object(
         { "trap-0": Number(9.0) },
         Null,
-        None,
+        Ordinary,
         "Object",
         Map([]),
         true,
@@ -788,7 +815,14 @@ test "managed native ownKeys result respects budget and reuses interpreter" {
     is_callable: false,
     is_constructor: false,
   })
-  let bounded_target = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let bounded_target = make_object(
+    Map([]),
+    Null,
+    Ordinary,
+    "Object",
+    Map([]),
+    true,
+  )
   let policy = ExecutionPolicy::new(1000L, 100L, InterruptionHandle()).unwrap()
   let control = policy.to_execution_control()
   let bounded_outcome : Result[Unit, Error] = Ok(
@@ -809,12 +843,19 @@ test "managed native ownKeys result respects budget and reuses interpreter" {
   let reuse_source = make_object(
     { "small": Number(4.0) },
     Null,
-    None,
+    Ordinary,
     "Object",
     Map([]),
     true,
   )
-  let reuse_target = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let reuse_target = make_object(
+    Map([]),
+    Null,
+    Ordinary,
+    "Object",
+    Map([]),
+    true,
+  )
   run_executor_copy_data_properties_for_wb(interp, reuse_target, reuse_source)
   assert_true(
     interp.get_own_property(reuse_target, String_("small")) is Some(_),

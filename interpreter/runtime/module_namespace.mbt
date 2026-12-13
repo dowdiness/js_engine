@@ -16,10 +16,9 @@ fn make_module_namespace_cache(ns_obj : Value) -> Value {
       host_slots: Map([]),
     },
     prototype: Null,
-    callable: None,
+    kind: Ordinary,
     class_name: MODULE_NAMESPACE_CACHE_CLASS,
     extensible: false,
-    arraybuffer_state: None,
   })
 }
 
@@ -41,10 +40,9 @@ fn make_module_namespace_cache_with_export(
       host_slots: Map([]),
     },
     prototype: Null,
-    callable: None,
+    kind: Ordinary,
     class_name: MODULE_NAMESPACE_CACHE_CLASS,
     extensible: false,
-    arraybuffer_state: None,
   })
 }
 
@@ -120,10 +118,9 @@ fn make_module_tdz_marker(export_name : String) -> Value {
       host_slots: Map([]),
     },
     prototype: Null,
-    callable: None,
+    kind: Ordinary,
     class_name: "ModuleTDZ",
     extensible: false,
-    arraybuffer_state: None,
   })
 }
 
@@ -139,14 +136,13 @@ fn make_module_export_cell(
   Object({
     bag: PropertyBag(),
     prototype: Null,
-    callable: Some(
+    kind: Callable(
       NonConstructableCallable("get export \{export_name}", fn(_args) raise {
         env.get(local_name)
       }),
     ),
     class_name: "ModuleExportCell",
     extensible: false,
-    arraybuffer_state: None,
   })
 }
 
@@ -158,7 +154,7 @@ fn make_module_import_cell(
   Object({
     bag: PropertyBag(),
     prototype: Null,
-    callable: Some(
+    kind: Callable(
       NonConstructableCallable("get import \{export_name}", fn(_args) raise {
         match module_export_map_get_public(module_exports, export_name) {
           Some(value) => resolve_module_export_value(value)
@@ -171,7 +167,6 @@ fn make_module_import_cell(
     ),
     class_name: "ModuleExportCell",
     extensible: false,
-    arraybuffer_state: None,
   })
 }
 
@@ -192,8 +187,8 @@ fn resolve_module_export_value(value : Value) -> Value raise Error {
       )
     }
     Object(data) if data.class_name == "ModuleExportCell" =>
-      match data.callable {
-        Some(NonConstructableCallable(_, get_value)) => get_value([])
+      match data.kind {
+        Callable(NonConstructableCallable(_, get_value)) => get_value([])
         _ => Undefined
       }
     _ => value
@@ -264,10 +259,9 @@ fn Interpreter::create_module_namespace_object(
       host_slots: Map([]),
     },
     prototype: Null,
-    callable: None,
+    kind: Ordinary,
     class_name: "Module",
     extensible: false,
-    arraybuffer_state: None,
   })
   match module_exports.get(MODULE_NAMESPACE_OBJECT_KEY) {
     Some(public_value) =>

@@ -10,7 +10,7 @@ test "eval_binary_op converts the right operand before Symbol failure" {
       Number(2.0)
     },
   )
-  let object = make_object(Map([]), Null, None, "Object", Map([]), true)
+  let object = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
   match object {
     Object(data) =>
       data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = hook
@@ -38,7 +38,7 @@ test "relational less-than-or-equal compares object String primitives lexicograp
   let interp = Interpreter::new()
   let events : Ref[Array[String]] = { val: [], }
   fn object_to_string_primitive(name : String) -> Value {
-    make_object(Map([]), Null, None, name, Map([]), true)
+    make_object(Map([]), Null, Ordinary, name, Map([]), true)
   }
   let left = object_to_string_primitive("left")
   let right = object_to_string_primitive("right")
@@ -89,7 +89,14 @@ test "relational less-than-or-equal leaves right untouched on left ToPrimitive t
       Number(2.0)
     },
   )
-  let right_object = make_object(Map([]), Null, None, "Right", Map([]), true)
+  let right_object = make_object(
+    Map([]),
+    Null,
+    Ordinary,
+    "Right",
+    Map([]),
+    true,
+  )
   match right_object {
     Object(data) =>
       data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = right_hook
@@ -102,7 +109,7 @@ test "relational less-than-or-equal leaves right untouched on left ToPrimitive t
       raise @errors.TypeError(message="left conversion failed")
     },
   )
-  let left_object = make_object(Map([]), Null, None, "Left", Map([]), true)
+  let left_object = make_object(Map([]), Null, Ordinary, "Left", Map([]), true)
   match left_object {
     Object(data) =>
       data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = left_hook
@@ -137,7 +144,14 @@ test "relational less-than-or-equal converts right before left Symbol numeric fa
       Number(2.0)
     },
   )
-  let right_object = make_object(Map([]), Null, None, "Right", Map([]), true)
+  let right_object = make_object(
+    Map([]),
+    Null,
+    Ordinary,
+    "Right",
+    Map([]),
+    true,
+  )
   match right_object {
     Object(data) =>
       data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = right_hook
@@ -193,8 +207,8 @@ test "relational less-than-or-equal uses numeric and String primitive semantics"
 test "relational less-than compares object String primitives in source order" {
   let interp = Interpreter::new()
   let events : Ref[Array[String]] = { val: [], }
-  let left = make_object(Map([]), Null, None, "Left", Map([]), true)
-  let right = make_object(Map([]), Null, None, "Right", Map([]), true)
+  let left = make_object(Map([]), Null, Ordinary, "Left", Map([]), true)
+  let right = make_object(Map([]), Null, Ordinary, "Right", Map([]), true)
   let set_hook = fn(object : Value, label : String, result : String) raise {
     let hook = make_method_func(
       name="@@toPrimitive",
@@ -253,7 +267,14 @@ test "relational less-than converts both operands before Symbol numeric failure"
       Number(2.0)
     },
   )
-  let right_object = make_object(Map([]), Null, None, "Right", Map([]), true)
+  let right_object = make_object(
+    Map([]),
+    Null,
+    Ordinary,
+    "Right",
+    Map([]),
+    true,
+  )
   match right_object {
     Object(data) =>
       data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = right_hook
@@ -280,8 +301,8 @@ test "relational less-than converts both operands before Symbol numeric failure"
 test "relational greater operators compare object String primitives" {
   let interp = Interpreter::new()
   let events : Ref[Array[String]] = { val: [], }
-  let left = make_object(Map([]), Null, None, "Left", Map([]), true)
-  let right = make_object(Map([]), Null, None, "Right", Map([]), true)
+  let left = make_object(Map([]), Null, Ordinary, "Left", Map([]), true)
+  let right = make_object(Map([]), Null, Ordinary, "Right", Map([]), true)
   let set_hook = fn(object : Value, label : String, result : String) raise {
     let hook = make_method_func(
       name="@@toPrimitive",
@@ -325,7 +346,14 @@ test "relational greater operators convert both operands before Symbol failure" 
       Number(2.0)
     },
   )
-  let right_object = make_object(Map([]), Null, None, "Right", Map([]), true)
+  let right_object = make_object(
+    Map([]),
+    Null,
+    Ordinary,
+    "Right",
+    Map([]),
+    true,
+  )
   match right_object {
     Object(data) =>
       data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = right_hook

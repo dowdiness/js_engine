@@ -2,7 +2,14 @@
 
 ///|
 fn test_proto(label : String) -> Value {
-  make_object({ "label": String_(label) }, Null, None, "Object", Map([]), true)
+  make_object(
+    { "label": String_(label) },
+    Null,
+    Ordinary,
+    "Object",
+    Map([]),
+    true,
+  )
 }
 
 ///|
@@ -10,12 +17,11 @@ fn unmarked_callable() -> Value {
   Object({
     bag: PropertyBag(),
     prototype: Null,
-    callable: Some(
+    kind: Callable(
       NonConstructableCallable("unmarked", fn(_args) { Undefined }),
     ),
     class_name: "Function",
     extensible: true,
-    arraybuffer_state: None,
   })
 }
 

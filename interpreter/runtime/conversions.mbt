@@ -48,21 +48,23 @@ pub fn call_callable_direct(
     None =>
       match callable_val {
         Object(obj_data) =>
-          match obj_data.callable {
-            Some(MethodCallable(_, f)) => f(this_val, args)
-            Some(NativeCallable(_, f)) => f(args)
-            Some(NativeCallableWithContext(_, f)) => f(Call, args)
-            Some(NonConstructableCallable(_, f)) => f(args)
-            Some(UserFunc(_))
-            | Some(ArrowFunc(_))
-            | Some(UserFuncExt(_))
-            | Some(ArrowFuncExt(_))
-            | Some(BoundFunc(_, _, _))
-            | Some(InterpreterCallable(_, _))
-            | Some(InterpreterCallableWithContext(_, _))
-            | Some(ExecutorCallable(_))
-            | Some(NonConstructableInterpreterCallable(_, _))
-            | Some(ClassConstructor(_)) =>
+          match obj_data.kind {
+            Callable(MethodCallable(_, f)) => f(this_val, args)
+            Callable(NativeCallable(_, f)) => f(args)
+            Callable(NativeCallableWithContext(_, f)) => f(Call, args)
+            Callable(NonConstructableCallable(_, f)) => f(args)
+            Callable(
+              UserFunc(_)
+              | ArrowFunc(_)
+              | UserFuncExt(_)
+              | ArrowFuncExt(_)
+              | BoundFunc(_, _, _)
+              | InterpreterCallable(_, _)
+              | InterpreterCallableWithContext(_, _)
+              | ExecutorCallable(_)
+              | NonConstructableInterpreterCallable(_, _)
+              | ClassConstructor(_),
+            ) =>
               raise @errors.TypeError(
                 message="Cannot call user function without interpreter context",
               )
@@ -78,7 +80,7 @@ pub fn call_callable_direct(
 /// Only sets name if the current name is empty (anonymous).
 pub fn set_function_name(val : Value, name : String) -> Unit {
   match val {
-    Object(data) if data.callable is Some(_) =>
+    Object(data) if data.kind is Callable(_) =>
       // Only set if current name is empty (anonymous)
       match data.bag.properties.get("name") {
         Some(String_(s)) if s != "" => ()
@@ -93,7 +95,7 @@ pub fn set_function_name(val : Value, name : String) -> Unit {
 /// Check if a value is callable
 pub fn is_callable(val : Value) -> Bool {
   match val {
-    Object(obj_data) => obj_data.callable is Some(_)
+    Object(obj_data) => obj_data.kind is Callable(_)
     Proxy(proxy_data) => proxy_data.is_callable
     _ => false
   }
@@ -233,8 +235,8 @@ fn lookup_property_chain(
       Null =>
         // For function objects, fall back to Function.prototype once
         if !func_fallback_used {
-          match data.callable {
-            Some(_) =>
+          match data.kind {
+            Callable(_) =>
               match effective {
                 Some(ip) =>
                   match ip.realm_state.function_prototype {
@@ -246,7 +248,7 @@ fn lookup_property_chain(
                   }
                 None => break
               }
-            None => break
+            _ => break
           }
         } else {
           break
@@ -1066,11 +1068,7 @@ fn Interpreter::has_object_property(
         match classify_typedarray_string_key(s) {
           Some(-1) => return false
           Some(idx) =>
-            return (self.stdlib_hooks.typedarray_is_valid_index)(
-              data,
-              idx,
-              self.realm_state,
-            )
+            return (self.stdlib_hooks.typedarray_is_valid_index)(data, idx)
           None => ()
         }
       _ => ()
@@ -1093,8 +1091,8 @@ fn Interpreter::has_object_property(
   if self.has_property_on_proto(data.prototype, key) {
     return true
   }
-  match data.callable {
-    Some(_) => {
+  match data.kind {
+    Callable(_) => {
       let func_proto = match self.realm_state.function_prototype {
         Some(fp) => fp
         None => return false
@@ -1111,7 +1109,7 @@ fn Interpreter::has_object_property(
       }
       self.has_property_on_proto(func_proto, key)
     }
-    None => false
+    _ => false
   }
 }
 
@@ -1290,9 +1288,9 @@ pub fn type_of(val : Value) -> String {
     Null => "object" // JS quirk
     Undefined => "undefined"
     Object(data) =>
-      match data.callable {
-        Some(_) => "function"
-        None => "object"
+      match data.kind {
+        Callable(_) => "function"
+        _ => "object"
       }
     Array(_) => "object"
     Symbol(_) => "symbol"

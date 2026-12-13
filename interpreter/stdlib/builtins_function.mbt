@@ -17,10 +17,9 @@ fn make_function_prototype(realm_state : @runtime.RealmState) -> Value {
   Value::Object({
     bag: @runtime.PropertyBag(),
     prototype: object_proto,
-    callable: None,
+    kind: Ordinary,
     class_name: "Object",
     extensible: true,
-    arraybuffer_state: None,
   })
 }
 
@@ -39,7 +38,7 @@ fn make_function_prototype_call(realm_state : @runtime.RealmState) -> Value {
   guard call_func is Object(data) else {
     abort("Function.prototype.call factory must return an Object")
   }
-  Object({ ..data, callable: Some(FuncCallMethod(Undefined)), })
+  Object({ ..data, kind: Callable(FuncCallMethod(Undefined)), })
 }
 
 ///|
@@ -56,7 +55,7 @@ fn make_function_prototype_apply(realm_state : @runtime.RealmState) -> Value {
   guard apply_func is Object(data) else {
     abort("Function.prototype.apply factory must return an Object")
   }
-  Object({ ..data, callable: Some(FuncApplyMethod(Undefined)), })
+  Object({ ..data, kind: Callable(FuncApplyMethod(Undefined)), })
 }
 
 ///|
@@ -83,19 +82,18 @@ fn wire_constructor_to_prototype(proto : Value, result : Value) -> Unit {
 /// ES262 §10.2.4 ExpectedArgumentCount for extended parameter lists:
 /// count parameters before the first default initializer or rest parameter.
 fn callable_source_text(data : @runtime.ObjectData) -> String? {
-  match data.callable {
-    Some(UserFunc(func_data)) | Some(ArrowFunc(func_data)) =>
+  match data.kind {
+    Callable(UserFunc(func_data) | ArrowFunc(func_data)) =>
       func_data.source_text
-    Some(UserFuncExt(func_data)) | Some(ArrowFuncExt(func_data)) =>
+    Callable(UserFuncExt(func_data) | ArrowFuncExt(func_data)) =>
       func_data.source_text
-    Some(ClassConstructor({ source_text, .. })) => source_text
-    Some(InterpreterCallable(_, _))
-    | Some(InterpreterCallableWithContext(_, _)) =>
+    Callable(ClassConstructor({ source_text, .. })) => source_text
+    Callable(InterpreterCallable(_, _) | InterpreterCallableWithContext(_, _)) =>
       match data.bag.internal_slots.get(@runtime.SourceText) {
         Some(String_(text)) => Some(text)
         _ => None
       }
-    Some(ExecutorCallable(executable)) => executable.source_text()
+    Callable(ExecutorCallable(executable)) => executable.source_text()
     _ => None
   }
 }
@@ -131,54 +129,56 @@ fn setup_function_builtins(
           match callable_source_text(data) {
             Some(text) => Value::String_(text)
             None =>
-              match data.callable {
-                Some(UserFunc(func_data)) => {
+              match data.kind {
+                Callable(UserFunc(func_data)) => {
                   let name = func_data.name.unwrap_or("")
                   Value::String_(prefix + name + "() { [native code] }")
                 }
-                Some(UserFuncExt(func_data)) => {
+                Callable(UserFuncExt(func_data)) => {
                   let name = func_data.name.unwrap_or("")
                   Value::String_(prefix + name + "() { [native code] }")
                 }
-                Some(ArrowFunc(_)) =>
+                Callable(ArrowFunc(_)) =>
                   if data.class_name == "AsyncFunction" {
                     Value::String_("async () => { [native code] }")
                   } else {
                     Value::String_("() => { [native code] }")
                   }
-                Some(ArrowFuncExt(_)) =>
+                Callable(ArrowFuncExt(_)) =>
                   if data.class_name == "AsyncFunction" {
                     Value::String_("async () => { [native code] }")
                   } else {
                     Value::String_("() => { [native code] }")
                   }
-                Some(NativeCallable(name, _))
-                | Some(NativeCallableWithContext(name, _)) =>
+                Callable(
+                  NativeCallable(name, _)
+                  | NativeCallableWithContext(name, _),
+                ) => Value::String_(prefix + name + "() { [native code] }")
+                Callable(NonConstructableCallable(name, _)) =>
                   Value::String_(prefix + name + "() { [native code] }")
-                Some(NonConstructableCallable(name, _)) =>
-                  Value::String_(prefix + name + "() { [native code] }")
-                Some(BoundFunc(_, _, _)) =>
+                Callable(BoundFunc(_, _, _)) =>
                   Value::String_(prefix + "bound() { [native code] }")
-                Some(MethodCallable(name, _)) =>
+                Callable(MethodCallable(name, _)) =>
                   Value::String_(prefix + name + "() { [native code] }")
-                Some(InterpreterCallable(name, _))
-                | Some(InterpreterCallableWithContext(name, _)) =>
-                  Value::String_(prefix + name + "() { [native code] }")
-                Some(ExecutorCallable(executable)) =>
+                Callable(
+                  InterpreterCallable(name, _)
+                  | InterpreterCallableWithContext(name, _),
+                ) => Value::String_(prefix + name + "() { [native code] }")
+                Callable(ExecutorCallable(executable)) =>
                   Value::String_(
                     prefix + executable.name() + "() { [native code] }",
                   )
-                Some(NonConstructableInterpreterCallable(name, _)) =>
+                Callable(NonConstructableInterpreterCallable(name, _)) =>
                   Value::String_(prefix + name + "() { [native code] }")
-                Some(ConstructorOnlyCallable(name, _)) =>
+                Callable(ConstructorOnlyCallable(name, _)) =>
                   Value::String_(prefix + name + "() { [native code] }")
-                Some(FuncCallMethod(_)) =>
+                Callable(FuncCallMethod(_)) =>
                   Value::String_(prefix + "call() { [native code] }")
-                Some(FuncApplyMethod(_)) =>
+                Callable(FuncApplyMethod(_)) =>
                   Value::String_(prefix + "apply() { [native code] }")
-                Some(ClassConstructor({ name, .. })) =>
+                Callable(ClassConstructor({ name, .. })) =>
                   Value::String_("class " + name + " { [native code] }")
-                None =>
+                _ =>
                   raise @errors.TypeError(
                     message="Function.prototype.toString requires a function",
                   )
@@ -304,7 +304,7 @@ fn setup_function_builtins(
       host_slots: Map([]),
     },
     prototype: Null,
-    callable: Some(
+    kind: Callable(
       NonConstructableCallable("", fn(_args) raise {
         raise @errors.TypeError(
           message="'caller', 'callee', and 'arguments' properties may not be accessed on strict mode functions or the arguments objects for calls to them",
@@ -313,7 +313,6 @@ fn setup_function_builtins(
     ),
     class_name: "Function",
     extensible: false,
-    arraybuffer_state: None,
   })
 
   // Install ThrowTypeError accessors on Function.prototype for caller and arguments
@@ -364,10 +363,9 @@ fn setup_function_builtins(
       host_slots: Map([]),
     },
     prototype: Null,
-    callable: Some(NonConstructableCallable("", fn(_args) { Undefined })),
+    kind: Callable(NonConstructableCallable("", fn(_args) { Undefined })),
     class_name: "Function",
     extensible: true,
-    arraybuffer_state: None,
   })
 
   // Set ThrowTypeError's prototype to Function.prototype (after func_proto is created)
@@ -409,7 +407,7 @@ fn setup_function_builtins(
       host_slots: Map([]),
     },
     prototype: Null,
-    callable: Some(
+    kind: Callable(
       InterpreterCallableWithContext("Function", fn(
         interp,
         context,
@@ -486,7 +484,7 @@ fn setup_function_builtins(
                   host_slots: Map([]),
                 },
                 prototype: instance_proto,
-                callable: Some(
+                kind: Callable(
                   UserFunc({
                     name: Some("anonymous"),
                     params,
@@ -502,7 +500,6 @@ fn setup_function_builtins(
                 ),
                 class_name: "Function",
                 extensible: true,
-                arraybuffer_state: None,
               }),
               realm_state=Some(realm_state),
             )
@@ -551,7 +548,7 @@ fn setup_function_builtins(
                   host_slots: Map([]),
                 },
                 prototype: instance_proto,
-                callable: Some(
+                kind: Callable(
                   UserFuncExt({
                     name: Some("anonymous"),
                     params,
@@ -567,7 +564,6 @@ fn setup_function_builtins(
                 ),
                 class_name: "Function",
                 extensible: true,
-                arraybuffer_state: None,
               }),
               realm_state=Some(realm_state),
             )
@@ -579,7 +575,6 @@ fn setup_function_builtins(
     ),
     class_name: "Function",
     extensible: true,
-    arraybuffer_state: None,
   })
 
   // Add constructor back-reference to prototype (same object as global Function)

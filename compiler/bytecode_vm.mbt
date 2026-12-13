@@ -1500,7 +1500,7 @@ fn BytecodeFrame::run_instructions(
           @runtime.make_object(
             properties,
             prototype,
-            None,
+            Ordinary,
             "Object",
             Map([]),
             true,
@@ -1513,7 +1513,7 @@ fn BytecodeFrame::run_instructions(
           @runtime.make_object(
             Map([]),
             prototype,
-            None,
+            Ordinary,
             "Object",
             Map([]),
             true,

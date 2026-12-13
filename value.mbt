@@ -257,11 +257,7 @@ pub impl[T : FromValue] FromValue for Map[String, T] with fn from_value(value) r
 /// Extract a copy of an ECMA-262 `ArrayBuffer`'s bytes into a MoonBit `Bytes`.
 pub impl FromValue for Bytes with fn from_value(value) raise EngineError {
   value.realm.agent.require_live(Operation::Convert)
-  match
-    @runtime.extract_arraybuffer_bytes(
-      value.raw,
-      value.realm.interp.realm_state,
-    ) {
+  match @runtime.extract_arraybuffer_bytes(value.raw) {
     Ok(bytes) => bytes
     Err(@runtime.NotArrayBuffer) =>
       raise TypeMismatch(expected="ArrayBuffer", actual=value.kind())
@@ -297,9 +293,9 @@ pub fn Value::kind(self : Value) -> ValueKind {
     @runtime.String_(_) => ValueKind::String
     @runtime.Symbol(_) => ValueKind::Symbol
     @runtime.Object(data) =>
-      match data.callable {
-        Some(_) => ValueKind::Function
-        None => ValueKind::Object
+      match data.kind {
+        Callable(_) => ValueKind::Function
+        _ => ValueKind::Object
       }
     @runtime.Proxy(data) =>
       if @runtime.is_callable(@runtime.Proxy(data)) {

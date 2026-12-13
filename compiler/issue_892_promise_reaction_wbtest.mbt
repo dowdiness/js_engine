@@ -16,7 +16,7 @@ test "issue 892 candidate queues a typed Promise reaction executor" {
   assert_eq(interp.agent.job_queue.length(), 1)
   let task = interp.agent.job_queue[0]
   match task.callback {
-    @runtime.Object({ callable: Some(@runtime.ExecutorCallable(_)), .. }) => ()
+    @runtime.Object({ kind: Callable(@runtime.ExecutorCallable(_)), .. }) => ()
     _ => fail("Promise reaction queue entry must be an executor callable")
   }
   assert_eq(task.args.length(), 1)
@@ -71,7 +71,7 @@ test "issue 892 candidate thenable jobs run after the current script" {
   assert_eq(interp.agent.job_queue.length(), 1)
   let task = interp.agent.job_queue[0]
   match task.callback {
-    @runtime.Object({ callable: Some(@runtime.ExecutorCallable(_)), .. }) => ()
+    @runtime.Object({ kind: Callable(@runtime.ExecutorCallable(_)), .. }) => ()
     _ => fail("thenable job must be a private executor callable")
   }
   assert_eq(task.args.length(), 0)

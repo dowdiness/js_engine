@@ -271,10 +271,9 @@ fn make_keyed_collection_iterator(
       host_slots: Map([]),
     },
     prototype: iterator_proto,
-    callable: None,
+    kind: Ordinary,
     class_name: iterator_name,
     extensible: true,
-    arraybuffer_state: None,
   })
 }
 
@@ -324,9 +323,8 @@ fn build_keyed_collection_iterator_proto(
       host_slots: Map([]),
     },
     prototype: realm_state.get_iterator_proto(),
-    callable: None,
+    kind: Ordinary,
     class_name: iterator_name,
     extensible: true,
-    arraybuffer_state: None,
   })
 }

@@ -11,28 +11,34 @@ fn interpreter_callable_is_constructor(data : ObjectData) -> Bool {
 pub fn is_constructor_value(v : Value) -> Bool {
   match v {
     Object(data) =>
-      match data.callable {
-        Some(UserFunc(fd)) => !fd.is_method
-        Some(UserFuncExt(fd)) => !fd.is_method
-        Some(NativeCallable(_, _)) => true
-        Some(NativeCallableWithContext(_, _)) => true
-        Some(ClassConstructor(_)) => true
-        Some(ConstructorOnlyCallable(_, _)) => true
-        Some(BoundFunc(target, _, _)) => is_constructor_value(target)
-        Some(NonConstructableCallable(_, _)) => false
-        Some(NonConstructableInterpreterCallable(_, _)) => false
-        Some(MethodCallable(_, _)) => false
-        Some(InterpreterCallable(_, _))
-        | Some(InterpreterCallableWithContext(_, _)) =>
+      match data.kind {
+        Callable(UserFunc(fd)) => !fd.is_method
+        Callable(UserFuncExt(fd)) => !fd.is_method
+        Callable(NativeCallable(_, _)) => true
+        Callable(NativeCallableWithContext(_, _)) => true
+        Callable(ClassConstructor(_)) => true
+        Callable(ConstructorOnlyCallable(_, _)) => true
+        Callable(BoundFunc(target, _, _)) => is_constructor_value(target)
+        Callable(NonConstructableCallable(_, _)) => false
+        Callable(NonConstructableInterpreterCallable(_, _)) => false
+        Callable(MethodCallable(_, _)) => false
+        Callable(
+          InterpreterCallable(_, _)
+          | InterpreterCallableWithContext(_, _),
+        ) =>
           // InterpreterCallable is a constructor if it has a prototype property
           // (builtin constructors like Map, Set, Promise have prototype).
           // Generator functions are the spec-visible exception: they have a
           // prototype property but no [[Construct]].
           interpreter_callable_is_constructor(data)
-        Some(ExecutorCallable(executable)) => executable.is_constructable()
-        Some(ArrowFunc(_)) | Some(ArrowFuncExt(_)) => false
-        Some(FuncCallMethod(_)) | Some(FuncApplyMethod(_)) => false
-        None => false
+        Callable(ExecutorCallable(executable)) => executable.is_constructable()
+        Callable(
+          ArrowFunc(_)
+          | ArrowFuncExt(_)
+          | FuncCallMethod(_)
+          | FuncApplyMethod(_),
+        ) => false
+        _ => false
       }
     Proxy(pd) => pd.is_constructor
     _ => false
@@ -43,7 +49,7 @@ pub fn is_constructor_value(v : Value) -> Bool {
 /// Check if a Value is a function (has a callable)
 pub fn is_function_value(v : Value) -> Bool {
   match v {
-    Object(data) => data.callable is Some(_)
+    Object(data) => data.kind is Callable(_)
     _ => false
   }
 }
@@ -174,23 +180,25 @@ pub fn get_tostringtag_value(
                 // Call the getter with the original object as `this`
                 match getter_fn {
                   Object(getter_data) =>
-                    match getter_data.callable {
-                      Some(MethodCallable(_, f)) => {
+                    match getter_data.kind {
+                      Callable(MethodCallable(_, f)) => {
                         let result = f(Object(data), [])
                         match result {
                           String_(s) => return Some(s)
                           _ => return None
                         }
                       }
-                      Some(NativeCallable(_, f))
-                      | Some(NonConstructableCallable(_, f)) => {
+                      Callable(
+                        NativeCallable(_, f)
+                        | NonConstructableCallable(_, f),
+                      ) => {
                         let result = f([Object(data)])
                         match result {
                           String_(s) => return Some(s)
                           _ => return None
                         }
                       }
-                      Some(NativeCallableWithContext(_, f)) => {
+                      Callable(NativeCallableWithContext(_, f)) => {
                         let result = f(Call, [Object(data)])
                         match result {
                           String_(s) => return Some(s)
