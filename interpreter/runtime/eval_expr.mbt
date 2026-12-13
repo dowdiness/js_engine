@@ -253,9 +253,7 @@ pub fn eval_this_value(env : Environment) -> Value raise Error {
 /// ordinary calls without a constructor binding match the tree-walker fallback
 /// to `undefined`.
 pub fn eval_new_target_value(env : Environment) -> Value {
-  env.get("<new.target>") catch {
-    _ => Undefined
-  }
+  env.find_new_target().unwrap_or(Undefined)
 }
 
 ///|
@@ -2067,7 +2065,7 @@ fn Interpreter::eval_super_dispatch(
       message=format_loc_context("super constructor is not a constructor", loc),
     )
   }
-  let super_new_target = env.get("<new.target>") catch { _ => Undefined }
+  let super_new_target = env.find_new_target().unwrap_or(Undefined)
   match super_ctor {
     Object(data) =>
       match data.callable {

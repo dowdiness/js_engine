@@ -20023,6 +20023,58 @@ test "super and class internals do not leak to enclosing with-Proxy traps" {
 }
 
 ///|
+/// Internal `[[NewTarget]]` slot must not leak `"<new.target>"` to guest Proxy
+/// `has`/`get` traps on an enclosing `with (scope)` object.
+test "new.target does not leak to enclosing with-Proxy traps" {
+  let src =
+    #|var leaked = [];
+    #|var scope = new Proxy({}, {
+    #|  has: function(t, k) {
+    #|    if (k === "<new.target>") {
+    #|      leaked.push("has:" + k);
+    #|      return true;
+    #|    }
+    #|    return false;
+    #|  },
+    #|  get: function(t, k) {
+    #|    if (k === "<new.target>") {
+    #|      leaked.push("get:" + k);
+    #|    }
+    #|    return undefined;
+    #|  }
+    #|});
+    #|var out = [];
+    #|function C() {
+    #|  with (scope) {
+    #|    out.push(new.target === C);
+    #|    out.push(eval("new.target === C"));
+    #|  }
+    #|}
+    #|new C();
+    #|C();
+    #|console.log(out.join(",") + "|" + leaked.join(","));
+  let output = run_output(src)
+  json_inspect(output, content=["true,true,false,false|"])
+}
+
+///|
+/// Generator objects must keep their internal generator ID out of JS own
+/// properties so it cannot be observed or tampered with from guest code.
+test "generator internal id slot is not exposed or mutable as a JS property" {
+  let src =
+    #|function* gen() { yield 1; yield 2; }
+    #|var g = gen();
+    #|var ownNames = Object.getOwnPropertyNames(g).join(",");
+    #|var hasKey = "<gen_id>" in g;
+    #|g["<gen_id>"] = 999999;
+    #|var a = g.next().value;
+    #|var b = g.next().value;
+    #|console.log(ownNames + "|" + hasKey + "|" + a + "," + b);
+  let output = run_output(src)
+  json_inspect(output, content=["|false|1,2"])
+}
+
+///|
 /// §19.2.1.3 negative regression (#A.6) — baseline check that nested
 /// arrow invocations in defaults don't accidentally trigger the gate
 /// for unrelated reasons. No eval involved.

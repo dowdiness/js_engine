@@ -68,7 +68,7 @@ fn Interpreter::eval_class_field_initializer(
       // permits `eval('new.target')` (matches V8). The
       // `[[InClassFieldInitializer]]` marker is consumed by perform_eval
       // (§19.2.1.1) to forbid `Contains arguments` in the eval source.
-      init_env.def_builtin("<new.target>", Undefined)
+      init_env.new_target = Some(Undefined)
       init_env.in_class_field_initializer = true
       let field_ctx : ExecContext = { strict: true, current_generator: None, }
       // A retained class may be constructed under an unrelated candidate
@@ -1032,7 +1032,7 @@ fn Interpreter::construct_user_func(
   func_env.is_var_scope = true
   func_env.eval_method_context = Some(false)
   func_env.def("this", new_obj, LetBinding)
-  func_env.def("<new.target>", new_target, LetBinding)
+  func_env.new_target = Some(new_target)
   for i = 0; i < data.params.length(); i = i + 1 {
     let val : Value = if i < args.length() { args[i] } else { Undefined }
     // In sloppy mode, duplicate params are allowed; last value wins
@@ -1131,7 +1131,7 @@ fn Interpreter::construct_user_func_ext(
   param_env.is_var_scope = true
   param_env.eval_method_context = Some(false)
   param_env.def("this", new_obj, LetBinding)
-  param_env.def("<new.target>", new_target, LetBinding)
+  param_env.new_target = Some(new_target)
   if !ext_params_include_arguments(data.params, data.rest_param) {
     // Create arguments object before binding params so defaults can reference it,
     // unless a formal parameter is named `arguments`.
@@ -1259,7 +1259,7 @@ fn Interpreter::construct_class_constructor(
       )
     }
   }
-  ctor_env.def("<new.target>", new_target, LetBinding)
+  ctor_env.new_target = Some(new_target)
   // Execute the constructor if one was defined
   match ctor_fn {
     Some((params, rest_param, body)) => {

@@ -70,7 +70,7 @@ pub(all) struct SymbolState {
   all_symbols : Map[Int32, SymbolData]
   global_symbol_registry : Map[String, SymbolData]
   symbol_registry_reverse : Map[Int32, String]
-  well_known_symbols_cache : Ref[WellKnownSymbols?]
+  mut well_known_symbols_cache : WellKnownSymbols?
 }
 
 ///|
@@ -80,7 +80,7 @@ pub fn SymbolState::new() -> SymbolState {
     all_symbols: Map([]),
     global_symbol_registry: Map([]),
     symbol_registry_reverse: Map([]),
-    well_known_symbols_cache: { val: None, },
+    well_known_symbols_cache: None,
   }
 }
 
@@ -151,11 +151,11 @@ fn WellKnownSymbols::WellKnownSymbols(
 
 ///|
 pub fn SymbolState::well_known_symbols(self : SymbolState) -> WellKnownSymbols {
-  match self.well_known_symbols_cache.val {
+  match self.well_known_symbols_cache {
     Some(symbols) => symbols
     None => {
       let symbols = WellKnownSymbols(self)
-      self.well_known_symbols_cache.val = Some(symbols)
+      self.well_known_symbols_cache = Some(symbols)
       symbols
     }
   }

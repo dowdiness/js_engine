@@ -1575,11 +1575,7 @@ fn call_compiled_func(
       }
     }
     func_env.def("this", effective_this, BindingKind::LetBinding)
-    func_env.def(
-      "<new.target>",
-      new_target.unwrap_or(Value::Undefined),
-      BindingKind::LetBinding,
-    )
+    func_env.new_target = Some(new_target.unwrap_or(Value::Undefined))
     bind_simple_params(func_env, params, args)
     interp.define_simple_arguments_object(
       func_env, args, callee, strict, params,

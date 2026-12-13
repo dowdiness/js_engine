@@ -168,6 +168,7 @@ pub(all) enum InternalSlotKey {
   SyncNextMethod
   SourceText
   PrivateBrandStore
+  GeneratorId
 }
 
 ///|

@@ -1,6 +1,7 @@
 ///|
 fn register_error_ctor(
   env : Environment,
+  realm_state : @runtime.RealmState,
   name : String,
   parent_proto : Value,
 ) -> Value {
@@ -191,9 +192,9 @@ fn register_error_ctor(
       arraybuffer_state: None,
     }),
   )
-  // Register this name in the per-Environment error registry so that
-  // Error.isError can check membership without a hardcoded allowlist.
-  env.error_class_names[name] = ()
+  // Register this name in the realm's error registry so that Error.isError
+  // can check membership without a hardcoded allowlist.
+  realm_state.error_class_names.insert(name)
   // Set ErrorType.prototype.constructor = ErrorType
   match proto_obj {
     Object(data) => {
@@ -208,6 +209,7 @@ fn register_error_ctor(
 ///|
 fn register_aggregate_error_ctor(
   env : Environment,
+  realm_state : @runtime.RealmState,
   parent_proto : Value,
 ) -> Value {
   let nf_desc : PropDescriptor = {
@@ -396,9 +398,9 @@ fn register_aggregate_error_ctor(
       arraybuffer_state: None,
     }),
   )
-  // Register AggregateError in the per-Environment error registry so that
+  // Register AggregateError in the realm's error registry so that
   // Error.isError can check membership without a hardcoded allowlist.
-  env.error_class_names[name] = ()
+  realm_state.error_class_names.insert(name)
   match proto_obj {
     Object(data) => {
       let ctor = env.get(name) catch { _ => Undefined }
