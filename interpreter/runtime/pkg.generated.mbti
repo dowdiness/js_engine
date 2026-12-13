@@ -759,7 +759,7 @@ pub(all) struct Environment {
   mut realm_state : RealmState?
   mut interpreter_context : Interpreter?
   mut private_env : PrivateEnvironment?
-  error_class_names : Map[String, Unit]
+  mut new_target : Value?
   mut eval_deletable_vars : @set.Set[String]?
   mut eval_function_reconcile : Bool
   mut eval_method_context : Bool?
@@ -1195,6 +1195,7 @@ pub(all) enum InternalSlotKey {
   SyncNextMethod
   SourceText
   PrivateBrandStore
+  GeneratorId
 }
 pub fn InternalSlotKey::equal(Self, Self) -> Bool
 pub fn InternalSlotKey::hash(Self) -> Int32
@@ -1496,6 +1497,7 @@ pub(all) struct RealmState {
   mut typedarray_constructor : Value?
   typedarray_constructors : Map[String, Value]
   template_object_cache : Map[String, Value]
+  error_class_names : @set.Set[String]
   arraybuffer_state : ArrayBufferState
   weakmap : WeakCollectionState[(Value, Value)]
   weakset : WeakCollectionState[Value]
@@ -1639,12 +1641,11 @@ pub(all) struct SymbolState {
   all_symbols : Map[Int32, SymbolData]
   global_symbol_registry : Map[String, SymbolData]
   symbol_registry_reverse : Map[Int32, String]
-  well_known_symbols_cache : @ref.Ref[WellKnownSymbols?]
+  well_known_symbols : WellKnownSymbols
 }
 pub fn SymbolState::get_symbol_by_id(Self, Int32) -> SymbolData?
-pub fn SymbolState::new() -> Self
+pub fn SymbolState::new(initial_id? : Int32) -> Self
 pub fn SymbolState::new_symbol(Self, String?) -> SymbolData
-pub fn SymbolState::well_known_symbols(Self) -> WellKnownSymbols
 
 pub(all) enum Value {
   Number(Double)

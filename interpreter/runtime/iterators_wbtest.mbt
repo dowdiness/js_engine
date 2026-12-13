@@ -2,9 +2,7 @@
 
 ///|
 fn shifted_realm_state() -> RealmState {
-  let symbols = SymbolState::new()
-  let _ = symbols.new_symbol(Some("offset"))
-  RealmState::from_symbols(symbols)
+  RealmState::from_symbols(SymbolState::new(initial_id=1))
 }
 
 ///|

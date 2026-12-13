@@ -787,7 +787,7 @@ fn create_generator_instance(
       this_val
     }
     func_env.def("this", effective_this, LetBinding)
-    func_env.def("<new.target>", Undefined, LetBinding)
+    func_env.new_target = Some(Undefined)
   }
   let has_arguments_param = match params_ext {
     Some(pext) => ext_params_include_arguments(pext, rest_param)
@@ -1035,16 +1035,17 @@ fn create_generator_instance(
       resume_at_yield: 0,
     }
     interp.generator_objects[gen_id] = gen_obj
-    // Create the generator instance object with gen_id stored in a property
-    let props : Map[String, Value] = Map([])
-    props["<gen_id>"] = Number(gen_id.to_double())
+    // Create the generator instance object with [[GeneratorId]] stored in
+    // internal_slots so it is invisible and immutable from JS property access.
+    let internal_slots : Map[InternalSlotKey, Value] = Map([])
+    internal_slots[GeneratorId] = Number(gen_id.to_double())
     Object({
       bag: {
-        properties: props,
+        properties: Map([]),
         symbol_properties: Map([]),
         descriptors: Map([]),
         symbol_descriptors: Map([]),
-        internal_slots: Map([]),
+        internal_slots,
         host_slots: Map([]),
       },
       prototype: func_prototype,
@@ -1071,7 +1072,7 @@ fn get_generator_object(
 ) -> GeneratorObject? {
   match this_val {
     Object(data) =>
-      match data.bag.properties.get("<gen_id>") {
+      match data.bag.internal_slots.get(GeneratorId) {
         Some(Number(id)) => interp.generator_objects.get(id.to_int())
         _ => None
       }

@@ -978,17 +978,18 @@ fn setup_builtins_with_realm_state_active(
   // Error constructors
   let error_proto = register_error_ctor(
     env,
+    realm_state,
     "Error",
     @runtime.get_obj_proto(realm_state=Some(realm_state)),
   )
-  register_error_ctor(env, "TypeError", error_proto) |> ignore
-  register_error_ctor(env, "ReferenceError", error_proto) |> ignore
-  register_error_ctor(env, "SyntaxError", error_proto) |> ignore
-  register_error_ctor(env, "RangeError", error_proto) |> ignore
-  register_error_ctor(env, "URIError", error_proto) |> ignore
-  register_error_ctor(env, "EvalError", error_proto) |> ignore
-  register_error_ctor(env, "InternalError", error_proto) |> ignore
-  register_aggregate_error_ctor(env, error_proto) |> ignore
+  register_error_ctor(env, realm_state, "TypeError", error_proto) |> ignore
+  register_error_ctor(env, realm_state, "ReferenceError", error_proto) |> ignore
+  register_error_ctor(env, realm_state, "SyntaxError", error_proto) |> ignore
+  register_error_ctor(env, realm_state, "RangeError", error_proto) |> ignore
+  register_error_ctor(env, realm_state, "URIError", error_proto) |> ignore
+  register_error_ctor(env, realm_state, "EvalError", error_proto) |> ignore
+  register_error_ctor(env, realm_state, "InternalError", error_proto) |> ignore
+  register_aggregate_error_ctor(env, realm_state, error_proto) |> ignore
 
   // Add Error.isError static method
   let error_ctor = env.get("Error") catch { _ => Undefined }
@@ -1004,7 +1005,7 @@ fn setup_builtins_with_realm_state_active(
             // The registry is populated at constructor registration time,
             // so new error types are automatically recognised without
             // requiring any change here.
-            Bool(env.error_class_names.contains(data.class_name))
+            Bool(realm_state.error_class_names.contains(data.class_name))
           _ => Value::Bool(false)
         }
       })

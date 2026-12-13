@@ -3805,7 +3805,7 @@ fn Interpreter::prepare_executor_activation(
     self.normalize_sloppy_this(this_value)
   }
   env.def("this", effective_this, LetBinding)
-  env.def("<new.target>", new_target.unwrap_or(Undefined), LetBinding)
+  env.new_target = Some(new_target.unwrap_or(Undefined))
   bind_executor_parameters(env, params, args)
   bind_executor_rest_parameter(env, params.length(), rest_param, args)
   if define_arguments_object && !params_include_arguments(params, rest_param) {

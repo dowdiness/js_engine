@@ -166,11 +166,10 @@ pub(all) struct Environment {
   mut realm_state : RealmState? // Realm that owns host-installed builtin functions.
   mut interpreter_context : Interpreter? // Interpreter explicitly threaded through this scope chain.
   mut private_env : PrivateEnvironment? // Lexical PrivateEnvironment (ECMA-262 §9.3).
-  /// Registry of class_names that carry [[ErrorData]] semantics.
-  /// Populated by register_error_ctor / register_aggregate_error_ctor at
-  /// stdlib init time; consumed by Error.isError.  Stored per-Environment so
-  /// future Realm work isolates correctly.
-  error_class_names : Map[String, Unit]
+  /// ECMA-262 [[NewTarget]] for function/constructor environments:
+  /// Some(ctor) in [[Construct]], Some(Undefined) in [[Call]], None = transparent
+  /// (arrow, block, class, global).
+  mut new_target : Value?
   /// Lazily allocated set of non-strict `eval`-created var names that remain
   /// deletable in this scope.
   mut eval_deletable_vars : @set.Set[String]?
@@ -206,7 +205,7 @@ pub fn Environment::new(parent~ : Environment? = None) -> Environment {
     realm_state,
     interpreter_context,
     private_env,
-    error_class_names: Map([]),
+    new_target: None,
     eval_deletable_vars: None,
     eval_function_reconcile: false,
     eval_method_context: None,
@@ -218,16 +217,28 @@ pub fn Environment::new(parent~ : Environment? = None) -> Environment {
 }
 
 ///|
+fn Environment::ancestors(self : Environment) -> Iter[Environment] {
+  let mut cur : Environment? = Some(self)
+  Iter(fn() {
+    match cur {
+      Some(env) => {
+        cur = env.parent
+        Some(env)
+      }
+      None => None
+    }
+  })
+}
+
+///|
 fn[T] Environment::find_in_chain(
   self : Environment,
   extract : (Environment) -> T?,
 ) -> T? {
-  let mut cur : Environment? = Some(self)
-  while cur is Some(env) {
+  for env in self.ancestors() {
     if extract(env) is Some(v) {
       return Some(v)
     }
-    cur = env.parent
   }
   None
 }
@@ -235,6 +246,11 @@ fn[T] Environment::find_in_chain(
 ///|
 fn Environment::find_home_object(self : Environment) -> Value? {
   self.find_in_chain(fn(env) { env.home_object })
+}
+
+///|
+fn Environment::find_new_target(self : Environment) -> Value? {
+  self.find_in_chain(fn(env) { env.new_target })
 }
 
 ///|
@@ -246,14 +262,7 @@ fn Environment::find_derived_constructor(
 
 ///|
 fn Environment::is_in_class_field_initializer(self : Environment) -> Bool {
-  self.find_in_chain(fn(env) {
-    if env.in_class_field_initializer {
-      Some(())
-    } else {
-      None
-    }
-  })
-  is Some(_)
+  self.ancestors().any(fn(env) { env.in_class_field_initializer })
 }
 
 ///|
@@ -272,13 +281,9 @@ fn Environment::is_eval_deletable_var(
   self : Environment,
   name : String,
 ) -> Bool {
-  self.find_in_chain(fn(env) {
-    match env.eval_deletable_vars {
-      Some(vars) if vars.contains(name) => Some(())
-      _ => None
-    }
-  })
-  is Some(_)
+  self
+  .ancestors()
+  .any(fn(env) { env.eval_deletable_vars is Some(vars) && vars.contains(name) })
 }
 
 ///|

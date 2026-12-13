@@ -478,7 +478,11 @@ fn Interpreter::perform_eval_unscoped(
   // permitted form. Indirect eval inherits no surrounding context, so all
   // four flags are false and any of the predicates triggers the error.
   // Direct eval looks at the caller's env chain via existing markers.
-  let in_function = if direct { caller_env.has("<new.target>") } else { false }
+  let in_function = if direct {
+    caller_env.find_new_target() is Some(_)
+  } else {
+    false
+  }
   let (in_method, in_derived_constructor) = if direct {
     current_eval_super_context(caller_env)
   } else {
@@ -1393,7 +1397,7 @@ fn Interpreter::prepare_user_func_activation(
     self.normalize_sloppy_this(this_val)
   }
   func_env.def("this", effective_this, LetBinding)
-  func_env.def("<new.target>", Undefined, LetBinding)
+  func_env.new_target = Some(Undefined)
   for i, param in data.params {
     let val : Value = if i < args.length() { args[i] } else { Undefined }
     // In sloppy mode, duplicate params are allowed; last value wins
@@ -1653,7 +1657,7 @@ fn Interpreter::call_value_impl(
             self.normalize_sloppy_this(this_val)
           }
           param_env.def("this", effective_this, LetBinding)
-          param_env.def("<new.target>", Undefined, LetBinding)
+          param_env.new_target = Some(Undefined)
           if !ext_params_include_arguments(data.params, data.rest_param) {
             // Create arguments object before binding params so defaults can reference it,
             // unless a formal parameter is named `arguments`.

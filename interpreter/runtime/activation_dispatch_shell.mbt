@@ -2604,7 +2604,7 @@ fn PrimitiveProgramDispatchShell::enter_constructor_activation(
             )
         },
       )
-      prepared.env.assign("<new.target>", request.ctor)
+      prepared.env.new_target = Some(request.ctor)
       prepared
     },
   ) catch {

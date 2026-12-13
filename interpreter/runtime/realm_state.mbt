@@ -105,6 +105,8 @@ pub(all) struct RealmState {
   typedarray_constructors : Map[String, Value]
   // Cached tagged template objects keyed by parse site (ECMA-262 §13.2.8.4 [[TemplateMap]]).
   template_object_cache : Map[String, Value]
+  // Registry of class_names that carry [[ErrorData]] semantics (consumed by Error.isError).
+  error_class_names : @set.Set[String]
   arraybuffer_state : ArrayBufferState
   weakmap : WeakCollectionState[(Value, Value)]
   weakset : WeakCollectionState[Value]
@@ -130,7 +132,7 @@ pub fn RealmState::from_symbols(symbols : SymbolState) -> RealmState {
   })
   {
     symbols,
-    well_known_symbols: symbols.well_known_symbols(),
+    well_known_symbols: symbols.well_known_symbols,
     runtime_iterator_prototypes: RuntimeIteratorPrototypeCaches(),
     active_overrides: None,
     active_source_identity: None,
@@ -163,6 +165,7 @@ pub fn RealmState::from_symbols(symbols : SymbolState) -> RealmState {
     typedarray_constructor: None,
     typedarray_constructors: Map([]),
     template_object_cache: Map([]),
+    error_class_names: Set([]),
     arraybuffer_state,
     weakmap: WeakCollectionState(),
     weakset: WeakCollectionState(),
