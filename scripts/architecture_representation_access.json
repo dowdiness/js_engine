@@ -234,8 +234,8 @@
     {
       "path": "compiler/closure_conversion.mbt",
       "pattern_id": "runtime-binding-kind-type",
-      "allowed_count": 10,
-      "fingerprint": "10:511:318157:613022",
+      "allowed_count": 9,
+      "fingerprint": "9:475:177636:80769",
       "owner": "closure conversion freeze and representation retirement",
       "retire_by_stage": "Stage 1 / Stage 12",
       "reason": "legacy closure conversion still carries runtime binding-kind decisions as an evidence-bearing comparison path"
