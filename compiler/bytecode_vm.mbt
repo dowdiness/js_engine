@@ -581,8 +581,10 @@ fn make_bytecode_method_func(
   let func_def = verified_func_def.function
   ensure_bytecode_signature_validated(verified_func_def)
   let strict = enclosing_ctx.strict || func_def.body_has_use_strict
-  let method_env = Environment::new(parent=Some(closure))
-  method_env.home_object = Some(home_object)
+  let method_env = Environment::new(
+    parent=Some(closure),
+    scope_kind=MethodHome(home_object),
+  )
   @runtime.make_prepared_executor_function(
     func_def.name,
     func_def.params,
@@ -1625,8 +1627,10 @@ fn BytecodeFrame::run_instructions(
         let home_object = frame.peek()
         match frame.candidate_child_materializer {
           Some(_) => {
-            let method_env = Environment::new(parent=Some(env))
-            method_env.home_object = Some(home_object)
+            let method_env = Environment::new(
+              parent=Some(env),
+              scope_kind=MethodHome(home_object),
+            )
             stack.push(frame.candidate_child_value(interp, index, method_env))
           }
           None => {
@@ -1644,8 +1648,10 @@ fn BytecodeFrame::run_instructions(
         let home_object = stack[stack.length() - 2]
         match frame.candidate_child_materializer {
           Some(_) => {
-            let method_env = Environment::new(parent=Some(env))
-            method_env.home_object = Some(home_object)
+            let method_env = Environment::new(
+              parent=Some(env),
+              scope_kind=MethodHome(home_object),
+            )
             stack.push(frame.candidate_child_value(interp, index, method_env))
           }
           None => {

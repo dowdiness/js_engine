@@ -21,7 +21,7 @@ fn callback_free_binding_snapshot(
   env : Environment,
   name : String,
 ) -> CallbackFreeBindingSnapshot {
-  guard env.with_object is None else { return CallbackFreeBindingUnsafe }
+  guard !(env.scope_kind is With(_)) else { return CallbackFreeBindingUnsafe }
   match env.bindings.get(name) {
     None => CallbackFreeBindingMissing
     Some(binding) if !binding.initialized => CallbackFreeBindingUnsafe

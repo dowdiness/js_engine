@@ -75,6 +75,7 @@ pub(all) struct GeneratorObject {
   mut for_of_next : Value // last saved next method (compat/debug)
   for_of_iterator_stack : Array[Value]
   for_of_next_stack : Array[Value]
+  for_of_resume_value_stack : Array[Value?]
   mut for_of_resume : Bool // true if resuming inside for-of
   // For-await-of: flag to distinguish next-await from body-yield on resume.
   // The for_of_iterator/next stacks above are shared with sync for-of.
@@ -104,6 +105,7 @@ fn complete_generator(gen : GeneratorObject) -> Unit {
   gen.for_of_next = Undefined
   gen.for_of_iterator_stack.clear()
   gen.for_of_next_stack.clear()
+  gen.for_of_resume_value_stack.clear()
   gen.for_of_resume = false
   gen.for_of_awaiting_next = false
   gen.dstr_iterator_stack.clear()
@@ -771,13 +773,19 @@ fn create_generator_instance(
   // stay single-env. `func_env` below is the param env in the Ext case and
   // the single env in the simple case; `body_exec_env` is the env the
   // generator body executes in (body_env when split, func_env otherwise).
-  let func_env = Environment::new(parent=Some(closure))
+  // Every non-arrow generator-family call is a PerformEval boundary.
+  // Methods authorize their own lexical super; ordinary functions stop lookup.
+  let func_env = Environment::new(
+    parent=Some(closure),
+    scope_kind=if is_arrow {
+      Plain
+    } else {
+      Function(new_target=Undefined, is_method~)
+    },
+  )
   func_env.is_var_scope = true
   // Arrow functions don't rebind `this` (use closure's lexical this).
   if !is_arrow {
-    // Every non-arrow generator-family call is a PerformEval boundary.
-    // Methods authorize their own lexical super; ordinary functions stop lookup.
-    func_env.eval_method_context = Some(is_method)
     let effective_this = if !strict {
       match this_val {
         Undefined | Null => interp.global_this
@@ -787,7 +795,6 @@ fn create_generator_instance(
       this_val
     }
     func_env.def("this", effective_this, LetBinding)
-    func_env.new_target = Some(Undefined)
   }
   let has_arguments_param = match params_ext {
     Some(pext) => ext_params_include_arguments(pext, rest_param)
@@ -1027,6 +1034,7 @@ fn create_generator_instance(
       for_of_next: Undefined,
       for_of_iterator_stack: [],
       for_of_next_stack: [],
+      for_of_resume_value_stack: [],
       for_of_resume: false,
       for_of_awaiting_next: false,
       dstr_iterator_stack: [],

@@ -1445,8 +1445,10 @@ fn Interpreter::eval_expr(
         arraybuffer_state: None,
       }
       let home_object : Value = Object(object_data)
-      let method_env = Environment::new(parent=Some(env))
-      method_env.home_object = Some(home_object)
+      let method_env = Environment::new(
+        parent=Some(env),
+        scope_kind=MethodHome(home_object),
+      )
       for prop in props {
         match prop {
           Spread(spread_expr) => {

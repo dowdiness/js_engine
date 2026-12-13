@@ -158,40 +158,52 @@ pub(all) struct DerivedConstructorState {
 }
 
 ///|
+/// Semantic kind of an `Environment`, grouping mutually exclusive scope metadata
+/// into a single algebraic data type so illegal combinations are unrepresentable
+/// and `PerformEval` / `[[NewTarget]]` / `super` queries are exhaustive.
+pub(all) enum ScopeKind {
+  /// Ordinary block, global, class, arrow, or module scope.
+  Plain
+  /// `with (obj)` object environment record proxying binding lookups through `obj`.
+  With(Value)
+  /// Ordinary function or generator activation carrying `[[NewTarget]]` and
+  /// the `PerformEval` method-context boundary.
+  Function(new_target~ : Value, is_method~ : Bool)
+  /// Base class constructor activation (`[[NewTarget]]`; inherits
+  /// `[[HomeObject]]` from its enclosing `MethodHome` scope).
+  BaseConstructor(new_target~ : Value)
+  /// Derived class constructor activation (`[[NewTarget]]` + `super()` state).
+  DerivedConstructor(new_target~ : Value, state~ : DerivedConstructorState)
+  /// Shared home-object scope enclosing class or object-literal methods.
+  MethodHome(Value)
+  /// Class field initializer scope (`new.target` = `undefined`, `super.prop`
+  /// allowed, `arguments` forbidden in direct `eval`).
+  ClassFieldInitializer
+  /// Non-strict direct `eval` lexical scope that reconciles function
+  /// declarations into its enclosing var scope.
+  EvalReconcile
+}
+
+///|
 pub(all) struct Environment {
   bindings : Map[String, Binding]
   parent : Environment?
   mut is_var_scope : Bool // true for function/global scopes (where var is hoisted to)
-  mut with_object : Value? // For 'with' statement: the live object to proxy lookups through
   mut realm_state : RealmState? // Realm that owns host-installed builtin functions.
   mut interpreter_context : Interpreter? // Interpreter explicitly threaded through this scope chain.
   mut private_env : PrivateEnvironment? // Lexical PrivateEnvironment (ECMA-262 §9.3).
-  /// ECMA-262 [[NewTarget]] for function/constructor environments:
-  /// Some(ctor) in [[Construct]], Some(Undefined) in [[Call]], None = transparent
-  /// (arrow, block, class, global).
-  mut new_target : Value?
+  /// Semantic kind of this scope.
+  scope_kind : ScopeKind
   /// Lazily allocated set of non-strict `eval`-created var names that remain
-  /// deletable in this scope.
+  /// deletable in this var scope.
   mut eval_deletable_vars : @set.Set[String]?
-  /// True on a non-strict `eval` lexical environment that reconciles function
-  /// declarations into its enclosing var scope.
-  mut eval_function_reconcile : Bool
-  /// Ordinary function boundary for PerformEval's super-property check:
-  /// Some(true) = method, Some(false) = non-method function, None = transparent
-  /// (arrow, block, class, global).
-  mut eval_method_context : Bool?
-  /// ECMA-262 [[HomeObject]] for method and constructor super property resolution.
-  mut home_object : Value?
-  /// Derived class constructor state (present only on derived constructor envs).
-  mut derived_constructor : DerivedConstructorState?
-  /// True inside a class field initializer scope (for PerformEval super/arguments rules).
-  mut in_class_field_initializer : Bool
-  /// Saved generator resume value for a for-of loop environment.
-  mut for_of_resume_value : Value?
 }
 
 ///|
-pub fn Environment::new(parent~ : Environment? = None) -> Environment {
+pub fn Environment::new(
+  parent~ : Environment? = None,
+  scope_kind~ : ScopeKind = Plain,
+) -> Environment {
   let (realm_state, interpreter_context, private_env) = match parent {
     Some(parent) =>
       (parent.realm_state, parent.interpreter_context, parent.private_env)
@@ -201,18 +213,11 @@ pub fn Environment::new(parent~ : Environment? = None) -> Environment {
     bindings: Map([]),
     parent,
     is_var_scope: false,
-    with_object: None,
     realm_state,
     interpreter_context,
     private_env,
-    new_target: None,
+    scope_kind,
     eval_deletable_vars: None,
-    eval_function_reconcile: false,
-    eval_method_context: None,
-    home_object: None,
-    derived_constructor: None,
-    in_class_field_initializer: false,
-    for_of_resume_value: None,
   }
 }
 
@@ -245,24 +250,42 @@ fn[T] Environment::find_in_chain(
 
 ///|
 fn Environment::find_home_object(self : Environment) -> Value? {
-  self.find_in_chain(fn(env) { env.home_object })
+  self.find_in_chain(fn(env) {
+    match env.scope_kind {
+      MethodHome(home) => Some(home)
+      _ => None
+    }
+  })
 }
 
 ///|
 fn Environment::find_new_target(self : Environment) -> Value? {
-  self.find_in_chain(fn(env) { env.new_target })
+  self.find_in_chain(fn(env) {
+    match env.scope_kind {
+      Function(new_target~, ..)
+      | BaseConstructor(new_target~)
+      | DerivedConstructor(new_target~, ..) => Some(new_target)
+      ClassFieldInitializer => Some(Undefined)
+      Plain | With(_) | MethodHome(_) | EvalReconcile => None
+    }
+  })
 }
 
 ///|
 fn Environment::find_derived_constructor(
   self : Environment,
 ) -> DerivedConstructorState? {
-  self.find_in_chain(fn(env) { env.derived_constructor })
+  self.find_in_chain(fn(env) {
+    match env.scope_kind {
+      DerivedConstructor(state~, ..) => Some(state)
+      _ => None
+    }
+  })
 }
 
 ///|
 fn Environment::is_in_class_field_initializer(self : Environment) -> Bool {
-  self.ancestors().any(fn(env) { env.in_class_field_initializer })
+  self.ancestors().any(fn(env) { env.scope_kind is ClassFieldInitializer })
 }
 
 ///|
@@ -460,9 +483,9 @@ pub fn Environment::initialize_in_chain(
   match self.bindings.get(name) {
     Some(binding) => {
       if name == "this" {
-        let initialized_by_super = match self.derived_constructor {
-          Some(state) => state.this_initialized_by_super
-          None => false
+        let initialized_by_super = match self.scope_kind {
+          DerivedConstructor(state~, ..) => state.this_initialized_by_super
+          _ => false
         }
         if binding.initialized &&
           (binding.kind == LetBinding || initialized_by_super) {
@@ -474,7 +497,7 @@ pub fn Environment::initialize_in_chain(
       binding.value = value
       binding.initialized = true
       if name == "this" {
-        if self.derived_constructor is Some(state) {
+        if self.scope_kind is DerivedConstructor(state~, ..) {
           state.this_initialized_by_super = true
         }
       }
@@ -520,15 +543,12 @@ fn Environment::resolve_binding_env(
   self : Environment,
   name : String,
 ) -> Environment? raise Error {
-  // Check with_object first for 'with' statement environments
-  match self.with_object {
-    Some(obj) => {
-      let has_with = with_object_has(self.interpreter_context, obj, name)
-      if has_with {
-        return Some(self)
-      }
+  // Check `with` object first for 'with' statement environments
+  if self.scope_kind is With(obj) {
+    let has_with = with_object_has(self.interpreter_context, obj, name)
+    if has_with {
+      return Some(self)
     }
-    None => ()
   }
   match self.bindings.get(name) {
     Some(_) => Some(self)
@@ -604,16 +624,13 @@ fn Environment::get_with_strict(
   name : String,
   strict : Bool,
 ) -> Value raise Error {
-  // Check with_object first for 'with' statement environments
-  match self.with_object {
-    Some(obj) => {
-      let result = with_object_get(self.interpreter_context, obj, name, strict~)
-      match result {
-        Some(v) => return v
-        None => ()
-      }
+  // Check `with` object first for 'with' statement environments
+  if self.scope_kind is With(obj) {
+    let result = with_object_get(self.interpreter_context, obj, name, strict~)
+    match result {
+      Some(v) => return v
+      None => ()
     }
-    None => ()
   }
   match self.bindings.get(name) {
     Some(binding) =>
@@ -648,25 +665,22 @@ fn Environment::assign_with_strict(
   value : Value,
   strict : Bool,
 ) -> Unit raise Error {
-  // Check with_object first for 'with' statement environments
-  match self.with_object {
-    Some(obj) =>
-      if with_object_has(self.interpreter_context, obj, name) {
-        let still_present = match self.interpreter_context {
-          Some(interp) => interp.has_property_key(obj, String_(name))
-          None => true
-        }
-        if !still_present {
-          if strict {
-            raise @errors.ReferenceError(message="\{name} is not defined")
-          }
-          with_object_set(self.interpreter_context, obj, name, value, strict~)
-          return
-        }
-        with_object_set(self.interpreter_context, obj, name, value, strict~)
-        return
+  // Check `with` object first for 'with' statement environments
+  if self.scope_kind is With(obj) &&
+    with_object_has(self.interpreter_context, obj, name) {
+    let still_present = match self.interpreter_context {
+      Some(interp) => interp.has_property_key(obj, String_(name))
+      None => true
+    }
+    if !still_present {
+      if strict {
+        raise @errors.ReferenceError(message="\{name} is not defined")
       }
-    None => ()
+      with_object_set(self.interpreter_context, obj, name, value, strict~)
+      return
+    }
+    with_object_set(self.interpreter_context, obj, name, value, strict~)
+    return
   }
   match self.bindings.get(name) {
     Some(binding) => assign_binding_value(binding, name, value, strict)
@@ -685,21 +699,18 @@ fn Environment::assign_resolved(
   value : Value,
   strict : Bool,
 ) -> Unit raise Error {
-  match self.with_object {
-    Some(obj) => {
-      match self.interpreter_context {
-        Some(interp) => {
-          let still_present = interp.has_property_key(obj, String_(name))
-          if strict && !still_present {
-            raise @errors.ReferenceError(message="\{name} is not defined")
-          }
+  if self.scope_kind is With(obj) {
+    match self.interpreter_context {
+      Some(interp) => {
+        let still_present = interp.has_property_key(obj, String_(name))
+        if strict && !still_present {
+          raise @errors.ReferenceError(message="\{name} is not defined")
         }
-        None => ()
       }
-      with_object_set(self.interpreter_context, obj, name, value, strict~)
-      return
+      None => ()
     }
-    None => ()
+    with_object_set(self.interpreter_context, obj, name, value, strict~)
+    return
   }
   match self.bindings.get(name) {
     Some(binding) => assign_binding_value(binding, name, value, strict)
@@ -879,12 +890,9 @@ pub fn Environment::find_with_object(
   self : Environment,
   name : String,
 ) -> Value? raise Error {
-  match self.with_object {
-    Some(obj) =>
-      if with_object_has(self.interpreter_context, obj, name) {
-        return Some(obj)
-      }
-    None => ()
+  if self.scope_kind is With(obj) &&
+    with_object_has(self.interpreter_context, obj, name) {
+    return Some(obj)
   }
   match self.parent {
     Some(parent) => parent.find_with_object(name)

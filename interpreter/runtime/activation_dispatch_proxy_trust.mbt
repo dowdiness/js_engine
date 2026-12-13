@@ -306,9 +306,9 @@ fn proxy_get_recursion_trap_matches_syntax(
     data.source_text == trusted.expected_source_text &&
     data.closure.parent is Some(parent) &&
     physical_equal(parent, interp.global) &&
-    data.closure.with_object is None &&
+    !(data.closure.scope_kind is With(_)) &&
     !data.closure.is_var_scope &&
-    data.closure.home_object is Some(home_object) &&
+    data.closure.scope_kind is MethodHome(home_object) &&
     proxy_get_recursion_object_identity_matches(trusted.handler, home_object) else {
     return false
   }

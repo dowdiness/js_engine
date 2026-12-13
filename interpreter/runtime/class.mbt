@@ -147,10 +147,6 @@ fn Interpreter::create_class(
   // method environments so all methods, fields, and nested classes inherit it.
   let priv_env = PrivateEnvironment::new(outer=env.private_env)
   class_env.private_env = Some(priv_env)
-  // Shared method environments whose [[HomeObject]] slots are populated once
-  // `proto` and `class_obj` exist below.
-  let instance_method_env = Environment::new(parent=Some(class_env))
-  let static_method_env = Environment::new(parent=Some(class_env))
   // Generate private brand symbol for this class declaration
   let private_brand : Value = if name != "" {
     Value::Symbol(self.realm_state.symbols.new_symbol(Some("[\{name}]")))
@@ -166,6 +162,144 @@ fn Interpreter::create_class(
       self.realm_state.symbols.new_symbol(Some("[anonymous:static]")),
     )
   }
+  // Create prototype object upfront (ECMA-262 §15.7.14) so instance_method_env
+  // can carry its immutable MethodHome(proto) before evaluating class elements.
+  let proto = Object({
+    bag: {
+      properties: proto_props,
+      symbol_properties: proto_symbol_props,
+      descriptors: proto_descriptors,
+      symbol_descriptors: proto_symbol_descriptors,
+      internal_slots: Map([]),
+      host_slots: Map([]),
+    },
+    prototype: super_proto,
+    callable: None,
+    class_name: name,
+    extensible: true,
+    arraybuffer_state: None,
+  })
+  let instance_method_env = Environment::new(
+    parent=Some(class_env),
+    scope_kind=MethodHome(proto),
+  )
+  // Resolve the syntactic `constructor` method (if any) before creating
+  // `class_obj` so both `class_obj` and `static_method_env` are constructed
+  // immutably upfront per §15.7.14.
+  for mbr in members {
+    match mbr {
+      @ast.ClassMember::Method(m) =>
+        if !m.is_static &&
+          !m.is_private &&
+          !m.computed &&
+          m.key is StringLit("constructor", _, _, _) {
+          match m.value {
+            FuncExpr(fn_name, param_names, body, loc, method_source_text) => {
+              let strict_body = ensure_strict_body(body)
+              validate_function_signature(true, None, param_names, strict_body)
+              let params : Array[@ast.Param] = param_names.map(fn(n) {
+                (
+                  {
+                    name: n,
+                    default_val: None,
+                    pattern: None,
+                    is_rest_pattern: false,
+                  } : @ast.Param)
+              })
+              ctor_fn = Some((params, None, strict_body))
+              ctor_param_count = param_names.length()
+              ctor_materializer = retained_function_materializer(
+                self.materialize_function(
+                  FunctionMaterializationRequest(
+                    form=MethodFunction,
+                    site=loc,
+                    name=fn_name,
+                    parameters=SimpleFunctionParameters(param_names),
+                    body=strict_body,
+                    closure=instance_method_env,
+                    strict=true,
+                    source_text=method_source_text,
+                  ),
+                ),
+              )
+            }
+            FuncExprExt(fn_name, params, rest, body, loc, method_source_text) => {
+              let strict_body = ensure_strict_body(body)
+              validate_function_signature_ext(
+                true,
+                None,
+                params,
+                rest,
+                strict_body,
+              )
+              ctor_fn = Some((params, rest, strict_body))
+              ctor_param_count = expected_argument_count_ext(params)
+              ctor_materializer = retained_function_materializer(
+                self.materialize_function(
+                  FunctionMaterializationRequest(
+                    form=MethodFunction,
+                    site=loc,
+                    name=fn_name,
+                    parameters=ExtendedFunctionParameters(params, rest),
+                    body=strict_body,
+                    closure=instance_method_env,
+                    strict=true,
+                    source_text=method_source_text,
+                  ),
+                ),
+              )
+            }
+            _ => ()
+          }
+        }
+      _ => ()
+    }
+  }
+  // The class function's [[Prototype]] is always the super class constructor
+  // so that static inheritance works.  For `extends null` (super_ctor = Some(Null))
+  // and for base classes (None), the class function inherits from Function.prototype.
+  let class_proto = match super_ctor {
+    Some(Null) | None => self.realm_state.get_func_proto()
+    Some(super_class) => super_class
+  }
+  // Create the class constructor function upfront so static_method_env can
+  // carry its immutable MethodHome(class_obj). Static properties and instance
+  // fields are populated into the shared bags/arrays during member evaluation.
+  let class_obj = stamp_function_realm(
+    Object({
+      bag: {
+        properties: static_props,
+        symbol_properties: static_symbol_props,
+        descriptors: static_descriptors,
+        symbol_descriptors: static_symbol_descriptors,
+        internal_slots: Map([]),
+        host_slots: Map([]),
+      },
+      prototype: class_proto,
+      callable: Some(
+        ClassConstructor({
+          name,
+          proto,
+          super_ctor,
+          ctor_fn,
+          closure: instance_method_env,
+          instance_fields,
+          private_instance_fields,
+          materializer: ctor_materializer,
+          source_text,
+          private_brand,
+        }),
+      ),
+      class_name: "Function",
+      extensible: true,
+      arraybuffer_state: None,
+    }),
+    realm_state=Some(self.realm_state),
+  )
+  let static_method_env = Environment::new(
+    parent=Some(class_env),
+    scope_kind=MethodHome(class_obj),
+  )
   // Process all members (methods and fields)
   // Class bodies are always strict — computed property keys and method keys
   // must be evaluated as strict code per ES2022 §15.7.
@@ -248,67 +382,7 @@ fn Interpreter::create_class(
           !m.is_static &&
           !m.is_private &&
           !m.computed {
-          // Extract constructor params and body
-          // Class bodies are always strict, so ensure constructor body has "use strict"
-          match m.value {
-            FuncExpr(fn_name, param_names, body, loc, method_source_text) => {
-              let strict_body = ensure_strict_body(body)
-              validate_function_signature(true, None, param_names, strict_body)
-              // Wrap plain names as Param objects (no defaults/rest/patterns)
-              let params : Array[@ast.Param] = param_names.map(fn(n) {
-                (
-                  {
-                    name: n,
-                    default_val: None,
-                    pattern: None,
-                    is_rest_pattern: false,
-                  } : @ast.Param)
-              })
-              ctor_fn = Some((params, None, strict_body))
-              ctor_param_count = param_names.length()
-              ctor_materializer = retained_function_materializer(
-                self.materialize_function(
-                  FunctionMaterializationRequest(
-                    form=MethodFunction,
-                    site=loc,
-                    name=fn_name,
-                    parameters=SimpleFunctionParameters(param_names),
-                    body=strict_body,
-                    closure=instance_method_env,
-                    strict=true,
-                    source_text=method_source_text,
-                  ),
-                ),
-              )
-            }
-            FuncExprExt(fn_name, params, rest, body, loc, method_source_text) => {
-              let strict_body = ensure_strict_body(body)
-              validate_function_signature_ext(
-                true,
-                None,
-                params,
-                rest,
-                strict_body,
-              )
-              ctor_fn = Some((params, rest, strict_body))
-              ctor_param_count = expected_argument_count_ext(params)
-              ctor_materializer = retained_function_materializer(
-                self.materialize_function(
-                  FunctionMaterializationRequest(
-                    form=MethodFunction,
-                    site=loc,
-                    name=fn_name,
-                    parameters=ExtendedFunctionParameters(params, rest),
-                    body=strict_body,
-                    closure=instance_method_env,
-                    strict=true,
-                    source_text=method_source_text,
-                  ),
-                ),
-              )
-            }
-            _ => ()
-          }
+          // Already resolved into `class_obj` before member evaluation.
           continue
         }
         // A method that reaches here with key "constructor" on the prototype
@@ -620,69 +694,6 @@ fn Interpreter::create_class(
     } // end match member
   } // end for member in members
 
-  // Create prototype object
-  let proto = Object({
-    bag: {
-      properties: proto_props,
-      symbol_properties: proto_symbol_props,
-      descriptors: proto_descriptors,
-      symbol_descriptors: proto_symbol_descriptors,
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    },
-    prototype: super_proto,
-    callable: None,
-    class_name: name,
-    extensible: true,
-    arraybuffer_state: None,
-  })
-  // Add constructor back-reference to prototype
-  // (will be set after class object is created)
-  // The class function's [[Prototype]] is always the super class constructor
-  // so that static inheritance works.  For `extends null` (super_ctor = Some(Null))
-  // and for base classes (None), the class function inherits from Function.prototype.
-  let class_proto = match super_ctor {
-    Some(Null) | None => self.realm_state.get_func_proto()
-    Some(super_class) => super_class
-  }
-
-  // Create the class constructor function
-  let class_obj = stamp_function_realm(
-    Object({
-      bag: {
-        properties: static_props,
-        symbol_properties: static_symbol_props,
-        descriptors: static_descriptors,
-        symbol_descriptors: static_symbol_descriptors,
-        internal_slots: Map([]),
-        host_slots: Map([]),
-      },
-      prototype: class_proto,
-      callable: Some(
-        ClassConstructor({
-          name,
-          proto,
-          super_ctor,
-          ctor_fn,
-          closure: instance_method_env,
-          instance_fields,
-          private_instance_fields,
-          materializer: ctor_materializer,
-          source_text,
-          private_brand,
-        }),
-      ),
-      class_name: "Function",
-      extensible: true,
-      arraybuffer_state: None,
-    }),
-    realm_state=Some(self.realm_state),
-  )
-  // Method closures share these mutable environments, so binding the completed
-  // home objects here makes GetSuperBase observe their live [[Prototype]] values
-  // on every evaluation, including after Object.setPrototypeOf.
-  instance_method_env.home_object = Some(proto)
-  static_method_env.home_object = Some(class_obj)
   // Set prototype.constructor to point to the class (non-enumerable per spec)
   if !constructor_overridden {
     match proto {

@@ -536,9 +536,9 @@ fn try_executor_binding_reference_plain(
   while true {
     match current {
       Some(env) =>
-        match env.with_object {
-          Some(_) => return None
-          None =>
+        match env.scope_kind {
+          With(_) => return None
+          _ =>
             match env.resolve_slot(request.name) {
               Some(slot) => {
                 let kind = if env.bindings.get(request.name)
@@ -852,8 +852,8 @@ fn ExecutorBindingReferenceFrame::step_environment(
   env : Environment,
   interp : Interpreter,
 ) -> ExecutorActivationStep raise Error {
-  match env.with_object {
-    Some(obj) => {
+  match env.scope_kind {
+    With(obj) => {
       let operation = ExecutorDeleteHasPropertyOperation(
         target=obj,
         key=String_(self.request.name),
@@ -872,7 +872,7 @@ fn ExecutorBindingReferenceFrame::step_environment(
         }
       }
     }
-    None =>
+    _ =>
       match env.bindings.get(self.request.name) {
         Some({ kind: VarBinding, .. }) if env.parent is None &&
           interp.is_immutable_global(self.request.name) =>

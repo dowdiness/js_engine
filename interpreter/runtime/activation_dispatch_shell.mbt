@@ -1953,7 +1953,7 @@ fn PrimitiveProgramDispatchShell::execute_direct_return_leaf_statement(
     !step.ctx.strict &&
     step.env.parent is Some(parent) &&
     physical_equal(parent, self.interp.global) &&
-    step.env.with_object is None &&
+    !(step.env.scope_kind is With(_)) &&
     step.env.is_var_scope &&
     step.index == 0 &&
     leaf.body.length() == 1 &&
@@ -2016,7 +2016,7 @@ fn PrimitiveProgramDispatchShell::execute_direct_return_wrapper_statement(
     !step.ctx.strict &&
     step.env.parent is Some(parent) &&
     physical_equal(parent, self.interp.global) &&
-    step.env.with_object is None &&
+    !(step.env.scope_kind is With(_)) &&
     step.env.is_var_scope &&
     step.index == 0 &&
     trusted.body.length() == 1 &&
@@ -2072,7 +2072,7 @@ fn PrimitiveProgramDispatchShell::execute_direct_return_statement(
     !step.ctx.strict &&
     step.env.parent is Some(parent) &&
     physical_equal(parent, self.interp.global) &&
-    step.env.with_object is None &&
+    !(step.env.scope_kind is With(_)) &&
     step.env.is_var_scope &&
     step.index >= 0 &&
     step.index < program.entry.body.length() &&
@@ -2591,22 +2591,19 @@ fn PrimitiveProgramDispatchShell::enter_constructor_activation(
   let parameter_gate = self.interp.begin_simple_user_func_parameter_gate()
   let receiver = make_constructor_instance(selected.prototype, "Object")
   let setup : Result[PreparedUserFuncActivation, Error] = Ok(
-    {
-      let prepared = self.interp.prepare_user_func_activation(
-        request.ctor,
-        receiver,
-        request.args,
-        match request.ctor {
-          Object({ callable: Some(UserFunc(data)), .. }) => data
-          _ =>
-            raise @errors.TypeError(
-              message="constructor activation lost its UserFunc payload",
-            )
-        },
-      )
-      prepared.env.new_target = Some(request.ctor)
-      prepared
-    },
+    self.interp.prepare_user_func_activation(
+      request.ctor,
+      receiver,
+      request.args,
+      match request.ctor {
+        Object({ callable: Some(UserFunc(data)), .. }) => data
+        _ =>
+          raise @errors.TypeError(
+            message="constructor activation lost its UserFunc payload",
+          )
+      },
+      new_target=request.ctor,
+    ),
   ) catch {
     error => Err(error)
   }
@@ -2902,7 +2899,7 @@ fn PrimitiveProgramDispatchShell::read_numeric_catch_binding(
   }
   guard binding_capability.env.parent is Some(parent) &&
     physical_equal(parent, self.interp.global) &&
-    binding_capability.env.with_object is None &&
+    !(binding_capability.env.scope_kind is With(_)) &&
     !binding_capability.env.is_var_scope &&
     binding_capability.env.bindings.get(binding_capability.name)
     is Some(binding) &&
@@ -3462,7 +3459,7 @@ fn PrimitiveProgramDispatchShell::execute_receiver_body_statement(
   guard receiver_recursion_body_statement_matches(plan, step.index, step.stmt) &&
     step.env.parent is Some(parent) &&
     physical_equal(parent, trusted.closure) &&
-    step.env.with_object is None &&
+    !(step.env.scope_kind is With(_)) &&
     step.env.is_var_scope &&
     step.env.bindings.get("this") is Some(this_binding) &&
     this_binding.initialized &&
@@ -3522,7 +3519,7 @@ fn PrimitiveProgramDispatchShell::execute_changing_receiver_body_statement(
     physical_equal(step.stmt, function.body[step.index]) &&
     step.env.parent is Some(parent) &&
     physical_equal(parent, function.closure) &&
-    step.env.with_object is None &&
+    !(step.env.scope_kind is With(_)) &&
     step.env.is_var_scope &&
     step.env.bindings.get("this") is Some(this_binding) &&
     this_binding.initialized else {
@@ -3598,7 +3595,7 @@ fn PrimitiveProgramDispatchShell::execute_mutual_receiver_body_statement(
   }
   guard step.env.parent is Some(parent) &&
     physical_equal(parent, trusted.closure) &&
-    step.env.with_object is None &&
+    !(step.env.scope_kind is With(_)) &&
     step.env.is_var_scope &&
     step.env.bindings.get("this") is Some(this_binding) &&
     this_binding.initialized &&
@@ -3748,7 +3745,7 @@ fn PrimitiveProgramDispatchShell::execute_constructor_body_statement(
   }
   guard step.env.parent is Some(parent) &&
     physical_equal(parent, function.closure) &&
-    step.env.with_object is None &&
+    !(step.env.scope_kind is With(_)) &&
     step.env.is_var_scope &&
     step.env.bindings.get("this") is Some(this_binding) &&
     this_binding.initialized else {
@@ -3919,7 +3916,7 @@ fn PrimitiveProgramDispatchShell::execute_getter_body_statement(
   guard getter_recursion_body_statement_matches(plan, step.index, step.stmt) &&
     step.env.parent is Some(parent) &&
     physical_equal(parent, registry.trusted.closure) &&
-    step.env.with_object is None &&
+    !(step.env.scope_kind is With(_)) &&
     step.env.is_var_scope &&
     step.env.bindings.get("this") is Some(this_binding) &&
     this_binding.initialized &&
@@ -4052,7 +4049,7 @@ fn PrimitiveProgramDispatchShell::execute_proxy_body_statement(
   guard proxy_get_recursion_body_statement_matches(plan, step.index, step.stmt) &&
     step.env.parent is Some(parent) &&
     physical_equal(parent, trusted.closure) &&
-    step.env.with_object is None &&
+    !(step.env.scope_kind is With(_)) &&
     step.env.is_var_scope &&
     step.env.bindings.get("this") is Some(this_binding) &&
     this_binding.initialized &&
@@ -4126,7 +4123,7 @@ fn control_lifecycle_child_env_matches(
       physical_equal(actual, owned) &&
       physical_equal(parent, root) &&
       !actual.is_var_scope &&
-      actual.with_object is None
+      !(actual.scope_kind is With(_))
     _ => false
   }
 }

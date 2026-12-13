@@ -403,21 +403,15 @@ fn Interpreter::bind_ext_params_and_exec_body(
 /// Ordinary functions install an explicit boundary; arrows do not, so only
 /// arrows inherit the surrounding method or constructor's lexical super.
 fn current_eval_super_context(env : Environment) -> (Bool, Bool) {
-  match env.eval_method_context {
-    Some(is_method) => (is_method, false)
-    None => {
-      if env.derived_constructor is Some(_) {
-        return (true, true)
-      }
-      if env.home_object is Some(_) || env.in_class_field_initializer {
-        return (true, false)
-      }
-      match env.parent {
-        Some(parent) => current_eval_super_context(parent)
-        None => (false, false)
-      }
+  for cur in env.ancestors() {
+    match cur.scope_kind {
+      Function(is_method~, ..) => return (is_method, false)
+      DerivedConstructor(..) => return (true, true)
+      MethodHome(_) | ClassFieldInitializer => return (true, false)
+      Plain | With(_) | BaseConstructor(..) | EvalReconcile => ()
     }
   }
+  (false, false)
 }
 
 ///|
@@ -530,7 +524,10 @@ fn Interpreter::perform_eval_unscoped(
   //   { let x = 1; eval("x") } must see x.
   // For indirect eval, parent to global scope since it runs as a fresh script.
   let exec_parent = if direct { caller_env } else { self.global }
-  let exec_env = Environment::new(parent=Some(exec_parent))
+  let exec_env = Environment::new(
+    parent=Some(exec_parent),
+    scope_kind=if eval_strict { Plain } else { EvalReconcile },
+  )
   if eval_strict {
     exec_env.is_var_scope = true
   }
@@ -589,7 +586,6 @@ fn Interpreter::perform_eval_unscoped(
     // Per §B.3.4, catch environments are transparent for this check. Our env
     // model does not distinguish catch envs from other block envs, so that
     // edge case remains a known gap (see agent-todo).
-    exec_env.eval_function_reconcile = true
     {
       let mut this_lex = exec_env
       while !this_lex.is_var_scope {
@@ -1377,10 +1373,13 @@ fn Interpreter::prepare_user_func_activation(
   this_val : Value,
   args : Array[Value],
   data : FuncData,
+  new_target~ : Value = Undefined,
 ) -> PreparedUserFuncActivation raise Error {
-  let func_env = Environment::new(parent=Some(data.closure))
+  let func_env = Environment::new(
+    parent=Some(data.closure),
+    scope_kind=Function(new_target~, is_method=data.is_method),
+  )
   func_env.is_var_scope = true
-  func_env.eval_method_context = Some(data.is_method)
   let func_strict = data.strict
   let func_ctx : ExecContext = { strict: func_strict, current_generator: None, }
   if func_strict {
@@ -1397,7 +1396,6 @@ fn Interpreter::prepare_user_func_activation(
     self.normalize_sloppy_this(this_val)
   }
   func_env.def("this", effective_this, LetBinding)
-  func_env.new_target = Some(Undefined)
   for i, param in data.params {
     let val : Value = if i < args.length() { args[i] } else { Undefined }
     // In sloppy mode, duplicate params are allowed; last value wins
@@ -1635,9 +1633,11 @@ fn Interpreter::call_value_impl(
           } else {
             data.closure
           }
-          let param_env = Environment::new(parent=Some(self_name_env))
+          let param_env = Environment::new(
+            parent=Some(self_name_env),
+            scope_kind=Function(new_target=Undefined, is_method=data.is_method),
+          )
           param_env.is_var_scope = true
-          param_env.eval_method_context = Some(data.is_method)
           let func_strict = data.strict
           let func_ctx : ExecContext = {
             strict: func_strict,
@@ -1657,7 +1657,6 @@ fn Interpreter::call_value_impl(
             self.normalize_sloppy_this(this_val)
           }
           param_env.def("this", effective_this, LetBinding)
-          param_env.new_target = Some(Undefined)
           if !ext_params_include_arguments(data.params, data.rest_param) {
             // Create arguments object before binding params so defaults can reference it,
             // unless a formal parameter is named `arguments`.

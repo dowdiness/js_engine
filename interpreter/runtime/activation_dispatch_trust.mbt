@@ -110,7 +110,7 @@ fn Interpreter::numeric_recursion_canonical_global_object(
   self : Interpreter,
 ) -> ObjectData? {
   guard self.global.parent is None &&
-    self.global.with_object is None &&
+    !(self.global.scope_kind is With(_)) &&
     self.global.is_var_scope &&
     self.global_this is Object(global_object) else {
     return None
