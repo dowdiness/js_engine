@@ -228,10 +228,10 @@ fn getter_recursion_target_and_holder_match(
     getter_recursion_target_identity_matches(trusted.holder, holder) &&
     target is Object(target_data) &&
     target_data.class_name == "Object" &&
-    target_data.callable is None &&
+    !(target_data.kind is Callable(_)) &&
     holder is Object(holder_data) &&
     holder_data.class_name == "Object" &&
-    holder_data.callable is None &&
+    !(holder_data.kind is Callable(_)) &&
     same_value(holder_data.prototype, trusted.expected_object_prototype) &&
     holder_data.bag.properties.get(trusted.plan.property_name)
     is Some(Undefined) &&
@@ -323,7 +323,7 @@ fn getter_recursion_revalidate_trusted(
   }
   guard trusted.getter is Object(getter_data) &&
     getter_data.class_name == "Function" &&
-    getter_data.callable is Some(UserFunc(data)) &&
+    getter_data.kind is Callable(UserFunc(data)) &&
     getter_recursion_user_func_matches_syntax(interp, trusted, data) else {
     invalid_activation_dispatch_shell(
       "getter recursion candidate no longer has exact UserFunc provenance",
@@ -388,7 +388,7 @@ fn getter_recursion_trusted_function(
   }
   guard getter is Object(getter_data) &&
     getter_data.class_name == "Function" &&
-    getter_data.callable is Some(UserFunc(data)) else {
+    getter_data.kind is Callable(UserFunc(data)) else {
     invalid_activation_dispatch_shell(
       "getter recursion root did not create a UserFunc getter",
     )

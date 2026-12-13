@@ -148,10 +148,10 @@ fn mutual_receiver_object_shape_matches(
   match receiver {
     Object(data) => {
       guard data.class_name == "Object" &&
-        data.callable is None &&
+        !(data.kind is Callable(_)) &&
         same_value(data.prototype, expected_object_prototype) &&
         data.extensible &&
-        data.arraybuffer_state is None &&
+        !(data.kind is ArrayBufferBacked(_)) &&
         data.bag.properties.length() == 3 &&
         data.bag.descriptors.is_empty() &&
         data.bag.symbol_properties.is_empty() &&
@@ -217,7 +217,7 @@ fn mutual_receiver_global_function_matches(
 ) -> Bool {
   guard candidate is Object(actual) &&
     actual.class_name == "Function" &&
-    actual.callable is Some(UserFunc(data)) &&
+    actual.kind is Callable(UserFunc(data)) &&
     mutual_receiver_value_identity(trusted.callee, candidate) &&
     physical_equal(data.params, trusted.params) &&
     physical_equal(data.body, trusted.body) &&
@@ -386,7 +386,7 @@ fn mutual_receiver_trusted_function(
   }
   guard callee is Object(callee_data) &&
     callee_data.class_name == "Function" &&
-    callee_data.callable is Some(UserFunc(data)) else {
+    callee_data.kind is Callable(UserFunc(data)) else {
     invalid_activation_dispatch_shell(
       "mutual receiver recursion root did not create an ordinary UserFunc",
     )

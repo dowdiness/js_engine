@@ -968,8 +968,7 @@ fn partial_desc_to_value(
     },
     prototype: realm_state.get_obj_proto(),
     extensible: true,
-    arraybuffer_state: None,
-    callable: None,
+    kind: Ordinary,
     class_name: "Object",
   })
 }

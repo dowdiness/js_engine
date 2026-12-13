@@ -125,10 +125,9 @@ pub fn RealmState::from_symbols(symbols : SymbolState) -> RealmState {
   let constructor_prototype_registry = Object({
     bag: PropertyBag(),
     prototype: Null,
-    callable: None,
+    kind: Ordinary,
     class_name: "ConstructorPrototypeRegistry",
     extensible: false,
-    arraybuffer_state: None,
   })
   {
     symbols,
@@ -181,7 +180,7 @@ pub fn RealmState::register_constructor_prototype(
   constructor_value : Value,
 ) -> Unit {
   match constructor_value {
-    Object(constructor_data) if constructor_data.callable is Some(_) =>
+    Object(constructor_data) if constructor_data.kind is Callable(_) =>
       match constructor_data.bag.properties.get("prototype") {
         Some(prototype) if is_object_value(prototype) =>
           match self.constructor_prototype_registry {
@@ -441,10 +440,9 @@ fn make_arraybuffer_with_backing(
       host_slots: Map([]),
     },
     prototype,
-    callable: None,
     class_name: "ArrayBuffer",
     extensible: true,
-    arraybuffer_state: Some(state),
+    kind: ArrayBufferBacked(state),
   })
 }
 
@@ -501,9 +499,10 @@ pub fn extract_arraybuffer_bytes(
     return Err(NotArrayBuffer)
   }
   let id = n.to_int()
-  let state = data.arraybuffer_state.unwrap_or(
-    fallback_realm_state.arraybuffer_state,
-  )
+  let state = match data.kind {
+    ArrayBufferBacked(state) => state
+    _ => fallback_realm_state.arraybuffer_state
+  }
   if state.detached.contains(id) {
     return Err(Detached)
   }
@@ -527,9 +526,10 @@ pub fn detach_arraybuffer_value(
   guard data.bag.internal_slots.get(ArrayBufferID) is Some(Number(n)) else {
     return false
   }
-  let state = data.arraybuffer_state.unwrap_or(
-    fallback_realm_state.arraybuffer_state,
-  )
+  let state = match data.kind {
+    ArrayBufferBacked(state) => state
+    _ => fallback_realm_state.arraybuffer_state
+  }
   state.detached[n.to_int()] = true
   true
 }

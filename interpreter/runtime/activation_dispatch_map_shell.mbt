@@ -121,7 +121,7 @@ fn PrimitiveProgramDispatchShell::enter_array_map_call(
     )
   }
   guard request.callee is Object(callee_object) &&
-    callee_object.callable is Some(UserFunc(data)) else {
+    callee_object.kind is Callable(UserFunc(data)) else {
     invalid_activation_dispatch_shell(
       "array map activation lost its exact UserFunc provenance",
     )
@@ -732,7 +732,7 @@ fn array_map_receiver_is_exact(
       (match data.elements[0] {
         Object(item) =>
           item.class_name == "Object" &&
-          item.callable is None &&
+          !(item.kind is Callable(_)) &&
           item.bag.properties.length() == 1 &&
           item.bag.properties.get("next") is Some(Object(_)) &&
           !item.bag.descriptors.contains("next")

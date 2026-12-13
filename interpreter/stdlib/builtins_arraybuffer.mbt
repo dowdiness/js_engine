@@ -70,9 +70,9 @@ fn arraybuffer_state_from_data(
   data : ObjectData,
   fallback : @runtime.ArrayBufferState,
 ) -> @runtime.ArrayBufferState {
-  match data.arraybuffer_state {
-    Some(state) => state
-    None => fallback
+  match data.kind {
+    ArrayBufferBacked(state) => state
+    _ => fallback
   }
 }
 
@@ -407,10 +407,9 @@ pub fn setup_arraybuffer_builtins(
       host_slots: Map([]),
     },
     prototype: obj_proto,
-    callable: None,
+    kind: Ordinary,
     class_name: "Object",
     extensible: true,
-    arraybuffer_state: None,
   })
   realm_state.arraybuffer_prototype = Some(ab_proto)
 
@@ -474,7 +473,7 @@ pub fn setup_arraybuffer_builtins(
       host_slots: Map([]),
     },
     prototype: Null,
-    callable: Some(
+    kind: Callable(
       InterpreterCallableWithContext("ArrayBuffer", fn(
         interp,
         context,
@@ -516,7 +515,6 @@ pub fn setup_arraybuffer_builtins(
     ),
     class_name: "Function",
     extensible: true,
-    arraybuffer_state: None,
   })
 
   // Link constructor

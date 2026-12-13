@@ -1203,10 +1203,9 @@ fn setup_array_builtins(
       host_slots: Map([]),
     },
     prototype: obj_proto,
-    callable: None,
+    kind: Ordinary,
     class_name: "Array",
     extensible: true,
-    arraybuffer_state: None,
   })
 
   // Array constructor with Array.isArray, Array.from, Array.of
@@ -1401,7 +1400,7 @@ fn setup_array_builtins(
       host_slots: Map([]),
     },
     prototype: Null,
-    callable: Some(
+    kind: Callable(
       InterpreterCallableWithContext("Array", fn(
         interp,
         context,
@@ -1471,7 +1470,6 @@ fn setup_array_builtins(
     ),
     class_name: "Function",
     extensible: true,
-    arraybuffer_state: None,
   })
   @runtime.install_realm_pinned_builtin_constructor(
     env,

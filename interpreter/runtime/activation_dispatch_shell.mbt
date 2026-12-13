@@ -1729,7 +1729,7 @@ fn PrimitiveProgramDispatchShell::enter_numeric_call(
       "trusted numeric callee lost its function object",
     )
   }
-  guard callee_object.callable is Some(UserFunc(data)) else {
+  guard callee_object.kind is Callable(UserFunc(data)) else {
     invalid_activation_dispatch_shell(
       "trusted numeric callee lost its UserFunc provenance",
     )
@@ -1786,7 +1786,7 @@ fn PrimitiveProgramDispatchShell::enter_direct_return_call(
     request.loc,
   )
   guard request.callee is Object(callee_object) &&
-    callee_object.callable is Some(UserFunc(data)) else {
+    callee_object.kind is Callable(UserFunc(data)) else {
     invalid_activation_dispatch_shell(
       "direct-return activation lost its exact UserFunc provenance",
     )
@@ -2301,7 +2301,7 @@ fn PrimitiveProgramDispatchShell::enter_getter_call(
     request.this_value,
   )
   guard request.callee is Object(callee_object) &&
-    callee_object.callable is Some(UserFunc(data)) else {
+    callee_object.kind is Callable(UserFunc(data)) else {
     invalid_activation_dispatch_shell(
       "getter activation lost its exact UserFunc provenance",
     )
@@ -2386,7 +2386,7 @@ fn PrimitiveProgramDispatchShell::enter_proxy_call(
     request.args,
   )
   guard request.callee is Object(callee_object) &&
-    callee_object.callable is Some(UserFunc(data)) else {
+    callee_object.kind is Callable(UserFunc(data)) else {
     invalid_activation_dispatch_shell(
       "Proxy get activation lost its exact UserFunc provenance",
     )
@@ -2596,7 +2596,7 @@ fn PrimitiveProgramDispatchShell::enter_constructor_activation(
       receiver,
       request.args,
       match request.ctor {
-        Object({ callable: Some(UserFunc(data)), .. }) => data
+        Object({ kind: Callable(UserFunc(data)), .. }) => data
         _ =>
           raise @errors.TypeError(
             message="constructor activation lost its UserFunc payload",

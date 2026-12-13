@@ -329,10 +329,9 @@ pub fn make_typedarray_object(
       host_slots: Map([]),
     },
     prototype: proto,
-    callable: None,
     class_name: type_name,
     extensible: true,
-    arraybuffer_state: Some(storage_state),
+    kind: ArrayBufferBacked(storage_state),
   })
 }
 
@@ -387,10 +386,9 @@ fn install_shape_only_bigint_typedarray_constructor(
       host_slots: Map([]),
     },
     prototype: ta_proto,
-    callable: None,
+    kind: Ordinary,
     class_name: "Object",
     extensible: true,
-    arraybuffer_state: None,
   })
   let ctor_props : Map[String, Value] = Map([])
   ctor_props["prototype"] = per_proto
@@ -418,7 +416,7 @@ fn install_shape_only_bigint_typedarray_constructor(
       host_slots: Map([]),
     },
     prototype: func_proto,
-    callable: Some(
+    kind: Callable(
       InterpreterCallableWithContext(type_name, fn(
         _interp,
         context,
@@ -440,7 +438,6 @@ fn install_shape_only_bigint_typedarray_constructor(
     ),
     class_name: "Function",
     extensible: true,
-    arraybuffer_state: None,
   })
   match per_proto {
     Object(proto_data) =>
@@ -487,10 +484,9 @@ fn make_typedarray_from_buffer(
       host_slots: Map([]),
     },
     prototype: proto,
-    callable: None,
     class_name: type_name,
     extensible: true,
-    arraybuffer_state: Some(storage_state),
+    kind: ArrayBufferBacked(storage_state),
   })
 }
 
@@ -533,9 +529,9 @@ fn typedarray_arraybuffer_state(
   data : ObjectData,
   fallback_realm_state : @runtime.RealmState,
 ) -> @runtime.ArrayBufferState {
-  match data.arraybuffer_state {
-    Some(state) => state
-    None =>
+  match data.kind {
+    ArrayBufferBacked(state) => state
+    _ =>
       match @runtime.get_typedarray_viewed_buffer(data) {
         Some(buffer) =>
           arraybuffer_state_from_value(
@@ -1869,10 +1865,9 @@ pub fn setup_typedarray_builtins(
               host_slots: Map([]),
             },
             prototype: Null,
-            callable: None,
+            kind: Ordinary,
             class_name: "Object",
             extensible: true,
-            arraybuffer_state: None,
           })
         } else {
           let result_props : Map[String, Value] = Map([])
@@ -1888,10 +1883,9 @@ pub fn setup_typedarray_builtins(
               host_slots: Map([]),
             },
             prototype: Null,
-            callable: None,
+            kind: Ordinary,
             class_name: "Object",
             extensible: true,
-            arraybuffer_state: None,
           })
         }
       })
@@ -1910,10 +1904,9 @@ pub fn setup_typedarray_builtins(
           host_slots: Map([]),
         },
         prototype: realm_state.get_array_iterator_proto(),
-        callable: None,
+        kind: Ordinary,
         class_name: "Array Iterator",
         extensible: true,
-        arraybuffer_state: None,
       })
     },
   )
@@ -1960,10 +1953,9 @@ pub fn setup_typedarray_builtins(
             host_slots: Map([]),
           },
           prototype: Null,
-          callable: None,
+          kind: Ordinary,
           class_name: "Object",
           extensible: true,
-          arraybuffer_state: None,
         })
       } else {
         let result_props : Map[String, Value] = Map([])
@@ -1979,10 +1971,9 @@ pub fn setup_typedarray_builtins(
             host_slots: Map([]),
           },
           prototype: Null,
-          callable: None,
+          kind: Ordinary,
           class_name: "Object",
           extensible: true,
-          arraybuffer_state: None,
         })
       }
     })
@@ -2001,10 +1992,9 @@ pub fn setup_typedarray_builtins(
         host_slots: Map([]),
       },
       prototype: realm_state.get_array_iterator_proto(),
-      callable: None,
+      kind: Ordinary,
       class_name: "Array Iterator",
       extensible: true,
-      arraybuffer_state: None,
     })
   })
 
@@ -2051,10 +2041,9 @@ pub fn setup_typedarray_builtins(
             host_slots: Map([]),
           },
           prototype: Null,
-          callable: None,
+          kind: Ordinary,
           class_name: "Object",
           extensible: true,
-          arraybuffer_state: None,
         })
       } else {
         let result_props : Map[String, Value] = Map([])
@@ -2070,10 +2059,9 @@ pub fn setup_typedarray_builtins(
             host_slots: Map([]),
           },
           prototype: Null,
-          callable: None,
+          kind: Ordinary,
           class_name: "Object",
           extensible: true,
-          arraybuffer_state: None,
         })
       }
     })
@@ -2092,10 +2080,9 @@ pub fn setup_typedarray_builtins(
         host_slots: Map([]),
       },
       prototype: realm_state.get_array_iterator_proto(),
-      callable: None,
+      kind: Ordinary,
       class_name: "Array Iterator",
       extensible: true,
-      arraybuffer_state: None,
     })
   })
   ta_proto_props["values"] = values_fn
@@ -2828,10 +2815,9 @@ pub fn setup_typedarray_builtins(
       host_slots: Map([]),
     },
     prototype: obj_proto,
-    callable: None,
+    kind: Ordinary,
     class_name: "Object",
     extensible: true,
-    arraybuffer_state: None,
   })
 
   // --- Create %TypedArray% intrinsic constructor ---
@@ -3014,7 +3000,7 @@ pub fn setup_typedarray_builtins(
       host_slots: Map([]),
     },
     prototype: func_proto,
-    callable: Some(
+    kind: Callable(
       NativeCallable("TypedArray", fn(_args) raise {
         raise @errors.TypeError(
           message="Abstract class TypedArray not directly constructable",
@@ -3023,7 +3009,6 @@ pub fn setup_typedarray_builtins(
     ),
     class_name: "Function",
     extensible: true,
-    arraybuffer_state: None,
   })
   // Set ta_proto.constructor = %TypedArray%
   match ta_proto {
@@ -3085,10 +3070,9 @@ pub fn setup_typedarray_builtins(
         host_slots: Map([]),
       },
       prototype: ta_proto,
-      callable: None,
+      kind: Ordinary,
       class_name: "Object",
       extensible: true,
-      arraybuffer_state: None,
     })
 
     // Constructor
@@ -3142,7 +3126,7 @@ pub fn setup_typedarray_builtins(
         host_slots: Map([]),
       },
       prototype: ta_ctor,
-      callable: Some(
+      kind: Callable(
         InterpreterCallableWithContext(type_name, fn(
           interp,
           context,
@@ -3446,7 +3430,6 @@ pub fn setup_typedarray_builtins(
       ),
       class_name: "Function",
       extensible: true,
-      arraybuffer_state: None,
     })
 
     // Link constructor

@@ -469,8 +469,8 @@ fn Interpreter::get_property_of_object(
           Null =>
             // For function objects, fall back to Function.prototype (once)
             if !func_proto_checked {
-              match data.callable {
-                Some(_) =>
+              match data.kind {
+                Callable(_) =>
                   match self.realm_state.function_prototype {
                     Some(fp) => {
                       func_proto_checked = true
@@ -478,7 +478,7 @@ fn Interpreter::get_property_of_object(
                     }
                     None => break
                   }
-                None => break
+                _ => break
               }
             } else {
               break
@@ -487,17 +487,16 @@ fn Interpreter::get_property_of_object(
         }
       }
       // Built-in Function methods (for callable objects)
-      match data.callable {
-        Some(callable) =>
+      match data.kind {
+        Callable(callable) =>
           if prop == "call" {
             return stamp_function_realm(
               Object({
                 bag: PropertyBag(),
                 prototype: Null,
-                callable: Some(FuncCallMethod(obj)),
+                kind: Callable(FuncCallMethod(obj)),
                 class_name: "Function",
                 extensible: true,
-                arraybuffer_state: None,
               }),
               realm_state=Some(self.realm_state),
             )
@@ -506,10 +505,9 @@ fn Interpreter::get_property_of_object(
               Object({
                 bag: PropertyBag(),
                 prototype: Null,
-                callable: Some(FuncApplyMethod(obj)),
+                kind: Callable(FuncApplyMethod(obj)),
                 class_name: "Function",
                 extensible: true,
-                arraybuffer_state: None,
               }),
               realm_state=Some(self.realm_state),
             )
@@ -616,21 +614,20 @@ fn Interpreter::get_property_of_object(
                 let proto : Value = Object({
                   bag: PropertyBag(),
                   prototype: get_obj_proto(realm_state=Some(self.realm_state)),
-                  callable: None,
+                  kind: Ordinary,
                   class_name: "Object",
                   extensible: true,
-                  arraybuffer_state: None,
                 })
                 data.bag.properties["prototype"] = proto
                 return proto
               }
             }
           }
-        None => ()
+        _ => ()
       }
       // Built-in Object methods (only for objects that inherit from Object.prototype)
       // Objects with null prototype (Object.create(null)) should NOT have these
-      if !(data.prototype is Null && data.callable is None) {
+      if !(data.prototype is Null && !(data.kind is Callable(_))) {
         if prop == "hasOwnProperty" {
           return make_method_func(
             name="hasOwnProperty",
@@ -1180,17 +1177,16 @@ fn Interpreter::get_computed_property_impl(
             }
           }
           // Built-in Function methods (for callable objects)
-          match data.callable {
-            Some(callable) =>
+          match data.kind {
+            Callable(callable) =>
               if prop == "call" {
                 return stamp_function_realm(
                   Object({
                     bag: PropertyBag(),
                     prototype: Null,
-                    callable: Some(FuncCallMethod(obj)),
+                    kind: Callable(FuncCallMethod(obj)),
                     class_name: "Function",
                     extensible: true,
-                    arraybuffer_state: None,
                   }),
                   realm_state=Some(self.realm_state),
                 )
@@ -1199,10 +1195,9 @@ fn Interpreter::get_computed_property_impl(
                   Object({
                     bag: PropertyBag(),
                     prototype: Null,
-                    callable: Some(FuncApplyMethod(obj)),
+                    kind: Callable(FuncApplyMethod(obj)),
                     class_name: "Function",
                     extensible: true,
-                    arraybuffer_state: None,
                   }),
                   realm_state=Some(self.realm_state),
                 )
@@ -1312,20 +1307,19 @@ fn Interpreter::get_computed_property_impl(
                       prototype: get_obj_proto(
                         realm_state=Some(self.realm_state),
                       ),
-                      callable: None,
+                      kind: Ordinary,
                       class_name: "Object",
                       extensible: true,
-                      arraybuffer_state: None,
                     })
                     data.bag.properties["prototype"] = proto
                     return proto
                   }
                 }
               }
-            None => ()
+            _ => ()
           }
           // Built-in Object methods (only for objects that inherit from Object.prototype)
-          if !(data.prototype is Null && data.callable is None) {
+          if !(data.prototype is Null && !(data.kind is Callable(_))) {
             if prop == "hasOwnProperty" {
               return make_method_func(
                 name="hasOwnProperty",

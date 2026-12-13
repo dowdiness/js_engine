@@ -115,11 +115,11 @@ test "direct numeric recursion trust rejects closure lookalikes and incomplete m
   )
   let lookalike = match callee {
     Object(object_data) =>
-      match object_data.callable {
-        Some(UserFunc(data)) =>
+      match object_data.kind {
+        Callable(UserFunc(data)) =>
           Object({
             ..object_data,
-            callable: Some(UserFunc({ ..data, closure: Environment::new(), })),
+            kind: Callable(UserFunc({ ..data, closure: Environment::new(), })),
           })
         _ => fail("expected a simple UserFunc")
       }
@@ -171,7 +171,7 @@ test "direct numeric recursion trust seals source and exact recipe metadata" {
   let callee = interp.global.get("f")
   let preflight = direct_numeric_recursion_preflight_or_fail(interp, callee)
   guard callee is Object(object_data) &&
-    object_data.callable is Some(UserFunc(data)) else {
+    object_data.kind is Callable(UserFunc(data)) else {
     fail("expected a simple UserFunc")
   }
   data.body[0] = @parser.parse("\n\nif(n===0)return 0;", goal=@token.Script).stmts[0]

@@ -728,8 +728,7 @@ pub fn descriptor_to_value(
     },
     prototype: get_obj_proto(realm_state~),
     extensible: true,
-    arraybuffer_state: None,
-    callable: None,
+    kind: Ordinary,
     class_name: "Object",
   })
 }

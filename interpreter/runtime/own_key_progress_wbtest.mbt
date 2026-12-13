@@ -17,9 +17,9 @@ fn own_key_runtime_typedarray_hooks() -> StdlibHooks {
         Some(Number(n)) => n.to_int()
         _ => return false
       }
-      match data.arraybuffer_state {
-        Some(state) => !state.detached.contains(buffer_id)
-        None => false
+      match data.kind {
+        ArrayBufferBacked(state) => !state.detached.contains(buffer_id)
+        _ => false
       }
     },
   }
@@ -31,14 +31,7 @@ fn own_key_runtime_large_object(class_name : String) -> Value {
   for i in 0..<OWN_KEY_RUNTIME_SOURCE_SIZE {
     bag.properties["key-" + i.to_string()] = Number(i.to_double())
   }
-  Object({
-    bag,
-    prototype: Null,
-    callable: None,
-    class_name,
-    extensible: true,
-    arraybuffer_state: None,
-  })
+  Object({ bag, prototype: Null, kind: Ordinary, class_name, extensible: true, })
 }
 
 ///|
@@ -106,10 +99,9 @@ fn own_key_runtime_typed_array(detached : Bool) -> Value {
   Object({
     bag,
     prototype: Null,
-    callable: None,
     class_name: "Uint8Array",
     extensible: true,
-    arraybuffer_state: Some(storage),
+    kind: ArrayBufferBacked(storage),
   })
 }
 

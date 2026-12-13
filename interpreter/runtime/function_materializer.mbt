@@ -281,11 +281,11 @@ fn callable_has_function_materializer(value : Value) -> Bool {
 fn retained_function_materializer(value : Value) -> FunctionMaterializer? {
   match value {
     Object(data) =>
-      match data.callable {
-        Some(UserFunc(func_data)) => func_data.materializer
-        Some(UserFuncExt(func_data)) => func_data.materializer
-        Some(ArrowFunc(func_data)) => func_data.materializer
-        Some(ArrowFuncExt(func_data)) => func_data.materializer
+      match data.kind {
+        Callable(UserFunc(func_data)) => func_data.materializer
+        Callable(UserFuncExt(func_data)) => func_data.materializer
+        Callable(ArrowFunc(func_data)) => func_data.materializer
+        Callable(ArrowFuncExt(func_data)) => func_data.materializer
         _ => None
       }
     _ => None

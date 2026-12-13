@@ -174,10 +174,9 @@ fn Interpreter::create_class(
       host_slots: Map([]),
     },
     prototype: super_proto,
-    callable: None,
+    kind: Ordinary,
     class_name: name,
     extensible: true,
-    arraybuffer_state: None,
   })
   let instance_method_env = Environment::new(
     parent=Some(class_env),
@@ -276,7 +275,7 @@ fn Interpreter::create_class(
         host_slots: Map([]),
       },
       prototype: class_proto,
-      callable: Some(
+      kind: Callable(
         ClassConstructor({
           name,
           proto,
@@ -292,7 +291,6 @@ fn Interpreter::create_class(
       ),
       class_name: "Function",
       extensible: true,
-      arraybuffer_state: None,
     }),
     realm_state=Some(self.realm_state),
   )

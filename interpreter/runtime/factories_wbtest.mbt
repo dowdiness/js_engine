@@ -10,12 +10,11 @@ fn unmarked_callable() -> Value {
   Object({
     bag: PropertyBag(),
     prototype: Null,
-    callable: Some(
+    kind: Callable(
       NonConstructableCallable("unmarked", fn(_args) { Undefined }),
     ),
     class_name: "Function",
     extensible: true,
-    arraybuffer_state: None,
   })
 }
 

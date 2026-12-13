@@ -73,8 +73,8 @@ fn drain_jobs_observed_impl(
     // second time.
     match task.callback {
       Object(obj_data) =>
-        match obj_data.callable {
-          Some(_) =>
+        match obj_data.kind {
+          Callable(_) =>
             match (task.interp, fallback_interp) {
               (Some(interp), _) | (None, Some(interp)) => {
                 if on_enter_realm is Some(enter) {
@@ -110,7 +110,7 @@ fn drain_jobs_observed_impl(
               }
               (None, None) => ()
             }
-          None => ()
+          _ => ()
         }
       _ => ()
     }

@@ -34,7 +34,6 @@ pub(all) enum DelegationState {
 ///|
 /// Generator object stored as internal data on an ObjectData
 pub(all) struct GeneratorObject {
-  id : Int32 // generator object ID for cleanup
   mut state : GenState
   // The interpreter, body, params, closure, etc. needed to execute
   body : Array[@ast.Stmt]
@@ -308,10 +307,9 @@ pub fn setup_generator_function_constructor(
       host_slots: Map([]),
     },
     prototype: func_proto,
-    callable: None,
+    kind: Ordinary,
     class_name: "GeneratorFunction",
     extensible: true,
-    arraybuffer_state: None,
   })
   // %GeneratorPrototype% — shared singleton for all sync generator instances.
   // Own string keys follow §27.3.1: constructor, next, return, throw.
@@ -374,10 +372,9 @@ pub fn setup_generator_function_constructor(
       host_slots: Map([]),
     },
     prototype: iter_proto,
-    callable: None,
+    kind: Ordinary,
     class_name: "Generator",
     extensible: true,
-    arraybuffer_state: None,
   })
   // GeneratorFunction constructor: GeneratorFunction(p1, p2, ..., body)
   let gen_func_ctor : Value = make_interp_method_func(
@@ -513,10 +510,9 @@ fn Interpreter::make_generator_function(
   let func_prototype = Object({
     bag: PropertyBag(),
     prototype: gen_proto,
-    callable: None,
+    kind: Ordinary,
     class_name: "Generator",
     extensible: true,
-    arraybuffer_state: None,
   })
   // Generator functions inherit from %GeneratorFunction.prototype%
   let gen_func_proto = interp.realm_state.get_generator_function_proto()
@@ -581,7 +577,7 @@ fn Interpreter::make_generator_function(
         host_slots: Map([]),
       },
       prototype: gen_func_proto,
-      callable: Some(
+      kind: Callable(
         InterpreterCallable(func_name, fn(ip, this_val, args) raise {
           create_generator_instance(
             ip,
@@ -601,7 +597,6 @@ fn Interpreter::make_generator_function(
       ),
       class_name: "GeneratorFunction",
       extensible: true,
-      arraybuffer_state: None,
     }),
     realm_state=Some(self.realm_state),
   )
@@ -637,10 +632,9 @@ fn Interpreter::make_generator_function_ext(
   let func_prototype = Object({
     bag: PropertyBag(),
     prototype: gen_proto,
-    callable: None,
+    kind: Ordinary,
     class_name: "Generator",
     extensible: true,
-    arraybuffer_state: None,
   })
   // Generator functions inherit from %GeneratorFunction.prototype%
   let gen_func_proto = interp.realm_state.get_generator_function_proto()
@@ -706,7 +700,7 @@ fn Interpreter::make_generator_function_ext(
         host_slots: Map([]),
       },
       prototype: gen_func_proto,
-      callable: Some(
+      kind: Callable(
         InterpreterCallable(func_name, fn(ip, this_val, args) raise {
           create_generator_instance(
             ip,
@@ -726,7 +720,6 @@ fn Interpreter::make_generator_function_ext(
       ),
       class_name: "GeneratorFunction",
       extensible: true,
-      arraybuffer_state: None,
     }),
     realm_state=Some(self.realm_state),
   )
@@ -998,10 +991,7 @@ fn create_generator_instance(
       param_source~,
     )
     hoist_block_tdz(body, body_exec_env)
-    let gen_id = interp.gen_id_counter
-    interp.gen_id_counter = gen_id + 1
     let gen_obj : GeneratorObject = {
-      id: gen_id,
       state: SuspendedStart,
       body,
       strict: gen_strict,
@@ -1042,29 +1032,23 @@ fn create_generator_instance(
       yield_index: 0,
       resume_at_yield: 0,
     }
-    interp.generator_objects[gen_id] = gen_obj
-    // Create the generator instance object with [[GeneratorId]] stored in
-    // internal_slots so it is invisible and immutable from JS property access.
-    let internal_slots : Map[InternalSlotKey, Value] = Map([])
-    internal_slots[GeneratorId] = Number(gen_id.to_double())
     Object({
       bag: {
         properties: Map([]),
         symbol_properties: Map([]),
         descriptors: Map([]),
         symbol_descriptors: Map([]),
-        internal_slots,
+        internal_slots: Map([]),
         host_slots: Map([]),
       },
       prototype: func_prototype,
-      callable: None,
+      kind: Generator(gen_obj),
       class_name: if is_async {
         "AsyncGenerator"
       } else {
         "Generator"
       },
       extensible: true,
-      arraybuffer_state: None,
     })
   }
   interp.in_nonarrow_param_default_eval = saved_in_default
@@ -1074,16 +1058,9 @@ fn create_generator_instance(
 
 ///|
 /// Get GeneratorObject from a generator instance Value
-fn get_generator_object(
-  interp : Interpreter,
-  this_val : Value,
-) -> GeneratorObject? {
+fn get_generator_object(this_val : Value) -> GeneratorObject? {
   match this_val {
-    Object(data) =>
-      match data.bag.internal_slots.get(GeneratorId) {
-        Some(Number(id)) => interp.generator_objects.get(id.to_int())
-        _ => None
-      }
+    Object({ kind: Generator(gen), .. }) => Some(gen)
     _ => None
   }
 }
@@ -1095,7 +1072,7 @@ fn generator_resume(
   this_val : Value,
   resume_kind : ResumeKind,
 ) -> Value raise Error {
-  let gen = match get_generator_object(interp, this_val) {
+  let gen = match get_generator_object(this_val) {
     Some(g) => g
     None =>
       raise @errors.TypeError(
@@ -1331,9 +1308,10 @@ fn Interpreter::eval_yield(
           )
           let async_iterator = match async_iter_method {
             Object(data) =>
-              match data.callable {
-                Some(_) => self.call_value(async_iter_method, iterable, [], loc)
-                None =>
+              match data.kind {
+                Callable(_) =>
+                  self.call_value(async_iter_method, iterable, [], loc)
+                _ =>
                   raise @errors.TypeError(
                     message="Result of the Symbol.asyncIterator method is not callable",
                   )
@@ -1348,10 +1326,10 @@ fn Interpreter::eval_yield(
               )
               let sync_iterator = match sync_iter_method {
                 Object(data) =>
-                  match data.callable {
-                    Some(_) =>
+                  match data.kind {
+                    Callable(_) =>
                       self.call_value(sync_iter_method, iterable, [], loc)
-                    None =>
+                    _ =>
                       raise @errors.TypeError(
                         message="Symbol.iterator is not a function",
                       )
@@ -1395,8 +1373,8 @@ fn Interpreter::eval_yield(
           )
           let iterator = match iterator_method {
             Object(data) =>
-              match data.callable {
-                Some(_) => {
+              match data.kind {
+                Callable(_) => {
                   let result = self.call_value(
                     iterator_method,
                     iterable,
@@ -1411,7 +1389,7 @@ fn Interpreter::eval_yield(
                       )
                   }
                 }
-                None =>
+                _ =>
                   raise @errors.TypeError(
                     message="Symbol.iterator is not a function",
                   )

@@ -262,7 +262,7 @@ test "numeric recursion trust seals the fresh self declaration identity" {
   let callee = registry.require_named(interp, "f")
   let syntax = registry.require_callee(interp, callee)
   guard callee is Object(callee_object) &&
-    callee_object.callable is Some(UserFunc(data)) else {
+    callee_object.kind is Callable(UserFunc(data)) else {
     fail("trusted declaration must retain its UserFunc capability")
   }
 
@@ -396,9 +396,9 @@ test "numeric recursion trust seals both fresh mutual declarations" {
   let entry = registry.require_callee(interp, entry_callee)
   let peer = registry.require_callee(interp, peer_callee)
   guard entry_callee is Object(entry_object) &&
-    entry_object.callable is Some(UserFunc(entry_data)) &&
+    entry_object.kind is Callable(UserFunc(entry_data)) &&
     peer_callee is Object(peer_object) &&
-    peer_object.callable is Some(UserFunc(peer_data)) else {
+    peer_object.kind is Callable(UserFunc(peer_data)) else {
     fail("trusted mutual declarations must remain UserFunc capabilities")
   }
 
@@ -458,7 +458,7 @@ test "numeric recursion trust rejects a clone that shares trusted FuncData" {
   let registry = interp.seal_numeric_recursion_registry(preflight, stmts)
   let callee = registry.require_named(interp, "f")
   guard callee is Object(trusted_object) &&
-    trusted_object.callable is Some(UserFunc(data)) else {
+    trusted_object.kind is Callable(UserFunc(data)) else {
     fail("trusted named lookup must return a UserFunc capability")
   }
   let clone = make_func(data)
@@ -491,7 +491,7 @@ test "numeric recursion trust rejects post-seal FuncData array mutation" {
   interp.prepare_root_program_execution(stmts, interp.global, false)
   let registry = interp.seal_numeric_recursion_registry(preflight, stmts)
   let callee = registry.require_named(interp, "f")
-  guard callee is Object({ callable: Some(UserFunc(data)), .. }) else {
+  guard callee is Object({ kind: Callable(UserFunc(data)), .. }) else {
     fail("trusted named lookup must return a UserFunc capability")
   }
 
@@ -539,7 +539,7 @@ test "numeric recursion trust rejects retained-parameter and source drift" {
   interp.prepare_root_program_execution(stmts, interp.global, false)
   let registry = interp.seal_numeric_recursion_registry(preflight, stmts)
   let callee = registry.require_named(interp, "step")
-  guard callee is Object({ callable: Some(UserFunc(data)), .. }) else {
+  guard callee is Object({ kind: Callable(UserFunc(data)), .. }) else {
     fail("retained trusted lookup must return a UserFunc capability")
   }
 
@@ -597,7 +597,7 @@ test "numeric recursion trust revalidates protected function body shape" {
   interp.prepare_root_program_execution(stmts, interp.global, false)
   let registry = interp.seal_numeric_recursion_registry(preflight, stmts)
   let callee = registry.require_named(interp, "f")
-  guard callee is Object({ callable: Some(UserFunc(data)), .. }) else {
+  guard callee is Object({ kind: Callable(UserFunc(data)), .. }) else {
     fail("protected trusted lookup must return a UserFunc capability")
   }
   let direct_body = match
@@ -641,7 +641,7 @@ test "numeric recursion trust revalidates binding and mirror on every lookup" {
   interp.prepare_root_program_execution(stmts, interp.global, false)
   let registry = interp.seal_numeric_recursion_registry(preflight, stmts)
   let callee = registry.require_named(interp, "f")
-  guard callee is Object({ callable: Some(UserFunc(data)), .. }) &&
+  guard callee is Object({ kind: Callable(UserFunc(data)), .. }) &&
     interp.global.bindings.get("f") is Some(binding) &&
     interp.global_this is Object(global_object) else {
     fail("expected trusted global UserFunc provenance")
@@ -804,7 +804,7 @@ test "numeric recursion trust rejects a binding and global mirror mismatch" {
   interp.prepare_root_program_execution(stmts, interp.global, false)
   guard interp.global.bindings.get("f") is Some(binding) &&
     binding.value is Object(hoisted) &&
-    hoisted.callable is Some(UserFunc(data)) else {
+    hoisted.kind is Callable(UserFunc(data)) else {
     fail("expected a hoisted UserFunc binding")
   }
   binding.value = make_func(data)

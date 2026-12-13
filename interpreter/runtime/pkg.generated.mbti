@@ -1114,7 +1114,6 @@ pub(all) enum GenState {
 }
 
 pub(all) struct GeneratorObject {
-  id : Int32
   mut state : GenState
   body : Array[@ast.Stmt]
   strict : Bool
@@ -1189,7 +1188,6 @@ pub(all) enum InternalSlotKey {
   SyncNextMethod
   SourceText
   PrivateBrandStore
-  GeneratorId
 }
 pub fn InternalSlotKey::equal(Self, Self) -> Bool
 pub fn InternalSlotKey::hash(Self) -> Int32
@@ -1206,8 +1204,6 @@ pub(all) struct Interpreter {
   module_registry : Map[String, Map[String, Value]]
   mut module_exports : Map[String, Value]
   mut module_export_bindings : Array[(String, String)]
-  generator_objects : Map[Int32, GeneratorObject]
-  mut gen_id_counter : Int32
   mut stdlib_hooks : StdlibHooks
   mut in_nonarrow_param_default_eval : Bool
   mut param_default_eval_var_conflicts : @set.Set[String]?
@@ -1348,10 +1344,16 @@ pub fn NumericUpdatePlan::expression_value(Self) -> Value
 pub(all) struct ObjectData {
   bag : PropertyBag
   mut prototype : Value
-  callable : Callable?
+  kind : ObjectKind
   class_name : String
   mut extensible : Bool
-  arraybuffer_state : ArrayBufferState?
+}
+
+pub(all) enum ObjectKind {
+  Ordinary
+  Callable(Callable)
+  ArrayBufferBacked(ArrayBufferState)
+  Generator(GeneratorObject)
 }
 
 pub(all) struct PartialDescriptor {

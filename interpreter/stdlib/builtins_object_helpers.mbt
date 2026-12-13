@@ -52,10 +52,9 @@ fn to_object(
           host_slots: Map([]),
         },
         prototype: string_proto,
-        callable: None,
+        kind: Ordinary,
         class_name: "String",
         extensible: true,
-        arraybuffer_state: None,
       })
     }
     Value::Number(n) => {
@@ -72,10 +71,9 @@ fn to_object(
           host_slots: Map([]),
         },
         prototype: number_proto,
-        callable: None,
+        kind: Ordinary,
         class_name: "Number",
         extensible: true,
-        arraybuffer_state: None,
       })
     }
     Value::Bool(b) => {
@@ -92,10 +90,9 @@ fn to_object(
           host_slots: Map([]),
         },
         prototype: boolean_proto,
-        callable: None,
+        kind: Ordinary,
         class_name: "Boolean",
         extensible: true,
-        arraybuffer_state: None,
       })
     }
     Symbol(_) => {
@@ -110,10 +107,9 @@ fn to_object(
           host_slots: Map([]),
         },
         prototype: symbol_proto,
-        callable: None,
+        kind: Ordinary,
         class_name: "Symbol",
         extensible: true,
-        arraybuffer_state: None,
       })
     }
   }
@@ -143,10 +139,9 @@ pub fn make_data_desc_obj(
       host_slots: Map([]),
     },
     prototype: @runtime.get_obj_proto(realm_state~),
-    callable: None,
+    kind: Ordinary,
     class_name: "Object",
     extensible: true,
-    arraybuffer_state: None,
   })
 }
 
@@ -174,9 +169,8 @@ pub fn make_accessor_desc_obj(
       host_slots: Map([]),
     },
     prototype: @runtime.get_obj_proto(realm_state~),
-    callable: None,
+    kind: Ordinary,
     class_name: "Object",
     extensible: true,
-    arraybuffer_state: None,
   })
 }

@@ -719,10 +719,9 @@ fn make_date_object(t : Double, date_proto : Value) -> Value {
       host_slots: Map([]),
     },
     prototype: date_proto,
-    callable: None,
+    kind: Ordinary,
     class_name: "Date",
     extensible: true,
-    arraybuffer_state: None,
   })
 }
 
@@ -1668,10 +1667,9 @@ pub fn setup_date_builtins(
       host_slots: Map([]),
     },
     prototype: @runtime.get_obj_proto(realm_state=Some(realm_state)),
-    callable: None,
+    kind: Ordinary,
     class_name: "Date",
     extensible: true,
-    arraybuffer_state: None,
   })
 
   // Set Symbol.toPrimitive on prototype
@@ -1795,7 +1793,7 @@ pub fn setup_date_builtins(
         host_slots: Map([]),
       },
       prototype: Null,
-      callable: Some(
+      kind: Callable(
         InterpreterCallableWithContext("Date", fn(
           interp,
           context,
@@ -1872,7 +1870,6 @@ pub fn setup_date_builtins(
       ),
       class_name: "Function",
       extensible: true,
-      arraybuffer_state: None,
     }),
   )
 

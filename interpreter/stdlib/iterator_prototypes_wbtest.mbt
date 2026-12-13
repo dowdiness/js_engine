@@ -120,10 +120,9 @@ test "map and set method lookup uses active realm state without rehoming direct 
       let derived_map_proto = Value::Object({
         bag: @runtime.PropertyBag(),
         prototype: proto,
-        callable: None,
+        kind: Ordinary,
         class_name: "DerivedMapPrototype",
         extensible: true,
-        arraybuffer_state: None,
       })
       let derived_map_data = @runtime.MapData(
         [],
@@ -160,10 +159,9 @@ test "map and set method lookup uses active realm state without rehoming direct 
       let derived_set_proto = Value::Object({
         bag: @runtime.PropertyBag(),
         prototype: proto,
-        callable: None,
+        kind: Ordinary,
         class_name: "DerivedSetPrototype",
         extensible: true,
-        arraybuffer_state: None,
       })
       let derived_set_data = @runtime.SetData(
         [],

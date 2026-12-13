@@ -127,10 +127,9 @@ pub fn make_func(data : FuncData) -> Value {
   let proto = Object({
     bag: PropertyBag(),
     prototype: object_proto,
-    callable: None,
+    kind: Ordinary,
     class_name: "Object",
     extensible: true,
-    arraybuffer_state: None,
   })
   let func_name = match data.name {
     Some(n) => n
@@ -176,10 +175,9 @@ pub fn make_func(data : FuncData) -> Value {
       host_slots: Map([]),
     },
     prototype: function_proto,
-    callable: Some(UserFunc(data)),
+    kind: Callable(UserFunc(data)),
     class_name: "Function",
     extensible: true,
-    arraybuffer_state: None,
   })
   if !data.is_method {
     match proto {
@@ -226,10 +224,9 @@ pub fn make_func_ext(data : FuncDataExt) -> Value {
   let proto = Object({
     bag: PropertyBag(),
     prototype: object_proto,
-    callable: None,
+    kind: Ordinary,
     class_name: "Object",
     extensible: true,
-    arraybuffer_state: None,
   })
   let func_name = match data.name {
     Some(n) => n
@@ -275,10 +272,9 @@ pub fn make_func_ext(data : FuncDataExt) -> Value {
       host_slots: Map([]),
     },
     prototype: function_proto,
-    callable: Some(UserFuncExt(data)),
+    kind: Callable(UserFuncExt(data)),
     class_name: "Function",
     extensible: true,
-    arraybuffer_state: None,
   })
   if !data.is_method {
     match proto {
@@ -309,16 +305,16 @@ pub fn make_func_ext(data : FuncDataExt) -> Value {
 pub fn strip_self_name_binding(v : Value) -> Value {
   match v {
     Object(data) =>
-      match data.callable {
-        Some(UserFunc(fd)) if fd.has_name_binding =>
+      match data.kind {
+        Callable(UserFunc(fd)) if fd.has_name_binding =>
           Object({
             ..data,
-            callable: Some(UserFunc({ ..fd, has_name_binding: false, })),
+            kind: Callable(UserFunc({ ..fd, has_name_binding: false, })),
           })
-        Some(UserFuncExt(fd)) if fd.has_name_binding =>
+        Callable(UserFuncExt(fd)) if fd.has_name_binding =>
           Object({
             ..data,
-            callable: Some(UserFuncExt({ ..fd, has_name_binding: false, })),
+            kind: Callable(UserFuncExt({ ..fd, has_name_binding: false, })),
           })
         _ => v
       }
@@ -336,21 +332,21 @@ pub fn strip_self_name_binding(v : Value) -> Value {
 pub fn mark_as_method(v : Value) -> Value {
   match v {
     Object(data) =>
-      match data.callable {
-        Some(UserFunc(fd)) => {
+      match data.kind {
+        Callable(UserFunc(fd)) => {
           let _ = data.bag.properties.remove("prototype")
           let _ = data.bag.descriptors.remove("prototype")
           Object({
             ..data,
-            callable: Some(UserFunc({ ..fd, is_method: true, })),
+            kind: Callable(UserFunc({ ..fd, is_method: true, })),
           })
         }
-        Some(UserFuncExt(fd)) => {
+        Callable(UserFuncExt(fd)) => {
           let _ = data.bag.properties.remove("prototype")
           let _ = data.bag.descriptors.remove("prototype")
           Object({
             ..data,
-            callable: Some(UserFuncExt({ ..fd, is_method: true, })),
+            kind: Callable(UserFuncExt({ ..fd, is_method: true, })),
           })
         }
         _ => v
@@ -546,10 +542,9 @@ fn build_func_object(
       host_slots: Map([]),
     },
     prototype: function_proto,
-    callable: Some(callable),
+    kind: Callable(callable),
     class_name: "Function",
     extensible: true,
-    arraybuffer_state: None,
   })
 }
 
@@ -587,10 +582,9 @@ pub fn make_bound_func(
         host_slots: Map([]),
       },
       prototype,
-      callable: Some(BoundFunc(target, bound_this, bound_args.copy())),
+      kind: Callable(BoundFunc(target, bound_this, bound_args.copy())),
       class_name: "Function",
       extensible: true,
-      arraybuffer_state: None,
     }),
     function_realm_protos_from_state(realm_state~),
     source_identity_from_state(realm_state~),
@@ -777,7 +771,7 @@ fn stamp_function_source_identity(
   source_identity : String?,
 ) -> Unit {
   match (value, source_identity) {
-    (Object(data), Some(identity)) if data.callable is Some(_) =>
+    (Object(data), Some(identity)) if data.kind is Callable(_) =>
       match
         data.bag.symbol_properties.get(FUNCTION_REALM_PROTOS_PACKED_SYMBOL_ID) {
         Some(Array(arr_data)) =>
@@ -817,16 +811,17 @@ pub fn function_source_identity(value : Value) -> String? {
           match own_identity {
             Some(_) => own_identity
             None =>
-              match data.callable {
-                Some(BoundFunc(target, _, _)) =>
+              match data.kind {
+                Callable(BoundFunc(target, _, _)) =>
                   function_source_identity(target)
                 _ => None
               }
           }
         }
         _ =>
-          match data.callable {
-            Some(BoundFunc(target, _, _)) => function_source_identity(target)
+          match data.kind {
+            Callable(BoundFunc(target, _, _)) =>
+              function_source_identity(target)
             _ => None
           }
       }
@@ -974,8 +969,9 @@ fn stamp_function_realm_impl(
     None =>
       match stamped {
         Object(data) =>
-          match data.callable {
-            Some(BoundFunc(target, _, _)) => function_source_identity(target)
+          match data.kind {
+            Callable(BoundFunc(target, _, _)) =>
+              function_source_identity(target)
             _ => None
           }
         _ => None
@@ -1105,8 +1101,8 @@ fn stamp_function_realm_with_protos(
 ) -> Value {
   match value {
     Object(data) =>
-      match data.callable {
-        Some(_) => {
+      match data.kind {
+        Callable(_) => {
           stamp_realm_proto(
             data,
             REALM_PROTO_IDX_FUNCTION,
@@ -1128,7 +1124,7 @@ fn stamp_function_realm_with_protos(
             protos.constructor_prototype_registry,
           )
         }
-        None => ()
+        _ => ()
       }
     _ => ()
   }
@@ -1142,8 +1138,8 @@ fn stamp_function_realm_if_unstamped_with_protos(
 ) -> Value {
   match value {
     Object(data) =>
-      match data.callable {
-        Some(_) => {
+      match data.kind {
+        Callable(_) => {
           stamp_realm_proto_if_unstamped(
             data,
             REALM_PROTO_IDX_FUNCTION,
@@ -1201,7 +1197,7 @@ fn stamp_function_realm_if_unstamped_with_protos(
             protos.constructor_prototype_registry,
           )
         }
-        None => ()
+        _ => ()
       }
     _ => ()
   }
@@ -1221,9 +1217,10 @@ fn stamp_function_realm_from_state_if_unstamped(
 
 ///|
 fn object_data_function_realm_protos(data : ObjectData) -> FunctionRealmProtos {
-  match data.callable {
-    None => empty_function_realm_protos()
-    Some(_) =>
+  match data.kind {
+    Ordinary | ArrayBufferBacked(_) | Generator(_) =>
+      empty_function_realm_protos()
+    Callable(_) =>
       match
         data.bag.symbol_properties.get(FUNCTION_REALM_PROTOS_PACKED_SYMBOL_ID) {
         Some(Array(arr_data)) => {
@@ -1272,14 +1269,14 @@ fn get_function_realm_protos(
   match callee {
     Proxy(proxy_data) => get_function_realm_protos(get_proxy_target(proxy_data))
     Object(data) =>
-      match data.callable {
-        Some(BoundFunc(target, _, _)) => get_function_realm_protos(target)
-        Some(_) =>
+      match data.kind {
+        Callable(BoundFunc(target, _, _)) => get_function_realm_protos(target)
+        Callable(_) =>
           match get_callee_function_metadata(Object(data)) {
             Some(_) => Some(object_data_function_realm_protos(data))
             None => None
           }
-        None => None
+        _ => None
       }
     _ => None
   }
@@ -1317,8 +1314,8 @@ pub fn constructor_realm_intrinsic_prototype(
 fn inherited_function_source_identity(callee : Value) -> String? {
   match callee {
     Object(data) =>
-      match data.callable {
-        Some(BoundFunc(target, _, _)) => function_source_identity(target)
+      match data.kind {
+        Callable(BoundFunc(target, _, _)) => function_source_identity(target)
         _ => None
       }
     Proxy(proxy_data) =>
@@ -1646,10 +1643,12 @@ pub fn make_object(
       host_slots: Map([]),
     },
     prototype,
-    callable,
+    kind: match callable {
+      Some(c) => Callable(c)
+      None => Ordinary
+    },
     class_name,
     extensible,
-    arraybuffer_state: None,
   })
 }
 
@@ -1715,10 +1714,9 @@ pub fn create_iter_result(value : Value, done : Bool) -> Value {
       host_slots: Map([]),
     },
     prototype: Null,
-    callable: None,
+    kind: Ordinary,
     class_name: "Object",
     extensible: true,
-    arraybuffer_state: None,
   })
 }
 
@@ -1728,10 +1726,9 @@ pub fn make_plain_object() -> Value {
   Object({
     bag: PropertyBag(),
     prototype: Null,
-    callable: None,
+    kind: Ordinary,
     class_name: "Object",
     extensible: true,
-    arraybuffer_state: None,
   })
 }
 

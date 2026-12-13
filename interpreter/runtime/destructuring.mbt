@@ -121,10 +121,9 @@ fn Interpreter::copy_object_rest_properties(
       host_slots: Map([]),
     },
     prototype: get_obj_proto(realm_state=Some(self.realm_state)),
-    callable: None,
+    kind: Ordinary,
     class_name: "Object",
     extensible: true,
-    arraybuffer_state: None,
   })
 }
 

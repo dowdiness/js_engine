@@ -450,10 +450,9 @@ pub fn setup_promise(
       host_slots: Map([]),
     },
     prototype: @runtime.get_obj_proto(realm_state=Some(realm_state)),
-    callable: None,
+    kind: Ordinary,
     class_name: "Promise",
     extensible: true,
-    arraybuffer_state: None,
   })
 
   // Promise constructor
@@ -535,10 +534,9 @@ pub fn setup_promise(
           host_slots: Map([]),
         },
         prototype: @runtime.get_obj_proto(realm_state=Some(realm_state)),
-        callable: None,
+        kind: Ordinary,
         class_name: "Object",
         extensible: true,
-        arraybuffer_state: None,
       })
     },
   )
@@ -878,10 +876,9 @@ pub fn setup_promise(
                   host_slots: Map([]),
                 },
                 prototype: Null,
-                callable: None,
+                kind: Ordinary,
                 class_name: "Object",
                 extensible: true,
-                arraybuffer_state: None,
               })
               remaining.val = remaining.val - 1
               if remaining.val == 0 {
@@ -919,10 +916,9 @@ pub fn setup_promise(
                   host_slots: Map([]),
                 },
                 prototype: Null,
-                callable: None,
+                kind: Ordinary,
                 class_name: "Object",
                 extensible: true,
-                arraybuffer_state: None,
               })
               remaining.val = remaining.val - 1
               if remaining.val == 0 {
@@ -1118,7 +1114,7 @@ pub fn setup_promise(
       host_slots: Map([]),
     },
     prototype: Null,
-    callable: Some(
+    kind: Callable(
       InterpreterCallableWithContext("Promise", fn(
         interp,
         context,
@@ -1137,9 +1133,9 @@ pub fn setup_promise(
         // Validate executor is callable
         match executor {
           Object(od) =>
-            match od.callable {
-              Some(_) => ()
-              None =>
+            match od.kind {
+              Callable(_) => ()
+              _ =>
                 raise @errors.TypeError(
                   message="Promise resolver undefined is not a function",
                 )
@@ -1191,7 +1187,6 @@ pub fn setup_promise(
     ),
     class_name: "Function",
     extensible: true,
-    arraybuffer_state: None,
   })
 
   // Promise[Symbol.species] getter returns `this` (used by SpeciesConstructor).
@@ -1267,14 +1262,14 @@ fn make_aggregate_error(
   }
   match aggregate_ctor {
     Object(data) =>
-      match data.callable {
-        Some(_) =>
+      match data.kind {
+        Callable(_) =>
           return interp.construct_value(
             aggregate_ctor,
             [errors_value, Value::String_(message)],
             loc,
           )
-        None => ()
+        _ => ()
       }
     _ => ()
   }
@@ -1292,9 +1287,8 @@ fn make_aggregate_error(
       host_slots: Map([]),
     },
     prototype: Null,
-    callable: None,
+    kind: Ordinary,
     class_name: "AggregateError",
     extensible: true,
-    arraybuffer_state: None,
   })
 }

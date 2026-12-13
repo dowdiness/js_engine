@@ -443,10 +443,9 @@ fn setup_number_builtins(
       host_slots: Map([]),
     },
     prototype: @runtime.get_obj_proto(realm_state=Some(realm_state)),
-    callable: None,
+    kind: Ordinary,
     class_name: "Number",
     extensible: true,
-    arraybuffer_state: None,
   })
   // Store Number.prototype for ToObject wrapping
 
@@ -572,7 +571,7 @@ fn setup_number_builtins(
       host_slots: Map([]),
     },
     prototype: Null,
-    callable: Some(
+    kind: Callable(
       InterpreterCallableWithContext("Number", fn(
         interp,
         context,
@@ -602,10 +601,9 @@ fn setup_number_builtins(
               host_slots: Map([]),
             },
             prototype: instance_proto,
-            callable: None,
+            kind: Ordinary,
             class_name: "Number",
             extensible: true,
-            arraybuffer_state: None,
           })
         } else {
           Value::Number(n)
@@ -614,7 +612,6 @@ fn setup_number_builtins(
     ),
     class_name: "Function",
     extensible: true,
-    arraybuffer_state: None,
   })
   @runtime.install_realm_pinned_builtin_constructor(
     env,

@@ -142,10 +142,9 @@ test "Async-from-Sync next turns a saved method throw into rejection" {
   let reason = Object({
     bag: PropertyBag(),
     prototype: Null,
-    callable: None,
+    kind: Ordinary,
     class_name: "Reason",
     extensible: true,
-    arraybuffer_state: None,
   })
   let next = make_method_func(
     name="throwing next",

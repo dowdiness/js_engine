@@ -713,10 +713,12 @@ fn make_direct_property_getter_target(
   Object({
     bag,
     prototype: Null,
-    callable: None,
+    kind: match arraybuffer_state {
+      Some(state) => ArrayBufferBacked(state)
+      None => Ordinary
+    },
     class_name: "Object",
     extensible: true,
-    arraybuffer_state,
   })
 }
 
@@ -747,10 +749,12 @@ fn make_direct_property_setter_target(
   Object({
     bag,
     prototype: Null,
-    callable: None,
+    kind: match arraybuffer_state {
+      Some(state) => ArrayBufferBacked(state)
+      None => Ordinary
+    },
     class_name: "Object",
     extensible: true,
-    arraybuffer_state,
   })
 }
 
@@ -1056,10 +1060,9 @@ test "computed property admission seals only primitive string own accessors" {
   let object_key = Object({
     bag: PropertyBag::PropertyBag(),
     prototype: Null,
-    callable: None,
+    kind: Ordinary,
     class_name: "Object",
     extensible: true,
-    arraybuffer_state: None,
   })
   let proxy_receiver = Proxy({
     target: Some(target),
@@ -1070,20 +1073,18 @@ test "computed property admission seals only primitive string own accessors" {
   let inherited_receiver = Object({
     bag: PropertyBag::PropertyBag(),
     prototype: target,
-    callable: None,
+    kind: Ordinary,
     class_name: "Object",
     extensible: true,
-    arraybuffer_state: None,
   })
   let data_bag = PropertyBag::PropertyBag()
   data_bag.properties["x"] = Number(2.0)
   let data_receiver = Object({
     bag: data_bag,
     prototype: Null,
-    callable: None,
+    kind: Ordinary,
     class_name: "Object",
     extensible: true,
-    arraybuffer_state: None,
   })
   let array_receiver = make_array([])
   assert_true(
@@ -1150,10 +1151,9 @@ test "static property getter exotic fallback runs once and preserves identity" {
   let sentinel = Object({
     bag: PropertyBag::PropertyBag(),
     prototype: Null,
-    callable: None,
+    kind: Ordinary,
     class_name: "Object",
     extensible: true,
-    arraybuffer_state: None,
   })
   let starts : Ref[Int32] = { val: 0, }
   let getter = make_executor_function(
@@ -2009,7 +2009,7 @@ test "executor function retains an inspectable neutral payload before entry" {
     constructable=false,
   )
   match function {
-    Object({ callable: Some(ExecutorCallable(executable)), .. }) => {
+    Object({ kind: Callable(ExecutorCallable(executable)), .. }) => {
       inspect(starts.val, content="0")
       inspect(steps.val, content="0")
       let source_args = [Number(1.0)]
@@ -2064,14 +2064,13 @@ test "activation coordinator does not redeliver fallback completion failures" {
   let ctor = Object({
     bag: PropertyBag::PropertyBag(),
     prototype: Null,
-    callable: Some(
+    kind: Callable(
       ConstructorOnlyCallable("normal-construct", fn(_interp, _args) {
         Number(2.0)
       }),
     ),
     class_name: "Function",
     extensible: true,
-    arraybuffer_state: None,
   })
   assert_executor_activation_delivery_error(
     RecoverConstruct(ctor),
@@ -2213,14 +2212,13 @@ test "activation coordinator delivers synchronous fallback construct errors to t
   let ctor = Object({
     bag: PropertyBag::PropertyBag(),
     prototype: Null,
-    callable: Some(
+    kind: Callable(
       ConstructorOnlyCallable("construct-error", fn(_interp, _args) raise {
         raise sentinel
       }),
     ),
     class_name: "Function",
     extensible: true,
-    arraybuffer_state: None,
   })
   let root = ExecutorActivationRecoverRequestFrame(
       request=RecoverConstruct(ctor),
@@ -2396,15 +2394,15 @@ test "cleanup failure still releases every remaining owned activation" {
     constructable=false,
   )
   let leaf_executable = match leaf {
-    Object({ callable: Some(ExecutorCallable(executable)), .. }) => executable
+    Object({ kind: Callable(ExecutorCallable(executable)), .. }) => executable
     _ => fail("cleanup leaf must retain executor data")
   }
   let parent_executable = match parent {
-    Object({ callable: Some(ExecutorCallable(executable)), .. }) => executable
+    Object({ kind: Callable(ExecutorCallable(executable)), .. }) => executable
     _ => fail("cleanup parent must retain executor data")
   }
   let root_executable = match root {
-    Object({ callable: Some(ExecutorCallable(executable)), .. }) => executable
+    Object({ kind: Callable(ExecutorCallable(executable)), .. }) => executable
     _ => fail("cleanup root must retain executor data")
   }
   let root_entry = interp.start_executor_activation(
@@ -2539,10 +2537,9 @@ test "legacy call enters an admitted child without replaying abrupt effects" {
   let guest_value = Object({
     bag: PropertyBag::PropertyBag(),
     prototype: Null,
-    callable: None,
+    kind: Ordinary,
     class_name: "Object",
     extensible: true,
-    arraybuffer_state: None,
   })
   let sentinel : Error = JsException(guest_value)
   let child = make_classified_executor_function(
@@ -4205,7 +4202,7 @@ test "tree admission rejects with proxy closures without preflight traps" {
   )
   let peer = interp.global.get("proxyPeer")
   let template = match interp.global.get("proxyTemplate") {
-    Object({ callable: Some(UserFunc(data)), .. }) => data
+    Object({ kind: Callable(UserFunc(data)), .. }) => data
     _ => fail("expected proxy closure template")
   }
   let has_calls : Ref[Int32] = { val: 0, }
@@ -4579,10 +4576,9 @@ test "property activation setter returns original RHS and releases scope" {
   let rhs = Object({
     bag: PropertyBag::PropertyBag(),
     prototype: Null,
-    callable: None,
+    kind: Ordinary,
     class_name: "Object",
     extensible: true,
-    arraybuffer_state: None,
   })
   let events : Array[String] = []
   let control = ExecutionControl(
@@ -6075,10 +6071,9 @@ test "property-set fallback covers native inherited proxy data getter primitive 
   let rhs = Object({
     bag: PropertyBag::PropertyBag(),
     prototype: Null,
-    callable: None,
+    kind: Ordinary,
     class_name: "Object",
     extensible: true,
-    arraybuffer_state: None,
   })
   let native_calls : Ref[Int32] = { val: 0, }
   let native_setter = make_native_func(name="nativeSetter", fn(_args) {
@@ -6096,10 +6091,9 @@ test "property-set fallback covers native inherited proxy data getter primitive 
   let inherited_target = Object({
     bag: PropertyBag::PropertyBag(),
     prototype: inherited_proto,
-    callable: None,
+    kind: Ordinary,
     class_name: "Object",
     extensible: true,
-    arraybuffer_state: None,
   })
   let inherited_result = run_executor_property_set_root_for_wb(
     interp, inherited_target, "x", rhs, false,
@@ -6145,10 +6139,9 @@ test "property-set fallback covers native inherited proxy data getter primitive 
   let data_target = Object({
     bag: data_bag,
     prototype: Null,
-    callable: None,
+    kind: Ordinary,
     class_name: "Object",
     extensible: true,
-    arraybuffer_state: None,
   })
   let data_result = run_executor_property_set_root_for_wb(
     interp, data_target, "x", rhs, false,
@@ -6198,10 +6191,9 @@ test "property-set fallback covers native inherited proxy data getter primitive 
   let typed_target = Object({
     bag: PropertyBag::PropertyBag(),
     prototype: Null,
-    callable: None,
     class_name: "Uint8Array",
     extensible: true,
-    arraybuffer_state: Some(ArrayBufferState::ArrayBufferState()),
+    kind: ArrayBufferBacked(ArrayBufferState::ArrayBufferState()),
   })
   let typed_result = run_executor_property_set_root_for_wb(
     interp, typed_target, "x", rhs, false,

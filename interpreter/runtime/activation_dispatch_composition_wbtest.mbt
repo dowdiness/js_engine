@@ -1473,7 +1473,7 @@ test "composition catalog rejects post-seal numeric body drift before observatio
     activation_observation_port=probe.port(),
   )
   guard catalog.numeric.entry.callee
-    is Object({ callable: Some(UserFunc(data)), .. }) else {
+    is Object({ kind: Callable(UserFunc(data)), .. }) else {
     fail(
       "expected the sealed composition numeric entry to retain UserFunc data",
     )
@@ -1523,11 +1523,11 @@ test "composition catalog rejects forwarding closure drift before observation" {
   }
   let lookalike = match original_forward {
     Object(object_data) =>
-      match object_data.callable {
-        Some(UserFunc(data)) =>
+      match object_data.kind {
+        Callable(UserFunc(data)) =>
           Object({
             ..object_data,
-            callable: Some(UserFunc({ ..data, closure: Environment::new(), })),
+            kind: Callable(UserFunc({ ..data, closure: Environment::new(), })),
           })
         _ => fail("expected the forwarding function to retain UserFunc data")
       }

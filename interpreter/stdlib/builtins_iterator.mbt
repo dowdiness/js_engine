@@ -113,10 +113,9 @@ fn setup_iterator_protocol(
                     host_slots: Map([]),
                   },
                   prototype: Null,
-                  callable: None,
+                  kind: Ordinary,
                   class_name: "Object",
                   extensible: true,
-                  arraybuffer_state: None,
                 },
               )
               proto_data.bag.symbol_descriptors[unscopables_sym2.id] = {

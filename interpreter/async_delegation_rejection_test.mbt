@@ -126,7 +126,10 @@ test "uncaught async delegation rejection releases generator execution state" {
   let _ = interp.run(@parser.parse(source, goal=@token.Script).stmts)
   interp.drain_jobs()
   json_inspect(host.output, content=["boom"])
-  let owner = interp.generator_objects.get(0).unwrap()
+  let owner = match interp.global.get("generator") {
+    Object({ kind: Generator(gen), .. }) => gen
+    _ => fail("expected generator object")
+  }
   assert_true(owner.state is @runtime.Completed)
   assert_true(owner.env is None)
   assert_true(owner.yield_resume_values.is_empty())

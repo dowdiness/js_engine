@@ -15,7 +15,7 @@ test "runtime reuses the closure when no activation environment is observable" {
   let function = interp.global.get("leaf")
   let executable = match function {
     @runtime.Object(
-      { callable: Some(@runtime.ExecutorCallable(executable)), .. },
+      { kind: Callable(@runtime.ExecutorCallable(executable)), .. },
     ) => executable
     _ => fail("leaf must be a prepared bytecode function")
   }
@@ -1996,7 +1996,7 @@ test "executor-neutral bytecode function keeps a classifiable runtime payload" {
   let interp = @interpreter.new_interpreter()
   let _ = run_executor_neutral_bytecode(interp, "function retained() {}")
   match interp.global.get("retained") {
-    Object({ callable: Some(ExecutorCallable(executable)), .. }) =>
+    Object({ kind: Callable(ExecutorCallable(executable)), .. }) =>
       inspect(executable.name(), content="retained")
     _ => fail("bytecode function must expose the neutral executor payload")
   }
@@ -2009,7 +2009,7 @@ test "executor-neutral bytecode arrow keeps a classifiable runtime payload" {
     interp, "var retainedArrow = (value) => value + 1;",
   )
   match interp.global.get("retainedArrow") {
-    Object({ callable: Some(ExecutorCallable(executable)), .. }) =>
+    Object({ kind: Callable(ExecutorCallable(executable)), .. }) =>
       inspect(executable.name(), content="")
     _ => fail("bytecode arrow must expose the neutral executor payload")
   }

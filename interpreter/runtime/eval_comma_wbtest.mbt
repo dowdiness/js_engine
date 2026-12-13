@@ -155,7 +155,7 @@ fn comma_test_resuming_generator(
     [],
     comma_test_loc(),
   )
-  match get_generator_object(interp, generator) {
+  match get_generator_object(generator) {
     Some(gen) => {
       gen.resuming = true
       gen

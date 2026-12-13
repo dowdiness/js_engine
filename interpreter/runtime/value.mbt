@@ -168,7 +168,6 @@ pub(all) enum InternalSlotKey {
   SyncNextMethod
   SourceText
   PrivateBrandStore
-  GeneratorId
 }
 
 ///|
@@ -219,13 +218,28 @@ pub fn ArrayBufferState::ArrayBufferState() -> ArrayBufferState {
 }
 
 ///|
+/// Semantic kind of an `ObjectData` instance, unifying mutually exclusive
+/// callable, ArrayBuffer/view, and generator payloads into a single algebraic
+/// data type so illegal combinations are unrepresentable and generators are
+/// directly GC-collectible without a side table.
+pub(all) enum ObjectKind {
+  /// Plain JS object without callable, ArrayBuffer/view, or generator payload.
+  Ordinary
+  /// Function or class constructor carrying its `Callable` implementation.
+  Callable(Callable)
+  /// ArrayBuffer, TypedArray, or DataView backed by an `ArrayBufferState`.
+  ArrayBufferBacked(ArrayBufferState)
+  /// Generator or AsyncGenerator instance owning its `GeneratorObject` directly.
+  Generator(GeneratorObject)
+}
+
+///|
 pub(all) struct ObjectData {
   bag : PropertyBag
   mut prototype : Value // Mutable to support Object.setPrototypeOf()
-  callable : Callable?
+  kind : ObjectKind
   class_name : String
   mut extensible : Bool
-  arraybuffer_state : ArrayBufferState?
 }
 
 ///|
@@ -649,46 +663,46 @@ pub impl Show for Value with fn output(self, logger) {
     Null => logger.write_string("null")
     Undefined => logger.write_string("undefined")
     Object(data) =>
-      match data.callable {
-        Some(UserFunc(func)) =>
+      match data.kind {
+        Callable(UserFunc(func)) =>
           match func.name {
             Some(n) => logger.write_string("function \{n}() { [code] }")
             None => logger.write_string("function() { [code] }")
           }
-        Some(ArrowFunc(_)) | Some(ArrowFuncExt(_)) =>
+        Callable(ArrowFunc(_) | ArrowFuncExt(_)) =>
           logger.write_string("() => { [code] }")
-        Some(UserFuncExt(func)) =>
+        Callable(UserFuncExt(func)) =>
           match func.name {
             Some(n) => logger.write_string("function \{n}() { [code] }")
             None => logger.write_string("function() { [code] }")
           }
-        Some(BoundFunc(_, _, _)) =>
+        Callable(BoundFunc(_, _, _)) =>
           logger.write_string("function bound() { [native code] }")
-        Some(NativeCallable(name, _))
-        | Some(NativeCallableWithContext(name, _)) =>
+        Callable(NativeCallable(name, _) | NativeCallableWithContext(name, _)) =>
           logger.write_string("function \{name}() { [native code] }")
-        Some(NonConstructableCallable(name, _)) =>
+        Callable(NonConstructableCallable(name, _)) =>
           logger.write_string("function \{name}() { [native code] }")
-        Some(FuncCallMethod(_)) =>
+        Callable(FuncCallMethod(_)) =>
           logger.write_string("function call() { [native code] }")
-        Some(FuncApplyMethod(_)) =>
+        Callable(FuncApplyMethod(_)) =>
           logger.write_string("function apply() { [native code] }")
-        Some(MethodCallable(name, _)) =>
+        Callable(MethodCallable(name, _)) =>
           logger.write_string("function \{name}() { [native code] }")
-        Some(InterpreterCallable(name, _))
-        | Some(InterpreterCallableWithContext(name, _)) =>
-          logger.write_string("function \{name}() { [native code] }")
-        Some(ExecutorCallable(executable)) =>
+        Callable(
+          InterpreterCallable(name, _)
+          | InterpreterCallableWithContext(name, _),
+        ) => logger.write_string("function \{name}() { [native code] }")
+        Callable(ExecutorCallable(executable)) =>
           logger.write_string(
             "function \{executable.name()}() { [native code] }",
           )
-        Some(NonConstructableInterpreterCallable(name, _)) =>
+        Callable(NonConstructableInterpreterCallable(name, _)) =>
           logger.write_string("function \{name}() { [native code] }")
-        Some(ConstructorOnlyCallable(name, _)) =>
+        Callable(ConstructorOnlyCallable(name, _)) =>
           logger.write_string("function \{name}() { [native code] }")
-        Some(ClassConstructor({ name, .. })) =>
+        Callable(ClassConstructor({ name, .. })) =>
           logger.write_string("class \{name} { [code] }")
-        None =>
+        _ =>
           // Boxed primitive objects: unwrap to primitive string representation
           if data.class_name == "String" {
             match data.bag.internal_slots.get(StringData) {

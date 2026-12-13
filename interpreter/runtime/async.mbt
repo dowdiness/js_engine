@@ -69,7 +69,7 @@ fn Interpreter::make_async_function(
         host_slots: Map([]),
       },
       prototype: async_proto,
-      callable: Some(
+      kind: Callable(
         InterpreterCallable(func_name, fn(
           ip : Interpreter,
           this_val : Value,
@@ -98,7 +98,6 @@ fn Interpreter::make_async_function(
       ),
       class_name: "AsyncFunction",
       extensible: true,
-      arraybuffer_state: None,
     }),
     realm_state=Some(self.realm_state),
   )
@@ -183,7 +182,7 @@ fn Interpreter::make_async_function_ext(
         host_slots: Map([]),
       },
       prototype: async_proto,
-      callable: Some(
+      kind: Callable(
         InterpreterCallable(func_name, fn(
           ip : Interpreter,
           this_val : Value,
@@ -211,7 +210,6 @@ fn Interpreter::make_async_function_ext(
       ),
       class_name: "AsyncFunction",
       extensible: true,
-      arraybuffer_state: None,
     }),
     realm_state=Some(self.realm_state),
   )
@@ -257,10 +255,9 @@ fn run_async_body(
   let func_proto = Object({
     bag: PropertyBag(),
     prototype: gen_proto,
-    callable: None,
+    kind: Ordinary,
     class_name: "Object",
     extensible: true,
-    arraybuffer_state: None,
   })
   let gen_val = create_generator_instance(
     ip,
@@ -425,7 +422,7 @@ fn async_step(
         }
         // Check if then_method is callable before invoking
         let is_callable = match then_method {
-          Object(od) => od.callable is Some(_)
+          Object(od) => od.kind is Callable(_)
           _ => false
         }
         if is_callable {
@@ -531,10 +528,9 @@ fn make_async_gen_function_inner(
   let func_prototype = Object({
     bag: PropertyBag(),
     prototype: async_gen_proto,
-    callable: None,
+    kind: Ordinary,
     class_name: "AsyncGenerator",
     extensible: true,
-    arraybuffer_state: None,
   })
   // Use the shared %AsyncGeneratorFunction%.prototype (not the sync generator's prototype).
   let gen_func_proto = interp.realm_state.get_async_generator_function_proto()
@@ -603,7 +599,7 @@ fn make_async_gen_function_inner(
         host_slots: Map([]),
       },
       prototype: gen_func_proto,
-      callable: Some(
+      kind: Callable(
         InterpreterCallable(func_name, fn(ip, this_val, args) raise {
           create_generator_instance(
             ip,
@@ -624,7 +620,6 @@ fn make_async_gen_function_inner(
       ),
       class_name: "AsyncGeneratorFunction",
       extensible: true,
-      arraybuffer_state: None,
     }),
     realm_state=Some(interp.realm_state),
   )
@@ -748,7 +743,7 @@ fn async_generator_step(
     let rej_fn = reject_fn
     match awaited {
       Promise(pd) => {
-        let gen_obj = match get_generator_object(ip, gen) {
+        let gen_obj = match get_generator_object(gen) {
           Some(g) => g
           None => return
         }
@@ -773,7 +768,7 @@ fn async_generator_step(
                 } else {
                   Undefined
                 }
-                let gen_obj = match get_generator_object(i, gen) {
+                let gen_obj = match get_generator_object(gen) {
                   Some(g) => g
                   None => return Undefined
                 }
@@ -797,7 +792,7 @@ fn async_generator_step(
               realm_state=Some(ip.realm_state),
               fn(i : Interpreter, _this : Value, args : Array[Value]) -> Value {
                 let e = if args.length() > 0 { args[0] } else { Undefined }
-                let gen_obj = match get_generator_object(i, gen) {
+                let gen_obj = match get_generator_object(gen) {
                   Some(g) => g
                   None => return Undefined
                 }
@@ -827,7 +822,7 @@ fn async_generator_step(
                   Bool(b) => b
                   _ => false
                 }
-                let gen_obj = match get_generator_object(i, gen) {
+                let gen_obj = match get_generator_object(gen) {
                   Some(g) => g
                   None => return Undefined
                 }
@@ -921,7 +916,7 @@ fn async_generator_step(
               realm_state=Some(ip.realm_state),
               fn(i : Interpreter, _this : Value, args : Array[Value]) -> Value {
                 let e = if args.length() > 0 { args[0] } else { Undefined }
-                let gen_obj = match get_generator_object(i, gen) {
+                let gen_obj = match get_generator_object(gen) {
                   Some(g) => g
                   None => return Undefined
                 }
@@ -1014,10 +1009,9 @@ pub fn setup_async_function_constructor(
       host_slots: Map([]),
     },
     prototype: func_proto,
-    callable: None,
+    kind: Ordinary,
     class_name: "AsyncFunction",
     extensible: true,
-    arraybuffer_state: None,
   })
   // AsyncFunction constructor: AsyncFunction(p1, p2, ..., body)
   let async_func_ctor : Value = make_interp_method_func(
@@ -1192,10 +1186,9 @@ pub fn setup_async_generator_function_constructor(
       host_slots: Map([]),
     },
     prototype: func_proto,
-    callable: None,
+    kind: Ordinary,
     class_name: "AsyncGeneratorFunction",
     extensible: true,
-    arraybuffer_state: None,
   })
 
   // Reuse the realm-owned %AsyncIteratorPrototype% singleton (§27.1.2).
@@ -1263,10 +1256,9 @@ pub fn setup_async_generator_function_constructor(
       host_slots: Map([]),
     },
     prototype: async_iter_proto,
-    callable: None,
+    kind: Ordinary,
     class_name: "AsyncGenerator",
     extensible: true,
-    arraybuffer_state: None,
   })
 
   // Build AsyncGeneratorFunction constructor

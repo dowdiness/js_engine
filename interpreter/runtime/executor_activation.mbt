@@ -2730,8 +2730,8 @@ fn direct_executor_constructor_with_data_prototype(
 ) -> ExecutorCallableData? {
   match ctor {
     Object(object_data) =>
-      match object_data.callable {
-        Some(ExecutorCallable(executable)) if executable.constructable =>
+      match object_data.kind {
+        Callable(ExecutorCallable(executable)) if executable.constructable =>
           match object_data.bag.descriptors.get("prototype") {
             Some(descriptor) if !descriptor.is_accessor &&
               object_data.bag.properties.contains("prototype") =>
@@ -2753,8 +2753,8 @@ fn direct_executor_property_getter(
 ) -> (Value, ExecutorCallableData)? {
   match target {
     Object(data) if data.class_name == "Object" &&
-      data.callable is None &&
-      data.arraybuffer_state is None &&
+      !(data.kind is Callable(_)) &&
+      !(data.kind is ArrayBufferBacked(_)) &&
       data.bag.internal_slots.is_empty() &&
       data.bag.host_slots.is_empty() =>
       match data.bag.descriptors.get(property_name) {
@@ -2762,7 +2762,7 @@ fn direct_executor_property_getter(
           match descriptor.getter {
             Some(getter) =>
               match getter {
-                Object({ callable: Some(ExecutorCallable(executable)), .. }) =>
+                Object({ kind: Callable(ExecutorCallable(executable)), .. }) =>
                   Some((getter, executable))
                 _ => None
               }
@@ -2786,8 +2786,8 @@ fn direct_executor_property_getter_in_plain_chain(
   for current = target {
     match current {
       Object(data) if data.class_name == "Object" &&
-        data.callable is None &&
-        data.arraybuffer_state is None &&
+        !(data.kind is Callable(_)) &&
+        !(data.kind is ArrayBufferBacked(_)) &&
         data.bag.internal_slots.is_empty() &&
         data.bag.host_slots.is_empty() =>
         match data.bag.descriptors.get(property_name) {
@@ -2795,7 +2795,7 @@ fn direct_executor_property_getter_in_plain_chain(
             match descriptor.getter {
               Some(getter) =>
                 match getter {
-                  Object({ callable: Some(ExecutorCallable(executable)), .. }) =>
+                  Object({ kind: Callable(ExecutorCallable(executable)), .. }) =>
                     break Some((getter, executable))
                   _ => break None
                 }
@@ -2825,8 +2825,8 @@ fn direct_executor_property_setter(
   for current = target {
     match current {
       Object(data) if data.class_name == "Object" &&
-        data.callable is None &&
-        data.arraybuffer_state is None &&
+        !(data.kind is Callable(_)) &&
+        !(data.kind is ArrayBufferBacked(_)) &&
         data.bag.internal_slots.is_empty() &&
         data.bag.host_slots.is_empty() =>
         match data.bag.descriptors.get(property_name) {
@@ -2834,7 +2834,7 @@ fn direct_executor_property_setter(
             match descriptor.setter {
               Some(setter) =>
                 match setter {
-                  Object({ callable: Some(ExecutorCallable(executable)), .. }) =>
+                  Object({ kind: Callable(ExecutorCallable(executable)), .. }) =>
                     break Some((setter, executable))
                   _ => break None
                 }
@@ -2861,8 +2861,8 @@ fn direct_executor_symbol_property_setter_in_plain_chain(
   for current = target {
     match current {
       Object(data) if data.class_name == "Object" &&
-        data.callable is None &&
-        data.arraybuffer_state is None &&
+        !(data.kind is Callable(_)) &&
+        !(data.kind is ArrayBufferBacked(_)) &&
         data.bag.internal_slots.is_empty() &&
         data.bag.host_slots.is_empty() =>
         match data.bag.symbol_descriptors.get(symbol_id) {
@@ -2870,7 +2870,7 @@ fn direct_executor_symbol_property_setter_in_plain_chain(
             match descriptor.setter {
               Some(setter) =>
                 match setter {
-                  Object({ callable: Some(ExecutorCallable(executable)), .. }) =>
+                  Object({ kind: Callable(ExecutorCallable(executable)), .. }) =>
                     break Some((setter, executable))
                   _ => break None
                 }
@@ -2899,8 +2899,8 @@ fn direct_executor_symbol_property_getter_in_plain_chain(
   for current = target {
     match current {
       Object(data) if data.class_name == "Object" &&
-        data.callable is None &&
-        data.arraybuffer_state is None &&
+        !(data.kind is Callable(_)) &&
+        !(data.kind is ArrayBufferBacked(_)) &&
         data.bag.internal_slots.is_empty() &&
         data.bag.host_slots.is_empty() =>
         match data.bag.symbol_descriptors.get(symbol_id) {
@@ -2908,7 +2908,7 @@ fn direct_executor_symbol_property_getter_in_plain_chain(
             match descriptor.getter {
               Some(getter) =>
                 match getter {
-                  Object({ callable: Some(ExecutorCallable(executable)), .. }) =>
+                  Object({ kind: Callable(ExecutorCallable(executable)), .. }) =>
                     break Some((getter, executable))
                   _ => break None
                 }
@@ -2939,8 +2939,8 @@ fn direct_executor_proxy_boundary_in_plain_chain(
     match current {
       Proxy(_) => break Some(current)
       Object(data) if data.class_name == "Object" &&
-        data.callable is None &&
-        data.arraybuffer_state is None &&
+        !(data.kind is Callable(_)) &&
+        !(data.kind is ArrayBufferBacked(_)) &&
         data.bag.internal_slots.is_empty() &&
         data.bag.host_slots.is_empty() => {
         let has_own = match key {
@@ -3124,7 +3124,7 @@ fn Interpreter::handle_executor_activation_step(
                 }
                 None =>
                   match forwarded_callee {
-                    Object({ callable: Some(ExecutorCallable(executable)), .. }) => {
+                    Object({ kind: Callable(ExecutorCallable(executable)), .. }) => {
                       let forwarded_request = ExecutorCallRequest(
                         callee=forwarded_callee,
                         this_value=forwarded_this_value,
@@ -3140,7 +3140,7 @@ fn Interpreter::handle_executor_activation_step(
                       )
                       ExecutorActivationRequestChild
                     }
-                    Object({ callable: Some(UserFunc(data)), .. }) =>
+                    Object({ kind: Callable(UserFunc(data)), .. }) =>
                       match
                         tree_executor_callable_admission(
                           forwarded_callee, data, forwarded_args,

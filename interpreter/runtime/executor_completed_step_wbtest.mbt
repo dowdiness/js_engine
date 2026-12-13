@@ -306,7 +306,7 @@ test "completed step normalization failure cleans child before delivery" {
     ),
     constructable=false,
   )
-  guard callee is Object({ callable: Some(ExecutorCallable(executable)), .. }) else {
+  guard callee is Object({ kind: Callable(ExecutorCallable(executable)), .. }) else {
     fail("expected executor callable")
   }
   let parent = CompletedStepProbe(ExecutorActivationNormal(Undefined), events~)

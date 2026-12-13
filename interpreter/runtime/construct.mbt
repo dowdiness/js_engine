@@ -181,10 +181,9 @@ fn Interpreter::install_instance_fields(
                 host_slots: Map([]),
               },
               prototype: Null,
-              callable: None,
+              kind: Ordinary,
               class_name: "Object",
               extensible: true,
-              arraybuffer_state: None,
             })
             let trap_result = self.call_value(
               trap_fn,
@@ -280,10 +279,9 @@ fn ensure_brand_storage(target : Value, brand : Value) -> ObjectData? {
       let store = Object({
         bag: PropertyBag(),
         prototype: Null,
-        callable: None,
+        kind: Ordinary,
         class_name: "Object",
         extensible: true,
-        arraybuffer_state: None,
       })
       data.bag.internal_slots[PrivateBrandStore] = store
       store
@@ -297,10 +295,9 @@ fn ensure_brand_storage(target : Value, brand : Value) -> ObjectData? {
           let inner = Object({
             bag: PropertyBag(),
             prototype: Null,
-            callable: None,
+            kind: Ordinary,
             class_name: "Object",
             extensible: true,
-            arraybuffer_state: None,
           })
           store_data.bag.properties[brand_key] = inner
           match inner {
@@ -519,7 +516,7 @@ fn make_instance_fields_init(
     Object({
       bag: PropertyBag(),
       prototype: Null,
-      callable: Some(
+      kind: Callable(
         InterpreterCallable("[[InitInstanceFields]]", fn(
           interp,
           this_arg,
@@ -538,7 +535,6 @@ fn make_instance_fields_init(
       ),
       class_name: "Function",
       extensible: true,
-      arraybuffer_state: None,
     }),
     realm_state=Some(realm_state),
   )
@@ -549,10 +545,9 @@ fn make_constructor_instance(proto : Value, class_name : String) -> Value {
   Object({
     bag: PropertyBag(),
     prototype: proto,
-    callable: None,
+    kind: Ordinary,
     class_name,
     extensible: true,
-    arraybuffer_state: None,
   })
 }
 
@@ -700,12 +695,11 @@ fn make_arguments_object(
           Object({
             bag: PropertyBag(),
             prototype: Null,
-            callable: Some(
+            kind: Callable(
               NativeCallable("[[MappedArgGetter]]", _a => env.get(pname)),
             ),
             class_name: "Function",
             extensible: true,
-            arraybuffer_state: None,
           }),
           realm_state=Some(realm_state),
         )
@@ -713,7 +707,7 @@ fn make_arguments_object(
           Object({
             bag: PropertyBag(),
             prototype: Null,
-            callable: Some(
+            kind: Callable(
               NativeCallable("[[MappedArgSetter]]", a => {
                 env.assign(pname, if a.length() > 0 { a[0] } else { Undefined })
                 Undefined
@@ -721,7 +715,6 @@ fn make_arguments_object(
             ),
             class_name: "Function",
             extensible: true,
-            arraybuffer_state: None,
           }),
           realm_state=Some(realm_state),
         )
@@ -825,10 +818,9 @@ fn make_arguments_object(
       host_slots: Map([]),
     },
     prototype: get_obj_proto(realm_state=Some(realm_state)),
-    callable: None,
+    kind: Ordinary,
     class_name: "Arguments",
     extensible: true,
-    arraybuffer_state: None,
   })
   match arguments_object {
     Object(data) => {
@@ -1371,8 +1363,8 @@ fn Interpreter::construct_value_impl(
         message=format_loc_context("is not a constructor", loc),
       )
   }
-  let target = match obj_data.callable {
-    Some(BoundFunc(target, _, bound_args)) => {
+  let target = match obj_data.kind {
+    Callable(BoundFunc(target, _, bound_args)) => {
       // new BoundFunc(...args) delegates to new Target(...boundArgs, ...args)
       // §10.4.1.2 [[Construct]] step 6-7: if newTarget === bound function,
       // replace with target; otherwise forward the explicit newTarget.
@@ -1405,7 +1397,7 @@ fn Interpreter::construct_value_impl(
         new_target=nt_for_target,
       )
     }
-    Some(ExecutorCallable(executable)) => {
+    Callable(ExecutorCallable(executable)) => {
       if !executable.is_constructable() {
         raise @errors.TypeError(
           message=format_loc_context(
@@ -1422,7 +1414,7 @@ fn Interpreter::construct_value_impl(
         args,
       )
     }
-    Some(UserFunc(data)) =>
+    Callable(UserFunc(data)) =>
       if data.is_method {
         raise @errors.TypeError(
           message=format_loc_context("is not a constructor", loc),
@@ -1430,7 +1422,7 @@ fn Interpreter::construct_value_impl(
       } else {
         SimpleUserFunc(data)
       }
-    Some(UserFuncExt(data)) =>
+    Callable(UserFuncExt(data)) =>
       if data.is_method {
         raise @errors.TypeError(
           message=format_loc_context("is not a constructor", loc),
@@ -1438,9 +1430,9 @@ fn Interpreter::construct_value_impl(
       } else {
         ExtUserFunc(data)
       }
-    Some(NativeCallable(_, func)) => Native(func)
-    Some(NativeCallableWithContext(_, func)) => NativeWithCtx(func)
-    Some(InterpreterCallable(name, func)) =>
+    Callable(NativeCallable(_, func)) => Native(func)
+    Callable(NativeCallableWithContext(_, func)) => NativeWithCtx(func)
+    Callable(InterpreterCallable(name, func)) =>
       if !interpreter_callable_is_constructor(obj_data) {
         raise @errors.TypeError(
           message=format_loc_context(name + " is not a constructor", loc),
@@ -1448,7 +1440,7 @@ fn Interpreter::construct_value_impl(
       } else {
         Interp(func)
       }
-    Some(InterpreterCallableWithContext(name, func)) =>
+    Callable(InterpreterCallableWithContext(name, func)) =>
       if !interpreter_callable_is_constructor(obj_data) {
         raise @errors.TypeError(
           message=format_loc_context(name + " is not a constructor", loc),
@@ -1458,9 +1450,9 @@ fn Interpreter::construct_value_impl(
       } else {
         InterpWithCtx(func)
       }
-    Some(ConstructorOnlyCallable(_, func)) => CtorOnly(func)
-    Some(ClassConstructor(class_data)) => Class(class_data)
-    Some(
+    Callable(ConstructorOnlyCallable(_, func)) => CtorOnly(func)
+    Callable(ClassConstructor(class_data)) => Class(class_data)
+    Callable(
       NonConstructableCallable(name, _)
       | NonConstructableInterpreterCallable(name, _)
       | MethodCallable(name, _),
@@ -1468,13 +1460,13 @@ fn Interpreter::construct_value_impl(
       raise @errors.TypeError(
         message=format_loc_context(name + " is not a constructor", loc),
       )
-    Some(ArrowFunc(_)) | Some(ArrowFuncExt(_)) =>
+    Callable(ArrowFunc(_) | ArrowFuncExt(_)) =>
       raise @errors.TypeError(
         message=format_loc_context(
           "arrow functions cannot be used as constructors", loc,
         ),
       )
-    Some(FuncCallMethod(_)) | Some(FuncApplyMethod(_)) | None =>
+    Callable(FuncCallMethod(_) | FuncApplyMethod(_)) | _ =>
       raise @errors.TypeError(
         message=format_loc_context("is not a constructor", loc),
       )

@@ -676,7 +676,7 @@ pub fn apply_array_literal_hole(target : Value) -> Unit raise Error {
 ///|
 fn force_object_literal_accessor_name(accessor : Value, name : String) -> Unit {
   match accessor {
-    Object(data) if data.callable is Some(_) =>
+    Object(data) if data.kind is Callable(_) =>
       data.bag.properties["name"] = String_(name)
     _ => ()
   }
@@ -1439,10 +1439,9 @@ fn Interpreter::eval_expr(
           host_slots: Map([]),
         },
         prototype: default_obj_proto,
-        callable: None,
+        kind: Ordinary,
         class_name: "Object",
         extensible: true,
-        arraybuffer_state: None,
       }
       let home_object : Value = Object(object_data)
       let method_env = Environment::new(
@@ -2070,8 +2069,8 @@ fn Interpreter::eval_super_dispatch(
   let super_new_target = env.find_new_target().unwrap_or(Undefined)
   match super_ctor {
     Object(data) =>
-      match data.callable {
-        Some(_) =>
+      match data.kind {
+        Callable(_) =>
           // All super constructors, including classes and built-ins, use the
           // canonical [[Construct]] path. This keeps newTarget forwarding,
           // allocation timing, return-value replacement, and field setup in a
@@ -2126,12 +2125,12 @@ fn Interpreter::eval_instanceof_values(
         Some(Undefined) | Some(Null) | None =>
           // No @@hasInstance — fall back to OrdinaryHasInstance.
           // Step 2: Check if RHS is callable (required for OrdinaryHasInstance)
-          match r_data.callable {
-            None =>
+          match r_data.kind {
+            Ordinary | ArrayBufferBacked(_) | Generator(_) =>
               raise @errors.TypeError(
                 message="Right-hand side of 'instanceof' is not callable",
               )
-            Some(_) =>
+            Callable(_) =>
               // Step 3 of OrdinaryHasInstance: If O is not an Object, return
               // false. MUST precede steps 4-5 so primitive LHS never triggers
               // step 5's TypeError even when C.prototype is a non-object.
@@ -2184,9 +2183,9 @@ fn Interpreter::eval_instanceof_values(
               // Check if target is callable
               match target {
                 Object(t_data) =>
-                  match t_data.callable {
-                    Some(_) => Bool(false)
-                    None =>
+                  match t_data.kind {
+                    Callable(_) => Bool(false)
+                    _ =>
                       raise @errors.TypeError(
                         message="Right-hand side of 'instanceof' is not callable",
                       )

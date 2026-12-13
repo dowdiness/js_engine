@@ -151,11 +151,11 @@ fn stamp_realm_functions_in_value(
       if stamp_realm_object_seen_at_depth(data, depth, visited_objects) {
         return
       }
-      match data.callable {
-        Some(_) =>
+      match data.kind {
+        Callable(_) =>
           @runtime.stamp_function_realm(value, realm_state=Some(realm_state))
           |> ignore
-        None => ()
+        _ => ()
       }
       stamp_realm_functions_in_bag(
         data.bag,
@@ -282,7 +282,7 @@ fn setup_builtins_with_realm_state_active(
       host_slots: Map([]),
     },
     prototype: Null,
-    callable: Some(
+    kind: Callable(
       NonConstructableCallable("eval", fn(args) {
         // Non-string argument returns as-is (string case handled in call_value)
         if args.length() == 0 {
@@ -293,7 +293,6 @@ fn setup_builtins_with_realm_state_active(
     ),
     class_name: "Function",
     extensible: true,
-    arraybuffer_state: None,
   })
   env.def_builtin("eval", eval_func)
 
@@ -590,10 +589,9 @@ fn setup_builtins_with_realm_state_active(
       host_slots: Map([]),
     },
     prototype: @runtime.get_obj_proto(realm_state=Some(realm_state)),
-    callable: None,
+    kind: Ordinary,
     class_name: "String",
     extensible: true,
-    arraybuffer_state: None,
   })
   let string_ctor : Value = Value::Object({
     bag: {
@@ -709,7 +707,7 @@ fn setup_builtins_with_realm_state_active(
       host_slots: Map([]),
     },
     prototype: Null,
-    callable: Some(
+    kind: Callable(
       InterpreterCallableWithContext("String", fn(
         interp,
         context,
@@ -777,10 +775,9 @@ fn setup_builtins_with_realm_state_active(
               host_slots: Map([]),
             },
             prototype: instance_proto,
-            callable: None,
+            kind: Ordinary,
             class_name: "String",
             extensible: true,
-            arraybuffer_state: None,
           })
         } else {
           Value::String_(str)
@@ -789,7 +786,6 @@ fn setup_builtins_with_realm_state_active(
     ),
     class_name: "Function",
     extensible: true,
-    arraybuffer_state: None,
   })
   // Populate String.prototype with methods for .call() support
   setup_string_prototype(string_proto, realm_state, annex_b~)
@@ -882,10 +878,9 @@ fn setup_builtins_with_realm_state_active(
       host_slots: Map([]),
     },
     prototype: @runtime.get_obj_proto(realm_state=Some(realm_state)),
-    callable: None,
+    kind: Ordinary,
     class_name: "Boolean",
     extensible: true,
-    arraybuffer_state: None,
   })
   // Store Boolean.prototype for ToObject wrapping
 
@@ -914,7 +909,7 @@ fn setup_builtins_with_realm_state_active(
       host_slots: Map([]),
     },
     prototype: Null,
-    callable: Some(
+    kind: Callable(
       InterpreterCallableWithContext("Boolean", fn(
         interp,
         context,
@@ -944,10 +939,9 @@ fn setup_builtins_with_realm_state_active(
               host_slots: Map([]),
             },
             prototype: instance_proto,
-            callable: None,
+            kind: Ordinary,
             class_name: "Boolean",
             extensible: true,
-            arraybuffer_state: None,
           })
         } else {
           Value::Bool(b)
@@ -956,7 +950,6 @@ fn setup_builtins_with_realm_state_active(
     ),
     class_name: "Function",
     extensible: true,
-    arraybuffer_state: None,
   })
   @runtime.install_realm_pinned_builtin_constructor(
     env,
@@ -1263,10 +1256,9 @@ fn setup_builtins_with_realm_state_active(
           host_slots: Map([]),
         },
         prototype: obj_proto,
-        callable: None,
+        kind: Ordinary,
         class_name: "Object",
         extensible: true,
-        arraybuffer_state: None,
       })
       realm_state.regexp_prototype = Some(regexp_proto)
       // Set RegExp.prototype on the constructor
@@ -1896,10 +1888,9 @@ fn make_realm_dollar262(ri : Interpreter) -> Value raise Error {
         host_slots: Map([]),
       },
       prototype: Null,
-      callable: None,
+      kind: Ordinary,
       class_name: "Object",
       extensible: true,
-      arraybuffer_state: None,
     })
   })
 }
@@ -1975,10 +1966,9 @@ pub fn setup_harness_builtins(env : Environment, global_this : Value) -> Unit {
       host_slots: Map([]),
     },
     prototype: Null,
-    callable: None,
+    kind: Ordinary,
     class_name: "Object",
     extensible: true,
-    arraybuffer_state: None,
   })
 
   // $262 - the test262 host object providing host-level hooks.
@@ -2053,10 +2043,9 @@ pub fn setup_harness_builtins(env : Environment, global_this : Value) -> Unit {
       host_slots: Map([]),
     },
     prototype: Null,
-    callable: None,
+    kind: Ordinary,
     class_name: "Object",
     extensible: true,
-    arraybuffer_state: None,
   })
   env.def_builtin("$262", dollar262)
 

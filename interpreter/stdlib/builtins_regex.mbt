@@ -2784,10 +2784,9 @@ fn make_regex_match_array_with_domain(
         host_slots: Map([]),
       },
       prototype: Null,
-      callable: None,
+      kind: Ordinary,
       class_name: "Object",
       extensible: true,
-      arraybuffer_state: None,
     })
   } else {
     Undefined
@@ -3011,7 +3010,7 @@ fn make_regexp_matcher(parsed : ParsedRegex, flags : String) -> Value {
   Value::Object({
     bag: @runtime.PropertyBag(),
     prototype: Null,
-    callable: Some(
+    kind: Callable(
       NonConstructableCallable("RegExpMatcher", fn(args) raise {
         match args {
           [String_(input), Number(start), ..] =>
@@ -3035,7 +3034,6 @@ fn make_regexp_matcher(parsed : ParsedRegex, flags : String) -> Value {
     ),
     class_name: "RegExpMatcher",
     extensible: false,
-    arraybuffer_state: None,
   })
 }
 
@@ -3188,7 +3186,7 @@ fn make_regexp_constructor(
       host_slots: Map([]),
     },
     prototype: Null,
-    callable: Some(
+    kind: Callable(
       InterpreterCallableWithContext("RegExp", fn(
         interp,
         context,
@@ -3200,7 +3198,6 @@ fn make_regexp_constructor(
     ),
     class_name: "Function",
     extensible: true,
-    arraybuffer_state: None,
   })
 }
 
@@ -3511,10 +3508,9 @@ fn make_regexp_object_with_proto(
       host_slots: Map([]),
     },
     prototype,
-    callable: None,
+    kind: Ordinary,
     class_name: "RegExp",
     extensible: true,
-    arraybuffer_state: None,
   })
 }
 
@@ -3697,8 +3693,8 @@ fn regexp_builtin_exec(
       let matcher = match
         data.bag.symbol_properties.get(REGEXP_MATCHER_SYMBOL_ID) {
         Some(Object(matcher_data)) =>
-          match matcher_data.callable {
-            Some(NonConstructableCallable(_, f)) => f
+          match matcher_data.kind {
+            Callable(NonConstructableCallable(_, f)) => f
             _ =>
               raise @errors.TypeError(
                 message="RegExp method called on incompatible receiver",
@@ -3941,10 +3937,9 @@ fn regexp_create_string_iterator(
       host_slots: Map([]),
     },
     prototype: get_regexp_string_iterator_proto(realm_state),
-    callable: None,
+    kind: Ordinary,
     class_name: "RegExp String Iterator",
     extensible: true,
-    arraybuffer_state: None,
   })
 }
 
@@ -4869,10 +4864,9 @@ fn call_replace_fn(
           host_slots: Map([]),
         },
         prototype: Null,
-        callable: None,
+        kind: Ordinary,
         class_name: "Object",
         extensible: true,
-        arraybuffer_state: None,
       }),
     )
   }
@@ -5071,10 +5065,9 @@ pub fn get_regexp_string_iterator_proto(
           host_slots: Map([]),
         },
         prototype: realm_state.get_iterator_proto(),
-        callable: None,
+        kind: Ordinary,
         class_name: "RegExp String Iterator",
         extensible: true,
-        arraybuffer_state: None,
       })
       realm_state.runtime_iterator_prototypes.regexp_string_iterator_proto = Some(
         proto,

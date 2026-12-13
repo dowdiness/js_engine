@@ -180,10 +180,9 @@ fn make_get_own_property_descriptors_func() -> Value {
         host_slots: Map([]),
       },
       prototype: @runtime.get_obj_proto(realm_state=Some(interp.realm_state)),
-      callable: None,
+      kind: Ordinary,
       class_name: "Object",
       extensible: true,
-      arraybuffer_state: None,
     })
   })
 }

@@ -148,7 +148,7 @@ test "getter recursion trust rejects direct prototype link and descriptor drift"
     holder_data.bag.descriptors.get("x") is Some(descriptor) &&
     descriptor.getter is Some(getter) &&
     getter is Object(getter_data) &&
-    getter_data.callable is Some(UserFunc(data)) &&
+    getter_data.kind is Callable(UserFunc(data)) &&
     data.closure.scope_kind is MethodHome(_) else {
     fail("expected sealed prototype getter storage")
   }

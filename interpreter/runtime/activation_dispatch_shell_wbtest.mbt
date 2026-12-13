@@ -961,10 +961,9 @@ fn dispatch_shell_test_ordinary_object(
   Object({
     bag,
     prototype,
-    callable: None,
+    kind: Ordinary,
     class_name: "Object",
     extensible: true,
-    arraybuffer_state: None,
   })
 }
 

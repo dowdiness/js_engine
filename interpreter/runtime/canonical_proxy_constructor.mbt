@@ -60,14 +60,13 @@ pub fn make_canonical_proxy_constructor(realm_state : RealmState) -> Value {
           host_slots: Map([]),
         },
         prototype: Null,
-        callable: Some(
+        kind: Callable(
           ConstructorOnlyCallable(
             "Proxy", canonical_proxy_constructor_construct,
           ),
         ),
         class_name: "Function",
         extensible: true,
-        arraybuffer_state: None,
       })
       realm_state.canonical_proxy_constructor = Some(proxy_constructor)
       proxy_constructor

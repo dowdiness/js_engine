@@ -147,8 +147,8 @@ fn changing_receiver_is_ordinary(value : Value) -> Bool {
   match value {
     Object(data) =>
       data.class_name == "Object" &&
-      data.callable is None &&
-      data.arraybuffer_state is None &&
+      !(data.kind is Callable(_)) &&
+      !(data.kind is ArrayBufferBacked(_)) &&
       data.bag.symbol_properties.is_empty() &&
       data.bag.symbol_descriptors.is_empty() &&
       data.bag.internal_slots.is_empty() &&
@@ -194,8 +194,8 @@ fn changing_receiver_resolves_prototype_data_method(
       Null => return false
       Object(prototype) => {
         guard prototype.class_name == "Object" &&
-          prototype.callable is None &&
-          prototype.arraybuffer_state is None else {
+          !(prototype.kind is Callable(_)) &&
+          !(prototype.kind is ArrayBufferBacked(_)) else {
           return false
         }
         for prior in seen {
@@ -272,7 +272,7 @@ fn Interpreter::snapshot_changing_receiver_function(
   ignore(self)
   guard callee is Object(object) &&
     object.class_name == "Function" &&
-    object.callable is Some(UserFunc(data)) &&
+    object.kind is Callable(UserFunc(data)) &&
     lower_changing_receiver_activation(data) is Some(plan) else {
     return None
   }
@@ -310,7 +310,7 @@ fn Interpreter::changing_receiver_function_matches(
     snapshot.callee is Object(actual) &&
     physical_equal(expected, actual) &&
     actual.class_name == "Function" &&
-    actual.callable is Some(UserFunc(data)) &&
+    actual.kind is Callable(UserFunc(data)) &&
     lower_changing_receiver_activation(data) is Some(plan) else {
     return false
   }

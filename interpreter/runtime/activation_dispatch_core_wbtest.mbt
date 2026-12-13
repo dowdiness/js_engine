@@ -1664,10 +1664,9 @@ fn direct_return_two_stage_failure_error(
       Object({
         bag: PropertyBag(),
         prototype: Null,
-        callable: None,
+        kind: Ordinary,
         class_name: "Error",
         extensible: true,
-        arraybuffer_state: None,
       }),
     )
   }

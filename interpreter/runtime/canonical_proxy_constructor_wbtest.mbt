@@ -20,14 +20,13 @@ test "canonical Proxy constructor identity rejects a same-name alternate" {
   let alternate : Value = Object({
     bag: PropertyBag(),
     prototype: Null,
-    callable: Some(
+    kind: Callable(
       ConstructorOnlyCallable(
         "Proxy", alternate_proxy_constructor_for_identity_test,
       ),
     ),
     class_name: "Function",
     extensible: true,
-    arraybuffer_state: None,
   })
   inspect(
     realm_state.canonical_proxy_constructor_matches(alternate),

@@ -146,10 +146,9 @@ fn make_from_entries_func(realm_state : @runtime.RealmState) -> Value {
         host_slots: Map([]),
       },
       prototype: object_proto,
-      callable: None,
+      kind: Ordinary,
       class_name: "Object",
       extensible: true,
-      arraybuffer_state: None,
     })
   })
 }
@@ -205,10 +204,9 @@ fn make_group_by_func() -> Value {
         host_slots: Map([]),
       },
       prototype: Null,
-      callable: None,
+      kind: Ordinary,
       class_name: "Object",
       extensible: true,
-      arraybuffer_state: None,
     })
   })
 }

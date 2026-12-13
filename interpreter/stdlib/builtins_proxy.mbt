@@ -66,10 +66,9 @@ fn setup_proxy_builtins(
           host_slots: Map([]),
         },
         prototype: Null,
-        callable: None,
+        kind: Ordinary,
         class_name: "Object",
         extensible: true,
-        arraybuffer_state: None,
       })
     },
   )

@@ -297,9 +297,9 @@ pub fn Value::kind(self : Value) -> ValueKind {
     @runtime.String_(_) => ValueKind::String
     @runtime.Symbol(_) => ValueKind::Symbol
     @runtime.Object(data) =>
-      match data.callable {
-        Some(_) => ValueKind::Function
-        None => ValueKind::Object
+      match data.kind {
+        Callable(_) => ValueKind::Function
+        _ => ValueKind::Object
       }
     @runtime.Proxy(data) =>
       if @runtime.is_callable(@runtime.Proxy(data)) {

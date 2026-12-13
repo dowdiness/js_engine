@@ -878,10 +878,9 @@ pub fn setup_dataview_builtins(
       host_slots: Map([]),
     },
     prototype: obj_proto,
-    callable: None,
+    kind: Ordinary,
     class_name: "Object",
     extensible: true,
-    arraybuffer_state: None,
   })
 
   // DataView constructor
@@ -919,7 +918,7 @@ pub fn setup_dataview_builtins(
       host_slots: Map([]),
     },
     prototype: Null,
-    callable: Some(
+    kind: Callable(
       InterpreterCallableWithContext("DataView", fn(
         interp,
         context,
@@ -1020,16 +1019,14 @@ pub fn setup_dataview_builtins(
             host_slots: Map([]),
           },
           prototype: proto,
-          callable: None,
           class_name: "DataView",
           extensible: true,
-          arraybuffer_state: Some(storage_state),
+          kind: ArrayBufferBacked(storage_state),
         })
       }),
     ),
     class_name: "Function",
     extensible: true,
-    arraybuffer_state: None,
   })
 
   // Link constructor
