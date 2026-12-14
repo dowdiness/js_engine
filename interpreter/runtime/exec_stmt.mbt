@@ -1749,54 +1749,7 @@ fn Interpreter::exec_stmt(
         Null => raise @errors.TypeError(message="Cannot convert null to object")
         Undefined =>
           raise @errors.TypeError(message="Cannot convert undefined to object")
-        String_(s) => {
-          // Box string primitive to String wrapper object
-          let str_proto = self.realm_state.get_string_proto()
-          let props : Map[String, Value] = Map([])
-          let utf16_units = string_to_utf16(s)
-          props["length"] = Number(utf16_units.length().to_double())
-          // Add character indices as properties (UTF-16 code units)
-          for i = 0; i < utf16_units.length(); i = i + 1 {
-            let unit = utf16_units[i]
-            let ch_str = if unit <= 0xFFFF {
-              String::make(1, unit.unsafe_to_char())
-            } else {
-              String::make(1, unit.unsafe_to_char())
-            }
-            props[i.to_string()] = String_(ch_str)
-          }
-          Object({
-            bag: make_property_bag(properties=props),
-            prototype: str_proto,
-            kind: StringObject(s),
-            class_name: "String",
-            extensible: true,
-          })
-        }
-        Number(n) => {
-          // Box number primitive to Number wrapper object
-          let num_proto = self.realm_state.get_number_proto()
-          Object({
-            bag: PropertyBag(),
-            prototype: num_proto,
-            kind: NumberObject(n),
-            class_name: "Number",
-            extensible: true,
-          })
-        }
-        Bool(b) => {
-          // Box boolean primitive to Boolean wrapper object
-          let bool_proto = self.realm_state.get_boolean_proto()
-          Object({
-            bag: PropertyBag(),
-            prototype: bool_proto,
-            kind: BooleanObject(b),
-            class_name: "Boolean",
-            extensible: true,
-          })
-        }
-        Object(_) => raw_obj
-        _ => raw_obj
+        _ => box_primitive_to_object(raw_obj, self.realm_state)
       }
       // Create an object environment record with live object reference
       // Property lookups/assignments go directly through the object

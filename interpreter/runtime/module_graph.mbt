@@ -171,9 +171,7 @@ fn Interpreter::materialize_module_exports(
 ) -> Map[String, Value] raise Error {
   let materialized : Map[String, Value] = Map([])
   self.module_exports.each(fn(k, v) raise {
-    if !is_private_module_export_entry(k, v) {
-      materialized[k] = resolve_module_export_value(v)
-    }
+    materialized[k] = resolve_module_export_value(v)
   })
   materialized
 }
@@ -614,11 +612,7 @@ fn module_export_names_from_exports_map(
   exports_map : Map[String, Value],
 ) -> Array[String] {
   let names : Array[String] = []
-  exports_map.each(fn(k, v) {
-    if !is_private_module_export_entry(k, v) {
-      names.push(k)
-    }
-  })
+  exports_map.each(fn(k, _v) { names.push(k) })
   names
 }
 
@@ -845,13 +839,9 @@ fn Interpreter::resolve_module_export_driver(
               None =>
                 control = Return(
                   match
-                    module_export_map_get_public(
-                      self.module_exports_for_source(
-                        source,
-                        @token.Loc::default(),
-                      ),
-                      export_name,
-                    ) {
+                    self
+                    .module_exports_for_source(source, @token.Loc::default())
+                    .get(export_name) {
                     Some(value) =>
                       Resolved(ResolvedModuleExport(value, source, export_name))
                     None => NotFound
@@ -889,8 +879,7 @@ fn Interpreter::resolve_module_export_driver(
               module_record_direct_export_binding_name(record, export_name) {
               Some(binding_name) => {
                 control = Return(
-                  match
-                    module_export_map_get_public(record.exports, export_name) {
+                  match record.exports.get(export_name) {
                     Some(value) =>
                       Resolved(
                         ResolvedModuleExport(

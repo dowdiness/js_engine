@@ -73,6 +73,8 @@ pub fn begin_executor_property_delete_static(Interpreter, Value, String, Bool, @
 
 pub fn begin_executor_property_key(Value, @token.Loc) -> ExecutorPropertyKeyStart raise
 
+pub fn box_primitive_to_object(Value, RealmState) -> Value
+
 pub fn builtin_method_desc() -> PropDescriptor
 
 pub fn call_callable_direct(Value, Value, Array[Value], interp? : Interpreter?) -> Value raise
@@ -267,8 +269,6 @@ pub fn get_proxy_trap(ProxyData, String, Interpreter) -> Value? raise
 
 pub fn get_set_proto(realm_state? : RealmState?) -> Value
 
-pub fn get_source_text(ObjectData) -> Value?
-
 pub fn get_string_proto(realm_state? : RealmState?) -> Value
 
 pub fn get_symbol_proto(realm_state? : RealmState?) -> Value
@@ -387,7 +387,7 @@ pub fn[T : ExecutorCode] make_prepared_executor_arrow_function(Array[String], En
 
 pub fn[T : ExecutorCode] make_prepared_executor_function(String?, Array[String], Environment, Bool, T, ExecutorActivationCapabilitySummary?, source_text? : String?, rest_param? : String?, constructable? : Bool, call_self_name? : Bool, define_arguments_object? : Bool, needs_own_environment? : Bool) -> Value
 
-pub fn make_property_bag(properties? : Map[String, Value], descriptors? : Map[String, PropDescriptor], symbol_properties? : Map[Int32, Value], symbol_descriptors? : Map[Int32, PropDescriptor], internal_slots? : Map[InternalSlotKey, Value]) -> PropertyBag
+pub fn make_property_bag(properties? : Map[String, Value], descriptors? : Map[String, PropDescriptor], symbol_properties? : Map[Int32, Value], symbol_descriptors? : Map[Int32, PropDescriptor]) -> PropertyBag
 
 pub fn make_tagged_template_object(Array[(String, String?)]) -> Value
 
@@ -670,7 +670,7 @@ pub(all) enum Callable {
   FuncCallMethod(Value)
   FuncApplyMethod(Value)
   MethodCallable(String, (Value, Array[Value]) -> Value raise)
-  InterpreterCallable(String, (Interpreter, Value, Array[Value]) -> Value raise)
+  InterpreterCallable(String, (Interpreter, Value, Array[Value]) -> Value raise, source_text~ : String?)
   InterpreterCallableWithContext(String, (Interpreter, CallContext, Value, Array[Value]) -> Value raise)
   ExecutorCallable(ExecutorCallableData)
   NonConstructableInterpreterCallable(String, (Interpreter, Array[Value]) -> Value raise)
@@ -1160,17 +1160,6 @@ pub fn HostSlotKey::not_equal(Self, Self) -> Bool
 pub fn HostSlotKey::reserve() -> Self
 pub fn HostSlotKey::to_repr(Self) -> @debug.Repr
 
-#derive(Eq, Hash, @debug.Debug)
-pub(all) enum InternalSlotKey {
-  SourceText
-  PrivateBrandStore
-}
-pub fn InternalSlotKey::equal(Self, Self) -> Bool
-pub fn InternalSlotKey::hash(Self) -> Int32
-pub fn InternalSlotKey::hash_combine(Self, Hasher) -> Unit
-pub fn InternalSlotKey::not_equal(Self, Self) -> Bool
-pub fn InternalSlotKey::to_repr(Self) -> @debug.Repr
-
 pub(all) struct Interpreter {
   agent : AgentState
   global : Environment
@@ -1178,6 +1167,7 @@ pub(all) struct Interpreter {
   annex_b : Bool
   realm_state : RealmState
   module_registry : Map[String, Map[String, Value]]
+  module_namespace_cache : Array[(Map[String, Value], Value)]
   mut module_exports : Map[String, Value]
   mut module_export_bindings : Array[(String, String)]
   mut stdlib_hooks : StdlibHooks
@@ -1311,11 +1301,6 @@ pub fn MicrotaskRunFailure::cause(Self) -> Error
 pub fn MicrotaskRunFailure::interp(Self) -> Interpreter?
 pub fn MicrotaskRunFailure::source_identity(Self) -> String?
 
-pub(all) struct ModuleNamespaceCacheData {
-  ns_obj : Value
-  export_value : Value?
-}
-
 pub struct NumericUpdatePlan {
   // private fields
 }
@@ -1343,8 +1328,6 @@ pub(all) enum ObjectKind {
   SymbolObject(SymbolData)
   Date(DateData)
   AsyncFromSyncIterator(AsyncFromSyncIteratorData)
-  ModuleNamespaceCache(ModuleNamespaceCacheData)
-  ModuleTdz(String)
 }
 
 pub(all) struct PartialDescriptor {
@@ -1417,26 +1400,25 @@ pub(all) struct PropertyBag {
 }
 pub fn PropertyBag::PropertyBag() -> Self
 pub fn PropertyBag::delete_host_slot(Self, HostSlotKey) -> Unit
-pub fn PropertyBag::delete_internal_slot(Self, InternalSlotKey) -> Unit
 pub fn PropertyBag::delete_symbol(Self, Int32) -> Unit
 pub fn PropertyBag::delete_symbol_descriptor(Self, Int32) -> Unit
+pub fn PropertyBag::ensure_private_brand(Self, Int32) -> Map[String, Value]
 pub fn PropertyBag::get_host_slot(Self, HostSlotKey) -> Value?
-pub fn PropertyBag::get_internal_slot(Self, InternalSlotKey) -> Value?
+pub fn PropertyBag::get_private_brand(Self, Int32) -> Map[String, Value]?
 pub fn PropertyBag::get_symbol(Self, Int32) -> Value?
 pub fn PropertyBag::get_symbol_descriptor(Self, Int32) -> PropDescriptor?
 pub fn PropertyBag::has_any_host_slots(Self) -> Bool
-pub fn PropertyBag::has_any_internal_slots(Self) -> Bool
+pub fn PropertyBag::has_any_private_brands(Self) -> Bool
 pub fn PropertyBag::has_any_symbol_descriptors(Self) -> Bool
 pub fn PropertyBag::has_any_symbols(Self) -> Bool
 pub fn PropertyBag::has_host_slot(Self, HostSlotKey) -> Bool
-pub fn PropertyBag::has_internal_slot(Self, InternalSlotKey) -> Bool
 pub fn PropertyBag::has_no_aux_entries(Self) -> Bool
+pub fn PropertyBag::has_private_brand(Self, Int32) -> Bool
 pub fn PropertyBag::has_symbol(Self, Int32) -> Bool
 pub fn PropertyBag::has_symbol_descriptor(Self, Int32) -> Bool
 pub fn PropertyBag::host_slot_count(Self) -> Int32
-pub fn PropertyBag::internal_slot_count(Self) -> Int32
+pub fn PropertyBag::private_brand_count(Self) -> Int32
 pub fn PropertyBag::set_host_slot(Self, HostSlotKey, Value) -> Unit
-pub fn PropertyBag::set_internal_slot(Self, InternalSlotKey, Value) -> Unit
 pub fn PropertyBag::set_symbol(Self, Int32, Value) -> Unit
 pub fn PropertyBag::set_symbol_descriptor(Self, Int32, PropDescriptor) -> Unit
 pub fn PropertyBag::symbol_count(Self) -> Int32

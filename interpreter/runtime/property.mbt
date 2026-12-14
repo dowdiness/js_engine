@@ -72,7 +72,7 @@ fn Interpreter::get_string_property(
   prop : String,
   loc : @token.Loc,
 ) -> Value raise Error {
-  let boxed = box_primitive_call_this(String_(s), self.realm_state)
+  let boxed = box_primitive_to_object(String_(s), self.realm_state)
   match
     self.get_property_key_with_receiver_result(boxed, String_(prop), obj, loc) {
     Found(value) => value
@@ -119,7 +119,7 @@ fn Interpreter::array_get_indexed(
 }
 
 ///|
-fn callable_to_source_string(data : ObjectData, callable : Callable) -> String {
+fn callable_to_source_string(callable : Callable) -> String {
   match callable {
     UserFunc(func_data) =>
       match func_data.source_text {
@@ -150,15 +150,17 @@ fn callable_to_source_string(data : ObjectData, callable : Callable) -> String {
     FuncCallMethod(_) => "function call() { [native code] }"
     FuncApplyMethod(_) => "function apply() { [native code] }"
     MethodCallable(n, _) => "function " + n + "() { [native code] }"
-    InterpreterCallable(n, _) | InterpreterCallableWithContext(n, _) =>
-      match data.bag.get_internal_slot(SourceText) {
-        Some(String_(text)) => text
-        _ => "function " + n + "() { [native code] }"
+    InterpreterCallable(n, _, source_text~) =>
+      match source_text {
+        Some(text) => text
+        None => "function " + n + "() { [native code] }"
       }
+    InterpreterCallableWithContext(n, _) =>
+      "function " + n + "() { [native code] }"
     ExecutorCallable(executable) =>
-      match data.bag.get_internal_slot(SourceText) {
-        Some(String_(text)) => text
-        _ => "function " + executable.name() + "() { [native code] }"
+      match executable.source_text() {
+        Some(text) => text
+        None => "function " + executable.name() + "() { [native code] }"
       }
     NonConstructableInterpreterCallable(n, _) =>
       "function " + n + "() { [native code] }"
@@ -561,7 +563,7 @@ fn Interpreter::get_property_of_object(
               FuncCallMethod(_) => "call"
               FuncApplyMethod(_) => "apply"
               MethodCallable(n, _) => n
-              InterpreterCallable(n, _)
+              InterpreterCallable(n, _, ..)
               | InterpreterCallableWithContext(n, _) => n
               ExecutorCallable(executable) => executable.name()
               NonConstructableInterpreterCallable(n, _) => n
@@ -571,7 +573,7 @@ fn Interpreter::get_property_of_object(
             return String_(func_name)
           } else if prop == "toString" {
             // Return function string representation
-            let func_str = callable_to_source_string(data, callable)
+            let func_str = callable_to_source_string(callable)
             return make_native_func(
               name="toString",
               realm_state=Some(self.realm_state),
@@ -595,7 +597,7 @@ fn Interpreter::get_property_of_object(
               | FuncCallMethod(_)
               | FuncApplyMethod(_)
               | MethodCallable(_, _)
-              | InterpreterCallable(_, _)
+              | InterpreterCallable(_, _, ..)
               | InterpreterCallableWithContext(_, _) => false
               ExecutorCallable(executable) => executable.is_constructable()
             }
@@ -1227,7 +1229,7 @@ fn Interpreter::get_computed_property_impl(
                   FuncCallMethod(_) => "call"
                   FuncApplyMethod(_) => "apply"
                   MethodCallable(n, _) => n
-                  InterpreterCallable(n, _)
+                  InterpreterCallable(n, _, ..)
                   | InterpreterCallableWithContext(n, _) => n
                   ExecutorCallable(executable) => executable.name()
                   NonConstructableInterpreterCallable(n, _) => n
@@ -1237,7 +1239,7 @@ fn Interpreter::get_computed_property_impl(
                 return String_(func_name)
               } else if prop == "toString" {
                 // Return function string representation
-                let func_str = callable_to_source_string(data, callable)
+                let func_str = callable_to_source_string(callable)
                 return make_native_func(
                   name="toString",
                   realm_state=Some(self.realm_state),
@@ -1261,7 +1263,7 @@ fn Interpreter::get_computed_property_impl(
                   | FuncCallMethod(_)
                   | FuncApplyMethod(_)
                   | MethodCallable(_, _)
-                  | InterpreterCallable(_, _)
+                  | InterpreterCallable(_, _, ..)
                   | InterpreterCallableWithContext(_, _) => false
                   ExecutorCallable(executable) => executable.is_constructable()
                 }

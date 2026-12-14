@@ -983,7 +983,7 @@ fn array_map_method_callable_is_canonical(value : Value) -> Bool {
   match value {
     Object(data) =>
       match data.kind {
-        Callable(InterpreterCallable(name, _)) => name == "map"
+        Callable(InterpreterCallable(name, _, ..)) => name == "map"
         _ => false
       }
     _ => false

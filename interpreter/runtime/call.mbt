@@ -1196,7 +1196,14 @@ pub fn Interpreter::call_value(
 }
 
 ///|
-fn box_primitive_call_this(value : Value, realm_state : RealmState) -> Value {
+
+///|
+/// ECMA-262 §7.1.18 `ToObject` primitive boxing for String, Number, Boolean,
+/// and Symbol values. Non-primitive values are returned unchanged.
+pub fn box_primitive_to_object(
+  value : Value,
+  realm_state : RealmState,
+) -> Value {
   match value {
     String_(s) => {
       let utf16_units = string_to_utf16(s)
@@ -1328,7 +1335,7 @@ fn Interpreter::normalize_sloppy_this(
 ) -> Value {
   match this_val {
     Undefined | Null => self.global_this
-    _ => box_primitive_call_this(this_val, self.realm_state)
+    _ => box_primitive_to_object(this_val, self.realm_state)
   }
 }
 
@@ -1682,7 +1689,7 @@ fn Interpreter::call_value_impl(
         } else {
           func(args)
         }
-      InterpreterCallable(_, func) => func(self, this_val, args)
+      InterpreterCallable(_, func, ..) => func(self, this_val, args)
       InterpreterCallableWithContext(_, func) =>
         func(self, Call, this_val, args)
       NonConstructableInterpreterCallable(_, func) => func(self, args)

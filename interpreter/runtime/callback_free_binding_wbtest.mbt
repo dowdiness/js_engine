@@ -15,14 +15,6 @@ test "callback-free binding classifier distinguishes local outcomes" {
   let env = Environment::new()
   env.def("present", Number(7.0), LetBinding)
   env.def_tdz("tdz", LetBinding)
-  let namespace_cache = make_object(
-    Map([]),
-    Null,
-    Ordinary,
-    MODULE_NAMESPACE_CACHE_CLASS,
-    Map([]),
-    false,
-  )
   let module_tdz = make_object(
     Map([]),
     Null,
@@ -39,7 +31,6 @@ test "callback-free binding classifier distinguishes local outcomes" {
     Map([]),
     false,
   )
-  env.def("namespace_cache", namespace_cache, LetBinding)
   env.def("module_tdz", module_tdz, LetBinding)
   env.def("export_cell", export_cell, LetBinding)
   json_inspect(
@@ -54,16 +45,13 @@ test "callback-free binding classifier distinguishes local outcomes" {
         callback_free_binding_snapshot(env, "tdz"),
       ),
       callback_free_binding_test_label(
-        callback_free_binding_snapshot(env, "namespace_cache"),
-      ),
-      callback_free_binding_test_label(
         callback_free_binding_snapshot(env, "module_tdz"),
       ),
       callback_free_binding_test_label(
         callback_free_binding_snapshot(env, "export_cell"),
       ),
     ],
-    content=["missing", "number:7", "unsafe", "unsafe", "unsafe", "unsafe"],
+    content=["missing", "number:7", "unsafe", "unsafe", "unsafe"],
   )
 }
 

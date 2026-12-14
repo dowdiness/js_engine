@@ -2134,9 +2134,7 @@ fn Interpreter::eval_instanceof_values(
             | BooleanObject(_)
             | SymbolObject(_)
             | Date(_)
-            | AsyncFromSyncIterator(_)
-            | ModuleNamespaceCache(_)
-            | ModuleTdz(_) =>
+            | AsyncFromSyncIterator(_) =>
               raise @errors.TypeError(
                 message="Right-hand side of 'instanceof' is not callable",
               )

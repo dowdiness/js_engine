@@ -87,6 +87,7 @@ pub(all) enum Callable {
   InterpreterCallable(
     String,
     (Interpreter, Value, Array[Value]) -> Value raise Error,
+    source_text~ : String?,
   ) // needs interpreter for callback invocation
   InterpreterCallableWithContext(
     String,
@@ -146,27 +147,11 @@ pub(all) struct PropDescriptor {
 }
 
 ///|
-#derive(Eq, Hash, Debug)
-pub(all) enum InternalSlotKey {
-  SourceText
-  PrivateBrandStore
-}
-
-///|
-pub extend InternalSlotKey with Eq::{equal, not_equal}
-
-///|
-pub extend InternalSlotKey with Hash::{hash, hash_combine}
-
-///|
-pub extend InternalSlotKey with @debug.Debug::{to_repr}
-
-///|
 /// Lazily allocated auxiliary maps for `PropertyBag`.
 priv struct PropertyBagAux {
   mut symbol_properties : Map[Int32, Value]?
   mut symbol_descriptors : Map[Int32, PropDescriptor]?
-  mut internal_slots : Map[InternalSlotKey, Value]?
+  mut private_brands : Map[Int32, Map[String, Value]]?
   mut host_slots : Map[Int32, Value]?
 }
 
@@ -174,7 +159,7 @@ priv struct PropertyBagAux {
 /// Unified named/symbol property + descriptor storage embedded in every
 /// exotic Value variant. Consolidates what used to be four parallel fields
 /// so descriptor invariants are enforced in one place. Auxiliary maps
-/// (symbols, symbol descriptors, internal slots, host slots) are allocated
+/// (symbols, symbol descriptors, private brands, host slots) are allocated
 /// lazily on first write via `aux`.
 pub(all) struct PropertyBag {
   properties : Map[String, Value] // User-visible string-keyed properties only
@@ -263,12 +248,6 @@ pub(all) struct DataViewData {
 }
 
 ///|
-/// Semantic kind of an `ObjectData` instance, unifying mutually exclusive
-/// callable, ArrayBuffer/view, and generator payloads into a single algebraic
-/// data type so illegal combinations are unrepresentable and backing stores are
-/// directly GC-collectible without side tables.
-
-///|
 /// ECMA-262 Date internal [[DateValue]] slot (milliseconds since Unix epoch).
 pub(all) struct DateData {
   mut value : Double
@@ -282,13 +261,10 @@ pub(all) struct AsyncFromSyncIteratorData {
 }
 
 ///|
-/// Internal module namespace cache entry stored in a module's export map.
-pub(all) struct ModuleNamespaceCacheData {
-  ns_obj : Value
-  export_value : Value?
-}
-
-///|
+/// Semantic kind of an `ObjectData` instance, unifying mutually exclusive
+/// ECMA-262 internal-slot payloads into a single algebraic data type so
+/// illegal combinations are unrepresentable and backing stores are directly
+/// GC-collectible without side tables.
 pub(all) enum ObjectKind {
   /// Plain JS object without special internal-slot payload.
   Ordinary
@@ -314,10 +290,6 @@ pub(all) enum ObjectKind {
   Date(DateData)
   /// Async-from-Sync Iterator carrying [[SyncIteratorRecord]].
   AsyncFromSyncIterator(AsyncFromSyncIteratorData)
-  /// Internal module namespace cache entry.
-  ModuleNamespaceCache(ModuleNamespaceCacheData)
-  /// Internal module TDZ export marker carrying the export name.
-  ModuleTdz(String)
 }
 
 ///|
@@ -787,7 +759,7 @@ pub impl Show for Value with fn output(self, logger) {
         Callable(MethodCallable(name, _)) =>
           logger.write_string("function \{name}() { [native code] }")
         Callable(
-          InterpreterCallable(name, _)
+          InterpreterCallable(name, _, ..)
           | InterpreterCallableWithContext(name, _),
         ) => logger.write_string("function \{name}() { [native code] }")
         Callable(ExecutorCallable(executable)) =>

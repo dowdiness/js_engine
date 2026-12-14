@@ -154,7 +154,7 @@ fn tree_executor_resolve_call(
       guard receiver is Object(data) &&
         data.class_name == "Object" &&
         data.kind is Ordinary &&
-        !data.bag.has_any_internal_slots() &&
+        !data.bag.has_any_private_brands() &&
         !data.bag.has_any_host_slots() else {
         return None
       }

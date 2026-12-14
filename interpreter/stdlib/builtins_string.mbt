@@ -2238,7 +2238,7 @@ pub fn setup_string_prototype(
                     Callable(NonConstructableCallable(_, f)) => f(args)
                     Callable(NonConstructableInterpreterCallable(_, f)) =>
                       f(interp, args)
-                    Callable(InterpreterCallable(_, f)) =>
+                    Callable(InterpreterCallable(_, f, ..)) =>
                       f(interp, this_val, args)
                     Callable(InterpreterCallableWithContext(_, f)) =>
                       f(interp, Call, this_val, args)

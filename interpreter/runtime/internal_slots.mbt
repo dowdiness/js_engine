@@ -1,9 +1,4 @@
 ///|
-pub fn get_source_text(data : ObjectData) -> Value? {
-  data.bag.get_internal_slot(SourceText)
-}
-
-///|
 pub fn get_keyed_collection_iterator_target(
   data : ObjectData,
   sym_id : Int32,

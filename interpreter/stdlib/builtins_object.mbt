@@ -959,77 +959,7 @@ pub fn setup_object_builtins(
                 class_name: "Object",
                 extensible: true,
               })
-            Value::String_(s) => {
-              // ToObject: wrap string as boxed String object
-              let string_proto = realm_state.get_string_proto()
-              let props : Map[String, Value] = Map([])
-              props["length"] = Value::Number(s.length().to_double())
-              for i = 0; i < s.length(); i = i + 1 {
-                props[i.to_string()] = Value::String_(s[i:i + 1].to_owned())
-              }
-              let descs : Map[String, PropDescriptor] = Map([])
-              descs["length"] = {
-                writable: false,
-                enumerable: false,
-                configurable: false,
-                getter: None,
-                setter: None,
-                is_accessor: false,
-              }
-              for i = 0; i < s.length(); i = i + 1 {
-                descs[i.to_string()] = {
-                  writable: false,
-                  enumerable: true,
-                  configurable: false,
-                  getter: None,
-                  setter: None,
-                  is_accessor: false,
-                }
-              }
-              Value::Object({
-                bag: @runtime.make_property_bag(
-                  properties=props,
-                  descriptors=descs,
-                ),
-                prototype: string_proto,
-                kind: StringObject(s),
-                class_name: "String",
-                extensible: true,
-              })
-            }
-            Value::Number(n) => {
-              // ToObject: wrap number as boxed Number object
-              let number_proto = realm_state.get_number_proto()
-              Value::Object({
-                bag: @runtime.make_property_bag(),
-                prototype: number_proto,
-                kind: NumberObject(n),
-                class_name: "Number",
-                extensible: true,
-              })
-            }
-            Value::Bool(b) => {
-              // ToObject: wrap boolean as boxed Boolean object
-              let boolean_proto = realm_state.get_boolean_proto()
-              Value::Object({
-                bag: @runtime.make_property_bag(),
-                prototype: boolean_proto,
-                kind: BooleanObject(b),
-                class_name: "Boolean",
-                extensible: true,
-              })
-            }
-            Symbol(sym) => {
-              // ToObject: wrap symbol as boxed Symbol object
-              let symbol_proto = realm_state.get_symbol_proto()
-              Value::Object({
-                bag: @runtime.make_property_bag(),
-                prototype: symbol_proto,
-                kind: SymbolObject(sym),
-                class_name: "Symbol",
-                extensible: true,
-              })
-            }
+            _ => @runtime.box_primitive_to_object(val, realm_state)
           }
         }),
       ),
