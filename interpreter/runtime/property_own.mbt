@@ -200,7 +200,7 @@ pub fn ordinary_get_own_value_for_descriptor(
       }
       match bag_opt {
         Some(bag) =>
-          match bag.symbol_properties.get(sym.id) {
+          match bag.get_symbol(sym.id) {
             Some(v) => v
             None => Undefined
           }
@@ -286,10 +286,10 @@ pub fn ordinary_get_own_property(
       match bag_opt {
         Some(bag) =>
           // A symbol property might have a descriptor OR just a value entry.
-          match bag.symbol_descriptors.get(sym.id) {
+          match bag.get_symbol_descriptor(sym.id) {
             Some(d) => Some(d)
             None =>
-              if bag.symbol_properties.contains(sym.id) {
+              if bag.has_symbol(sym.id) {
                 Some({
                   writable: true,
                   enumerable: true,
@@ -583,13 +583,10 @@ fn apply_descriptor_to_bag(
   let value_opt = if desc.is_accessor { Some(Undefined) } else { value_opt }
   match key {
     Symbol(sym) => {
-      bag.symbol_descriptors[sym.id] = desc
+      bag.set_symbol_descriptor(sym.id, desc)
       match value_opt {
-        Some(v) => bag.symbol_properties[sym.id] = v
-        None =>
-          if !bag.symbol_properties.contains(sym.id) {
-            bag.symbol_properties[sym.id] = Undefined
-          }
+        Some(v) => bag.set_symbol(sym.id, v)
+        None => if !bag.has_symbol(sym.id) { bag.set_symbol(sym.id, Undefined) }
       }
     }
     _ => {
@@ -718,14 +715,7 @@ pub fn descriptor_to_value(
   props["enumerable"] = Value::Bool(desc.enumerable)
   props["configurable"] = Value::Bool(desc.configurable)
   Value::Object({
-    bag: {
-      properties: props,
-      symbol_properties: Map([]),
-      descriptors: Map([]),
-      symbol_descriptors: Map([]),
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    },
+    bag: make_property_bag(properties=props),
     prototype: get_obj_proto(realm_state~),
     extensible: true,
     kind: Ordinary,
@@ -984,10 +974,10 @@ pub fn Interpreter::array_define_own_property(
   match key {
     Symbol(sym) => {
       // Symbol keys flow through bag.symbol_*; treat as ordinary ordinary.
-      let existing = match arr.bag.symbol_descriptors.get(sym.id) {
+      let existing = match arr.bag.get_symbol_descriptor(sym.id) {
         Some(d) => Some(d)
         None =>
-          if arr.bag.symbol_properties.contains(sym.id) {
+          if arr.bag.has_symbol(sym.id) {
             Some({
               writable: true,
               enumerable: true,
@@ -1008,7 +998,7 @@ pub fn Interpreter::array_define_own_property(
         }
         Some(current) => {
           if !current.configurable {
-            let cur_val = match arr.bag.symbol_properties.get(sym.id) {
+            let cur_val = match arr.bag.get_symbol(sym.id) {
               Some(v) => v
               None => Undefined
             }

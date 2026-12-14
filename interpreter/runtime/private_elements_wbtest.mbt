@@ -26,5 +26,5 @@ test "ordinary class without private members skips PrivateBrandStore allocation"
   let source = "class Plain { x = 1; m() {} } var p = new Plain();"
   ignore(interp.run(@parser.parse(source, goal=@token.Script).stmts))
   guard interp.global.get("p") is Object(data) else { fail("missing instance") }
-  assert_false(data.bag.internal_slots.contains(PrivateBrandStore))
+  assert_true(data.bag.get_internal_slot(PrivateBrandStore) is None)
 }

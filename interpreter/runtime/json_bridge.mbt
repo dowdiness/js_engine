@@ -112,8 +112,8 @@ fn json_bridge_value_to_json(
       }
       guard data.bag.properties.length() == 0 &&
         data.bag.descriptors.length() == 0 &&
-        data.bag.symbol_properties.length() == 0 &&
-        data.bag.symbol_descriptors.length() == 0 else {
+        data.bag.symbol_count() == 0 &&
+        data.bag.symbol_descriptor_count() == 0 else {
         raise JsonBridgeFailure(
           "arrays with custom properties or descriptors are not accepted as JSON data",
         )
@@ -136,14 +136,14 @@ fn json_bridge_value_to_json(
           "only plain non-callable objects are accepted as JSON data",
         )
       }
-      guard data.bag.symbol_properties.length() == 0 &&
-        data.bag.symbol_descriptors.length() == 0 else {
+      guard data.bag.symbol_count() == 0 &&
+        data.bag.symbol_descriptor_count() == 0 else {
         raise JsonBridgeFailure(
           "objects with symbol properties are not accepted as JSON data",
         )
       }
-      guard data.bag.internal_slots.length() == 0 &&
-        data.bag.host_slots.length() == 0 else {
+      guard data.bag.internal_slot_count() == 0 &&
+        data.bag.host_slot_count() == 0 else {
         raise JsonBridgeFailure(
           "objects with internal or host state are not accepted as JSON data",
         )

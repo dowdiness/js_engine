@@ -1139,8 +1139,7 @@ test "issue 933 absent and unscopables-blocked names continue the environment ch
     _ => fail("unscopables value must be an object")
   }
   match with_object {
-    Object(data) =>
-      data.bag.symbol_properties[unscopables_symbol.id] = unscopables
+    Object(data) => data.bag.set_symbol(unscopables_symbol.id, unscopables)
     _ => fail("with object must be an object")
   }
   let with_env = Environment::new(

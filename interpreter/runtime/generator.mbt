@@ -298,14 +298,10 @@ pub fn setup_generator_function_constructor(
   gf_sym_props[tostringtag_sym.id] = String_("GeneratorFunction")
   gf_sym_descs[tostringtag_sym.id] = non_enum_non_writable
   let gen_func_proto : Value = Object({
-    bag: {
-      properties: Map([]),
-      symbol_properties: gf_sym_props,
-      descriptors: Map([]),
-      symbol_descriptors: gf_sym_descs,
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    },
+    bag: make_property_bag(
+      symbol_properties=gf_sym_props,
+      symbol_descriptors=gf_sym_descs,
+    ),
     prototype: func_proto,
     kind: Ordinary,
     class_name: "GeneratorFunction",
@@ -363,14 +359,12 @@ pub fn setup_generator_function_constructor(
   // [[Prototype]] = %IteratorPrototype% per §27.3.1 — Symbol.iterator is
   // inherited from there, not an own property of %GeneratorPrototype%.
   let gen_proto : Value = Object({
-    bag: {
-      properties: gp_props,
-      symbol_properties: gp_sym_props,
-      descriptors: gp_descs,
-      symbol_descriptors: gp_sym_descs,
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    },
+    bag: make_property_bag(
+      properties=gp_props,
+      descriptors=gp_descs,
+      symbol_properties=gp_sym_props,
+      symbol_descriptors=gp_sym_descs,
+    ),
     prototype: iter_proto,
     kind: Ordinary,
     class_name: "Generator",
@@ -557,10 +551,9 @@ fn Interpreter::make_generator_function(
   }
   let gen_func = stamp_function_realm(
     Object({
-      bag: {
-        properties: fn_props,
-        symbol_properties: Map([]),
-        descriptors: {
+      bag: make_property_bag(
+        properties=fn_props,
+        descriptors={
           "name": nf_desc,
           "length": nf_desc,
           "prototype": {
@@ -572,10 +565,8 @@ fn Interpreter::make_generator_function(
             is_accessor: false,
           },
         },
-        symbol_descriptors: Map([]),
-        internal_slots,
-        host_slots: Map([]),
-      },
+        internal_slots~,
+      ),
       prototype: gen_func_proto,
       kind: Callable(
         InterpreterCallable(func_name, fn(ip, this_val, args) raise {
@@ -680,10 +671,9 @@ fn Interpreter::make_generator_function_ext(
   }
   let gen_func = stamp_function_realm(
     Object({
-      bag: {
-        properties: fn_props,
-        symbol_properties: Map([]),
-        descriptors: {
+      bag: make_property_bag(
+        properties=fn_props,
+        descriptors={
           "name": nf_desc,
           "length": nf_desc,
           "prototype": {
@@ -695,10 +685,8 @@ fn Interpreter::make_generator_function_ext(
             is_accessor: false,
           },
         },
-        symbol_descriptors: Map([]),
-        internal_slots,
-        host_slots: Map([]),
-      },
+        internal_slots~,
+      ),
       prototype: gen_func_proto,
       kind: Callable(
         InterpreterCallable(func_name, fn(ip, this_val, args) raise {
@@ -1033,14 +1021,7 @@ fn create_generator_instance(
       resume_at_yield: 0,
     }
     Object({
-      bag: {
-        properties: Map([]),
-        symbol_properties: Map([]),
-        descriptors: Map([]),
-        symbol_descriptors: Map([]),
-        internal_slots: Map([]),
-        host_slots: Map([]),
-      },
+      bag: PropertyBag(),
       prototype: func_prototype,
       kind: Generator(gen_obj),
       class_name: if is_async {

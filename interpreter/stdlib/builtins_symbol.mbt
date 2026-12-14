@@ -62,7 +62,7 @@ fn setup_symbol_builtins(
           }
         Object(data) =>
           // Support Symbol wrapper objects (e.g. Object(sym).toString())
-          match data.bag.internal_slots.get(@runtime.SymbolData) {
+          match data.bag.get_internal_slot(@runtime.SymbolData) {
             Some(Value::Symbol(sym)) =>
               match sym.description {
                 Some(desc) => Value::String_("Symbol(\{desc})")
@@ -89,7 +89,7 @@ fn setup_symbol_builtins(
         Symbol(_) => this_val
         Object(data) =>
           // Support Symbol wrapper objects
-          match data.bag.internal_slots.get(@runtime.SymbolData) {
+          match data.bag.get_internal_slot(@runtime.SymbolData) {
             Some(sym) => sym
             _ =>
               raise @errors.TypeError(
@@ -117,7 +117,7 @@ fn setup_symbol_builtins(
             None => Undefined
           }
         Object(data) =>
-          match data.bag.internal_slots.get(@runtime.SymbolData) {
+          match data.bag.get_internal_slot(@runtime.SymbolData) {
             Some(Value::Symbol(sym)) =>
               match sym.description {
                 Some(desc) => Value::String_(desc)
@@ -156,7 +156,7 @@ fn setup_symbol_builtins(
       match this_val {
         Symbol(_) => this_val
         Object(data) =>
-          match data.bag.internal_slots.get(@runtime.SymbolData) {
+          match data.bag.get_internal_slot(@runtime.SymbolData) {
             Some(sym) => sym
             _ =>
               raise @errors.TypeError(
@@ -181,14 +181,12 @@ fn setup_symbol_builtins(
   symbol_proto_sym_descs[to_string_tag_sym.id] = nf_desc
 
   let symbol_proto : Value = Value::Object({
-    bag: {
-      properties: symbol_proto_props,
-      symbol_properties: symbol_proto_sym_props,
-      descriptors: symbol_proto_descs,
-      symbol_descriptors: symbol_proto_sym_descs,
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    },
+    bag: @runtime.make_property_bag(
+      properties=symbol_proto_props,
+      descriptors=symbol_proto_descs,
+      symbol_properties=symbol_proto_sym_props,
+      symbol_descriptors=symbol_proto_sym_descs,
+    ),
     prototype: @runtime.get_obj_proto(realm_state=Some(realm_state)),
     kind: Ordinary,
     class_name: "Symbol",
@@ -283,14 +281,10 @@ fn setup_symbol_builtins(
   symbol_props["length"] = Value::Number(0.0)
   symbol_descs["length"] = nf_desc
   let symbol_ctor : Value = Value::Object({
-    bag: {
-      properties: symbol_props,
-      symbol_properties: Map([]),
-      descriptors: symbol_descs,
-      symbol_descriptors: Map([]),
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    },
+    bag: @runtime.make_property_bag(
+      properties=symbol_props,
+      descriptors=symbol_descs,
+    ),
     prototype: Null,
     kind: Callable(
       InterpreterCallableWithContext("Symbol", fn(

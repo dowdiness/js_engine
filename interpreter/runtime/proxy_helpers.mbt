@@ -957,14 +957,7 @@ fn partial_desc_to_value(
     props["set"] = partial.setter.unwrap_or(Undefined)
   }
   Value::Object({
-    bag: {
-      properties: props,
-      symbol_properties: Map([]),
-      descriptors: Map([]),
-      symbol_descriptors: Map([]),
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    },
+    bag: make_property_bag(properties=props),
     prototype: realm_state.get_obj_proto(),
     extensible: true,
     kind: Ordinary,

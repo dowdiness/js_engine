@@ -262,14 +262,10 @@ fn make_keyed_collection_iterator(
   iter_sym_descs[slots.target] = slot_desc
   iter_sym_descs[slots.kind] = slot_desc
   Value::Object({
-    bag: {
-      properties: Map([]),
-      symbol_properties: iter_sym_props,
-      descriptors: Map([]),
-      symbol_descriptors: iter_sym_descs,
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    },
+    bag: @runtime.make_property_bag(
+      symbol_properties=iter_sym_props,
+      symbol_descriptors=iter_sym_descs,
+    ),
     prototype: iterator_proto,
     kind: Ordinary,
     class_name: iterator_name,
@@ -305,10 +301,9 @@ fn build_keyed_collection_iterator_proto(
     fn(interp, this_val, _args) raise { next_handler(interp, this_val) },
   )
   Value::Object({
-    bag: {
-      properties: proto_props,
-      symbol_properties: proto_sym_props,
-      descriptors: {
+    bag: @runtime.make_property_bag(
+      properties=proto_props,
+      descriptors={
         "next": {
           writable: true,
           enumerable: false,
@@ -318,10 +313,9 @@ fn build_keyed_collection_iterator_proto(
           is_accessor: false,
         },
       },
-      symbol_descriptors: proto_sym_descs,
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    },
+      symbol_properties=proto_sym_props,
+      symbol_descriptors=proto_sym_descs,
+    ),
     prototype: realm_state.get_iterator_proto(),
     kind: Ordinary,
     class_name: iterator_name,

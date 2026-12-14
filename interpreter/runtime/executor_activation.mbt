@@ -2754,8 +2754,8 @@ fn direct_executor_property_getter(
   match target {
     Object(data) if data.class_name == "Object" &&
       data.kind is Ordinary &&
-      data.bag.internal_slots.is_empty() &&
-      data.bag.host_slots.is_empty() =>
+      !data.bag.has_any_internal_slots() &&
+      !data.bag.has_any_host_slots() =>
       match data.bag.descriptors.get(property_name) {
         Some(descriptor) if descriptor.is_accessor =>
           match descriptor.getter {
@@ -2786,8 +2786,8 @@ fn direct_executor_property_getter_in_plain_chain(
     match current {
       Object(data) if data.class_name == "Object" &&
         data.kind is Ordinary &&
-        data.bag.internal_slots.is_empty() &&
-        data.bag.host_slots.is_empty() =>
+        !data.bag.has_any_internal_slots() &&
+        !data.bag.has_any_host_slots() =>
         match data.bag.descriptors.get(property_name) {
           Some(descriptor) if descriptor.is_accessor =>
             match descriptor.getter {
@@ -2824,8 +2824,8 @@ fn direct_executor_property_setter(
     match current {
       Object(data) if data.class_name == "Object" &&
         data.kind is Ordinary &&
-        data.bag.internal_slots.is_empty() &&
-        data.bag.host_slots.is_empty() =>
+        !data.bag.has_any_internal_slots() &&
+        !data.bag.has_any_host_slots() =>
         match data.bag.descriptors.get(property_name) {
           Some(descriptor) if descriptor.is_accessor =>
             match descriptor.setter {
@@ -2859,9 +2859,9 @@ fn direct_executor_symbol_property_setter_in_plain_chain(
     match current {
       Object(data) if data.class_name == "Object" &&
         data.kind is Ordinary &&
-        data.bag.internal_slots.is_empty() &&
-        data.bag.host_slots.is_empty() =>
-        match data.bag.symbol_descriptors.get(symbol_id) {
+        !data.bag.has_any_internal_slots() &&
+        !data.bag.has_any_host_slots() =>
+        match data.bag.get_symbol_descriptor(symbol_id) {
           Some(descriptor) if descriptor.is_accessor =>
             match descriptor.setter {
               Some(setter) =>
@@ -2874,7 +2874,7 @@ fn direct_executor_symbol_property_setter_in_plain_chain(
             }
           Some(_) => break None
           None =>
-            if data.bag.symbol_properties.contains(symbol_id) {
+            if data.bag.has_symbol(symbol_id) {
               break None
             } else {
               continue data.prototype
@@ -2896,9 +2896,9 @@ fn direct_executor_symbol_property_getter_in_plain_chain(
     match current {
       Object(data) if data.class_name == "Object" &&
         data.kind is Ordinary &&
-        data.bag.internal_slots.is_empty() &&
-        data.bag.host_slots.is_empty() =>
-        match data.bag.symbol_descriptors.get(symbol_id) {
+        !data.bag.has_any_internal_slots() &&
+        !data.bag.has_any_host_slots() =>
+        match data.bag.get_symbol_descriptor(symbol_id) {
           Some(descriptor) if descriptor.is_accessor =>
             match descriptor.getter {
               Some(getter) =>
@@ -2911,7 +2911,7 @@ fn direct_executor_symbol_property_getter_in_plain_chain(
             }
           Some(_) => break None
           None =>
-            if data.bag.symbol_properties.contains(symbol_id) {
+            if data.bag.has_symbol(symbol_id) {
               break None
             } else {
               continue data.prototype
@@ -2935,15 +2935,15 @@ fn direct_executor_proxy_boundary_in_plain_chain(
       Proxy(_) => break Some(current)
       Object(data) if data.class_name == "Object" &&
         data.kind is Ordinary &&
-        data.bag.internal_slots.is_empty() &&
-        data.bag.host_slots.is_empty() => {
+        !data.bag.has_any_internal_slots() &&
+        !data.bag.has_any_host_slots() => {
         let has_own = match key {
           ExecutorStringPropertyGetKey(property_name) =>
             data.bag.descriptors.contains(property_name) ||
             data.bag.properties.contains(property_name)
           ExecutorSymbolPropertyGetKey(symbol) =>
-            data.bag.symbol_descriptors.contains(symbol.id) ||
-            data.bag.symbol_properties.contains(symbol.id)
+            data.bag.has_symbol_descriptor(symbol.id) ||
+            data.bag.has_symbol(symbol.id)
         }
         if has_own {
           break None

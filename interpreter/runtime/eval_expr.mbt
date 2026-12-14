@@ -586,7 +586,7 @@ pub fn apply_object_literal_data_property(
             None => ""
           }
           set_function_name(value, sym_name)
-          data.bag.symbol_properties[sym.id] = value
+          data.bag.set_symbol(sym.id, value)
         }
         _ => {
           let key_str = to_js_string(key)
@@ -700,11 +700,11 @@ pub fn apply_object_literal_accessor_property(
             (false, None) => "set "
           }
           force_object_literal_accessor_name(accessor, accessor_name)
-          if !data.bag.symbol_properties.contains(sym.id) {
-            data.bag.symbol_properties[sym.id] = Undefined
+          if !data.bag.has_symbol(sym.id) {
+            data.bag.set_symbol(sym.id, Undefined)
           }
-          let existing = data.bag.symbol_descriptors.get(sym.id)
-          data.bag.symbol_descriptors[sym.id] = {
+          let existing = data.bag.get_symbol_descriptor(sym.id)
+          data.bag.set_symbol_descriptor(sym.id, {
             writable: false,
             enumerable: true,
             configurable: true,
@@ -725,7 +725,7 @@ pub fn apply_object_literal_accessor_property(
               Some(accessor)
             },
             is_accessor: true,
-          }
+          })
         }
         _ => {
           let key_str = to_js_string(key)
@@ -1469,14 +1469,12 @@ fn Interpreter::eval_expr(
       // called on the literal.
       let default_obj_proto = self.realm_state.get_obj_proto()
       let object_data : ObjectData = {
-        bag: {
-          properties,
-          symbol_properties,
-          descriptors,
-          symbol_descriptors,
-          internal_slots: Map([]),
-          host_slots: Map([]),
-        },
+        bag: make_property_bag(
+          properties~,
+          descriptors~,
+          symbol_properties~,
+          symbol_descriptors~,
+        ),
         prototype: default_obj_proto,
         kind: Ordinary,
         class_name: "Object",
@@ -2814,7 +2812,7 @@ fn delete_symbol_property_from_bag(
   sym_id : Int32,
   strict : Bool,
 ) -> Bool raise Error {
-  match bag.symbol_descriptors.get(sym_id) {
+  match bag.get_symbol_descriptor(sym_id) {
     Some(desc) =>
       if !desc.configurable {
         if strict {
@@ -2824,8 +2822,8 @@ fn delete_symbol_property_from_bag(
       }
     None => ()
   }
-  let _ = bag.symbol_properties.remove(sym_id)
-  let _ = bag.symbol_descriptors.remove(sym_id)
+  let _ = bag.delete_symbol(sym_id)
+  let _ = bag.delete_symbol_descriptor(sym_id)
   true
 }
 

@@ -18,9 +18,10 @@
 fn append_resolved_symbol_keys_observed(
   interp : Interpreter,
   out : Array[Value],
-  symbol_props : Map[Int32, Value],
+  symbol_props : Map[Int32, Value]?,
   sym_state : SymbolState,
 ) -> Unit raise Error {
+  guard symbol_props is Some(symbol_props) else { return }
   symbol_props.each(fn(sym_id, _raw) raise {
     interp.observe_execution_step()
     match sym_state.get_symbol_by_id(sym_id) {
@@ -43,7 +44,7 @@ fn append_bag_own_keys_observed(
   append_resolved_symbol_keys_observed(
     interp,
     keys,
-    bag.symbol_properties,
+    bag.symbol_properties_opt(),
     sym_state,
   )
 }
@@ -82,7 +83,7 @@ fn append_array_own_keys_observed(
   append_resolved_symbol_keys_observed(
     interp,
     keys,
-    data.bag.symbol_properties,
+    data.bag.symbol_properties_opt(),
     sym_state,
   )
 }
@@ -115,7 +116,7 @@ fn append_typedarray_own_keys(
   append_resolved_symbol_keys_observed(
     interp,
     keys,
-    data.bag.symbol_properties,
+    data.bag.symbol_properties_opt(),
     sym_state,
   )
 }
@@ -142,7 +143,7 @@ pub fn Interpreter::own_property_keys(
         append_resolved_symbol_keys_observed(
           self,
           keys,
-          data.bag.symbol_properties,
+          data.bag.symbol_properties_opt(),
           sym_state,
         )
       } else if data.kind is TypedArray(_) {

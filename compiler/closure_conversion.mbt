@@ -389,19 +389,10 @@ fn compile_object_lit(
   }
   fn(interp, ctx, env) raise {
     let properties : Map[String, Value] = Map([])
-    let symbol_properties : Map[Int32, Value] = Map([])
     let descriptors : Map[String, PropDescriptor] = Map([])
-    let symbol_descriptors : Map[Int32, PropDescriptor] = Map([])
     let mut proto_override : Value? = None
     let default_obj_proto = interp.realm_state.get_obj_proto()
-    let bag : PropertyBag = {
-      properties,
-      symbol_properties,
-      descriptors,
-      symbol_descriptors,
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    }
+    let bag = @runtime.make_property_bag(properties~, descriptors~)
     let object_data : ObjectData = {
       bag,
       prototype: default_obj_proto,
@@ -449,7 +440,7 @@ fn compile_object_lit(
                 }
                 @runtime.set_function_name(value, sym_name)
               }
-              symbol_properties[sym.id] = value
+              bag.set_symbol(sym.id, value)
             }
             Value::String_(key_str) => {
               if infer_name {
@@ -1406,14 +1397,10 @@ fn make_compiled_func(
   let func_ref : Ref[Value?] = { val: None, }
   let func_obj = @runtime.stamp_function_realm(
     Value::Object({
-      bag: {
-        properties: func_props,
-        symbol_properties: Map([]),
-        descriptors: func_descs,
-        symbol_descriptors: Map([]),
-        internal_slots: Map([]),
-        host_slots: Map([]),
-      },
+      bag: @runtime.make_property_bag(
+        properties=func_props,
+        descriptors=func_descs,
+      ),
       prototype: @runtime.get_func_proto(realm_state~),
       kind: Callable(
         Callable::InterpreterCallableWithContext(func_name, fn(
@@ -1869,17 +1856,13 @@ fn make_arrow_func_ext(data : FuncDataExt, length : Int32) -> Value {
   }
   @runtime.stamp_function_realm(
     Value::Object({
-      bag: {
-        properties: {
+      bag: @runtime.make_property_bag(
+        properties={
           "name": Value::String_(""),
           "length": Value::Number(length.to_double()),
         },
-        symbol_properties: Map([]),
-        descriptors: { "name": nf_desc, "length": nf_desc },
-        symbol_descriptors: Map([]),
-        internal_slots: Map([]),
-        host_slots: Map([]),
-      },
+        descriptors={ "name": nf_desc, "length": nf_desc },
+      ),
       prototype: @runtime.get_func_proto(realm_state~),
       kind: Callable(Callable::ArrowFuncExt(data)),
       class_name: "Function",

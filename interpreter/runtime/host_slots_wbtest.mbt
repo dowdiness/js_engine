@@ -68,13 +68,13 @@ test "host slot keys from reserve are distinct" {
 ///|
 test "set_host_slot does not touch internal_slots" {
   let data = empty_object_data()
-  data.bag.internal_slots[StringData] = String_("engine")
+  data.bag.set_internal_slot(StringData, String_("engine"))
   let key = HostSlotKey::reserve()
   set_host_slot(data, key, Number(7.0))
-  guard data.bag.internal_slots.get(StringData) is Some(String_("engine")) else {
+  guard data.bag.get_internal_slot(StringData) is Some(String_("engine")) else {
     fail("engine internal slot must be unchanged")
   }
-  guard data.bag.internal_slots.get(NumberData) is None else {
+  guard data.bag.get_internal_slot(NumberData) is None else {
     fail("must not invent engine slots")
   }
 }

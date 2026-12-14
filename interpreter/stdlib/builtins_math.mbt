@@ -495,14 +495,12 @@ fn setup_math_builtins(
   env.def_builtin(
     "Math",
     Value::Object({
-      bag: {
-        properties: math_props,
-        symbol_properties: math_symbol_props,
-        descriptors: math_descs,
-        symbol_descriptors: math_symbol_descs,
-        internal_slots: Map([]),
-        host_slots: Map([]),
-      },
+      bag: @runtime.make_property_bag(
+        properties=math_props,
+        descriptors=math_descs,
+        symbol_properties=math_symbol_props,
+        symbol_descriptors=math_symbol_descs,
+      ),
       prototype: realm_state.get_obj_proto(),
       kind: Ordinary,
       class_name: "Math",

@@ -148,10 +148,7 @@ fn changing_receiver_is_ordinary(value : Value) -> Bool {
     Object(data) =>
       data.class_name == "Object" &&
       data.kind is Ordinary &&
-      data.bag.symbol_properties.is_empty() &&
-      data.bag.symbol_descriptors.is_empty() &&
-      data.bag.internal_slots.is_empty() &&
-      data.bag.host_slots.is_empty()
+      data.bag.has_no_aux_entries()
     _ => false
   }
 }

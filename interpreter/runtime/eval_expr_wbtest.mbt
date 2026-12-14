@@ -13,7 +13,10 @@ test "eval_binary_op converts the right operand before Symbol failure" {
   let object = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
   match object {
     Object(data) =>
-      data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = hook
+      data.bag.set_symbol(
+        interp.realm_state.well_known_symbols.to_primitive.id,
+        hook,
+      )
     _ => fail("expected object fixture")
   }
   let raised = try {
@@ -59,7 +62,10 @@ test "relational less-than-or-equal compares object String primitives lexicograp
     )
     match object {
       Object(data) =>
-        data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = hook
+        data.bag.set_symbol(
+          interp.realm_state.well_known_symbols.to_primitive.id,
+          hook,
+        )
       _ => fail("expected object fixture")
     }
   }
@@ -99,7 +105,10 @@ test "relational less-than-or-equal leaves right untouched on left ToPrimitive t
   )
   match right_object {
     Object(data) =>
-      data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = right_hook
+      data.bag.set_symbol(
+        interp.realm_state.well_known_symbols.to_primitive.id,
+        right_hook,
+      )
     _ => fail("expected right object")
   }
   let left_hook = make_method_func(
@@ -112,7 +121,10 @@ test "relational less-than-or-equal leaves right untouched on left ToPrimitive t
   let left_object = make_object(Map([]), Null, Ordinary, "Left", Map([]), true)
   match left_object {
     Object(data) =>
-      data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = left_hook
+      data.bag.set_symbol(
+        interp.realm_state.well_known_symbols.to_primitive.id,
+        left_hook,
+      )
     _ => fail("expected left object")
   }
   let raised = try {
@@ -154,7 +166,10 @@ test "relational less-than-or-equal converts right before left Symbol numeric fa
   )
   match right_object {
     Object(data) =>
-      data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = right_hook
+      data.bag.set_symbol(
+        interp.realm_state.well_known_symbols.to_primitive.id,
+        right_hook,
+      )
     _ => fail("expected right object")
   }
   let raised = try {
@@ -226,7 +241,10 @@ test "relational less-than compares object String primitives in source order" {
     )
     match object {
       Object(data) =>
-        data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = hook
+        data.bag.set_symbol(
+          interp.realm_state.well_known_symbols.to_primitive.id,
+          hook,
+        )
       _ => fail("expected object fixture")
     }
   }
@@ -277,7 +295,10 @@ test "relational less-than converts both operands before Symbol numeric failure"
   )
   match right_object {
     Object(data) =>
-      data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = right_hook
+      data.bag.set_symbol(
+        interp.realm_state.well_known_symbols.to_primitive.id,
+        right_hook,
+      )
     _ => fail("expected right object")
   }
   let raised = try {
@@ -320,7 +341,10 @@ test "relational greater operators compare object String primitives" {
     )
     match object {
       Object(data) =>
-        data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = hook
+        data.bag.set_symbol(
+          interp.realm_state.well_known_symbols.to_primitive.id,
+          hook,
+        )
       _ => fail("expected object fixture")
     }
   }
@@ -356,7 +380,10 @@ test "relational greater operators convert both operands before Symbol failure" 
   )
   match right_object {
     Object(data) =>
-      data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = right_hook
+      data.bag.set_symbol(
+        interp.realm_state.well_known_symbols.to_primitive.id,
+        right_hook,
+      )
     _ => fail("expected right object")
   }
   let evaluate = fn(op : @ast.BinOp) raise {

@@ -57,17 +57,14 @@ fn Interpreter::make_async_function(
   let self_val : Array[Value] = [Undefined]
   let async_func = stamp_function_realm(
     Object({
-      bag: {
-        properties: {
+      bag: make_property_bag(
+        properties={
           "name": String_(func_name),
           "length": Number(params.length().to_double()),
         },
-        symbol_properties: Map([]),
-        descriptors: { "name": nf_desc, "length": nf_desc },
-        symbol_descriptors: Map([]),
-        internal_slots,
-        host_slots: Map([]),
-      },
+        descriptors={ "name": nf_desc, "length": nf_desc },
+        internal_slots~,
+      ),
       prototype: async_proto,
       kind: Callable(
         InterpreterCallable(func_name, fn(
@@ -170,17 +167,14 @@ fn Interpreter::make_async_function_ext(
   let self_val_ext : Array[Value] = [Undefined]
   let async_func = stamp_function_realm(
     Object({
-      bag: {
-        properties: {
+      bag: make_property_bag(
+        properties={
           "name": String_(func_name),
           "length": Number(func_length.to_double()),
         },
-        symbol_properties: Map([]),
-        descriptors: { "name": nf_desc, "length": nf_desc },
-        symbol_descriptors: Map([]),
-        internal_slots,
-        host_slots: Map([]),
-      },
+        descriptors={ "name": nf_desc, "length": nf_desc },
+        internal_slots~,
+      ),
       prototype: async_proto,
       kind: Callable(
         InterpreterCallable(func_name, fn(
@@ -523,10 +517,9 @@ fn make_async_gen_function_inner(
   }
   let async_gen_func = stamp_function_realm(
     Object({
-      bag: {
-        properties: fn_props,
-        symbol_properties: Map([]),
-        descriptors: {
+      bag: make_property_bag(
+        properties=fn_props,
+        descriptors={
           "name": nf_desc,
           "length": nf_desc,
           "prototype": {
@@ -538,10 +531,8 @@ fn make_async_gen_function_inner(
             is_accessor: false,
           },
         },
-        symbol_descriptors: Map([]),
-        internal_slots,
-        host_slots: Map([]),
-      },
+        internal_slots~,
+      ),
       prototype: gen_func_proto,
       kind: Callable(
         InterpreterCallable(func_name, fn(ip, this_val, args) raise {
@@ -920,14 +911,10 @@ pub fn setup_async_function_constructor(
     is_accessor: false,
   }
   let async_func_proto : Value = Object({
-    bag: {
-      properties: Map([]),
-      symbol_properties: af_sym_props,
-      descriptors: Map([]),
-      symbol_descriptors: af_sym_descs,
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    },
+    bag: make_property_bag(
+      symbol_properties=af_sym_props,
+      symbol_descriptors=af_sym_descs,
+    ),
     prototype: func_proto,
     kind: Ordinary,
     class_name: "AsyncFunction",
@@ -1097,14 +1084,10 @@ pub fn setup_async_generator_function_constructor(
   agf_sym_props[to_string_tag_sym.id] = String_("AsyncGeneratorFunction")
   agf_sym_descs[to_string_tag_sym.id] = non_enum_non_writable
   let agf_proto : Value = Object({
-    bag: {
-      properties: Map([]),
-      symbol_properties: agf_sym_props,
-      descriptors: Map([]),
-      symbol_descriptors: agf_sym_descs,
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    },
+    bag: make_property_bag(
+      symbol_properties=agf_sym_props,
+      symbol_descriptors=agf_sym_descs,
+    ),
     prototype: func_proto,
     kind: Ordinary,
     class_name: "AsyncGeneratorFunction",
@@ -1167,14 +1150,12 @@ pub fn setup_async_generator_function_constructor(
   agp_sym_props[to_string_tag_sym.id] = String_("AsyncGenerator")
   agp_sym_descs[to_string_tag_sym.id] = non_enum_non_writable
   let async_gen_proto : Value = Object({
-    bag: {
-      properties: agp_props,
-      symbol_properties: agp_sym_props,
-      descriptors: agp_descs,
-      symbol_descriptors: agp_sym_descs,
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    },
+    bag: make_property_bag(
+      properties=agp_props,
+      descriptors=agp_descs,
+      symbol_properties=agp_sym_props,
+      symbol_descriptors=agp_sym_descs,
+    ),
     prototype: async_iter_proto,
     kind: Ordinary,
     class_name: "AsyncGenerator",

@@ -42,14 +42,10 @@ fn setup_json_builtins(
           is_accessor: false,
         }
         let root : Value = Value::Object({
-          bag: {
-            properties: root_props,
-            symbol_properties: Map([]),
-            descriptors: root_descs,
-            symbol_descriptors: Map([]),
-            internal_slots: Map([]),
-            host_slots: Map([]),
-          },
+          bag: @runtime.make_property_bag(
+            properties=root_props,
+            descriptors=root_descs,
+          ),
           prototype: interp.realm_state.get_obj_proto(),
           kind: Ordinary,
           class_name: "Object",
@@ -71,12 +67,12 @@ fn setup_json_builtins(
         let space_arg = match args[2] {
           Object(data) =>
             if data.class_name == "Number" {
-              match data.bag.internal_slots.get(@runtime.NumberData) {
+              match data.bag.get_internal_slot(@runtime.NumberData) {
                 Some(n) => n
                 None => args[2]
               }
             } else if data.class_name == "String" {
-              match data.bag.internal_slots.get(@runtime.StringData) {
+              match data.bag.get_internal_slot(@runtime.StringData) {
                 Some(s) => s
                 None => args[2]
               }
@@ -147,14 +143,7 @@ fn setup_json_builtins(
       let root_props : Map[String, Value] = Map([])
       root_props[""] = val
       let root : Value = Value::Object({
-        bag: {
-          properties: root_props,
-          symbol_properties: Map([]),
-          descriptors: Map([]),
-          symbol_descriptors: Map([]),
-          internal_slots: Map([]),
-          host_slots: Map([]),
-        },
+        bag: @runtime.make_property_bag(properties=root_props),
         prototype: Null,
         kind: Ordinary,
         class_name: "Object",
@@ -192,14 +181,12 @@ fn setup_json_builtins(
   env.def_builtin(
     "JSON",
     Value::Object({
-      bag: {
-        properties: json_props,
-        symbol_properties: json_sym_props,
-        descriptors: json_descs,
-        symbol_descriptors: json_sym_descs,
-        internal_slots: Map([]),
-        host_slots: Map([]),
-      },
+      bag: @runtime.make_property_bag(
+        properties=json_props,
+        descriptors=json_descs,
+        symbol_properties=json_sym_props,
+        symbol_descriptors=json_sym_descs,
+      ),
       prototype: obj_proto,
       kind: Ordinary,
       class_name: "JSON",
@@ -382,14 +369,7 @@ fn json_parse(input : String, interp : Interpreter) -> Value raise Error {
     if pos[0] < len && chars[pos[0]] == '}' {
       pos[0] += 1
       return Value::Object({
-        bag: {
-          properties,
-          symbol_properties: Map([]),
-          descriptors: Map([]),
-          symbol_descriptors: Map([]),
-          internal_slots: Map([]),
-          host_slots: Map([]),
-        },
+        bag: @runtime.make_property_bag(properties~),
         prototype: obj_proto,
         kind: Ordinary,
         class_name: "Object",
@@ -431,14 +411,7 @@ fn json_parse(input : String, interp : Interpreter) -> Value raise Error {
     }
     pos[0] += 1
     Value::Object({
-      bag: {
-        properties,
-        symbol_properties: Map([]),
-        descriptors: Map([]),
-        symbol_descriptors: Map([]),
-        internal_slots: Map([]),
-        host_slots: Map([]),
-      },
+      bag: @runtime.make_property_bag(properties~),
       prototype: obj_proto,
       kind: Ordinary,
       class_name: "Object",
@@ -889,7 +862,7 @@ fn json_stringify_value(
       } else {
         // Unwrap boxed primitives per spec (SerializeJSONProperty step 4)
         if data.class_name == "Number" {
-          match data.bag.internal_slots.get(@runtime.NumberData) {
+          match data.bag.get_internal_slot(@runtime.NumberData) {
             Some(Value::Number(n)) =>
               return if n.is_nan() || n.is_inf() {
                 Value::String_("null")
@@ -908,7 +881,7 @@ fn json_stringify_value(
               return Value::String_(json_escape_string(s))
             }
             None =>
-              match data.bag.internal_slots.get(@runtime.StringData) {
+              match data.bag.get_internal_slot(@runtime.StringData) {
                 Some(Value::String_(s)) => {
                   if s.length() > 0 {
                     json_reject_unobserved_native_progress(interp)
@@ -919,7 +892,7 @@ fn json_stringify_value(
               }
           }
         } else if data.class_name == "Boolean" {
-          match data.bag.internal_slots.get(@runtime.BooleanData) {
+          match data.bag.get_internal_slot(@runtime.BooleanData) {
             Some(Value::Bool(b)) => return Value::String_(b.to_string())
             _ => ()
           }

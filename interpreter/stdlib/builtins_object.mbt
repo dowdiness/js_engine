@@ -142,8 +142,8 @@ pub fn setup_object_builtins(
             match prop_key {
               Value::Symbol(sym) =>
                 Bool(
-                  data.bag.symbol_properties.contains(sym.id) ||
-                  data.bag.symbol_descriptors.contains(sym.id),
+                  data.bag.has_symbol(sym.id) ||
+                  data.bag.has_symbol_descriptor(sym.id),
                 )
               Value::String_(key) =>
                 Bool(
@@ -211,20 +211,20 @@ pub fn setup_object_builtins(
         Value::Symbol(sym) =>
           match this_val {
             Object(data) =>
-              match data.bag.symbol_descriptors.get(sym.id) {
+              match data.bag.get_symbol_descriptor(sym.id) {
                 Some(d) => return Bool(d.enumerable)
                 None =>
-                  if data.bag.symbol_properties.contains(sym.id) {
+                  if data.bag.has_symbol(sym.id) {
                     return Value::Bool(true)
                   } else {
                     return Value::Bool(false)
                   }
               }
             Value::Array(data) =>
-              match data.bag.symbol_descriptors.get(sym.id) {
+              match data.bag.get_symbol_descriptor(sym.id) {
                 Some(d) => return Bool(d.enumerable)
                 None =>
-                  if data.bag.symbol_properties.contains(sym.id) {
+                  if data.bag.has_symbol(sym.id) {
                     return Value::Bool(true)
                   } else {
                     return Value::Bool(false)
@@ -602,14 +602,10 @@ pub fn setup_object_builtins(
     is_accessor: true,
   }
   let obj_proto : Value = Value::Object({
-    bag: {
-      properties: obj_proto_props,
-      symbol_properties: Map([]),
-      descriptors: obj_proto_descs,
-      symbol_descriptors: Map([]),
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    },
+    bag: @runtime.make_property_bag(
+      properties=obj_proto_props,
+      descriptors=obj_proto_descs,
+    ),
     prototype: Null,
     kind: Ordinary,
     class_name: "Object",
@@ -621,8 +617,8 @@ pub fn setup_object_builtins(
   env.def_builtin(
     "Object",
     Value::Object({
-      bag: {
-        properties: {
+      bag: @runtime.make_property_bag(
+        properties={
           "prototype": obj_proto,
           "name": Value::String_("Object"),
           "length": Value::Number(1.0),
@@ -653,7 +649,6 @@ pub fn setup_object_builtins(
             args,
           ) raise {
             let proto = if args.length() > 0 { args[0] } else { Null }
-            // Per spec, first argument must be Object or null
             match proto {
               Object(_)
               | Array(_)
@@ -675,7 +670,6 @@ pub fn setup_object_builtins(
               class_name: "Object",
               extensible: true,
             })
-            // Handle optional second argument (property descriptors)
             if args.length() > 1 {
               match args[1] {
                 Undefined => ()
@@ -824,10 +818,8 @@ pub fn setup_object_builtins(
             name="setPrototypeOf",
             length=2,
             fn(interp, args) raise {
-              // Object.setPrototypeOf(obj, prototype)
               let obj = if args.length() > 0 { args[0] } else { Undefined }
               let proto = if args.length() > 1 { args[1] } else { Null }
-              // §20.1.2.24 step 1: RequireObjectCoercible(O) — null/undefined throw
               match obj {
                 Null | Undefined =>
                   raise @errors.TypeError(
@@ -886,8 +878,7 @@ pub fn setup_object_builtins(
           ),
           "defineProperties": make_define_properties_func(),
         },
-        symbol_properties: Map([]),
-        descriptors: {
+        descriptors={
           "name": nf_desc,
           "length": nf_desc,
           "prototype": {
@@ -922,10 +913,7 @@ pub fn setup_object_builtins(
           "hasOwn": obj_method_desc,
           "groupBy": obj_method_desc,
         },
-        symbol_descriptors: Map([]),
-        internal_slots: Map([]),
-        host_slots: Map([]),
-      },
+      ),
       prototype: Null,
       kind: Callable(
         InterpreterCallableWithContext("Object", fn(
@@ -999,16 +987,13 @@ pub fn setup_object_builtins(
                 }
               }
               Value::Object({
-                bag: {
-                  properties: props,
-                  symbol_properties: Map([]),
-                  descriptors: descs,
-                  symbol_descriptors: Map([]),
-                  internal_slots: Map::from_array([
+                bag: @runtime.make_property_bag(
+                  properties=props,
+                  descriptors=descs,
+                  internal_slots=Map::from_array([
                     (@runtime.StringData, Value::String_(s)),
                   ]),
-                  host_slots: Map([]),
-                },
+                ),
                 prototype: string_proto,
                 kind: Ordinary,
                 class_name: "String",
@@ -1019,16 +1004,11 @@ pub fn setup_object_builtins(
               // ToObject: wrap number as boxed Number object
               let number_proto = realm_state.get_number_proto()
               Value::Object({
-                bag: {
-                  properties: Map([]),
-                  symbol_properties: Map([]),
-                  descriptors: Map([]),
-                  symbol_descriptors: Map([]),
-                  internal_slots: Map::from_array([
+                bag: @runtime.make_property_bag(
+                  internal_slots=Map::from_array([
                     (@runtime.NumberData, Value::Number(n)),
                   ]),
-                  host_slots: Map([]),
-                },
+                ),
                 prototype: number_proto,
                 kind: Ordinary,
                 class_name: "Number",
@@ -1039,16 +1019,11 @@ pub fn setup_object_builtins(
               // ToObject: wrap boolean as boxed Boolean object
               let boolean_proto = realm_state.get_boolean_proto()
               Value::Object({
-                bag: {
-                  properties: Map([]),
-                  symbol_properties: Map([]),
-                  descriptors: Map([]),
-                  symbol_descriptors: Map([]),
-                  internal_slots: Map::from_array([
+                bag: @runtime.make_property_bag(
+                  internal_slots=Map::from_array([
                     (@runtime.BooleanData, Value::Bool(b)),
                   ]),
-                  host_slots: Map([]),
-                },
+                ),
                 prototype: boolean_proto,
                 kind: Ordinary,
                 class_name: "Boolean",
@@ -1059,14 +1034,9 @@ pub fn setup_object_builtins(
               // ToObject: wrap symbol as boxed Symbol object
               let symbol_proto = realm_state.get_symbol_proto()
               Value::Object({
-                bag: {
-                  properties: Map([]),
-                  symbol_properties: Map([]),
-                  descriptors: Map([]),
-                  symbol_descriptors: Map([]),
-                  internal_slots: Map::from_array([(@runtime.SymbolData, val)]),
-                  host_slots: Map([]),
-                },
+                bag: @runtime.make_property_bag(
+                  internal_slots=Map::from_array([(@runtime.SymbolData, val)]),
+                ),
                 prototype: symbol_proto,
                 kind: Ordinary,
                 class_name: "Symbol",

@@ -13,7 +13,7 @@ fn assert_symbol_prop(
 ) -> Unit raise Error {
   match proto {
     Object(data) =>
-      if !data.bag.symbol_properties.contains(sym.id) {
+      if !data.bag.has_symbol(sym.id) {
         fail(label + " missing expected symbol property")
       }
     _ => fail(label + " expected object prototype")

@@ -1098,8 +1098,8 @@ fn array_map_species_snapshot(
     Object(ctor_data) =>
       match
         (
-          ctor_data.bag.symbol_properties.get(species_sym.id),
-          ctor_data.bag.symbol_descriptors.get(species_sym.id),
+          ctor_data.bag.get_symbol(species_sym.id),
+          ctor_data.bag.get_symbol_descriptor(species_sym.id),
         ) {
         (Some(species_value), Some(species_descriptor)) if species_value
           is Undefined &&
