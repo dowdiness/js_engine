@@ -1228,44 +1228,34 @@ fn box_primitive_call_this(value : Value, realm_state : RealmState) -> Value {
         }
       }
       Object({
-        bag: make_property_bag(
-          properties~,
-          descriptors~,
-          internal_slots=Map::from_array([(StringData, String_(s))]),
-        ),
+        bag: make_property_bag(properties~, descriptors~),
         prototype: get_string_proto(realm_state=Some(realm_state)),
-        kind: Ordinary,
+        kind: StringObject(s),
         class_name: "String",
         extensible: true,
       })
     }
     Number(n) =>
       Object({
-        bag: make_property_bag(
-          internal_slots=Map::from_array([(NumberData, Number(n))]),
-        ),
+        bag: PropertyBag(),
         prototype: get_number_proto(realm_state=Some(realm_state)),
-        kind: Ordinary,
+        kind: NumberObject(n),
         class_name: "Number",
         extensible: true,
       })
     Bool(b) =>
       Object({
-        bag: make_property_bag(
-          internal_slots=Map::from_array([(BooleanData, Bool(b))]),
-        ),
+        bag: PropertyBag(),
         prototype: get_boolean_proto(realm_state=Some(realm_state)),
-        kind: Ordinary,
+        kind: BooleanObject(b),
         class_name: "Boolean",
         extensible: true,
       })
     Symbol(sym) =>
       Object({
-        bag: make_property_bag(
-          internal_slots=Map::from_array([(SymbolData, Symbol(sym))]),
-        ),
+        bag: PropertyBag(),
         prototype: get_symbol_proto(realm_state=Some(realm_state)),
-        kind: Ordinary,
+        kind: SymbolObject(sym),
         class_name: "Symbol",
         extensible: true,
       })

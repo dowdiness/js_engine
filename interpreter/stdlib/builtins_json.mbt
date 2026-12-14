@@ -66,18 +66,10 @@ fn setup_json_builtins(
         // Per spec: unwrap Number/String objects, cap at 10
         let space_arg = match args[2] {
           Object(data) =>
-            if data.class_name == "Number" {
-              match data.bag.get_internal_slot(@runtime.NumberData) {
-                Some(n) => n
-                None => args[2]
-              }
-            } else if data.class_name == "String" {
-              match data.bag.get_internal_slot(@runtime.StringData) {
-                Some(s) => s
-                None => args[2]
-              }
-            } else {
-              args[2]
+            match data.kind {
+              NumberObject(n) => Value::Number(n)
+              StringObject(s) => Value::String_(s)
+              _ => args[2]
             }
           _ => args[2]
         }
@@ -861,41 +853,25 @@ fn json_stringify_value(
         Undefined // Functions are not serialized
       } else {
         // Unwrap boxed primitives per spec (SerializeJSONProperty step 4)
-        if data.class_name == "Number" {
-          match data.bag.get_internal_slot(@runtime.NumberData) {
-            Some(Value::Number(n)) =>
-              return if n.is_nan() || n.is_inf() {
-                Value::String_("null")
-              } else {
-                Value::String_(Value::Number(n).to_string())
-              }
-            _ => ()
-          }
-        } else if data.class_name == "String" {
-          match interp {
-            Some(ip) => {
-              let s = ip.to_js_string(val)
-              if s.length() > 0 {
-                json_reject_unobserved_native_progress(interp)
-              }
-              return Value::String_(json_escape_string(s))
+        match data.kind {
+          NumberObject(n) =>
+            return if n.is_nan() || n.is_inf() {
+              Value::String_("null")
+            } else {
+              Value::String_(Value::Number(n).to_string())
             }
-            None =>
-              match data.bag.get_internal_slot(@runtime.StringData) {
-                Some(Value::String_(s)) => {
-                  if s.length() > 0 {
-                    json_reject_unobserved_native_progress(interp)
-                  }
-                  return Value::String_(json_escape_string(s))
-                }
-                _ => ()
-              }
+          StringObject(s) => {
+            let resolved = match interp {
+              Some(ip) => ip.to_js_string(val)
+              None => s
+            }
+            if resolved.length() > 0 {
+              json_reject_unobserved_native_progress(interp)
+            }
+            return Value::String_(json_escape_string(resolved))
           }
-        } else if data.class_name == "Boolean" {
-          match data.bag.get_internal_slot(@runtime.BooleanData) {
-            Some(Value::Bool(b)) => return Value::String_(b.to_string())
-            _ => ()
-          }
+          BooleanObject(b) => return Value::String_(b.to_string())
+          _ => ()
         }
         json_reject_unobserved_native_progress(interp)
         match interp {

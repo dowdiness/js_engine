@@ -1007,7 +1007,7 @@ test "static property getter admission rejects mutable exotic state" {
   let with_internal_slot = make_direct_property_getter_target(
     getter,
     Ordinary,
-    internal_slot=(StringData, String_("state")),
+    internal_slot=(SourceText, String_("state")),
   )
   assert_true(direct_executor_property_getter(with_internal_slot, "x") is None)
   let with_host_slot = make_direct_property_getter_target(
@@ -4545,7 +4545,7 @@ test "static property setter admission rejects mutable exotic state" {
   let with_internal_slot = make_direct_property_setter_target(
     setter,
     Ordinary,
-    internal_slot=(StringData, String_("state")),
+    internal_slot=(SourceText, String_("state")),
   )
   assert_true(direct_executor_property_setter(with_internal_slot, "x") is None)
   let with_host_slot = make_direct_property_setter_target(

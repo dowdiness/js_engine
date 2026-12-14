@@ -7,11 +7,9 @@ const MODULE_NAMESPACE_CACHE_CLASS = "ModuleNamespaceCache"
 ///|
 fn make_module_namespace_cache(ns_obj : Value) -> Value {
   Object({
-    bag: make_property_bag(
-      internal_slots=Map::from_array([(NamespaceObject, ns_obj)]),
-    ),
+    bag: PropertyBag(),
     prototype: Null,
-    kind: Ordinary,
+    kind: ModuleNamespaceCache({ ns_obj, export_value: None, }),
     class_name: MODULE_NAMESPACE_CACHE_CLASS,
     extensible: false,
   })
@@ -23,14 +21,9 @@ fn make_module_namespace_cache_with_export(
   export_value : Value,
 ) -> Value {
   Object({
-    bag: make_property_bag(
-      internal_slots=Map::from_array([
-        (NamespaceObject, ns_obj),
-        (ExportValue, export_value),
-      ]),
-    ),
+    bag: PropertyBag(),
     prototype: Null,
-    kind: Ordinary,
+    kind: ModuleNamespaceCache({ ns_obj, export_value: Some(export_value), }),
     class_name: MODULE_NAMESPACE_CACHE_CLASS,
     extensible: false,
   })
@@ -39,8 +32,7 @@ fn make_module_namespace_cache_with_export(
 ///|
 fn module_namespace_cached_value(value : Value) -> Value? {
   match value {
-    Object(data) if data.class_name == MODULE_NAMESPACE_CACHE_CLASS =>
-      data.bag.get_internal_slot(NamespaceObject)
+    Object({ kind: ModuleNamespaceCache({ ns_obj, .. }), .. }) => Some(ns_obj)
     _ => None
   }
 }
@@ -48,8 +40,8 @@ fn module_namespace_cached_value(value : Value) -> Value? {
 ///|
 fn module_namespace_public_export_value(value : Value) -> Value? {
   match value {
-    Object(data) if data.class_name == MODULE_NAMESPACE_CACHE_CLASS =>
-      data.bag.get_internal_slot(ExportValue)
+    Object({ kind: ModuleNamespaceCache({ export_value, .. }), .. }) =>
+      export_value
     _ => None
   }
 }
@@ -99,11 +91,9 @@ fn module_export_entry_is_live_cell(value : Value) -> Bool {
 /// this marker to the ReferenceError required for TDZ exports.
 fn make_module_tdz_marker(export_name : String) -> Value {
   Object({
-    bag: make_property_bag(
-      internal_slots=Map::from_array([(ExportName, String_(export_name))]),
-    ),
+    bag: PropertyBag(),
     prototype: Null,
-    kind: Ordinary,
+    kind: ModuleTdz(export_name),
     class_name: "ModuleTDZ",
     extensible: false,
   })
@@ -162,15 +152,10 @@ fn resolve_module_export_value(value : Value) -> Value raise Error {
     None => ()
   }
   match value {
-    Object(data) if data.class_name == "ModuleTDZ" => {
-      let export_name = match data.bag.get_internal_slot(ExportName) {
-        Some(String_(name)) => name
-        _ => "export"
-      }
+    Object({ kind: ModuleTdz(export_name), .. }) =>
       raise @errors.ReferenceError(
         message="Cannot access '\{export_name}' before initialization",
       )
-    }
     Object(data) if data.class_name == "ModuleExportCell" =>
       match data.kind {
         Callable(NonConstructableCallable(_, get_value)) => get_value([])

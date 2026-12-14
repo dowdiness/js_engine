@@ -990,12 +990,9 @@ pub fn setup_object_builtins(
                 bag: @runtime.make_property_bag(
                   properties=props,
                   descriptors=descs,
-                  internal_slots=Map::from_array([
-                    (@runtime.StringData, Value::String_(s)),
-                  ]),
                 ),
                 prototype: string_proto,
-                kind: Ordinary,
+                kind: StringObject(s),
                 class_name: "String",
                 extensible: true,
               })
@@ -1004,13 +1001,9 @@ pub fn setup_object_builtins(
               // ToObject: wrap number as boxed Number object
               let number_proto = realm_state.get_number_proto()
               Value::Object({
-                bag: @runtime.make_property_bag(
-                  internal_slots=Map::from_array([
-                    (@runtime.NumberData, Value::Number(n)),
-                  ]),
-                ),
+                bag: @runtime.make_property_bag(),
                 prototype: number_proto,
-                kind: Ordinary,
+                kind: NumberObject(n),
                 class_name: "Number",
                 extensible: true,
               })
@@ -1019,26 +1012,20 @@ pub fn setup_object_builtins(
               // ToObject: wrap boolean as boxed Boolean object
               let boolean_proto = realm_state.get_boolean_proto()
               Value::Object({
-                bag: @runtime.make_property_bag(
-                  internal_slots=Map::from_array([
-                    (@runtime.BooleanData, Value::Bool(b)),
-                  ]),
-                ),
+                bag: @runtime.make_property_bag(),
                 prototype: boolean_proto,
-                kind: Ordinary,
+                kind: BooleanObject(b),
                 class_name: "Boolean",
                 extensible: true,
               })
             }
-            Symbol(_) => {
+            Symbol(sym) => {
               // ToObject: wrap symbol as boxed Symbol object
               let symbol_proto = realm_state.get_symbol_proto()
               Value::Object({
-                bag: @runtime.make_property_bag(
-                  internal_slots=Map::from_array([(@runtime.SymbolData, val)]),
-                ),
+                bag: @runtime.make_property_bag(),
                 prototype: symbol_proto,
-                kind: Ordinary,
+                kind: SymbolObject(sym),
                 class_name: "Symbol",
                 extensible: true,
               })

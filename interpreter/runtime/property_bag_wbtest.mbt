@@ -8,13 +8,13 @@ test "PropertyBag starts with aux unallocated and reads do not allocate" {
   assert_true(bag.get_symbol(1) is None)
   assert_false(bag.has_symbol(1))
   assert_true(bag.get_symbol_descriptor(1) is None)
-  assert_true(bag.get_internal_slot(StringData) is None)
+  assert_true(bag.get_internal_slot(SourceText) is None)
   assert_false(bag.has_any_symbols())
   assert_false(bag.has_any_internal_slots())
   assert_false(bag.has_any_host_slots())
   bag.delete_symbol(1)
   bag.delete_symbol_descriptor(1)
-  bag.delete_internal_slot(StringData)
+  bag.delete_internal_slot(SourceText)
   assert_true(bag.aux is None)
 }
 

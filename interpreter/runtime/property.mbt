@@ -813,39 +813,24 @@ fn Interpreter::get_computed_property_impl(
               // Boxed primitive objects: delegate Symbol.iterator to primitive
               let iterator_sym = well_known_symbols.iterator
               if sym.id == iterator_sym.id {
-                if data.class_name == "String" {
-                  match data.bag.get_internal_slot(StringData) {
-                    Some(String_(_)) =>
-                      return make_method_func(
-                        name="[Symbol.iterator]",
-                        length=0,
-                        realm_state=Some(realm_state),
-                        fn(this_val, _args) raise {
-                          let str = match this_val {
-                            String_(sv) => sv
-                            Object(d) =>
-                              if d.class_name == "String" {
-                                match d.bag.get_internal_slot(StringData) {
-                                  Some(String_(sv)) => sv
-                                  _ => this_val.to_string()
-                                }
-                              } else {
-                                this_val.to_string()
-                              }
-                            Null | Undefined =>
-                              raise @errors.TypeError(
-                                message="Cannot convert undefined or null to object",
-                              )
-                            _ => this_val.to_string()
-                          }
-                          realm_state.make_string_iterator_value(str)
-                        },
-                      )
-                    _ => ()
-                  }
-                } else if data.class_name == "Array" {
-                  // Shouldn't reach here for arrays normally, but fallback
-                  ()
+                if data.kind is StringObject(_) {
+                  return make_method_func(
+                    name="[Symbol.iterator]",
+                    length=0,
+                    realm_state=Some(realm_state),
+                    fn(this_val, _args) raise {
+                      let str = match this_val {
+                        String_(sv) | Object({ kind: StringObject(sv), .. }) =>
+                          sv
+                        Null | Undefined =>
+                          raise @errors.TypeError(
+                            message="Cannot convert undefined or null to object",
+                          )
+                        _ => this_val.to_string()
+                      }
+                      realm_state.make_string_iterator_value(str)
+                    },
+                  )
                 }
               }
               return Undefined

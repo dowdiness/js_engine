@@ -231,8 +231,6 @@ pub fn get_array_symbol_prop(ArrayData, Int32) -> Value?
 
 pub fn get_assignment_name_value(ExecContext, Environment, String) -> Value raise
 
-pub fn get_boolean_data(ObjectData) -> Value?
-
 pub fn get_boolean_proto(realm_state? : RealmState?) -> Value
 
 pub fn get_bound_func_name(Value) -> String
@@ -273,13 +271,7 @@ pub fn get_source_text(ObjectData) -> Value?
 
 pub fn get_string_proto(realm_state? : RealmState?) -> Value
 
-pub fn get_symbol_data(ObjectData) -> Value?
-
 pub fn get_symbol_proto(realm_state? : RealmState?) -> Value
-
-pub fn get_sync_iterator(ObjectData) -> Value?
-
-pub fn get_sync_next_method(ObjectData) -> Value?
 
 pub fn get_tostringtag_value(ObjectData, WellKnownSymbols) -> String? raise
 
@@ -625,6 +617,11 @@ pub(all) struct ArrayData {
   mut extensible : Bool
 }
 
+pub(all) struct AsyncFromSyncIteratorData {
+  sync_iterator : Value
+  sync_next_method : Value
+}
+
 pub(all) struct Binding {
   mut value : Value
   kind : BindingKind
@@ -721,6 +718,10 @@ pub(all) struct DataViewData {
   viewed_buffer : Value
   byte_offset : Int32
   byte_length : Int32
+}
+
+pub(all) struct DateData {
+  mut value : Double
 }
 
 pub(all) enum DelegationState {
@@ -1161,17 +1162,6 @@ pub fn HostSlotKey::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, Hash, @debug.Debug)
 pub(all) enum InternalSlotKey {
-  StringData
-  NumberData
-  BooleanData
-  SymbolData
-  PrimitiveValue
-  DateValue
-  ExportName
-  NamespaceObject
-  ExportValue
-  SyncIterator
-  SyncNextMethod
   SourceText
   PrivateBrandStore
 }
@@ -1321,6 +1311,11 @@ pub fn MicrotaskRunFailure::cause(Self) -> Error
 pub fn MicrotaskRunFailure::interp(Self) -> Interpreter?
 pub fn MicrotaskRunFailure::source_identity(Self) -> String?
 
+pub(all) struct ModuleNamespaceCacheData {
+  ns_obj : Value
+  export_value : Value?
+}
+
 pub struct NumericUpdatePlan {
   // private fields
 }
@@ -1342,6 +1337,14 @@ pub(all) enum ObjectKind {
   TypedArray(TypedArrayData)
   DataView(DataViewData)
   Generator(GeneratorObject)
+  StringObject(String)
+  NumberObject(Double)
+  BooleanObject(Bool)
+  SymbolObject(SymbolData)
+  Date(DateData)
+  AsyncFromSyncIterator(AsyncFromSyncIteratorData)
+  ModuleNamespaceCache(ModuleNamespaceCacheData)
+  ModuleTdz(String)
 }
 
 pub(all) struct PartialDescriptor {

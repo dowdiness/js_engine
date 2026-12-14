@@ -1766,12 +1766,9 @@ fn Interpreter::exec_stmt(
             props[i.to_string()] = String_(ch_str)
           }
           Object({
-            bag: make_property_bag(
-              properties=props,
-              internal_slots=Map::from_array([(PrimitiveValue, String_(s))]),
-            ),
+            bag: make_property_bag(properties=props),
             prototype: str_proto,
-            kind: Ordinary,
+            kind: StringObject(s),
             class_name: "String",
             extensible: true,
           })
@@ -1780,11 +1777,9 @@ fn Interpreter::exec_stmt(
           // Box number primitive to Number wrapper object
           let num_proto = self.realm_state.get_number_proto()
           Object({
-            bag: make_property_bag(
-              internal_slots=Map::from_array([(PrimitiveValue, Number(n))]),
-            ),
+            bag: PropertyBag(),
             prototype: num_proto,
-            kind: Ordinary,
+            kind: NumberObject(n),
             class_name: "Number",
             extensible: true,
           })
@@ -1793,11 +1788,9 @@ fn Interpreter::exec_stmt(
           // Box boolean primitive to Boolean wrapper object
           let bool_proto = self.realm_state.get_boolean_proto()
           Object({
-            bag: make_property_bag(
-              internal_slots=Map::from_array([(PrimitiveValue, Bool(b))]),
-            ),
+            bag: PropertyBag(),
             prototype: bool_proto,
-            kind: Ordinary,
+            kind: BooleanObject(b),
             class_name: "Boolean",
             extensible: true,
           })

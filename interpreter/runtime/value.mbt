@@ -148,17 +148,6 @@ pub(all) struct PropDescriptor {
 ///|
 #derive(Eq, Hash, Debug)
 pub(all) enum InternalSlotKey {
-  StringData
-  NumberData
-  BooleanData
-  SymbolData
-  PrimitiveValue
-  DateValue
-  ExportName
-  NamespaceObject
-  ExportValue
-  SyncIterator
-  SyncNextMethod
   SourceText
   PrivateBrandStore
 }
@@ -278,8 +267,30 @@ pub(all) struct DataViewData {
 /// callable, ArrayBuffer/view, and generator payloads into a single algebraic
 /// data type so illegal combinations are unrepresentable and backing stores are
 /// directly GC-collectible without side tables.
+
+///|
+/// ECMA-262 Date internal [[DateValue]] slot (milliseconds since Unix epoch).
+pub(all) struct DateData {
+  mut value : Double
+}
+
+///|
+/// ECMA-262 Async-from-Sync Iterator internal slots (ECMA-262 §27.1.4.2).
+pub(all) struct AsyncFromSyncIteratorData {
+  sync_iterator : Value
+  sync_next_method : Value
+}
+
+///|
+/// Internal module namespace cache entry stored in a module's export map.
+pub(all) struct ModuleNamespaceCacheData {
+  ns_obj : Value
+  export_value : Value?
+}
+
+///|
 pub(all) enum ObjectKind {
-  /// Plain JS object without callable, ArrayBuffer/view, or generator payload.
+  /// Plain JS object without special internal-slot payload.
   Ordinary
   /// Function or class constructor carrying its `Callable` implementation.
   Callable(Callable)
@@ -291,6 +302,22 @@ pub(all) enum ObjectKind {
   DataView(DataViewData)
   /// Generator or AsyncGenerator instance owning its `GeneratorObject` directly.
   Generator(GeneratorObject)
+  /// Boxed String exotic object carrying immutable [[StringData]].
+  StringObject(String)
+  /// Boxed Number object carrying immutable [[NumberData]].
+  NumberObject(Double)
+  /// Boxed Boolean object carrying immutable [[BooleanData]].
+  BooleanObject(Bool)
+  /// Boxed Symbol object carrying immutable [[SymbolData]].
+  SymbolObject(SymbolData)
+  /// Date object carrying mutable [[DateValue]] milliseconds since epoch.
+  Date(DateData)
+  /// Async-from-Sync Iterator carrying [[SyncIteratorRecord]].
+  AsyncFromSyncIterator(AsyncFromSyncIteratorData)
+  /// Internal module namespace cache entry.
+  ModuleNamespaceCache(ModuleNamespaceCacheData)
+  /// Internal module TDZ export marker carrying the export name.
+  ModuleTdz(String)
 }
 
 ///|
@@ -773,24 +800,11 @@ pub impl Show for Value with fn output(self, logger) {
           logger.write_string("function \{name}() { [native code] }")
         Callable(ClassConstructor({ name, .. })) =>
           logger.write_string("class \{name} { [code] }")
+        StringObject(s) => logger.write_string(s)
+        NumberObject(n) => Number(n).output(logger)
+        BooleanObject(b) => logger.write_string(b.to_string())
         _ =>
-          // Boxed primitive objects: unwrap to primitive string representation
-          if data.class_name == "String" {
-            match data.bag.get_internal_slot(StringData) {
-              Some(String_(s)) => logger.write_string(s)
-              _ => logger.write_string("[object String]")
-            }
-          } else if data.class_name == "Number" {
-            match data.bag.get_internal_slot(NumberData) {
-              Some(n) => n.output(logger)
-              _ => logger.write_string("[object Number]")
-            }
-          } else if data.class_name == "Boolean" {
-            match data.bag.get_internal_slot(BooleanData) {
-              Some(Bool(b)) => logger.write_string(b.to_string())
-              _ => logger.write_string("[object Boolean]")
-            }
-          } else if data.class_name.has_suffix("Error") {
+          if data.class_name.has_suffix("Error") {
             let name = match data.bag.properties.get("name") {
               Some(String_(s)) => s
               _ => data.class_name
