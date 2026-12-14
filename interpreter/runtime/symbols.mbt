@@ -173,7 +173,7 @@ pub fn get_tostringtag_value(
     match current {
       Object(obj_data) => {
         // Check for getter descriptor on symbol property
-        match obj_data.bag.symbol_descriptors.get(sym.id) {
+        match obj_data.bag.get_symbol_descriptor(sym.id) {
           Some(desc) =>
             match desc.getter {
               Some(getter_fn) =>
@@ -214,7 +214,7 @@ pub fn get_tostringtag_value(
           None => ()
         }
         // Check direct symbol property value
-        match obj_data.bag.symbol_properties.get(sym.id) {
+        match obj_data.bag.get_symbol(sym.id) {
           Some(String_(s)) => return Some(s)
           Some(_) => return None // non-string toStringTag, short-circuit per spec
           None => ()

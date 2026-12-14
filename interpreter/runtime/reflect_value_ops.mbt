@@ -51,10 +51,10 @@ pub fn reflect_get_with_receiver(
     guard obj is Object(data) else { return None }
     match key {
       Value::Symbol(sym) =>
-        match data.bag.symbol_descriptors.get(sym.id) {
+        match data.bag.get_symbol_descriptor(sym.id) {
           Some({ getter: Some(getter), .. }) =>
             Some(interp.call_value(getter, receiver, [], loc))
-          _ => data.bag.symbol_properties.get(sym.id)
+          _ => data.bag.get_symbol(sym.id)
         }
       _ =>
         match data.bag.descriptors.get(key_str) {

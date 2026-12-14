@@ -7,14 +7,9 @@ const MODULE_NAMESPACE_CACHE_CLASS = "ModuleNamespaceCache"
 ///|
 fn make_module_namespace_cache(ns_obj : Value) -> Value {
   Object({
-    bag: {
-      properties: Map([]),
-      symbol_properties: Map([]),
-      descriptors: Map([]),
-      symbol_descriptors: Map([]),
-      internal_slots: Map::from_array([(NamespaceObject, ns_obj)]),
-      host_slots: Map([]),
-    },
+    bag: make_property_bag(
+      internal_slots=Map::from_array([(NamespaceObject, ns_obj)]),
+    ),
     prototype: Null,
     kind: Ordinary,
     class_name: MODULE_NAMESPACE_CACHE_CLASS,
@@ -28,17 +23,12 @@ fn make_module_namespace_cache_with_export(
   export_value : Value,
 ) -> Value {
   Object({
-    bag: {
-      properties: Map([]),
-      symbol_properties: Map([]),
-      descriptors: Map([]),
-      symbol_descriptors: Map([]),
-      internal_slots: Map::from_array([
+    bag: make_property_bag(
+      internal_slots=Map::from_array([
         (NamespaceObject, ns_obj),
         (ExportValue, export_value),
       ]),
-      host_slots: Map([]),
-    },
+    ),
     prototype: Null,
     kind: Ordinary,
     class_name: MODULE_NAMESPACE_CACHE_CLASS,
@@ -50,7 +40,7 @@ fn make_module_namespace_cache_with_export(
 fn module_namespace_cached_value(value : Value) -> Value? {
   match value {
     Object(data) if data.class_name == MODULE_NAMESPACE_CACHE_CLASS =>
-      data.bag.internal_slots.get(NamespaceObject)
+      data.bag.get_internal_slot(NamespaceObject)
     _ => None
   }
 }
@@ -59,7 +49,7 @@ fn module_namespace_cached_value(value : Value) -> Value? {
 fn module_namespace_public_export_value(value : Value) -> Value? {
   match value {
     Object(data) if data.class_name == MODULE_NAMESPACE_CACHE_CLASS =>
-      data.bag.internal_slots.get(ExportValue)
+      data.bag.get_internal_slot(ExportValue)
     _ => None
   }
 }
@@ -109,14 +99,9 @@ fn module_export_entry_is_live_cell(value : Value) -> Bool {
 /// this marker to the ReferenceError required for TDZ exports.
 fn make_module_tdz_marker(export_name : String) -> Value {
   Object({
-    bag: {
-      properties: Map([]),
-      symbol_properties: Map([]),
-      descriptors: Map([]),
-      symbol_descriptors: Map([]),
-      internal_slots: Map::from_array([(ExportName, String_(export_name))]),
-      host_slots: Map([]),
-    },
+    bag: make_property_bag(
+      internal_slots=Map::from_array([(ExportName, String_(export_name))]),
+    ),
     prototype: Null,
     kind: Ordinary,
     class_name: "ModuleTDZ",
@@ -178,7 +163,7 @@ fn resolve_module_export_value(value : Value) -> Value raise Error {
   }
   match value {
     Object(data) if data.class_name == "ModuleTDZ" => {
-      let export_name = match data.bag.internal_slots.get(ExportName) {
+      let export_name = match data.bag.get_internal_slot(ExportName) {
         Some(String_(name)) => name
         _ => "export"
       }
@@ -250,14 +235,12 @@ fn Interpreter::create_module_namespace_object(
     is_accessor: false,
   }
   let ns_obj : Value = Object({
-    bag: {
-      properties: ns_props,
-      symbol_properties: symbol_props,
-      descriptors: ns_descs,
-      symbol_descriptors: symbol_descs,
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    },
+    bag: make_property_bag(
+      properties=ns_props,
+      descriptors=ns_descs,
+      symbol_properties=symbol_props,
+      symbol_descriptors=symbol_descs,
+    ),
     prototype: Null,
     kind: Ordinary,
     class_name: "Module",

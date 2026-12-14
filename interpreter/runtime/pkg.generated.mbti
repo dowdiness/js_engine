@@ -395,6 +395,8 @@ pub fn[T : ExecutorCode] make_prepared_executor_arrow_function(Array[String], En
 
 pub fn[T : ExecutorCode] make_prepared_executor_function(String?, Array[String], Environment, Bool, T, ExecutorActivationCapabilitySummary?, source_text? : String?, rest_param? : String?, constructable? : Bool, call_self_name? : Bool, define_arguments_object? : Bool, needs_own_environment? : Bool) -> Value
 
+pub fn make_property_bag(properties? : Map[String, Value], descriptors? : Map[String, PropDescriptor], symbol_properties? : Map[Int32, Value], symbol_descriptors? : Map[Int32, PropDescriptor], internal_slots? : Map[InternalSlotKey, Value]) -> PropertyBag
+
 pub fn make_tagged_template_object(Array[(String, String?)]) -> Value
 
 pub fn mark_as_method(Value) -> Value
@@ -1407,17 +1409,39 @@ pub(all) struct PropDescriptor {
 
 pub(all) struct PropertyBag {
   properties : Map[String, Value]
-  symbol_properties : Map[Int32, Value]
   descriptors : Map[String, PropDescriptor]
-  symbol_descriptors : Map[Int32, PropDescriptor]
-  internal_slots : Map[InternalSlotKey, Value]
-  host_slots : Map[Int32, Value]
+  // private fields
 }
 pub fn PropertyBag::PropertyBag() -> Self
 pub fn PropertyBag::delete_host_slot(Self, HostSlotKey) -> Unit
+pub fn PropertyBag::delete_internal_slot(Self, InternalSlotKey) -> Unit
+pub fn PropertyBag::delete_symbol(Self, Int32) -> Unit
+pub fn PropertyBag::delete_symbol_descriptor(Self, Int32) -> Unit
 pub fn PropertyBag::get_host_slot(Self, HostSlotKey) -> Value?
+pub fn PropertyBag::get_internal_slot(Self, InternalSlotKey) -> Value?
+pub fn PropertyBag::get_symbol(Self, Int32) -> Value?
+pub fn PropertyBag::get_symbol_descriptor(Self, Int32) -> PropDescriptor?
+pub fn PropertyBag::has_any_host_slots(Self) -> Bool
+pub fn PropertyBag::has_any_internal_slots(Self) -> Bool
+pub fn PropertyBag::has_any_symbol_descriptors(Self) -> Bool
+pub fn PropertyBag::has_any_symbols(Self) -> Bool
 pub fn PropertyBag::has_host_slot(Self, HostSlotKey) -> Bool
+pub fn PropertyBag::has_internal_slot(Self, InternalSlotKey) -> Bool
+pub fn PropertyBag::has_no_aux_entries(Self) -> Bool
+pub fn PropertyBag::has_symbol(Self, Int32) -> Bool
+pub fn PropertyBag::has_symbol_descriptor(Self, Int32) -> Bool
+pub fn PropertyBag::host_slot_count(Self) -> Int32
+pub fn PropertyBag::internal_slot_count(Self) -> Int32
 pub fn PropertyBag::set_host_slot(Self, HostSlotKey, Value) -> Unit
+pub fn PropertyBag::set_internal_slot(Self, InternalSlotKey, Value) -> Unit
+pub fn PropertyBag::set_symbol(Self, Int32, Value) -> Unit
+pub fn PropertyBag::set_symbol_descriptor(Self, Int32, PropDescriptor) -> Unit
+pub fn PropertyBag::symbol_count(Self) -> Int32
+pub fn PropertyBag::symbol_descriptor_count(Self) -> Int32
+pub fn PropertyBag::symbol_descriptors_mut(Self) -> Map[Int32, PropDescriptor]
+pub fn PropertyBag::symbol_descriptors_opt(Self) -> Map[Int32, PropDescriptor]?
+pub fn PropertyBag::symbol_properties_mut(Self) -> Map[Int32, Value]
+pub fn PropertyBag::symbol_properties_opt(Self) -> Map[Int32, Value]?
 
 pub(all) struct ProxyData {
   mut target : Value?

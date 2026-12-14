@@ -22,7 +22,7 @@ test "make_host_object name-only shell" {
   guard data.prototype is Null else { fail("proto default Null") }
   guard data.bag.properties.length() == 0 else { fail("no own props") }
   guard data.bag.descriptors.length() == 0 else { fail("no descriptors") }
-  guard data.bag.host_slots.length() == 0 else { fail("no host slots") }
+  guard data.bag.host_slot_count() == 0 else { fail("no host slots") }
 }
 
 ///|

@@ -357,7 +357,7 @@ test "Proxy get trust rejects post-seal trap source identity drift" {
   )
   let trap = proxy_get_recursion_trust_trap(capture)
   guard trap is Object(trap_data) &&
-    trap_data.bag.symbol_properties.get(FUNCTION_REALM_PROTOS_PACKED_SYMBOL_ID)
+    trap_data.bag.get_symbol(FUNCTION_REALM_PROTOS_PACKED_SYMBOL_ID)
     is Some(Array(metadata)) &&
     metadata.elements.length() > FUNCTION_SOURCE_IDENTITY_IDX else {
     fail("expected packed source metadata on the sealed Proxy trap")

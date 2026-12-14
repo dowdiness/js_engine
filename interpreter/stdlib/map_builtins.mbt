@@ -435,14 +435,10 @@ fn setup_map_builtins(
   }
 
   let map_proto : Value = Value::Object({
-    bag: {
-      properties: map_proto_props,
-      symbol_properties: Map([]),
-      descriptors: map_proto_descs,
-      symbol_descriptors: Map([]),
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    },
+    bag: @runtime.make_property_bag(
+      properties=map_proto_props,
+      descriptors=map_proto_descs,
+    ),
     prototype: @runtime.get_obj_proto(realm_state=Some(realm_state)),
     kind: Ordinary,
     class_name: "Map",

@@ -102,12 +102,12 @@ fn Interpreter::install_instance_fields(
         // existing properties must throw TypeError per spec).
         match field.key {
           Symbol(sym) => {
-            if !data.bag.symbol_properties.contains(sym.id) && !data.extensible {
+            if !data.bag.has_symbol(sym.id) && !data.extensible {
               raise @errors.TypeError(
                 message="Cannot define class field on non-extensible object",
               )
             }
-            match data.bag.symbol_descriptors.get(sym.id) {
+            match data.bag.get_symbol_descriptor(sym.id) {
               Some(d) =>
                 if !d.configurable {
                   raise @errors.TypeError(
@@ -116,8 +116,8 @@ fn Interpreter::install_instance_fields(
                 }
               None => ()
             }
-            data.bag.symbol_properties[sym.id] = field_value
-            data.bag.symbol_descriptors[sym.id] = field_desc
+            data.bag.set_symbol(sym.id, field_value)
+            data.bag.set_symbol_descriptor(sym.id, field_desc)
           }
           String_(key_str) => {
             if !data.bag.properties.contains(key_str) && !data.extensible {
@@ -167,19 +167,12 @@ fn Interpreter::install_instance_fields(
         match trap {
           Some(trap_fn) => {
             let desc_obj = Object({
-              bag: {
-                properties: {
-                  "value": field_value,
-                  "writable": Bool(true),
-                  "enumerable": Bool(true),
-                  "configurable": Bool(true),
-                },
-                symbol_properties: Map([]),
-                descriptors: Map([]),
-                symbol_descriptors: Map([]),
-                internal_slots: Map([]),
-                host_slots: Map([]),
-              },
+              bag: make_property_bag(properties={
+                "value": field_value,
+                "writable": Bool(true),
+                "enumerable": Bool(true),
+                "configurable": Bool(true),
+              }),
               prototype: Null,
               kind: Ordinary,
               class_name: "Object",
@@ -214,8 +207,8 @@ fn Interpreter::install_instance_fields(
         // CreateDataPropertyOrThrow on Map expando properties
         match field.key {
           Symbol(sym) => {
-            data.bag.symbol_properties[sym.id] = field_value
-            data.bag.symbol_descriptors[sym.id] = field_desc
+            data.bag.set_symbol(sym.id, field_value)
+            data.bag.set_symbol_descriptor(sym.id, field_desc)
           }
           String_(key_str) => {
             data.bag.properties[key_str] = field_value
@@ -231,8 +224,8 @@ fn Interpreter::install_instance_fields(
         // CreateDataPropertyOrThrow on Set expando properties
         match field.key {
           Symbol(sym) => {
-            data.bag.symbol_properties[sym.id] = field_value
-            data.bag.symbol_descriptors[sym.id] = field_desc
+            data.bag.set_symbol(sym.id, field_value)
+            data.bag.set_symbol_descriptor(sym.id, field_desc)
           }
           String_(key_str) => {
             data.bag.properties[key_str] = field_value
@@ -273,7 +266,7 @@ fn ensure_brand_storage(target : Value, brand : Value) -> ObjectData? {
   }
   let brand_key : String = sym_id.to_string()
   let brand_store : Value = match
-    data.bag.internal_slots.get(PrivateBrandStore) {
+    data.bag.get_internal_slot(PrivateBrandStore) {
     Some(store) => store
     None => {
       let store = Object({
@@ -283,7 +276,7 @@ fn ensure_brand_storage(target : Value, brand : Value) -> ObjectData? {
         class_name: "Object",
         extensible: true,
       })
-      data.bag.internal_slots[PrivateBrandStore] = store
+      data.bag.set_internal_slot(PrivateBrandStore, store)
       store
     }
   }
@@ -386,7 +379,7 @@ pub fn get_private_field(
     _ => abort("brand must be a Symbol")
   }
   let brand_key : String = sym_id.to_string()
-  match data.bag.internal_slots.get(PrivateBrandStore) {
+  match data.bag.get_internal_slot(PrivateBrandStore) {
     Some(Object(store_data)) =>
       match store_data.bag.properties.get(brand_key) {
         Some(Object(inner)) =>
@@ -428,7 +421,7 @@ pub fn set_private_field(
     _ => abort("brand must be a Symbol")
   }
   let brand_key : String = sym_id.to_string()
-  match data.bag.internal_slots.get(PrivateBrandStore) {
+  match data.bag.get_internal_slot(PrivateBrandStore) {
     Some(Object(store_data)) =>
       match store_data.bag.properties.get(brand_key) {
         Some(Object(inner)) =>
@@ -466,7 +459,7 @@ pub fn has_brand(obj : Value, brand : Value) -> Bool {
   let brand_key : String = sym_id.to_string()
   match data {
     Some(data) =>
-      match data.bag.internal_slots.get(PrivateBrandStore) {
+      match data.bag.get_internal_slot(PrivateBrandStore) {
         Some(Object(store_data)) =>
           store_data.bag.properties.contains(brand_key)
         _ => false
@@ -490,7 +483,7 @@ fn has_private_field(obj : Value, brand : Value, name : String) -> Bool {
   let brand_key : String = sym_id.to_string()
   match data {
     Some(data) =>
-      match data.bag.internal_slots.get(PrivateBrandStore) {
+      match data.bag.get_internal_slot(PrivateBrandStore) {
         Some(Object(store_data)) =>
           match store_data.bag.properties.get(brand_key) {
             Some(Object(inner)) => inner.bag.properties.contains(name)
@@ -809,14 +802,12 @@ fn make_arguments_object(
     is_accessor: false,
   }
   let arguments_object = Object({
-    bag: {
-      properties: new_args_props,
-      symbol_properties: new_args_sym_props,
-      descriptors: new_args_descs,
-      symbol_descriptors: new_args_sym_descs,
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    },
+    bag: make_property_bag(
+      properties=new_args_props,
+      descriptors=new_args_descs,
+      symbol_properties=new_args_sym_props,
+      symbol_descriptors=new_args_sym_descs,
+    ),
     prototype: get_obj_proto(realm_state=Some(realm_state)),
     kind: Ordinary,
     class_name: "Arguments",

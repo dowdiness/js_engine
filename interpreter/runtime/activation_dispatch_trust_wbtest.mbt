@@ -554,9 +554,7 @@ test "numeric recursion trust rejects retained-parameter and source drift" {
   data.params[1] = original_retained
 
   guard callee is Object(source_object) &&
-    source_object.bag.symbol_properties.get(
-      FUNCTION_REALM_PROTOS_PACKED_SYMBOL_ID,
-    )
+    source_object.bag.get_symbol(FUNCTION_REALM_PROTOS_PACKED_SYMBOL_ID)
     is Some(Array(metadata)) &&
     metadata.elements.length() > FUNCTION_SOURCE_IDENTITY_IDX else {
     fail("expected packed retained source metadata")
@@ -904,7 +902,7 @@ test "numeric recursion trust rejects post-seal source identity drift on named l
   let registry = interp.seal_numeric_recursion_registry(preflight, stmts)
   let callee = registry.require_named(interp, "f")
   guard callee is Object(data) &&
-    data.bag.symbol_properties.get(FUNCTION_REALM_PROTOS_PACKED_SYMBOL_ID)
+    data.bag.get_symbol(FUNCTION_REALM_PROTOS_PACKED_SYMBOL_ID)
     is Some(Array(metadata)) &&
     metadata.elements.length() > FUNCTION_SOURCE_IDENTITY_IDX else {
     fail("expected packed source metadata on the trusted function")
@@ -937,7 +935,7 @@ test "numeric recursion trust rejects post-seal realm metadata drift on callee l
   let registry = interp.seal_numeric_recursion_registry(preflight, stmts)
   let callee = registry.require_named(interp, "f")
   guard callee is Object(data) &&
-    data.bag.symbol_properties.get(FUNCTION_REALM_PROTOS_PACKED_SYMBOL_ID)
+    data.bag.get_symbol(FUNCTION_REALM_PROTOS_PACKED_SYMBOL_ID)
     is Some(Array(metadata)) &&
     metadata.elements.length() > REALM_PROTO_IDX_OBJECT else {
     fail("expected packed realm metadata on the trusted function")

@@ -479,14 +479,12 @@ fn setup_weakmap_builtins(
     is_accessor: false,
   }
   let wm_proto : Value = Value::Object({
-    bag: {
-      properties: wm_proto_props,
-      symbol_properties: wm_proto_sym_props,
-      descriptors: wm_proto_descs,
-      symbol_descriptors: wm_proto_sym_descs,
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    },
+    bag: @runtime.make_property_bag(
+      properties=wm_proto_props,
+      descriptors=wm_proto_descs,
+      symbol_properties=wm_proto_sym_props,
+      symbol_descriptors=wm_proto_sym_descs,
+    ),
     prototype: @runtime.get_obj_proto(realm_state=Some(realm_state)),
     kind: Ordinary,
     class_name: "WeakMap",
@@ -731,14 +729,12 @@ fn setup_weakset_builtins(
     is_accessor: false,
   }
   let ws_proto : Value = Value::Object({
-    bag: {
-      properties: ws_proto_props,
-      symbol_properties: ws_proto_sym_props,
-      descriptors: ws_proto_descs,
-      symbol_descriptors: ws_proto_sym_descs,
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    },
+    bag: @runtime.make_property_bag(
+      properties=ws_proto_props,
+      descriptors=ws_proto_descs,
+      symbol_properties=ws_proto_sym_props,
+      symbol_descriptors=ws_proto_sym_descs,
+    ),
     prototype: @runtime.get_obj_proto(realm_state=Some(realm_state)),
     kind: Ordinary,
     class_name: "WeakSet",

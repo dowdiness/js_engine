@@ -624,7 +624,7 @@ test "managed CopyDataProperties creates data properties for proto-named and sym
     true,
   )
   match source {
-    Object(data) => data.bag.symbol_properties[symbol.id] = Number(2.0)
+    Object(data) => data.bag.set_symbol(symbol.id, Number(2.0))
     _ => fail("source must be an object")
   }
   run_executor_copy_data_properties_for_wb(interp, target, source)

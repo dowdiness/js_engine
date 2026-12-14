@@ -931,7 +931,7 @@ fn Interpreter::set_symbol_on_map_set_expando(
   strict : Bool,
 ) -> Value raise Error {
   let mut should_walk_proto = false
-  match bag.symbol_descriptors.get(sym.id) {
+  match bag.get_symbol_descriptor(sym.id) {
     Some(desc) =>
       match desc.setter {
         Some(setter) => {
@@ -955,10 +955,7 @@ fn Interpreter::set_symbol_on_map_set_expando(
             return value
           }
       }
-    None =>
-      if !bag.symbol_properties.contains(sym.id) {
-        should_walk_proto = true
-      }
+    None => if !bag.has_symbol(sym.id) { should_walk_proto = true }
   }
   if should_walk_proto {
     match
@@ -1234,7 +1231,7 @@ fn Interpreter::define_value_on_receiver(
       match key {
         Symbol(sym) => {
           // §10.1.9.2 step 3.e: existing own descriptor blocker check.
-          match rdata.bag.symbol_descriptors.get(sym.id) {
+          match rdata.bag.get_symbol_descriptor(sym.id) {
             Some(desc) =>
               if existing_receiver_desc_blocks(desc) {
                 if strict {
@@ -1246,7 +1243,7 @@ fn Interpreter::define_value_on_receiver(
               }
             None => ()
           }
-          if !rdata.bag.symbol_properties.contains(sym.id) && !rdata.extensible {
+          if !rdata.bag.has_symbol(sym.id) && !rdata.extensible {
             if strict {
               raise @errors.TypeError(
                 message="Cannot add property, object is not extensible",
@@ -1254,7 +1251,7 @@ fn Interpreter::define_value_on_receiver(
             }
             return value
           }
-          rdata.bag.symbol_properties[sym.id] = value
+          rdata.bag.set_symbol(sym.id, value)
           value
         }
         _ => {
@@ -1388,7 +1385,7 @@ pub fn Interpreter::set_computed_property(
       match key {
         Symbol(sym) => {
           // Check symbol property accessor descriptor (setter)
-          match data.bag.symbol_descriptors.get(sym.id) {
+          match data.bag.get_symbol_descriptor(sym.id) {
             Some(desc) =>
               match desc.setter {
                 Some(setter) => {
@@ -1422,7 +1419,7 @@ pub fn Interpreter::set_computed_property(
                 match current {
                   Object(proto_data) => {
                     let mut stop_at_writable_data = false
-                    match proto_data.bag.symbol_descriptors.get(sym.id) {
+                    match proto_data.bag.get_symbol_descriptor(sym.id) {
                       Some(desc) =>
                         match desc.setter {
                           Some(setter) => {
@@ -1454,7 +1451,7 @@ pub fn Interpreter::set_computed_property(
                             }
                         }
                       None =>
-                        if proto_data.bag.symbol_properties.contains(sym.id) {
+                        if proto_data.bag.has_symbol(sym.id) {
                           stop_at_writable_data = true
                         }
                     }
@@ -1483,7 +1480,7 @@ pub fn Interpreter::set_computed_property(
               receiver, key, value, loc, strict,
             )
           }
-          if !data.bag.symbol_properties.contains(sym.id) && !data.extensible {
+          if !data.bag.has_symbol(sym.id) && !data.extensible {
             if strict {
               raise @errors.TypeError(
                 message="Cannot add property, object is not extensible",
@@ -1491,7 +1488,7 @@ pub fn Interpreter::set_computed_property(
             }
             return value
           }
-          data.bag.symbol_properties[sym.id] = value
+          data.bag.set_symbol(sym.id, value)
           value
         }
         _ => {

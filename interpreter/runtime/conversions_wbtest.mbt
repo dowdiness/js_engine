@@ -403,7 +403,10 @@ test "subtraction passes the number hint through Array @@toPrimitive" {
   )
   match array {
     Array(data) =>
-      data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = hook
+      data.bag.set_symbol(
+        interp.realm_state.well_known_symbols.to_primitive.id,
+        hook,
+      )
     _ => fail("expected an array fixture")
   }
   let result = eval_binary_op(
@@ -514,7 +517,10 @@ test "subtraction observes inherited Array @@toPrimitive" {
   )
   match proto {
     Object(data) =>
-      data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = hook
+      data.bag.set_symbol(
+        interp.realm_state.well_known_symbols.to_primitive.id,
+        hook,
+      )
     _ => fail("expected an array prototype fixture")
   }
   let array = make_array_with_prototype([Number(1.0)], proto)

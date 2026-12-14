@@ -18,8 +18,8 @@ test "startup realm stamp initializes public accessors without calling them" {
     }
     match key {
       "string" => bag.descriptors["accessor"] = descriptor
-      "symbol" => bag.symbol_descriptors[1] = descriptor
-      _ => bag.symbol_descriptors[-1] = descriptor
+      "symbol" => bag.set_symbol_descriptor(1, descriptor)
+      _ => bag.set_symbol_descriptor(-1, descriptor)
     }
     let visited = []
     startup_stamp_realm_functions_in_bag(bag, core.realm_state, 4, visited)

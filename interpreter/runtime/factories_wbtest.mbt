@@ -63,8 +63,7 @@ test "function realm packed array has Null slots for absent prototypes" {
     let func = make_native_func(name="early", fn(_args) { Undefined })
     match func {
       Object(data) =>
-        match
-          data.bag.symbol_properties.get(FUNCTION_REALM_PROTOS_PACKED_SYMBOL_ID) {
+        match data.bag.get_symbol(FUNCTION_REALM_PROTOS_PACKED_SYMBOL_ID) {
           Some(Array(arr_data)) => {
             let e = arr_data.elements
             if e.length() != FUNCTION_REALM_PROTO_SLOT_COUNT {
@@ -113,11 +112,10 @@ test "source identity shares the packed function metadata lookup" {
   )
   match func {
     Object(data) => {
-      if data.bag.symbol_properties.contains(-102) {
+      if data.bag.has_symbol(-102) {
         fail("source identity must not require a second symbol-property lookup")
       }
-      match
-        data.bag.symbol_properties.get(FUNCTION_REALM_PROTOS_PACKED_SYMBOL_ID) {
+      match data.bag.get_symbol(FUNCTION_REALM_PROTOS_PACKED_SYMBOL_ID) {
         Some(Array(arr_data)) => {
           let e = arr_data.elements
           if e.length() != FUNCTION_METADATA_SLOT_COUNT {

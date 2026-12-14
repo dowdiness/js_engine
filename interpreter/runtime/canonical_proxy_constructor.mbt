@@ -51,14 +51,10 @@ pub fn make_canonical_proxy_constructor(realm_state : RealmState) -> Value {
         is_accessor: false,
       }
       let proxy_constructor : Value = Object({
-        bag: {
-          properties: { "name": String_("Proxy"), "length": Number(2.0) },
-          symbol_properties: Map([]),
-          descriptors: { "name": fixed_descriptor, "length": fixed_descriptor },
-          symbol_descriptors: Map([]),
-          internal_slots: Map([]),
-          host_slots: Map([]),
-        },
+        bag: make_property_bag(
+          properties={ "name": String_("Proxy"), "length": Number(2.0) },
+          descriptors={ "name": fixed_descriptor, "length": fixed_descriptor },
+        ),
         prototype: Null,
         kind: Callable(
           ConstructorOnlyCallable(

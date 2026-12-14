@@ -245,9 +245,7 @@ fn startup_clear_realm_stamp_markers(
   visited_objects : Array[@runtime.ObjectData],
 ) -> Unit {
   for data in visited_objects {
-    let _ = data.bag.symbol_properties.remove(
-      STARTUP_REALM_STAMP_VISITED_SYMBOL_ID,
-    )
+    data.bag.delete_symbol(STARTUP_REALM_STAMP_VISITED_SYMBOL_ID)
   }
 }
 
@@ -284,13 +282,15 @@ fn startup_stamp_realm_functions_in_bag(
       value, realm_state, depth, visited_objects,
     )
   })
-  bag.symbol_properties.each(fn(key, value) {
-    if key >= 0 {
-      startup_stamp_realm_reachable_value(
-        value, realm_state, depth, visited_objects,
-      )
-    }
-  })
+  if bag.symbol_properties_opt() is Some(symbol_properties) {
+    symbol_properties.each(fn(key, value) {
+      if key >= 0 {
+        startup_stamp_realm_reachable_value(
+          value, realm_state, depth, visited_objects,
+        )
+      }
+    })
+  }
   // Accessors live in descriptors, not in the corresponding property values.
   let stamp_accessor = (accessor : Value?) => {
     match accessor {
@@ -305,12 +305,14 @@ fn startup_stamp_realm_functions_in_bag(
     stamp_accessor(descriptor.getter)
     stamp_accessor(descriptor.setter)
   })
-  bag.symbol_descriptors.each((key, descriptor) => {
-    if key >= 0 {
-      stamp_accessor(descriptor.getter)
-      stamp_accessor(descriptor.setter)
-    }
-  })
+  if bag.symbol_descriptors_opt() is Some(symbol_descriptors) {
+    symbol_descriptors.each((key, descriptor) => {
+      if key >= 0 {
+        stamp_accessor(descriptor.getter)
+        stamp_accessor(descriptor.setter)
+      }
+    })
+  }
 }
 
 ///|
@@ -320,20 +322,22 @@ fn startup_stamp_realm_object_seen_at_depth(
   visited_objects : Array[@runtime.ObjectData],
 ) -> Bool {
   let current_depth = depth.to_double()
-  match data.bag.symbol_properties.get(STARTUP_REALM_STAMP_VISITED_SYMBOL_ID) {
+  match data.bag.get_symbol(STARTUP_REALM_STAMP_VISITED_SYMBOL_ID) {
     Some(Value::Number(seen_depth)) => {
       if seen_depth >= current_depth {
         return true
       }
-      data.bag.symbol_properties[STARTUP_REALM_STAMP_VISITED_SYMBOL_ID] = Value::Number(
-        current_depth,
+      data.bag.set_symbol(
+        STARTUP_REALM_STAMP_VISITED_SYMBOL_ID,
+        Value::Number(current_depth),
       )
       false
     }
     Some(_) => true
     None => {
-      data.bag.symbol_properties[STARTUP_REALM_STAMP_VISITED_SYMBOL_ID] = Value::Number(
-        current_depth,
+      data.bag.set_symbol(
+        STARTUP_REALM_STAMP_VISITED_SYMBOL_ID,
+        Value::Number(current_depth),
       )
       visited_objects.push(data)
       false
@@ -486,14 +490,7 @@ fn make_startup_harness_agent_object(core : StartupInterpreterCore) -> Value {
     fn(_args) { Value::Undefined },
   )
   Value::Object({
-    bag: {
-      properties: agent_props,
-      symbol_properties: Map([]),
-      descriptors: Map([]),
-      symbol_descriptors: Map([]),
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    },
+    bag: @runtime.make_property_bag(properties=agent_props),
     prototype: Value::Null,
     kind: Ordinary,
     class_name: "Object",
@@ -541,14 +538,7 @@ fn bind_startup_harness_dollar262(
   dollar262_props : Map[String, Value],
 ) -> Value {
   let dollar262 : Value = Value::Object({
-    bag: {
-      properties: dollar262_props,
-      symbol_properties: Map([]),
-      descriptors: Map([]),
-      symbol_descriptors: Map([]),
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    },
+    bag: @runtime.make_property_bag(properties=dollar262_props),
     prototype: Value::Null,
     kind: Ordinary,
     class_name: "Object",

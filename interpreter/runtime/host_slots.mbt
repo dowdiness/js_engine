@@ -35,7 +35,10 @@ pub fn PropertyBag::get_host_slot(
   self : PropertyBag,
   key : HostSlotKey,
 ) -> Value? {
-  self.host_slots.get(key.id)
+  match self.aux {
+    Some({ host_slots: Some(m), .. }) => m.get(key.id)
+    _ => None
+  }
 }
 
 ///|
@@ -44,7 +47,16 @@ pub fn PropertyBag::set_host_slot(
   key : HostSlotKey,
   value : Value,
 ) -> Unit {
-  self.host_slots[key.id] = value
+  let aux = self.ensure_aux()
+  let m = match aux.host_slots {
+    Some(m) => m
+    None => {
+      let m : Map[Int32, Value] = Map([])
+      aux.host_slots = Some(m)
+      m
+    }
+  }
+  m[key.id] = value
 }
 
 ///|
@@ -52,7 +64,9 @@ pub fn PropertyBag::delete_host_slot(
   self : PropertyBag,
   key : HostSlotKey,
 ) -> Unit {
-  self.host_slots.remove(key.id)
+  if self.aux is Some({ host_slots: Some(m), .. }) {
+    m.remove(key.id)
+  }
 }
 
 ///|
@@ -60,7 +74,10 @@ pub fn PropertyBag::has_host_slot(
   self : PropertyBag,
   key : HostSlotKey,
 ) -> Bool {
-  self.host_slots.contains(key.id)
+  match self.aux {
+    Some({ host_slots: Some(m), .. }) => m.contains(key.id)
+    _ => false
+  }
 }
 
 ///|

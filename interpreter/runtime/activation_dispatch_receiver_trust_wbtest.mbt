@@ -649,9 +649,7 @@ test "receiver recursion trust rejects source and realm metadata drift" {
     source_identity=Some("sealed source"),
   )
   guard source_registry.trusted.callee is Object(source_data) &&
-    source_data.bag.symbol_properties.get(
-      FUNCTION_REALM_PROTOS_PACKED_SYMBOL_ID,
-    )
+    source_data.bag.get_symbol(FUNCTION_REALM_PROTOS_PACKED_SYMBOL_ID)
     is Some(Array(source_metadata)) &&
     source_metadata.elements.length() > FUNCTION_SOURCE_IDENTITY_IDX else {
     fail("expected packed source metadata on the trusted function")
@@ -673,7 +671,7 @@ test "receiver recursion trust rejects source and realm metadata drift" {
 
   let (realm_interp, _, realm_registry) = receiver_recursion_sealed_fixture()
   guard realm_registry.trusted.callee is Object(realm_data) &&
-    realm_data.bag.symbol_properties.get(FUNCTION_REALM_PROTOS_PACKED_SYMBOL_ID)
+    realm_data.bag.get_symbol(FUNCTION_REALM_PROTOS_PACKED_SYMBOL_ID)
     is Some(Array(realm_metadata)) &&
     realm_metadata.elements.length() > REALM_PROTO_IDX_OBJECT else {
     fail("expected packed realm metadata on the trusted function")
@@ -1007,9 +1005,7 @@ test "mutual receiver recursion trust rejects source and realm metadata drift" {
     source_identity=Some("sealed source"),
   )
   guard source_registry.left.callee is Object(source_data) &&
-    source_data.bag.symbol_properties.get(
-      FUNCTION_REALM_PROTOS_PACKED_SYMBOL_ID,
-    )
+    source_data.bag.get_symbol(FUNCTION_REALM_PROTOS_PACKED_SYMBOL_ID)
     is Some(Array(source_metadata)) &&
     source_metadata.elements.length() > FUNCTION_SOURCE_IDENTITY_IDX else {
     fail("expected packed source metadata on the left function")
@@ -1026,7 +1022,7 @@ test "mutual receiver recursion trust rejects source and realm metadata drift" {
 
   let (realm_interp, _, realm_registry) = mutual_receiver_sealed_fixture()
   guard realm_registry.right.callee is Object(realm_data) &&
-    realm_data.bag.symbol_properties.get(FUNCTION_REALM_PROTOS_PACKED_SYMBOL_ID)
+    realm_data.bag.get_symbol(FUNCTION_REALM_PROTOS_PACKED_SYMBOL_ID)
     is Some(Array(realm_metadata)) &&
     realm_metadata.elements.length() > REALM_PROTO_IDX_OBJECT else {
     fail("expected packed realm metadata on the right function")

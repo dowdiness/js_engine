@@ -684,7 +684,7 @@ fn parse_int_from_chars(
 fn get_date_value(this_val : Value) -> Double raise Error {
   match this_val {
     Object(data) =>
-      match data.bag.internal_slots.get(@runtime.DateValue) {
+      match data.bag.get_internal_slot(@runtime.DateValue) {
         Some(Value::Number(v)) => v
         _ => raise @errors.TypeError(message="this is not a Date object")
       }
@@ -698,7 +698,7 @@ fn set_date_value(this_val : Value, v : Double) -> Unit raise Error {
   match this_val {
     Object(data) =>
       if data.class_name == "Date" {
-        data.bag.internal_slots[@runtime.DateValue] = Value::Number(v)
+        data.bag.set_internal_slot(@runtime.DateValue, Value::Number(v))
       } else {
         raise @errors.TypeError(message="this is not a Date object")
       }
@@ -710,14 +710,9 @@ fn set_date_value(this_val : Value, v : Double) -> Unit raise Error {
 /// Create a Date object with the given time value
 fn make_date_object(t : Double, date_proto : Value) -> Value {
   Value::Object({
-    bag: {
-      properties: Map([]),
-      symbol_properties: Map([]),
-      descriptors: Map([]),
-      symbol_descriptors: Map([]),
-      internal_slots: Map::from_array([(@runtime.DateValue, Value::Number(t))]),
-      host_slots: Map([]),
-    },
+    bag: @runtime.make_property_bag(
+      internal_slots=Map::from_array([(@runtime.DateValue, Value::Number(t))]),
+    ),
     prototype: date_proto,
     kind: Ordinary,
     class_name: "Date",
@@ -1658,14 +1653,10 @@ pub fn setup_date_builtins(
 
   // Create the Date prototype object
   let date_proto : Value = Value::Object({
-    bag: {
-      properties: date_proto_props,
-      symbol_properties: Map([]),
-      descriptors: date_proto_descs,
-      symbol_descriptors: Map([]),
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    },
+    bag: @runtime.make_property_bag(
+      properties=date_proto_props,
+      descriptors=date_proto_descs,
+    ),
     prototype: @runtime.get_obj_proto(realm_state=Some(realm_state)),
     kind: Ordinary,
     class_name: "Date",
@@ -1676,15 +1667,15 @@ pub fn setup_date_builtins(
   match date_proto {
     Object(data) => {
       let to_prim_sym = well_known_symbols.to_primitive
-      data.bag.symbol_properties[to_prim_sym.id] = to_primitive_method
-      data.bag.symbol_descriptors[to_prim_sym.id] = {
+      data.bag.set_symbol(to_prim_sym.id, to_primitive_method)
+      data.bag.set_symbol_descriptor(to_prim_sym.id, {
         writable: false,
         enumerable: false,
         configurable: true,
         getter: None,
         setter: None,
         is_accessor: false,
-      }
+      })
     }
     _ => ()
   }
@@ -1749,49 +1740,42 @@ pub fn setup_date_builtins(
   env.def_builtin(
     "Date",
     Value::Object({
-      bag: {
-        properties: date_props,
-        symbol_properties: Map([]),
-        descriptors: {
-          "name": nf_desc,
-          "length": nf_desc,
-          "prototype": {
-            writable: false,
-            enumerable: false,
-            configurable: false,
-            getter: None,
-            setter: None,
-            is_accessor: false,
-          },
-          "parse": {
-            writable: true,
-            enumerable: false,
-            configurable: true,
-            getter: None,
-            setter: None,
-            is_accessor: false,
-          },
-          "UTC": {
-            writable: true,
-            enumerable: false,
-            configurable: true,
-            getter: None,
-            setter: None,
-            is_accessor: false,
-          },
-          "now": {
-            writable: true,
-            enumerable: false,
-            configurable: true,
-            getter: None,
-            setter: None,
-            is_accessor: false,
-          },
+      bag: @runtime.make_property_bag(properties=date_props, descriptors={
+        "name": nf_desc,
+        "length": nf_desc,
+        "prototype": {
+          writable: false,
+          enumerable: false,
+          configurable: false,
+          getter: None,
+          setter: None,
+          is_accessor: false,
         },
-        symbol_descriptors: Map([]),
-        internal_slots: Map([]),
-        host_slots: Map([]),
-      },
+        "parse": {
+          writable: true,
+          enumerable: false,
+          configurable: true,
+          getter: None,
+          setter: None,
+          is_accessor: false,
+        },
+        "UTC": {
+          writable: true,
+          enumerable: false,
+          configurable: true,
+          getter: None,
+          setter: None,
+          is_accessor: false,
+        },
+        "now": {
+          writable: true,
+          enumerable: false,
+          configurable: true,
+          getter: None,
+          setter: None,
+          is_accessor: false,
+        },
+      }),
       prototype: Null,
       kind: Callable(
         InterpreterCallableWithContext("Date", fn(

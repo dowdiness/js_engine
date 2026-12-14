@@ -166,14 +166,12 @@ pub fn make_func(data : FuncData) -> Value {
     realm_protos, source_identity,
   )
   let func_obj = Object({
-    bag: {
-      properties: func_props,
-      symbol_properties: func_symbol_props,
-      descriptors: func_descs,
-      symbol_descriptors: function_realm_symbol_descs(),
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    },
+    bag: make_property_bag(
+      properties=func_props,
+      descriptors=func_descs,
+      symbol_properties=func_symbol_props,
+      symbol_descriptors=function_realm_symbol_descs(),
+    ),
     prototype: function_proto,
     kind: Callable(UserFunc(data)),
     class_name: "Function",
@@ -263,14 +261,12 @@ pub fn make_func_ext(data : FuncDataExt) -> Value {
     realm_protos, source_identity,
   )
   let func_obj = Object({
-    bag: {
-      properties: func_props,
-      symbol_properties: func_symbol_props,
-      descriptors: func_descs,
-      symbol_descriptors: function_realm_symbol_descs(),
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    },
+    bag: make_property_bag(
+      properties=func_props,
+      descriptors=func_descs,
+      symbol_properties=func_symbol_props,
+      symbol_descriptors=function_realm_symbol_descs(),
+    ),
     prototype: function_proto,
     kind: Callable(UserFuncExt(data)),
     class_name: "Function",
@@ -528,19 +524,14 @@ fn build_func_object(
     is_accessor: false,
   }
   Object({
-    bag: {
-      properties: {
-        "length": Number(length.to_double()),
-        "name": String_(name),
-      },
-      symbol_properties: function_realm_symbol_props(
+    bag: make_property_bag(
+      properties={ "length": Number(length.to_double()), "name": String_(name) },
+      descriptors={ "length": nf_desc, "name": nf_desc },
+      symbol_properties=function_realm_symbol_props(
         realm_protos, source_identity,
       ),
-      descriptors: { "length": nf_desc, "name": nf_desc },
-      symbol_descriptors: function_realm_symbol_descs(),
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    },
+      symbol_descriptors=function_realm_symbol_descs(),
+    ),
     prototype: function_proto,
     kind: Callable(callable),
     class_name: "Function",
@@ -573,14 +564,10 @@ pub fn make_bound_func(
   }
   stamp_function_realm_impl(
     Object({
-      bag: {
-        properties: { "length": Number(length), "name": String_(name) },
-        symbol_properties: Map([]),
-        descriptors: { "length": nf_desc, "name": nf_desc },
-        symbol_descriptors: Map([]),
-        internal_slots: Map([]),
-        host_slots: Map([]),
-      },
+      bag: make_property_bag(
+        properties={ "length": Number(length), "name": String_(name) },
+        descriptors={ "length": nf_desc, "name": nf_desc },
+      ),
       prototype,
       kind: Callable(BoundFunc(target, bound_this, bound_args.copy())),
       class_name: "Function",
@@ -772,8 +759,7 @@ fn stamp_function_source_identity(
 ) -> Unit {
   match (value, source_identity) {
     (Object(data), Some(identity)) if data.kind is Callable(_) =>
-      match
-        data.bag.symbol_properties.get(FUNCTION_REALM_PROTOS_PACKED_SYMBOL_ID) {
+      match data.bag.get_symbol(FUNCTION_REALM_PROTOS_PACKED_SYMBOL_ID) {
         Some(Array(arr_data)) =>
           if arr_data.elements.length() == FUNCTION_SOURCE_IDENTITY_IDX {
             arr_data.elements.push(String_(identity))
@@ -781,11 +767,17 @@ fn stamp_function_source_identity(
             arr_data.elements[FUNCTION_SOURCE_IDENTITY_IDX] = String_(identity)
           }
         _ => {
-          data.bag.symbol_properties[FUNCTION_REALM_PROTOS_PACKED_SYMBOL_ID] = make_realm_protos_packed_array(
-            empty_function_realm_protos(),
-            source_identity=Some(identity),
+          data.bag.set_symbol(
+            FUNCTION_REALM_PROTOS_PACKED_SYMBOL_ID,
+            make_realm_protos_packed_array(
+              empty_function_realm_protos(),
+              source_identity=Some(identity),
+            ),
           )
-          data.bag.symbol_descriptors[FUNCTION_REALM_PROTOS_PACKED_SYMBOL_ID] = function_realm_symbol_desc()
+          data.bag.set_symbol_descriptor(
+            FUNCTION_REALM_PROTOS_PACKED_SYMBOL_ID,
+            function_realm_symbol_desc(),
+          )
         }
       }
     _ => ()
@@ -796,8 +788,7 @@ fn stamp_function_source_identity(
 pub fn function_source_identity(value : Value) -> String? {
   match value {
     Object(data) =>
-      match
-        data.bag.symbol_properties.get(FUNCTION_REALM_PROTOS_PACKED_SYMBOL_ID) {
+      match data.bag.get_symbol(FUNCTION_REALM_PROTOS_PACKED_SYMBOL_ID) {
         Some(Array(arr_data)) => {
           let own_identity = if arr_data.elements.length() >
             FUNCTION_SOURCE_IDENTITY_IDX {
@@ -940,8 +931,7 @@ fn usable_realm_proto(proto : Value) -> Value? {
 fn get_callee_function_metadata(callee : Value) -> Array[Value]? {
   match callee {
     Object(data) =>
-      match
-        data.bag.symbol_properties.get(FUNCTION_REALM_PROTOS_PACKED_SYMBOL_ID) {
+      match data.bag.get_symbol(FUNCTION_REALM_PROTOS_PACKED_SYMBOL_ID) {
         Some(Array(arr_data)) => Some(arr_data.elements)
         _ => None
       }
@@ -1042,8 +1032,7 @@ fn stamp_realm_proto(
           _ => ()
         }
       }
-      match
-        data.bag.symbol_properties.get(FUNCTION_REALM_PROTOS_PACKED_SYMBOL_ID) {
+      match data.bag.get_symbol(FUNCTION_REALM_PROTOS_PACKED_SYMBOL_ID) {
         Some(Array(arr_data)) => arr_data.elements[idx] = proto
         _ => {
           let e : Array[Value] = Array::make(
@@ -1051,15 +1040,20 @@ fn stamp_realm_proto(
             Null,
           )
           e[idx] = proto
-          data.bag.symbol_properties[FUNCTION_REALM_PROTOS_PACKED_SYMBOL_ID] = Array({
+          data.bag.set_symbol(
+            FUNCTION_REALM_PROTOS_PACKED_SYMBOL_ID,
+            Array({
               elements: e,
               bag: PropertyBag(),
               length_writable: false,
               holes: Map([]),
               extensible: false,
-            },
+            }),
           )
-          data.bag.symbol_descriptors[FUNCTION_REALM_PROTOS_PACKED_SYMBOL_ID] = function_realm_symbol_desc()
+          data.bag.set_symbol_descriptor(
+            FUNCTION_REALM_PROTOS_PACKED_SYMBOL_ID,
+            function_realm_symbol_desc(),
+          )
         }
       }
     }
@@ -1078,7 +1072,7 @@ fn stamp_realm_proto_if_unstamped(
     None => ()
     Some(proto) => {
       let already_set = match
-        data.bag.symbol_properties.get(FUNCTION_REALM_PROTOS_PACKED_SYMBOL_ID) {
+        data.bag.get_symbol(FUNCTION_REALM_PROTOS_PACKED_SYMBOL_ID) {
         Some(Array(arr_data)) =>
           match arr_data.elements[idx] {
             Null => false
@@ -1221,8 +1215,7 @@ fn object_data_function_realm_protos(data : ObjectData) -> FunctionRealmProtos {
     Ordinary | ArrayBuffer(_) | TypedArray(_) | DataView(_) | Generator(_) =>
       empty_function_realm_protos()
     Callable(_) =>
-      match
-        data.bag.symbol_properties.get(FUNCTION_REALM_PROTOS_PACKED_SYMBOL_ID) {
+      match data.bag.get_symbol(FUNCTION_REALM_PROTOS_PACKED_SYMBOL_ID) {
         Some(Array(arr_data)) => {
           let e = arr_data.elements
           {
@@ -1634,14 +1627,7 @@ pub fn make_object(
   extensible : Bool,
 ) -> Value {
   Object({
-    bag: {
-      properties,
-      symbol_properties: Map([]),
-      descriptors,
-      symbol_descriptors: Map([]),
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    },
+    bag: make_property_bag(properties~, descriptors~),
     prototype,
     kind,
     class_name,
@@ -1702,14 +1688,7 @@ pub fn create_iter_result(value : Value, done : Bool) -> Value {
   props["value"] = value
   props["done"] = Bool(done)
   Object({
-    bag: {
-      properties: props,
-      symbol_properties: Map([]),
-      descriptors: Map([]),
-      symbol_descriptors: Map([]),
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    },
+    bag: make_property_bag(properties=props),
     prototype: Null,
     kind: Ordinary,
     class_name: "Object",

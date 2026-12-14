@@ -744,12 +744,12 @@ test "array map admission rejects prior constructor and species drift" {
       match binding.value {
         Object(ctor_data) => {
           let species_sym = species_interp.realm_state.well_known_symbols.species
-          match ctor_data.bag.symbol_descriptors.get(species_sym.id) {
+          match ctor_data.bag.get_symbol_descriptor(species_sym.id) {
             Some(desc) =>
-              ctor_data.bag.symbol_descriptors[species_sym.id] = {
+              ctor_data.bag.set_symbol_descriptor(species_sym.id, {
                 ..desc,
                 configurable: false,
-              }
+              })
             None => fail("expected the canonical species descriptor")
           }
         }

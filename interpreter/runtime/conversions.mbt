@@ -269,7 +269,7 @@ pub fn lookup_symbol_property_chain(
   interp~ : Interpreter? = None,
 ) -> Value? raise Error {
   // Check own symbol descriptors for getter first
-  match data.bag.symbol_descriptors.get(sym_id) {
+  match data.bag.get_symbol_descriptor(sym_id) {
     Some(desc) =>
       match desc.getter {
         Some(getter_fn) => {
@@ -281,7 +281,7 @@ pub fn lookup_symbol_property_chain(
     None => ()
   }
   // Check own symbol properties
-  match data.bag.symbol_properties.get(sym_id) {
+  match data.bag.get_symbol(sym_id) {
     Some(v) => return Some(v)
     None => ()
   }
@@ -291,7 +291,7 @@ pub fn lookup_symbol_property_chain(
     match current {
       Object(proto_data) => {
         // Check symbol descriptors for getter
-        match proto_data.bag.symbol_descriptors.get(sym_id) {
+        match proto_data.bag.get_symbol_descriptor(sym_id) {
           Some(desc) =>
             match desc.getter {
               Some(getter_fn) => {
@@ -307,7 +307,7 @@ pub fn lookup_symbol_property_chain(
             }
           None => ()
         }
-        match proto_data.bag.symbol_properties.get(sym_id) {
+        match proto_data.bag.get_symbol(sym_id) {
           Some(v) => return Some(v)
           None => current = proto_data.prototype
         }
@@ -1076,8 +1076,7 @@ fn Interpreter::has_object_property(
   }
   match key {
     Symbol(sym) =>
-      if data.bag.symbol_properties.contains(sym.id) ||
-        data.bag.symbol_descriptors.contains(sym.id) {
+      if data.bag.has_symbol(sym.id) || data.bag.has_symbol_descriptor(sym.id) {
         return true
       }
     _ => {
@@ -1122,7 +1121,7 @@ fn Interpreter::has_array_property(
   match key {
     Symbol(sym) =>
       if get_array_symbol_prop(data, sym.id) is Some(_) ||
-        data.bag.symbol_descriptors.contains(sym.id) {
+        data.bag.has_symbol_descriptor(sym.id) {
         return true
       }
     _ => {
@@ -1185,9 +1184,7 @@ fn Interpreter::has_property_on_proto(
 ///|
 fn bag_has_key(bag : PropertyBag, key : Value) -> Bool raise Error {
   match key {
-    Symbol(sym) =>
-      bag.symbol_properties.contains(sym.id) ||
-      bag.symbol_descriptors.contains(sym.id)
+    Symbol(sym) => bag.has_symbol(sym.id) || bag.has_symbol_descriptor(sym.id)
     _ => {
       let name = to_js_string(key)
       bag.properties.contains(name) || bag.descriptors.contains(name)

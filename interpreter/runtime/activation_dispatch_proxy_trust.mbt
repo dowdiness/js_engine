@@ -244,10 +244,7 @@ fn proxy_get_recursion_empty_target_matches(
       data.kind is Ordinary &&
       data.bag.properties.is_empty() &&
       data.bag.descriptors.is_empty() &&
-      data.bag.symbol_properties.is_empty() &&
-      data.bag.symbol_descriptors.is_empty() &&
-      data.bag.internal_slots.is_empty() &&
-      data.bag.host_slots.is_empty()
+      data.bag.has_no_aux_entries()
     _ => false
   }
 }
@@ -270,10 +267,7 @@ fn proxy_get_recursion_handler_matches(
       is Some(actual_trap) &&
       proxy_get_recursion_object_identity_matches(trap, actual_trap) &&
       data.bag.descriptors.is_empty() &&
-      data.bag.symbol_properties.is_empty() &&
-      data.bag.symbol_descriptors.is_empty() &&
-      data.bag.internal_slots.is_empty() &&
-      data.bag.host_slots.is_empty()
+      data.bag.has_no_aux_entries()
     _ => false
   }
 }

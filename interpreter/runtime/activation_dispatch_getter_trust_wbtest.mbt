@@ -257,9 +257,7 @@ test "getter recursion trust rejects post-seal source identity drift" {
     target_data.bag.descriptors.get("x") is Some(descriptor) &&
     descriptor.getter is Some(getter) &&
     getter is Object(getter_data) &&
-    getter_data.bag.symbol_properties.get(
-      FUNCTION_REALM_PROTOS_PACKED_SYMBOL_ID,
-    )
+    getter_data.bag.get_symbol(FUNCTION_REALM_PROTOS_PACKED_SYMBOL_ID)
     is Some(Array(metadata)) &&
     metadata.elements.length() > FUNCTION_SOURCE_IDENTITY_IDX else {
     fail("expected packed source metadata on the sealed getter")

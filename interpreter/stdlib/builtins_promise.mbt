@@ -398,14 +398,12 @@ pub fn setup_promise(
   promise_proto_sym_props[to_string_tag_sym.id] = Value::String_("Promise")
   promise_proto_sym_descs[to_string_tag_sym.id] = nf_desc
   let promise_proto = Value::Object({
-    bag: {
-      properties: promise_proto_props,
-      symbol_properties: promise_proto_sym_props,
-      descriptors: promise_proto_descs,
-      symbol_descriptors: promise_proto_sym_descs,
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    },
+    bag: @runtime.make_property_bag(
+      properties=promise_proto_props,
+      descriptors=promise_proto_descs,
+      symbol_properties=promise_proto_sym_props,
+      symbol_descriptors=promise_proto_sym_descs,
+    ),
     prototype: @runtime.get_obj_proto(realm_state=Some(realm_state)),
     kind: Ordinary,
     class_name: "Promise",
@@ -485,14 +483,7 @@ pub fn setup_promise(
       props["resolve"] = resolve
       props["reject"] = reject
       Value::Object({
-        bag: {
-          properties: props,
-          symbol_properties: Map([]),
-          descriptors: Map([]),
-          symbol_descriptors: Map([]),
-          internal_slots: Map([]),
-          host_slots: Map([]),
-        },
+        bag: @runtime.make_property_bag(properties=props),
         prototype: @runtime.get_obj_proto(realm_state=Some(realm_state)),
         kind: Ordinary,
         class_name: "Object",
@@ -833,14 +824,7 @@ pub fn setup_promise(
               result_props["status"] = Value::String_("fulfilled")
               result_props["value"] = value
               results[index] = Value::Object({
-                bag: {
-                  properties: result_props,
-                  symbol_properties: Map([]),
-                  descriptors: Map([]),
-                  symbol_descriptors: Map([]),
-                  internal_slots: Map([]),
-                  host_slots: Map([]),
-                },
+                bag: @runtime.make_property_bag(properties=result_props),
                 prototype: Null,
                 kind: Ordinary,
                 class_name: "Object",
@@ -873,14 +857,7 @@ pub fn setup_promise(
               result_props["status"] = Value::String_("rejected")
               result_props["reason"] = reason
               results[index] = Value::Object({
-                bag: {
-                  properties: result_props,
-                  symbol_properties: Map([]),
-                  descriptors: Map([]),
-                  symbol_descriptors: Map([]),
-                  internal_slots: Map([]),
-                  host_slots: Map([]),
-                },
+                bag: @runtime.make_property_bag(properties=result_props),
                 prototype: Null,
                 kind: Ordinary,
                 class_name: "Object",
@@ -1053,33 +1030,26 @@ pub fn setup_promise(
 
   // Promise constructor itself - requires 'new' keyword
   let promise_ctor = Value::Object({
-    bag: {
-      properties: promise_ctor_props,
-      symbol_properties: Map([]),
-      descriptors: {
-        "length": nf_desc,
-        "name": nf_desc,
-        "prototype": {
-          writable: false,
-          enumerable: false,
-          configurable: false,
-          getter: None,
-          setter: None,
-          is_accessor: false,
-        },
-        "resolve": @runtime.builtin_method_desc(),
-        "reject": @runtime.builtin_method_desc(),
-        "all": @runtime.builtin_method_desc(),
-        "race": @runtime.builtin_method_desc(),
-        "allSettled": @runtime.builtin_method_desc(),
-        "any": @runtime.builtin_method_desc(),
-        "withResolvers": @runtime.builtin_method_desc(),
-        "try": @runtime.builtin_method_desc(),
+    bag: @runtime.make_property_bag(properties=promise_ctor_props, descriptors={
+      "length": nf_desc,
+      "name": nf_desc,
+      "prototype": {
+        writable: false,
+        enumerable: false,
+        configurable: false,
+        getter: None,
+        setter: None,
+        is_accessor: false,
       },
-      symbol_descriptors: Map([]),
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    },
+      "resolve": @runtime.builtin_method_desc(),
+      "reject": @runtime.builtin_method_desc(),
+      "all": @runtime.builtin_method_desc(),
+      "race": @runtime.builtin_method_desc(),
+      "allSettled": @runtime.builtin_method_desc(),
+      "any": @runtime.builtin_method_desc(),
+      "withResolvers": @runtime.builtin_method_desc(),
+      "try": @runtime.builtin_method_desc(),
+    }),
     prototype: Null,
     kind: Callable(
       InterpreterCallableWithContext("Promise", fn(
@@ -1172,15 +1142,15 @@ pub fn setup_promise(
         Some(Symbol(species_sym)) =>
           match promise_ctor {
             Object(ctor_data) => {
-              ctor_data.bag.symbol_properties[species_sym.id] = Undefined
-              ctor_data.bag.symbol_descriptors[species_sym.id] = {
+              ctor_data.bag.set_symbol(species_sym.id, Undefined)
+              ctor_data.bag.set_symbol_descriptor(species_sym.id, {
                 writable: false,
                 enumerable: false,
                 configurable: true,
                 getter: Some(species_getter),
                 setter: None,
                 is_accessor: true,
-              }
+              })
             }
             _ => ()
           }
@@ -1245,14 +1215,7 @@ fn make_aggregate_error(
   props["message"] = Value::String_(message)
   props["errors"] = errors_value
   Value::Object({
-    bag: {
-      properties: props,
-      symbol_properties: Map([]),
-      descriptors: Map([]),
-      symbol_descriptors: Map([]),
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    },
+    bag: @runtime.make_property_bag(properties=props),
     prototype: Null,
     kind: Ordinary,
     class_name: "AggregateError",

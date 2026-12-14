@@ -22,8 +22,8 @@ fn Interpreter::default_iterable_iterator_if_unoverridden(
   let iterator_sym = self.realm_state.well_known_symbols.iterator
   match iterable {
     Array(data) => {
-      guard !data.bag.symbol_descriptors.contains(iterator_sym.id) &&
-        !data.bag.symbol_properties.contains(iterator_sym.id) else {
+      guard !data.bag.has_symbol_descriptor(iterator_sym.id) &&
+        !data.bag.has_symbol(iterator_sym.id) else {
         return None
       }
       // An initialized realm materializes Array.prototype[@@iterator], so an
@@ -57,8 +57,8 @@ fn Interpreter::default_iterable_iterator_if_unoverridden(
       // the eventual invocation because this Value may enter guest code.
       guard data.prototype is None &&
         self.realm_state.get_map_proto() is Null &&
-        !data.bag.symbol_descriptors.contains(iterator_sym.id) &&
-        !data.bag.symbol_properties.contains(iterator_sym.id) else {
+        !data.bag.has_symbol_descriptor(iterator_sym.id) &&
+        !data.bag.has_symbol(iterator_sym.id) else {
         return None
       }
       let intrinsic_method = (self.stdlib_hooks.get_map_method)(
@@ -75,8 +75,8 @@ fn Interpreter::default_iterable_iterator_if_unoverridden(
       // Invocation is deferred to the caller for the same guest-entry reason.
       guard data.prototype is None &&
         self.realm_state.get_set_proto() is Null &&
-        !data.bag.symbol_descriptors.contains(iterator_sym.id) &&
-        !data.bag.symbol_properties.contains(iterator_sym.id) else {
+        !data.bag.has_symbol_descriptor(iterator_sym.id) &&
+        !data.bag.has_symbol(iterator_sym.id) else {
         return None
       }
       let intrinsic_method = (self.stdlib_hooks.get_set_method)(

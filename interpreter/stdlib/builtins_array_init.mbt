@@ -1194,14 +1194,10 @@ fn setup_array_builtins(
     is_accessor: false,
   }
   let array_proto : Value = Value::Object({
-    bag: {
-      properties: array_proto_props,
-      symbol_properties: Map([]),
-      descriptors: array_proto_descs,
-      symbol_descriptors: Map([]),
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    },
+    bag: @runtime.make_property_bag(
+      properties=array_proto_props,
+      descriptors=array_proto_descs,
+    ),
     prototype: obj_proto,
     kind: Ordinary,
     class_name: "Array",
@@ -1377,28 +1373,21 @@ fn setup_array_builtins(
     },
   )
   let array_ctor = Value::Object({
-    bag: {
-      properties: array_props,
-      symbol_properties: Map([]),
-      descriptors: {
-        "name": nf_desc,
-        "length": nf_desc,
-        "prototype": {
-          writable: false,
-          enumerable: false,
-          configurable: false,
-          getter: None,
-          setter: None,
-          is_accessor: false,
-        },
-        "isArray": obj_method_desc,
-        "from": obj_method_desc,
-        "of": obj_method_desc,
+    bag: @runtime.make_property_bag(properties=array_props, descriptors={
+      "name": nf_desc,
+      "length": nf_desc,
+      "prototype": {
+        writable: false,
+        enumerable: false,
+        configurable: false,
+        getter: None,
+        setter: None,
+        is_accessor: false,
       },
-      symbol_descriptors: Map([]),
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    },
+      "isArray": obj_method_desc,
+      "from": obj_method_desc,
+      "of": obj_method_desc,
+    }),
     prototype: Null,
     kind: Callable(
       InterpreterCallableWithContext("Array", fn(

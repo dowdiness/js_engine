@@ -5,7 +5,7 @@ test "RegExp construction retains its private matcher capability" {
   let value = make_regexp_object("(a)", "gu")
   match value {
     Object(data) =>
-      match data.bag.symbol_properties.get(REGEXP_MATCHER_SYMBOL_ID) {
+      match data.bag.get_symbol(REGEXP_MATCHER_SYMBOL_ID) {
         Some(Object(_)) => ()
         Some(_) => fail("RegExp matcher slot must hold a callable object")
         None =>

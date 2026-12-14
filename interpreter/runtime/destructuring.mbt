@@ -112,14 +112,10 @@ fn Interpreter::copy_object_rest_properties(
     }
   }
   Object({
-    bag: {
-      properties: rest_props,
-      symbol_properties: rest_symbol_props,
-      descriptors: Map([]),
-      symbol_descriptors: Map([]),
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    },
+    bag: make_property_bag(
+      properties=rest_props,
+      symbol_properties=rest_symbol_props,
+    ),
     prototype: get_obj_proto(realm_state=Some(self.realm_state)),
     kind: Ordinary,
     class_name: "Object",

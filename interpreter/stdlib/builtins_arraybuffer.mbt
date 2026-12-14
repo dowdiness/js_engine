@@ -223,14 +223,12 @@ pub fn setup_arraybuffer_builtins(
   }
 
   let ab_proto : Value = Value::Object({
-    bag: {
-      properties: ab_proto_props,
-      symbol_properties: ab_proto_sym_props,
-      descriptors: ab_proto_descs,
-      symbol_descriptors: ab_proto_sym_descs,
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    },
+    bag: @runtime.make_property_bag(
+      properties=ab_proto_props,
+      descriptors=ab_proto_descs,
+      symbol_properties=ab_proto_sym_props,
+      symbol_descriptors=ab_proto_sym_descs,
+    ),
     prototype: obj_proto,
     kind: Ordinary,
     class_name: "Object",
@@ -286,14 +284,10 @@ pub fn setup_arraybuffer_builtins(
   }
 
   let ab_ctor : Value = Value::Object({
-    bag: {
-      properties: ab_ctor_props,
-      symbol_properties: Map([]),
-      descriptors: ab_ctor_descs,
-      symbol_descriptors: Map([]),
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    },
+    bag: @runtime.make_property_bag(
+      properties=ab_ctor_props,
+      descriptors=ab_ctor_descs,
+    ),
     prototype: Null,
     kind: Callable(
       InterpreterCallableWithContext("ArrayBuffer", fn(

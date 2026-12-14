@@ -268,12 +268,18 @@ test "coercing less-than-or-equal completes object String primitives in source o
   let right = make_object(Map([]), Null, Ordinary, "Right", Map([]), true)
   match left {
     Object(data) =>
-      data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = left_hook
+      data.bag.set_symbol(
+        interp.realm_state.well_known_symbols.to_primitive.id,
+        left_hook,
+      )
     _ => fail("expected left object")
   }
   match right {
     Object(data) =>
-      data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = right_hook
+      data.bag.set_symbol(
+        interp.realm_state.well_known_symbols.to_primitive.id,
+        right_hook,
+      )
     _ => fail("expected right object")
   }
   left_receiver.val = left
@@ -351,10 +357,13 @@ test "coercing less-than-or-equal uses object Number and ordinary fallback" {
   )
   match mixed_object {
     Object(data) =>
-      data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = make_method_func(
-        name="mixed @@toPrimitive",
-        realm_state=Some(interp.realm_state),
-        fn(_this_value, _args) { String_("2") },
+      data.bag.set_symbol(
+        interp.realm_state.well_known_symbols.to_primitive.id,
+        make_method_func(
+          name="mixed @@toPrimitive",
+          realm_state=Some(interp.realm_state),
+          fn(_this_value, _args) { String_("2") },
+        ),
       )
     _ => fail("expected mixed object")
   }
@@ -388,7 +397,10 @@ test "coercing less-than-or-equal leaves right untouched on left ToPrimitive thr
   )
   match right_object {
     Object(data) =>
-      data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = right_hook
+      data.bag.set_symbol(
+        interp.realm_state.well_known_symbols.to_primitive.id,
+        right_hook,
+      )
     _ => fail("expected right object")
   }
   let left_hook = make_method_func(
@@ -401,7 +413,10 @@ test "coercing less-than-or-equal leaves right untouched on left ToPrimitive thr
   let left_object = make_object(Map([]), Null, Ordinary, "Left", Map([]), true)
   match left_object {
     Object(data) =>
-      data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = left_hook
+      data.bag.set_symbol(
+        interp.realm_state.well_known_symbols.to_primitive.id,
+        left_hook,
+      )
     _ => fail("expected left object")
   }
   let left_error = coercing_less_than_or_equal_error_for_wb(
@@ -437,7 +452,10 @@ test "coercing less-than-or-equal converts right before left Symbol numeric fail
   )
   match right_object {
     Object(data) =>
-      data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = right_hook
+      data.bag.set_symbol(
+        interp.realm_state.well_known_symbols.to_primitive.id,
+        right_hook,
+      )
     _ => fail("expected right object")
   }
   let left_symbol_error = coercing_less_than_or_equal_error_for_wb(
@@ -481,12 +499,18 @@ test "coercing less-than-or-equal converts right before left Symbol numeric fail
   )
   match left_object {
     Object(data) =>
-      data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = left_hook
+      data.bag.set_symbol(
+        interp.realm_state.well_known_symbols.to_primitive.id,
+        left_hook,
+      )
     _ => fail("expected left object")
   }
   match throwing_right {
     Object(data) =>
-      data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = throwing_right_hook
+      data.bag.set_symbol(
+        interp.realm_state.well_known_symbols.to_primitive.id,
+        throwing_right_hook,
+      )
     _ => fail("expected throwing right object")
   }
   let right_error = coercing_less_than_or_equal_error_for_wb(
@@ -513,8 +537,9 @@ test "coercing less-than-or-equal propagates conversion hook errors" {
   )
   match non_callable {
     Object(data) =>
-      data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = Number(
-        1.0,
+      data.bag.set_symbol(
+        interp.realm_state.well_known_symbols.to_primitive.id,
+        Number(1.0),
       )
     _ => fail("expected non-callable object")
   }
@@ -543,14 +568,17 @@ test "coercing less-than-or-equal propagates conversion hook errors" {
   )
   match getter_object {
     Object(data) =>
-      data.bag.symbol_descriptors[interp.realm_state.well_known_symbols.to_primitive.id] = {
-        writable: false,
-        enumerable: false,
-        configurable: true,
-        getter: Some(getter),
-        setter: None,
-        is_accessor: true,
-      }
+      data.bag.set_symbol_descriptor(
+        interp.realm_state.well_known_symbols.to_primitive.id,
+        {
+          writable: false,
+          enumerable: false,
+          configurable: true,
+          getter: Some(getter),
+          setter: None,
+          is_accessor: true,
+        },
+      )
     _ => fail("expected getter object")
   }
   match
@@ -605,7 +633,10 @@ test "coercing less-than-or-equal propagates conversion hook errors" {
   )
   match object_result {
     Object(data) =>
-      data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = object_result_hook
+      data.bag.set_symbol(
+        interp.realm_state.well_known_symbols.to_primitive.id,
+        object_result_hook,
+      )
     _ => fail("expected object-result fixture")
   }
   match
@@ -711,7 +742,10 @@ test "coercing less-than-or-equal observes Array own and inherited hooks" {
   let own_array = make_array([Number(1.0)])
   match own_array {
     Array(data) =>
-      data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = own_hook
+      data.bag.set_symbol(
+        interp.realm_state.well_known_symbols.to_primitive.id,
+        own_hook,
+      )
     _ => fail("expected own Array fixture")
   }
   own_receiver.val = own_array
@@ -745,7 +779,10 @@ test "coercing less-than-or-equal observes Array own and inherited hooks" {
   )
   match proto {
     Object(data) =>
-      data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = inherited_hook
+      data.bag.set_symbol(
+        interp.realm_state.well_known_symbols.to_primitive.id,
+        inherited_hook,
+      )
     _ => fail("expected Array prototype fixture")
   }
   let inherited_array = make_array_with_prototype([Number(1.0)], proto)

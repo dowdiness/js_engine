@@ -70,12 +70,11 @@ test "borrowed Object.prototype.toString boxes in built-in function realm" {
   let home_tag = home.realm_state.well_known_symbols.to_string_tag
   let caller_tag = caller.realm_state.well_known_symbols.to_string_tag
   match home.realm_state.get_number_proto() {
-    Object(data) => data.bag.symbol_properties[home_tag.id] = String_("Home")
+    Object(data) => data.bag.set_symbol(home_tag.id, String_("Home"))
     _ => fail("expected home Number.prototype object")
   }
   match caller.realm_state.get_number_proto() {
-    Object(data) =>
-      data.bag.symbol_properties[caller_tag.id] = String_("Caller")
+    Object(data) => data.bag.set_symbol(caller_tag.id, String_("Caller"))
     _ => fail("expected caller Number.prototype object")
   }
   let to_string = home.get_property(

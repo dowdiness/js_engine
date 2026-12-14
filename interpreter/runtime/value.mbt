@@ -173,29 +173,30 @@ pub extend InternalSlotKey with Hash::{hash, hash_combine}
 pub extend InternalSlotKey with @debug.Debug::{to_repr}
 
 ///|
-/// Unified named/symbol property + descriptor storage embedded in every
-/// exotic Value variant. Consolidates what used to be four parallel fields
-/// so descriptor invariants are enforced in one place.
-pub(all) struct PropertyBag {
-  properties : Map[String, Value] // User-visible string-keyed properties only
-  symbol_properties : Map[Int32, Value] // Symbol-keyed properties (key is symbol ID)
-  descriptors : Map[String, PropDescriptor]
-  symbol_descriptors : Map[Int32, PropDescriptor] // Descriptors for symbol properties
-  internal_slots : Map[InternalSlotKey, Value] // Engine-internal slots, invisible to enumeration
-  host_slots : Map[Int32, Value] // Embedder slots; invisible to JS enumeration
+/// Lazily allocated auxiliary maps for `PropertyBag`.
+priv struct PropertyBagAux {
+  mut symbol_properties : Map[Int32, Value]?
+  mut symbol_descriptors : Map[Int32, PropDescriptor]?
+  mut internal_slots : Map[InternalSlotKey, Value]?
+  mut host_slots : Map[Int32, Value]?
 }
 
 ///|
-/// Construct an empty PropertyBag.
+/// Unified named/symbol property + descriptor storage embedded in every
+/// exotic Value variant. Consolidates what used to be four parallel fields
+/// so descriptor invariants are enforced in one place. Auxiliary maps
+/// (symbols, symbol descriptors, internal slots, host slots) are allocated
+/// lazily on first write via `aux`.
+pub(all) struct PropertyBag {
+  properties : Map[String, Value] // User-visible string-keyed properties only
+  descriptors : Map[String, PropDescriptor]
+  priv mut aux : PropertyBagAux?
+}
+
+///|
+/// Construct an empty PropertyBag (only `properties` and `descriptors` allocated).
 pub fn PropertyBag::PropertyBag() -> PropertyBag {
-  {
-    properties: Map([]),
-    symbol_properties: Map([]),
-    descriptors: Map([]),
-    symbol_descriptors: Map([]),
-    internal_slots: Map([]),
-    host_slots: Map([]),
-  }
+  { properties: Map([]), descriptors: Map([]), aux: None, }
 }
 
 ///|
@@ -614,14 +615,12 @@ fn default_data_descriptor() -> PropDescriptor {
 /// identity side table, using a non-forgeable internal symbol id so ordinary
 /// string-keyed property lookup cannot observe it.
 pub fn set_array_length_override(arr : ArrayData, len : Int64) -> Unit {
-  arr.bag.symbol_properties[ARRAY_LENGTH_OVERRIDE_SYMBOL_ID] = Number(
-    len.to_double(),
-  )
+  arr.bag.set_symbol(ARRAY_LENGTH_OVERRIDE_SYMBOL_ID, Number(len.to_double()))
 }
 
 ///|
 pub fn get_array_length_override(arr : ArrayData) -> Int64? {
-  match arr.bag.symbol_properties.get(ARRAY_LENGTH_OVERRIDE_SYMBOL_ID) {
+  match arr.bag.get_symbol(ARRAY_LENGTH_OVERRIDE_SYMBOL_ID) {
     Some(Number(n)) => Some(n.to_int64())
     _ => None
   }
@@ -629,18 +628,18 @@ pub fn get_array_length_override(arr : ArrayData) -> Int64? {
 
 ///|
 pub fn clear_array_length_override(arr : ArrayData) -> Unit {
-  let _ = arr.bag.symbol_properties.remove(ARRAY_LENGTH_OVERRIDE_SYMBOL_ID)
-  let _ = arr.bag.symbol_descriptors.remove(ARRAY_LENGTH_OVERRIDE_SYMBOL_ID)
+  arr.bag.delete_symbol(ARRAY_LENGTH_OVERRIDE_SYMBOL_ID)
+  arr.bag.delete_symbol_descriptor(ARRAY_LENGTH_OVERRIDE_SYMBOL_ID)
 }
 
 ///|
 pub fn set_array_prototype_override(arr : ArrayData, proto : Value) -> Unit {
-  arr.bag.symbol_properties[ARRAY_PROTOTYPE_OVERRIDE_SYMBOL_ID] = proto
+  arr.bag.set_symbol(ARRAY_PROTOTYPE_OVERRIDE_SYMBOL_ID, proto)
 }
 
 ///|
 pub fn get_array_prototype_override(arr : ArrayData) -> Value? {
-  arr.bag.symbol_properties.get(ARRAY_PROTOTYPE_OVERRIDE_SYMBOL_ID)
+  arr.bag.get_symbol(ARRAY_PROTOTYPE_OVERRIDE_SYMBOL_ID)
 }
 
 ///|
@@ -666,15 +665,15 @@ pub fn set_array_symbol_prop(
   sym_id : Int32,
   value : Value,
 ) -> Unit {
-  arr.bag.symbol_properties[sym_id] = value
-  if !arr.bag.symbol_descriptors.contains(sym_id) {
-    arr.bag.symbol_descriptors[sym_id] = default_data_descriptor()
+  arr.bag.set_symbol(sym_id, value)
+  if !arr.bag.has_symbol_descriptor(sym_id) {
+    arr.bag.set_symbol_descriptor(sym_id, default_data_descriptor())
   }
 }
 
 ///|
 pub fn get_array_symbol_prop(arr : ArrayData, sym_id : Int32) -> Value? {
-  arr.bag.symbol_properties.get(sym_id)
+  arr.bag.get_symbol(sym_id)
 }
 
 ///|
@@ -686,19 +685,17 @@ pub fn set_array_iterator_override(
 ) -> Unit {
   let iterator_sym = well_known_symbols.iterator
   match value {
-    Some(v) => arr.bag.symbol_properties[iterator_sym.id] = v
-    None => {
-      let _ = arr.bag.symbol_properties.remove(iterator_sym.id)
-    }
+    Some(v) => arr.bag.set_symbol(iterator_sym.id, v)
+    None => arr.bag.delete_symbol(iterator_sym.id)
   }
-  arr.bag.symbol_descriptors[iterator_sym.id] = {
+  arr.bag.set_symbol_descriptor(iterator_sym.id, {
     writable: true,
     enumerable: false,
     configurable: true,
     getter,
     setter: None,
     is_accessor: getter is Some(_),
-  }
+  })
 }
 
 ///|
@@ -707,11 +704,11 @@ pub fn get_array_iterator_override(
   well_known_symbols~ : WellKnownSymbols,
 ) -> (Value?, Value?) {
   let iterator_sym = well_known_symbols.iterator
-  let getter = match arr.bag.symbol_descriptors.get(iterator_sym.id) {
+  let getter = match arr.bag.get_symbol_descriptor(iterator_sym.id) {
     Some(desc) => desc.getter
     None => None
   }
-  let value = arr.bag.symbol_properties.get(iterator_sym.id)
+  let value = arr.bag.get_symbol(iterator_sym.id)
   (getter, value)
 }
 
@@ -779,17 +776,17 @@ pub impl Show for Value with fn output(self, logger) {
         _ =>
           // Boxed primitive objects: unwrap to primitive string representation
           if data.class_name == "String" {
-            match data.bag.internal_slots.get(StringData) {
+            match data.bag.get_internal_slot(StringData) {
               Some(String_(s)) => logger.write_string(s)
               _ => logger.write_string("[object String]")
             }
           } else if data.class_name == "Number" {
-            match data.bag.internal_slots.get(NumberData) {
+            match data.bag.get_internal_slot(NumberData) {
               Some(n) => n.output(logger)
               _ => logger.write_string("[object Number]")
             }
           } else if data.class_name == "Boolean" {
-            match data.bag.internal_slots.get(BooleanData) {
+            match data.bag.get_internal_slot(BooleanData) {
               Some(Bool(b)) => logger.write_string(b.to_string())
               _ => logger.write_string("[object Boolean]")
             }

@@ -100,8 +100,6 @@ fn Interpreter::create_class(
   // Pre-insert constructor so it appears first in property enumeration order
   let proto_props : Map[String, Value] = { "constructor": Undefined }
   let proto_descriptors : Map[String, PropDescriptor] = Map([])
-  let proto_symbol_props : Map[Int32, Value] = Map([])
-  let proto_symbol_descriptors : Map[Int32, PropDescriptor] = Map([])
   // Create the constructor's intrinsic own properties before evaluating class
   // elements. Static elements may then redefine the configurable `name`
   // property while preserving the spec-mandated insertion order.
@@ -128,8 +126,6 @@ fn Interpreter::create_class(
     setter: None,
     is_accessor: false,
   }
-  let static_symbol_props : Map[Int32, Value] = Map([])
-  let static_symbol_descriptors : Map[Int32, PropDescriptor] = Map([])
   // Track constructor method
   let mut ctor_fn : (Array[@ast.Param], String?, Array[@ast.Stmt])? = None
   let mut ctor_materializer = self.capture_deferred_function_materializer()
@@ -164,15 +160,12 @@ fn Interpreter::create_class(
   }
   // Create prototype object upfront (ECMA-262 §15.7.14) so instance_method_env
   // can carry its immutable MethodHome(proto) before evaluating class elements.
+  let proto_bag = make_property_bag(
+    properties=proto_props,
+    descriptors=proto_descriptors,
+  )
   let proto = Object({
-    bag: {
-      properties: proto_props,
-      symbol_properties: proto_symbol_props,
-      descriptors: proto_descriptors,
-      symbol_descriptors: proto_symbol_descriptors,
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    },
+    bag: proto_bag,
     prototype: super_proto,
     kind: Ordinary,
     class_name: name,
@@ -264,16 +257,13 @@ fn Interpreter::create_class(
   // Create the class constructor function upfront so static_method_env can
   // carry its immutable MethodHome(class_obj). Static properties and instance
   // fields are populated into the shared bags/arrays during member evaluation.
+  let static_bag = make_property_bag(
+    properties=static_props,
+    descriptors=static_descriptors,
+  )
   let class_obj = stamp_function_realm(
     Object({
-      bag: {
-        properties: static_props,
-        symbol_properties: static_symbol_props,
-        descriptors: static_descriptors,
-        symbol_descriptors: static_symbol_descriptors,
-        internal_slots: Map([]),
-        host_slots: Map([]),
-      },
+      bag: static_bag,
       prototype: class_proto,
       kind: Callable(
         ClassConstructor({
@@ -571,14 +561,14 @@ fn Interpreter::create_class(
             // Getter method - store as accessor descriptor
             match key_val {
               Symbol(sym) => {
-                let (props, descs) = if m.is_static {
-                  (static_symbol_props, static_symbol_descriptors)
+                let target_bag = if m.is_static {
+                  static_bag
                 } else {
-                  (proto_symbol_props, proto_symbol_descriptors)
+                  proto_bag
                 }
-                props[sym.id] = Undefined
-                let existing = descs.get(sym.id)
-                descs[sym.id] = {
+                target_bag.set_symbol(sym.id, Undefined)
+                let existing = target_bag.get_symbol_descriptor(sym.id)
+                target_bag.set_symbol_descriptor(sym.id, {
                   writable: false,
                   enumerable: false,
                   configurable: true,
@@ -588,7 +578,7 @@ fn Interpreter::create_class(
                     None => None
                   },
                   is_accessor: true,
-                }
+                })
               }
               _ => {
                 let (props, descs) = if m.is_static {
@@ -615,14 +605,14 @@ fn Interpreter::create_class(
             // Setter method - store as accessor descriptor
             match key_val {
               Symbol(sym) => {
-                let (props, descs) = if m.is_static {
-                  (static_symbol_props, static_symbol_descriptors)
+                let target_bag = if m.is_static {
+                  static_bag
                 } else {
-                  (proto_symbol_props, proto_symbol_descriptors)
+                  proto_bag
                 }
-                props[sym.id] = Undefined
-                let existing = descs.get(sym.id)
-                descs[sym.id] = {
+                target_bag.set_symbol(sym.id, Undefined)
+                let existing = target_bag.get_symbol_descriptor(sym.id)
+                target_bag.set_symbol_descriptor(sym.id, {
                   writable: false,
                   enumerable: false,
                   configurable: true,
@@ -632,7 +622,7 @@ fn Interpreter::create_class(
                   },
                   setter: Some(method_val),
                   is_accessor: true,
-                }
+                })
               }
               _ => {
                 let (props, descs) = if m.is_static {
@@ -667,15 +657,16 @@ fn Interpreter::create_class(
             }
             // Store method in appropriate map based on key type (string vs symbol)
             match key_val {
-              Symbol(sym) =>
+              Symbol(sym) => {
                 // Symbol key - store in symbol_properties
-                if m.is_static {
-                  static_symbol_props[sym.id] = method_val
-                  static_symbol_descriptors[sym.id] = method_descriptor
+                let target_bag = if m.is_static {
+                  static_bag
                 } else {
-                  proto_symbol_props[sym.id] = method_val
-                  proto_symbol_descriptors[sym.id] = method_descriptor
+                  proto_bag
                 }
+                target_bag.set_symbol(sym.id, method_val)
+                target_bag.set_symbol_descriptor(sym.id, method_descriptor)
+              }
               _ =>
                 // String key - store in regular properties
                 if m.is_static {
@@ -761,13 +752,12 @@ fn Interpreter::create_class(
           Object(class_data) =>
             match sf.key {
               Symbol(sym) => {
-                if !class_data.bag.symbol_properties.contains(sym.id) &&
-                  !class_data.extensible {
+                if !class_data.bag.has_symbol(sym.id) && !class_data.extensible {
                   raise @errors.TypeError(
                     message="Cannot define static field on non-extensible object",
                   )
                 }
-                match class_data.bag.symbol_descriptors.get(sym.id) {
+                match class_data.bag.get_symbol_descriptor(sym.id) {
                   Some(d) =>
                     if !d.configurable {
                       raise @errors.TypeError(
@@ -776,15 +766,15 @@ fn Interpreter::create_class(
                     }
                   None => ()
                 }
-                class_data.bag.symbol_properties[sym.id] = value
-                class_data.bag.symbol_descriptors[sym.id] = {
+                class_data.bag.set_symbol(sym.id, value)
+                class_data.bag.set_symbol_descriptor(sym.id, {
                   writable: true,
                   enumerable: true,
                   configurable: true,
                   getter: None,
                   setter: None,
                   is_accessor: false,
-                }
+                })
               }
               _ => {
                 if !class_data.bag.properties.contains(key_str) &&

@@ -230,14 +230,10 @@ fn install_shape_only_bigint_typedarray_constructor(
     configurable=false,
   )
   let per_proto : Value = Value::Object({
-    bag: {
-      properties: per_proto_props,
-      symbol_properties: Map([]),
-      descriptors: per_proto_descs,
-      symbol_descriptors: Map([]),
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    },
+    bag: @runtime.make_property_bag(
+      properties=per_proto_props,
+      descriptors=per_proto_descs,
+    ),
     prototype: ta_proto,
     kind: Ordinary,
     class_name: "Object",
@@ -260,14 +256,10 @@ fn install_shape_only_bigint_typedarray_constructor(
   ctor_descs["name"] = typedarray_data_desc(writable=false, configurable=true)
   ctor_descs["length"] = typedarray_data_desc(writable=false, configurable=true)
   let ctor : Value = Value::Object({
-    bag: {
-      properties: ctor_props,
-      symbol_properties: Map([]),
-      descriptors: ctor_descs,
-      symbol_descriptors: Map([]),
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    },
+    bag: @runtime.make_property_bag(
+      properties=ctor_props,
+      descriptors=ctor_descs,
+    ),
     prototype: func_proto,
     kind: Callable(
       InterpreterCallableWithContext(type_name, fn(
@@ -1494,14 +1486,7 @@ pub fn setup_typedarray_builtins(
           result_props["value"] = pair
           result_props["done"] = Value::Bool(false)
           Value::Object({
-            bag: {
-              properties: result_props,
-              symbol_properties: Map([]),
-              descriptors: Map([]),
-              symbol_descriptors: Map([]),
-              internal_slots: Map([]),
-              host_slots: Map([]),
-            },
+            bag: @runtime.make_property_bag(properties=result_props),
             prototype: Null,
             kind: Ordinary,
             class_name: "Object",
@@ -1512,14 +1497,7 @@ pub fn setup_typedarray_builtins(
           result_props["value"] = Undefined
           result_props["done"] = Value::Bool(true)
           Value::Object({
-            bag: {
-              properties: result_props,
-              symbol_properties: Map([]),
-              descriptors: Map([]),
-              symbol_descriptors: Map([]),
-              internal_slots: Map([]),
-              host_slots: Map([]),
-            },
+            bag: @runtime.make_property_bag(properties=result_props),
             prototype: Null,
             kind: Ordinary,
             class_name: "Object",
@@ -1533,14 +1511,7 @@ pub fn setup_typedarray_builtins(
         realm_state=Some(realm_state),
       )
       Value::Object({
-        bag: {
-          properties: iter_props,
-          symbol_properties: Map([]),
-          descriptors: Map([]),
-          symbol_descriptors: Map([]),
-          internal_slots: Map([]),
-          host_slots: Map([]),
-        },
+        bag: @runtime.make_property_bag(properties=iter_props),
         prototype: realm_state.get_array_iterator_proto(),
         kind: Ordinary,
         class_name: "Array Iterator",
@@ -1571,14 +1542,7 @@ pub fn setup_typedarray_builtins(
         result_props["value"] = Value::Number(idx.to_double())
         result_props["done"] = Value::Bool(false)
         Value::Object({
-          bag: {
-            properties: result_props,
-            symbol_properties: Map([]),
-            descriptors: Map([]),
-            symbol_descriptors: Map([]),
-            internal_slots: Map([]),
-            host_slots: Map([]),
-          },
+          bag: @runtime.make_property_bag(properties=result_props),
           prototype: Null,
           kind: Ordinary,
           class_name: "Object",
@@ -1589,14 +1553,7 @@ pub fn setup_typedarray_builtins(
         result_props["value"] = Undefined
         result_props["done"] = Value::Bool(true)
         Value::Object({
-          bag: {
-            properties: result_props,
-            symbol_properties: Map([]),
-            descriptors: Map([]),
-            symbol_descriptors: Map([]),
-            internal_slots: Map([]),
-            host_slots: Map([]),
-          },
+          bag: @runtime.make_property_bag(properties=result_props),
           prototype: Null,
           kind: Ordinary,
           class_name: "Object",
@@ -1610,14 +1567,7 @@ pub fn setup_typedarray_builtins(
       realm_state=Some(realm_state),
     )
     Value::Object({
-      bag: {
-        properties: iter_props,
-        symbol_properties: Map([]),
-        descriptors: Map([]),
-        symbol_descriptors: Map([]),
-        internal_slots: Map([]),
-        host_slots: Map([]),
-      },
+      bag: @runtime.make_property_bag(properties=iter_props),
       prototype: realm_state.get_array_iterator_proto(),
       kind: Ordinary,
       class_name: "Array Iterator",
@@ -1648,14 +1598,7 @@ pub fn setup_typedarray_builtins(
         result_props["value"] = value
         result_props["done"] = Value::Bool(false)
         Value::Object({
-          bag: {
-            properties: result_props,
-            symbol_properties: Map([]),
-            descriptors: Map([]),
-            symbol_descriptors: Map([]),
-            internal_slots: Map([]),
-            host_slots: Map([]),
-          },
+          bag: @runtime.make_property_bag(properties=result_props),
           prototype: Null,
           kind: Ordinary,
           class_name: "Object",
@@ -1666,14 +1609,7 @@ pub fn setup_typedarray_builtins(
         result_props["value"] = Undefined
         result_props["done"] = Value::Bool(true)
         Value::Object({
-          bag: {
-            properties: result_props,
-            symbol_properties: Map([]),
-            descriptors: Map([]),
-            symbol_descriptors: Map([]),
-            internal_slots: Map([]),
-            host_slots: Map([]),
-          },
+          bag: @runtime.make_property_bag(properties=result_props),
           prototype: Null,
           kind: Ordinary,
           class_name: "Object",
@@ -1687,14 +1623,7 @@ pub fn setup_typedarray_builtins(
       realm_state=Some(realm_state),
     )
     Value::Object({
-      bag: {
-        properties: iter_props,
-        symbol_properties: Map([]),
-        descriptors: Map([]),
-        symbol_descriptors: Map([]),
-        internal_slots: Map([]),
-        host_slots: Map([]),
-      },
+      bag: @runtime.make_property_bag(properties=iter_props),
       prototype: realm_state.get_array_iterator_proto(),
       kind: Ordinary,
       class_name: "Array Iterator",
@@ -2373,14 +2302,12 @@ pub fn setup_typedarray_builtins(
   }
 
   let ta_proto : Value = Value::Object({
-    bag: {
-      properties: ta_proto_props,
-      symbol_properties: ta_proto_sym_props,
-      descriptors: ta_proto_descs,
-      symbol_descriptors: ta_proto_sym_descs,
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    },
+    bag: @runtime.make_property_bag(
+      properties=ta_proto_props,
+      descriptors=ta_proto_descs,
+      symbol_properties=ta_proto_sym_props,
+      symbol_descriptors=ta_proto_sym_descs,
+    ),
     prototype: obj_proto,
     kind: Ordinary,
     class_name: "Object",
@@ -2550,14 +2477,10 @@ pub fn setup_typedarray_builtins(
   ta_ctor_descs["from"] = method_desc
   ta_ctor_descs["of"] = method_desc
   let ta_ctor : Value = Value::Object({
-    bag: {
-      properties: ta_ctor_props,
-      symbol_properties: Map([]),
-      descriptors: ta_ctor_descs,
-      symbol_descriptors: Map([]),
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    },
+    bag: @runtime.make_property_bag(
+      properties=ta_ctor_props,
+      descriptors=ta_ctor_descs,
+    ),
     prototype: func_proto,
     kind: Callable(
       NativeCallable("TypedArray", fn(_args) raise {
@@ -2628,14 +2551,10 @@ pub fn setup_typedarray_builtins(
     }
 
     let per_proto : Value = Value::Object({
-      bag: {
-        properties: per_proto_props,
-        symbol_properties: Map([]),
-        descriptors: per_proto_descs,
-        symbol_descriptors: Map([]),
-        internal_slots: Map([]),
-        host_slots: Map([]),
-      },
+      bag: @runtime.make_property_bag(
+        properties=per_proto_props,
+        descriptors=per_proto_descs,
+      ),
       prototype: ta_proto,
       kind: Ordinary,
       class_name: "Object",
@@ -2684,14 +2603,10 @@ pub fn setup_typedarray_builtins(
     }
 
     let ctor : Value = Value::Object({
-      bag: {
-        properties: ctor_props,
-        symbol_properties: Map([]),
-        descriptors: ctor_descs,
-        symbol_descriptors: Map([]),
-        internal_slots: Map([]),
-        host_slots: Map([]),
-      },
+      bag: @runtime.make_property_bag(
+        properties=ctor_props,
+        descriptors=ctor_descs,
+      ),
       prototype: ta_ctor,
       kind: Callable(
         InterpreterCallableWithContext(type_name, fn(
