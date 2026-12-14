@@ -324,8 +324,8 @@
     {
       "path": "compiler/closure_conversion.mbt",
       "pattern_id": "runtime-prop-descriptor-type",
-      "allowed_count": 6,
-      "fingerprint": "6:369:411595:665862",
+      "allowed_count": 5,
+      "fingerprint": "5:293:736547:933261",
       "owner": "closure conversion freeze and representation retirement",
       "retire_by_stage": "Stage 1 / Stage 12",
       "reason": "legacy closure conversion still reaches runtime representation while it remains as an evidence-bearing comparison path"
@@ -333,8 +333,8 @@
     {
       "path": "compiler/closure_conversion.mbt",
       "pattern_id": "runtime-property-bag-type",
-      "allowed_count": 6,
-      "fingerprint": "6:242:156550:140493",
+      "allowed_count": 5,
+      "fingerprint": "5:205:65549:46922",
       "owner": "closure conversion freeze and representation retirement",
       "retire_by_stage": "Stage 1 / Stage 12",
       "reason": "legacy closure conversion still reaches runtime representation while it remains as an evidence-bearing comparison path"
@@ -442,7 +442,7 @@
       "path": "interpreter/stdlib/builtins.mbt",
       "pattern_id": "representation-bag-field",
       "allowed_count": 13,
-      "fingerprint": "13:579:202192:265646",
+      "fingerprint": "13:569:325076:134471",
       "owner": "stdlib runtime operation migration",
       "retire_by_stage": "Stage 7-12",
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
@@ -748,7 +748,7 @@
       "path": "interpreter/stdlib/builtins_date.mbt",
       "pattern_id": "representation-bag-field",
       "allowed_count": 4,
-      "fingerprint": "4:248:368301:129385",
+      "fingerprint": "4:242:728522:767926",
       "owner": "stdlib runtime operation migration",
       "retire_by_stage": "Stage 7-12",
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
@@ -865,7 +865,7 @@
       "path": "interpreter/stdlib/builtins_function.mbt",
       "pattern_id": "representation-bag-field",
       "allowed_count": 3,
-      "fingerprint": "3:165:958703:917645",
+      "fingerprint": "3:164:338172:825538",
       "owner": "stdlib runtime operation migration",
       "retire_by_stage": "Stage 7-12",
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
@@ -937,7 +937,7 @@
       "path": "interpreter/stdlib/builtins_iterator.mbt",
       "pattern_id": "representation-bag-field",
       "allowed_count": 11,
-      "fingerprint": "11:713:731160:197943",
+      "fingerprint": "11:656:939142:941363",
       "owner": "stdlib runtime operation migration",
       "retire_by_stage": "Stage 7-12",
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
@@ -946,7 +946,7 @@
       "path": "interpreter/stdlib/builtins_iterator.mbt",
       "pattern_id": "runtime-object-constructor",
       "allowed_count": 5,
-      "fingerprint": "5:196:380555:118487",
+      "fingerprint": "5:140:402837:319152",
       "owner": "stdlib runtime operation migration",
       "retire_by_stage": "Stage 7-12",
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
@@ -964,7 +964,7 @@
       "path": "interpreter/stdlib/builtins_json.mbt",
       "pattern_id": "representation-bag-field",
       "allowed_count": 5,
-      "fingerprint": "5:306:418490:321968",
+      "fingerprint": "5:301:699971:545713",
       "owner": "stdlib runtime operation migration",
       "retire_by_stage": "Stage 7-12",
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
@@ -1288,7 +1288,7 @@
       "path": "interpreter/stdlib/builtins_number.mbt",
       "pattern_id": "representation-bag-field",
       "allowed_count": 1,
-      "fingerprint": "1:61:98709:6567",
+      "fingerprint": "1:60:478181:914493",
       "owner": "stdlib runtime operation migration",
       "retire_by_stage": "Stage 7-12",
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
@@ -1333,7 +1333,7 @@
       "path": "interpreter/stdlib/builtins_object.mbt",
       "pattern_id": "representation-bag-field",
       "allowed_count": 28,
-      "fingerprint": "28:1360:131565:878503",
+      "fingerprint": "28:1304:792278:593086",
       "owner": "stdlib runtime operation migration",
       "retire_by_stage": "Stage 7-12",
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
@@ -1612,7 +1612,7 @@
       "path": "interpreter/stdlib/builtins_promise.mbt",
       "pattern_id": "representation-bag-field",
       "allowed_count": 4,
-      "fingerprint": "4:223:240669:274859",
+      "fingerprint": "4:216:179931:403065",
       "owner": "stdlib runtime operation migration",
       "retire_by_stage": "Stage 7-12",
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
@@ -1837,7 +1837,7 @@
       "path": "interpreter/stdlib/builtins_regex.mbt",
       "pattern_id": "representation-bag-field",
       "allowed_count": 15,
-      "fingerprint": "15:1095:523267:194974",
+      "fingerprint": "15:826:812067:837374",
       "owner": "stdlib runtime operation migration",
       "retire_by_stage": "Stage 7-12",
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
@@ -1954,7 +1954,7 @@
       "path": "interpreter/stdlib/builtins_string.mbt",
       "pattern_id": "representation-bag-field",
       "allowed_count": 9,
-      "fingerprint": "9:558:307301:441074",
+      "fingerprint": "9:557:686773:348967",
       "owner": "stdlib runtime operation migration",
       "retire_by_stage": "Stage 7-12",
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
@@ -1981,7 +1981,7 @@
       "path": "interpreter/stdlib/builtins_symbol.mbt",
       "pattern_id": "representation-bag-field",
       "allowed_count": 4,
-      "fingerprint": "4:244:779959:811633",
+      "fingerprint": "4:240:297841:443205",
       "owner": "stdlib runtime operation migration",
       "retire_by_stage": "Stage 7-12",
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"

@@ -841,14 +841,12 @@ pub fn setup_dataview_builtins(
   }
 
   let dv_proto : Value = Value::Object({
-    bag: {
-      properties: dv_proto_props,
-      symbol_properties: dv_proto_sym_props,
-      descriptors: dv_proto_descs,
-      symbol_descriptors: dv_proto_sym_descs,
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    },
+    bag: @runtime.make_property_bag(
+      properties=dv_proto_props,
+      descriptors=dv_proto_descs,
+      symbol_properties=dv_proto_sym_props,
+      symbol_descriptors=dv_proto_sym_descs,
+    ),
     prototype: obj_proto,
     kind: Ordinary,
     class_name: "Object",
@@ -881,14 +879,10 @@ pub fn setup_dataview_builtins(
   dv_ctor_descs["length"] = nf_desc
 
   let dv_ctor : Value = Value::Object({
-    bag: {
-      properties: dv_ctor_props,
-      symbol_properties: Map([]),
-      descriptors: dv_ctor_descs,
-      symbol_descriptors: Map([]),
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    },
+    bag: @runtime.make_property_bag(
+      properties=dv_ctor_props,
+      descriptors=dv_ctor_descs,
+    ),
     prototype: Null,
     kind: Callable(
       InterpreterCallableWithContext("DataView", fn(

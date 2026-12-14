@@ -365,14 +365,12 @@ fn setup_reflect_builtins(
     is_accessor: false,
   }
   let reflect_obj : Value = Value::Object({
-    bag: {
-      properties: reflect_props,
-      symbol_properties: reflect_sym_props,
-      descriptors: reflect_descs,
-      symbol_descriptors: reflect_sym_descs,
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    },
+    bag: @runtime.make_property_bag(
+      properties=reflect_props,
+      descriptors=reflect_descs,
+      symbol_properties=reflect_sym_props,
+      symbol_descriptors=reflect_sym_descs,
+    ),
     prototype: Null,
     kind: Ordinary,
     class_name: "Object",

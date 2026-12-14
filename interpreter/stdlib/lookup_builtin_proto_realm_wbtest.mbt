@@ -41,8 +41,7 @@ fn install_symbol_marker(
   marker_value : String,
 ) -> Unit raise Error {
   match proto {
-    Object(pdata) =>
-      pdata.bag.symbol_properties.set(sym_id, String_(marker_value))
+    Object(pdata) => pdata.bag.set_symbol(sym_id, String_(marker_value))
     _ => fail("prototype is not an Object — cannot install symbol marker")
   }
 }

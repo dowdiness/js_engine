@@ -60,18 +60,11 @@ fn register_error_ctor(
   }
   // Error.prototype class_name should be "Object" per spec (not error type name)
   let proto_obj : Value = Value::Object({
-    bag: {
-      properties: proto_props,
-      symbol_properties: Map([]),
-      descriptors: {
-        "name": proto_desc,
-        "message": proto_desc,
-        "toString": proto_desc,
-      },
-      symbol_descriptors: Map([]),
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    },
+    bag: @runtime.make_property_bag(properties=proto_props, descriptors={
+      "name": proto_desc,
+      "message": proto_desc,
+      "toString": proto_desc,
+    }),
     prototype: parent_proto,
     kind: Ordinary,
     class_name: "Object",
@@ -99,22 +92,18 @@ fn register_error_ctor(
   env.def_builtin(
     name,
     Value::Object({
-      bag: {
-        properties: {
+      bag: @runtime.make_property_bag(
+        properties={
           "prototype": proto_obj,
           "name": Value::String_(name),
           "length": Value::Number(1.0),
         },
-        symbol_properties: Map([]),
-        descriptors: {
+        descriptors={
           "name": nf_desc,
           "length": nf_desc,
           "prototype": proto_nw_desc,
         },
-        symbol_descriptors: Map([]),
-        internal_slots: Map([]),
-        host_slots: Map([]),
-      },
+      ),
       prototype: ctor_proto,
       kind: Callable(
         InterpreterCallableWithContext(name, fn(
@@ -170,14 +159,10 @@ fn register_error_ctor(
             }
           }
           Value::Object({
-            bag: {
-              properties: err_props,
-              symbol_properties: Map([]),
-              descriptors: err_descs,
-              symbol_descriptors: Map([]),
-              internal_slots: Map([]),
-              host_slots: Map([]),
-            },
+            bag: @runtime.make_property_bag(
+              properties=err_props,
+              descriptors=err_descs,
+            ),
             prototype: instance_proto,
             kind: Ordinary,
             class_name: name,
@@ -263,18 +248,11 @@ fn register_aggregate_error_ctor(
     is_accessor: false,
   }
   let proto_obj : Value = Value::Object({
-    bag: {
-      properties: proto_props,
-      symbol_properties: Map([]),
-      descriptors: {
-        "name": proto_desc,
-        "message": proto_desc,
-        "toString": proto_desc,
-      },
-      symbol_descriptors: Map([]),
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    },
+    bag: @runtime.make_property_bag(properties=proto_props, descriptors={
+      "name": proto_desc,
+      "message": proto_desc,
+      "toString": proto_desc,
+    }),
     prototype: parent_proto,
     kind: Ordinary,
     class_name: "Object",
@@ -296,22 +274,18 @@ fn register_aggregate_error_ctor(
   env.def_builtin(
     name,
     Value::Object({
-      bag: {
-        properties: {
+      bag: @runtime.make_property_bag(
+        properties={
           "prototype": proto_obj,
           "length": Value::Number(2.0),
           "name": Value::String_(name),
         },
-        symbol_properties: Map([]),
-        descriptors: {
+        descriptors={
           "name": nf_desc,
           "length": nf_desc,
           "prototype": proto_nw_desc,
         },
-        symbol_descriptors: Map([]),
-        internal_slots: Map([]),
-        host_slots: Map([]),
-      },
+      ),
       prototype: ctor_proto,
       kind: Callable(
         InterpreterCallableWithContext(name, fn(
@@ -373,14 +347,10 @@ fn register_aggregate_error_ctor(
             err_descs["cause"] = err_desc
           }
           Value::Object({
-            bag: {
-              properties: err_props,
-              symbol_properties: Map([]),
-              descriptors: err_descs,
-              symbol_descriptors: Map([]),
-              internal_slots: Map([]),
-              host_slots: Map([]),
-            },
+            bag: @runtime.make_property_bag(
+              properties=err_props,
+              descriptors=err_descs,
+            ),
             prototype: instance_proto,
             kind: Ordinary,
             class_name: name,

@@ -222,7 +222,10 @@ test "managed iterable spread preserves receivers and protocol order" {
   iterable_ref.val = iterable
   match iterable {
     Object(data) =>
-      data.bag.symbol_properties[interp.realm_state.well_known_symbols.iterator.id] = iterator_method
+      data.bag.set_symbol(
+        interp.realm_state.well_known_symbols.iterator.id,
+        iterator_method,
+      )
     _ => fail("iterable fixture must be an object")
   }
   let values = run_executor_iterable_spread_for_wb(interp, iterable)
@@ -268,7 +271,10 @@ test "managed iterable spread does not perform IteratorClose on abrupt steps" {
   let iterable = make_plain_object()
   match iterable {
     Object(data) =>
-      data.bag.symbol_properties[interp.realm_state.well_known_symbols.iterator.id] = iterator_method
+      data.bag.set_symbol(
+        interp.realm_state.well_known_symbols.iterator.id,
+        iterator_method,
+      )
     _ => fail("iterable fixture must be an object")
   }
   try {
@@ -287,7 +293,10 @@ test "managed iterable spread rejects an explicit array iterator override" {
   let iterable = make_array([Number(1.0)])
   match iterable {
     Array(data) =>
-      data.bag.symbol_properties[interp.realm_state.well_known_symbols.iterator.id] = Undefined
+      data.bag.set_symbol(
+        interp.realm_state.well_known_symbols.iterator.id,
+        Undefined,
+      )
     _ => fail("array fixture must be an array")
   }
   try {
@@ -316,11 +325,11 @@ test "default symbol lookup honors Map and Set prototype overrides" {
   let map_proto = make_plain_object()
   let set_proto = make_plain_object()
   match map_proto {
-    Object(data) => data.bag.symbol_properties[iterator_sym.id] = map_iterator
+    Object(data) => data.bag.set_symbol(iterator_sym.id, map_iterator)
     _ => fail("Map prototype fixture must be an object")
   }
   match set_proto {
-    Object(data) => data.bag.symbol_properties[iterator_sym.id] = set_iterator
+    Object(data) => data.bag.set_symbol(iterator_sym.id, set_iterator)
     _ => fail("Set prototype fixture must be an object")
   }
   let map = Map(MapData([], prototype=Some(map_proto)))
@@ -350,7 +359,7 @@ test "default symbol lookup shadows getterless accessors" {
   )
   let proto = make_plain_object()
   match proto {
-    Object(data) => data.bag.symbol_properties[iterator_sym.id] = inherited
+    Object(data) => data.bag.set_symbol(iterator_sym.id, inherited)
     _ => fail("prototype fixture must be an object")
   }
   let setter = make_method_func(
@@ -397,37 +406,39 @@ test "default symbol lookup shadows getterless accessors" {
   let set_setter = Set(SetData([]))
   let set_getter_undefined = Set(SetData([]))
   match object_setter {
-    Object(data) => data.bag.symbol_descriptors[iterator_sym.id] = setter_only
+    Object(data) => data.bag.set_symbol_descriptor(iterator_sym.id, setter_only)
     _ => fail("Object fixture must be an object")
   }
   match object_getter_undefined {
     Object(data) =>
-      data.bag.symbol_descriptors[iterator_sym.id] = getter_undefined
+      data.bag.set_symbol_descriptor(iterator_sym.id, getter_undefined)
     _ => fail("Object fixture must be an object")
   }
   match array_setter {
-    Array(data) => data.bag.symbol_descriptors[iterator_sym.id] = setter_only
+    Array(data) => data.bag.set_symbol_descriptor(iterator_sym.id, setter_only)
     _ => fail("Array fixture must be an array")
   }
   match array_getter_undefined {
     Array(data) =>
-      data.bag.symbol_descriptors[iterator_sym.id] = getter_undefined
+      data.bag.set_symbol_descriptor(iterator_sym.id, getter_undefined)
     _ => fail("Array fixture must be an array")
   }
   match map_setter {
-    Map(data) => data.bag.symbol_descriptors[iterator_sym.id] = setter_only
+    Map(data) => data.bag.set_symbol_descriptor(iterator_sym.id, setter_only)
     _ => fail("Map fixture must be a Map")
   }
   match map_getter_undefined {
-    Map(data) => data.bag.symbol_descriptors[iterator_sym.id] = getter_undefined
+    Map(data) =>
+      data.bag.set_symbol_descriptor(iterator_sym.id, getter_undefined)
     _ => fail("Map fixture must be a Map")
   }
   match set_setter {
-    Set(data) => data.bag.symbol_descriptors[iterator_sym.id] = setter_only
+    Set(data) => data.bag.set_symbol_descriptor(iterator_sym.id, setter_only)
     _ => fail("Set fixture must be a Set")
   }
   match set_getter_undefined {
-    Set(data) => data.bag.symbol_descriptors[iterator_sym.id] = getter_undefined
+    Set(data) =>
+      data.bag.set_symbol_descriptor(iterator_sym.id, getter_undefined)
     _ => fail("Set fixture must be a Set")
   }
   let key = Symbol(iterator_sym)
@@ -482,11 +493,11 @@ test "bare Map and Set fallback cannot bypass getterless own iterators" {
   let map = Map(MapData([]))
   let set = Set(SetData([]))
   match map {
-    Map(data) => data.bag.symbol_descriptors[iterator_sym.id] = setter_only
+    Map(data) => data.bag.set_symbol_descriptor(iterator_sym.id, setter_only)
     _ => fail("Map fixture must be a Map")
   }
   match set {
-    Set(data) => data.bag.symbol_descriptors[iterator_sym.id] = setter_only
+    Set(data) => data.bag.set_symbol_descriptor(iterator_sym.id, setter_only)
     _ => fail("Set fixture must be a Set")
   }
   let key = Symbol(iterator_sym)
@@ -692,12 +703,12 @@ test "Map and Set spread fallback respects observable overrides" {
   }
   let map_own = Map(MapData([]))
   match map_own {
-    Map(data) => data.bag.symbol_descriptors[iterator_sym.id] = setter_only
+    Map(data) => data.bag.set_symbol_descriptor(iterator_sym.id, setter_only)
     _ => fail("Map fixture must be a Map")
   }
   let map_proto = make_plain_object()
   match map_proto {
-    Object(data) => data.bag.symbol_properties[iterator_sym.id] = Undefined
+    Object(data) => data.bag.set_symbol(iterator_sym.id, Undefined)
     _ => fail("Map prototype fixture must be an object")
   }
   let map_inherited = Map(MapData([], prototype=Some(map_proto)))
@@ -713,20 +724,20 @@ test "Map and Set spread fallback respects observable overrides" {
   let set_proto = make_plain_object()
   match set_proto {
     Object(data) =>
-      data.bag.symbol_descriptors[iterator_sym.id] = {
+      data.bag.set_symbol_descriptor(iterator_sym.id, {
         writable: false,
         enumerable: false,
         configurable: true,
         getter: Some(getter),
         setter: None,
         is_accessor: true,
-      }
+      })
     _ => fail("Set prototype fixture must be an object")
   }
   let set_inherited = Set(SetData([], prototype=Some(set_proto)))
   let set_own = Set(SetData([]))
   match set_own {
-    Set(data) => data.bag.symbol_properties[iterator_sym.id] = Undefined
+    Set(data) => data.bag.set_symbol(iterator_sym.id, Undefined)
     _ => fail("Set fixture must be a Set")
   }
   for value in [map_own, map_inherited, set_own, set_inherited] {
@@ -770,8 +781,7 @@ test "tree-walker spread deep Array accessor shadows higher iterator" {
   )
   let higher = make_plain_object()
   match higher {
-    Object(data) =>
-      data.bag.symbol_properties[iterator_sym.id] = higher_iterator
+    Object(data) => data.bag.set_symbol(iterator_sym.id, higher_iterator)
     _ => fail("higher prototype fixture must be an object")
   }
   let deep = make_plain_object()
@@ -783,14 +793,14 @@ test "tree-walker spread deep Array accessor shadows higher iterator" {
         realm_state=Some(interp.realm_state),
         fn(_this_value, _args) { Undefined },
       )
-      data.bag.symbol_descriptors[iterator_sym.id] = {
+      data.bag.set_symbol_descriptor(iterator_sym.id, {
         writable: false,
         enumerable: false,
         configurable: true,
         getter: None,
         setter: Some(setter),
         is_accessor: true,
-      }
+      })
     }
     _ => fail("deep prototype fixture must be an object")
   }
@@ -827,22 +837,21 @@ test "tree-walker spread deep Array getterless iterator is absent" {
   )
   let higher = make_plain_object()
   match higher {
-    Object(data) =>
-      data.bag.symbol_properties[iterator_sym.id] = higher_iterator
+    Object(data) => data.bag.set_symbol(iterator_sym.id, higher_iterator)
     _ => fail("higher prototype fixture must be an object")
   }
   let deep = make_plain_object()
   match deep {
     Object(data) => {
       data.prototype = higher
-      data.bag.symbol_descriptors[iterator_sym.id] = {
+      data.bag.set_symbol_descriptor(iterator_sym.id, {
         writable: false,
         enumerable: false,
         configurable: true,
         getter: None,
         setter: None,
         is_accessor: true,
-      }
+      })
     }
     _ => fail("deep prototype fixture must be an object")
   }
@@ -905,14 +914,14 @@ test "tree-walker spread deep Array getter keeps receiver and returned iterator"
           iterator_method
         },
       )
-      data.bag.symbol_descriptors[iterator_sym.id] = {
+      data.bag.set_symbol_descriptor(iterator_sym.id, {
         writable: false,
         enumerable: false,
         configurable: true,
         getter: Some(getter),
         setter: None,
         is_accessor: true,
-      }
+      })
     }
     _ => fail("deep prototype fixture must be an object")
   }
@@ -947,8 +956,7 @@ test "tree-walker spread Promise setter-only iterator shadows inherited callable
   )
   let promise_proto = make_plain_object()
   match promise_proto {
-    Object(data) =>
-      data.bag.symbol_properties[iterator_sym.id] = inherited_iterator
+    Object(data) => data.bag.set_symbol(iterator_sym.id, inherited_iterator)
     _ => fail("Promise prototype fixture must be an object")
   }
   interp.realm_state.promise_prototype = Some(promise_proto)
@@ -960,14 +968,14 @@ test "tree-walker spread Promise setter-only iterator shadows inherited callable
         realm_state=Some(interp.realm_state),
         fn(_this_value, _args) { Undefined },
       )
-      data.bag.symbol_descriptors[iterator_sym.id] = {
+      data.bag.set_symbol_descriptor(iterator_sym.id, {
         writable: false,
         enumerable: false,
         configurable: true,
         getter: None,
         setter: Some(setter),
         is_accessor: true,
-      }
+      })
     }
     _ => fail("Promise fixture must be a Promise")
   }

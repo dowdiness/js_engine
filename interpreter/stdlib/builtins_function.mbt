@@ -89,7 +89,7 @@ fn callable_source_text(data : @runtime.ObjectData) -> String? {
       func_data.source_text
     Callable(ClassConstructor({ source_text, .. })) => source_text
     Callable(InterpreterCallable(_, _) | InterpreterCallableWithContext(_, _)) =>
-      match data.bag.internal_slots.get(@runtime.SourceText) {
+      match data.bag.get_internal_slot(@runtime.SourceText) {
         Some(String_(text)) => Some(text)
         _ => None
       }
@@ -278,10 +278,9 @@ fn setup_function_builtins(
   // %ThrowTypeError% intrinsic (ES spec §10.2.4)
   // A single frozen function that throws TypeError when called.
   let throw_type_error : Value = Value::Object({
-    bag: {
-      properties: { "length": Value::Number(0.0), "name": Value::String_("") },
-      symbol_properties: Map([]),
-      descriptors: {
+    bag: @runtime.make_property_bag(
+      properties={ "length": Value::Number(0.0), "name": Value::String_("") },
+      descriptors={
         "length": {
           writable: false,
           enumerable: false,
@@ -299,10 +298,7 @@ fn setup_function_builtins(
           is_accessor: false,
         },
       },
-      symbol_descriptors: Map([]),
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    },
+    ),
     prototype: Null,
     kind: Callable(
       NonConstructableCallable("", fn(_args) raise {
@@ -354,14 +350,10 @@ fn setup_function_builtins(
   func_proto_descs["name"] = nf_desc
   func_proto_descs["length"] = nf_desc
   let func_proto : Value = Value::Object({
-    bag: {
-      properties: func_proto_props,
-      symbol_properties: Map([]),
-      descriptors: func_proto_descs,
-      symbol_descriptors: Map([]),
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    },
+    bag: @runtime.make_property_bag(
+      properties=func_proto_props,
+      descriptors=func_proto_descs,
+    ),
     prototype: Null,
     kind: Callable(NonConstructableCallable("", fn(_args) { Undefined })),
     class_name: "Function",
@@ -394,18 +386,11 @@ fn setup_function_builtins(
   // Create a single Function constructor object.
   // Function(p1, p2, ..., body) parses the body string and creates a real function.
   let func_ctor : Value = Value::Object({
-    bag: {
-      properties: func_ctor_props,
-      symbol_properties: Map([]),
-      descriptors: {
-        "name": nf_desc,
-        "length": nf_desc,
-        "prototype": prototype_desc,
-      },
-      symbol_descriptors: Map([]),
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    },
+    bag: @runtime.make_property_bag(properties=func_ctor_props, descriptors={
+      "name": nf_desc,
+      "length": nf_desc,
+      "prototype": prototype_desc,
+    }),
     prototype: Null,
     kind: Callable(
       InterpreterCallableWithContext("Function", fn(
@@ -464,25 +449,18 @@ fn setup_function_builtins(
             )
             let result = @runtime.stamp_function_realm(
               Value::Object({
-                bag: {
-                  properties: fn_props,
-                  symbol_properties: Map([]),
-                  descriptors: {
-                    "length": nf_desc,
-                    "name": nf_desc,
-                    "prototype": {
-                      writable: true,
-                      enumerable: false,
-                      configurable: false,
-                      getter: None,
-                      setter: None,
-                      is_accessor: false,
-                    },
+                bag: @runtime.make_property_bag(properties=fn_props, descriptors={
+                  "length": nf_desc,
+                  "name": nf_desc,
+                  "prototype": {
+                    writable: true,
+                    enumerable: false,
+                    configurable: false,
+                    getter: None,
+                    setter: None,
+                    is_accessor: false,
                   },
-                  symbol_descriptors: Map([]),
-                  internal_slots: Map([]),
-                  host_slots: Map([]),
-                },
+                }),
                 prototype: instance_proto,
                 kind: Callable(
                   UserFunc({
@@ -528,25 +506,18 @@ fn setup_function_builtins(
             )
             let result = @runtime.stamp_function_realm(
               Value::Object({
-                bag: {
-                  properties: fn_props,
-                  symbol_properties: Map([]),
-                  descriptors: {
-                    "length": nf_desc,
-                    "name": nf_desc,
-                    "prototype": {
-                      writable: true,
-                      enumerable: false,
-                      configurable: false,
-                      getter: None,
-                      setter: None,
-                      is_accessor: false,
-                    },
+                bag: @runtime.make_property_bag(properties=fn_props, descriptors={
+                  "length": nf_desc,
+                  "name": nf_desc,
+                  "prototype": {
+                    writable: true,
+                    enumerable: false,
+                    configurable: false,
+                    getter: None,
+                    setter: None,
+                    is_accessor: false,
                   },
-                  symbol_descriptors: Map([]),
-                  internal_slots: Map([]),
-                  host_slots: Map([]),
-                },
+                }),
                 prototype: instance_proto,
                 kind: Callable(
                   UserFuncExt({

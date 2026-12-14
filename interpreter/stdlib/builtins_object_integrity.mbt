@@ -137,14 +137,7 @@ fn make_from_entries_func(realm_state : @runtime.RealmState) -> Value {
         )
     }
     Value::Object({
-      bag: {
-        properties,
-        symbol_properties: Map([]),
-        descriptors: Map([]),
-        symbol_descriptors: Map([]),
-        internal_slots: Map([]),
-        host_slots: Map([]),
-      },
+      bag: @runtime.make_property_bag(properties~),
       prototype: object_proto,
       kind: Ordinary,
       class_name: "Object",
@@ -195,14 +188,7 @@ fn make_group_by_func() -> Value {
       result_props[key] = @runtime.make_array(arr)
     })
     Value::Object({
-      bag: {
-        properties: result_props,
-        symbol_properties: Map([]),
-        descriptors: Map([]),
-        symbol_descriptors: Map([]),
-        internal_slots: Map([]),
-        host_slots: Map([]),
-      },
+      bag: @runtime.make_property_bag(properties=result_props),
       prototype: Null,
       kind: Ordinary,
       class_name: "Object",

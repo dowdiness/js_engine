@@ -126,10 +126,7 @@ fn receiver_recursion_object_shape_matches(
         data.kind is Ordinary &&
         data.bag.properties.length() == 2 &&
         data.bag.descriptors.is_empty() &&
-        data.bag.symbol_properties.is_empty() &&
-        data.bag.symbol_descriptors.is_empty() &&
-        data.bag.internal_slots.is_empty() &&
-        data.bag.host_slots.is_empty() else {
+        data.bag.has_no_aux_entries() else {
         return false
       }
       guard data.bag.properties.get(plan.marker_name) is Some(Number(marker)) &&

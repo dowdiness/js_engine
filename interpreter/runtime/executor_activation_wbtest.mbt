@@ -710,11 +710,11 @@ fn make_direct_property_getter_target(
     is_accessor: true,
   }
   match internal_slot {
-    Some((key, value)) => bag.internal_slots[key] = value
+    Some((key, value)) => bag.set_internal_slot(key, value)
     None => ()
   }
   match host_slot {
-    Some((key, value)) => bag.host_slots[key] = value
+    Some((key, value)) => bag.set_host_slot({ id: key, }, value)
     None => ()
   }
   Object({ bag, prototype: Null, kind, class_name: "Object", extensible: true, })
@@ -737,11 +737,11 @@ fn make_direct_property_setter_target(
     is_accessor: true,
   }
   match internal_slot {
-    Some((key, value)) => bag.internal_slots[key] = value
+    Some((key, value)) => bag.set_internal_slot(key, value)
     None => ()
   }
   match host_slot {
-    Some((key, value)) => bag.host_slots[key] = value
+    Some((key, value)) => bag.set_host_slot({ id: key, }, value)
     None => ()
   }
   Object({ bag, prototype: Null, kind, class_name: "Object", extensible: true, })
@@ -833,19 +833,19 @@ fn make_coercing_addition_object_for_wb(
   match object {
     Object(data) => {
       match symbol_value {
-        Some(value) => data.bag.symbol_properties[to_primitive_id] = value
+        Some(value) => data.bag.set_symbol(to_primitive_id, value)
         None => ()
       }
       match symbol_getter {
         Some(getter) =>
-          data.bag.symbol_descriptors[to_primitive_id] = {
+          data.bag.set_symbol_descriptor(to_primitive_id, {
             writable: false,
             enumerable: true,
             configurable: true,
             getter: Some(getter),
             setter: None,
             is_accessor: true,
-          }
+          })
         None => ()
       }
       match value_of {
@@ -4821,7 +4821,10 @@ test "coercing subtraction uses number hint and original receiver" {
   receiver.val = object
   match object {
     Object(data) =>
-      data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = hook
+      data.bag.set_symbol(
+        interp.realm_state.well_known_symbols.to_primitive.id,
+        hook,
+      )
     _ => fail("expected an object fixture")
   }
   let result = run_executor_coercing_subtraction_root_for_wb(
@@ -4860,12 +4863,18 @@ test "coercing subtraction converts left before right without duplicates" {
   let right = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
   match left {
     Object(data) =>
-      data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = left_hook
+      data.bag.set_symbol(
+        interp.realm_state.well_known_symbols.to_primitive.id,
+        left_hook,
+      )
     _ => fail("expected left object fixture")
   }
   match right {
     Object(data) =>
-      data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = right_hook
+      data.bag.set_symbol(
+        interp.realm_state.well_known_symbols.to_primitive.id,
+        right_hook,
+      )
     _ => fail("expected right object fixture")
   }
   let result = run_executor_coercing_subtraction_root_for_wb(
@@ -4942,12 +4951,18 @@ test "coercing subtraction leaves right untouched after left throw" {
   let right = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
   match left {
     Object(data) =>
-      data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = left_hook
+      data.bag.set_symbol(
+        interp.realm_state.well_known_symbols.to_primitive.id,
+        left_hook,
+      )
     _ => fail("expected left object fixture")
   }
   match right {
     Object(data) =>
-      data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = right_hook
+      data.bag.set_symbol(
+        interp.realm_state.well_known_symbols.to_primitive.id,
+        right_hook,
+      )
     _ => fail("expected right object fixture")
   }
   let caught : Error? = try {
@@ -4979,7 +4994,10 @@ test "coercing subtraction leaves right untouched after left Symbol TypeError" {
   let right = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
   match right {
     Object(data) =>
-      data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = right_hook
+      data.bag.set_symbol(
+        interp.realm_state.well_known_symbols.to_primitive.id,
+        right_hook,
+      )
     _ => fail("expected right object fixture")
   }
   match
@@ -5019,12 +5037,18 @@ test "coercing subtraction retains left effects when right throws" {
   let right = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
   match left {
     Object(data) =>
-      data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = left_hook
+      data.bag.set_symbol(
+        interp.realm_state.well_known_symbols.to_primitive.id,
+        left_hook,
+      )
     _ => fail("expected left object fixture")
   }
   match right {
     Object(data) =>
-      data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = right_hook
+      data.bag.set_symbol(
+        interp.realm_state.well_known_symbols.to_primitive.id,
+        right_hook,
+      )
     _ => fail("expected right object fixture")
   }
   let caught : Error? = try {
@@ -5060,7 +5084,10 @@ test "coercing subtraction rejects an object ToPrimitive result" {
   let object = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
   match object {
     Object(data) =>
-      data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = hook
+      data.bag.set_symbol(
+        interp.realm_state.well_known_symbols.to_primitive.id,
+        hook,
+      )
     _ => fail("expected object fixture")
   }
   let caught : Error? = try {
@@ -5147,7 +5174,10 @@ test "coercing subtraction reuses one interpreter after a suspended run" {
     let object = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
     match object {
       Object(data) =>
-        data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = hook
+        data.bag.set_symbol(
+          interp.realm_state.well_known_symbols.to_primitive.id,
+          hook,
+        )
       _ => fail("expected an object fixture")
     }
     object
@@ -5350,7 +5380,10 @@ test "coercing addition uses default hint and original receiver" {
   receiver.val = object
   match object {
     Object(data) =>
-      data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = hook
+      data.bag.set_symbol(
+        interp.realm_state.well_known_symbols.to_primitive.id,
+        hook,
+      )
     _ => fail("expected an object fixture")
   }
   let result = run_executor_coercing_addition_root_for_wb(
@@ -5765,12 +5798,18 @@ test "coercing addition stops on left abrupt completion" {
   let right = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
   match left {
     Object(data) =>
-      data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = left_hook
+      data.bag.set_symbol(
+        interp.realm_state.well_known_symbols.to_primitive.id,
+        left_hook,
+      )
     _ => fail("expected left object fixture")
   }
   match right {
     Object(data) =>
-      data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = right_hook
+      data.bag.set_symbol(
+        interp.realm_state.well_known_symbols.to_primitive.id,
+        right_hook,
+      )
     _ => fail("expected right object fixture")
   }
   let caught : Error? = try {
@@ -5811,12 +5850,18 @@ test "coercing addition keeps left effects when right throws" {
   let right = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
   match left {
     Object(data) =>
-      data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = left_hook
+      data.bag.set_symbol(
+        interp.realm_state.well_known_symbols.to_primitive.id,
+        left_hook,
+      )
     _ => fail("expected left object fixture")
   }
   match right {
     Object(data) =>
-      data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = right_hook
+      data.bag.set_symbol(
+        interp.realm_state.well_known_symbols.to_primitive.id,
+        right_hook,
+      )
     _ => fail("expected right object fixture")
   }
   let caught : Error? = try {
@@ -5848,7 +5893,10 @@ test "coercing addition converts both operands before Symbol TypeError" {
   let right = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
   match right {
     Object(data) =>
-      data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = right_hook
+      data.bag.set_symbol(
+        interp.realm_state.well_known_symbols.to_primitive.id,
+        right_hook,
+      )
     _ => fail("expected right object fixture")
   }
   let caught : Error? = try {
@@ -5888,7 +5936,10 @@ test "coercing addition rejects an object ToPrimitive result" {
   let object = make_object(Map([]), Null, Ordinary, "Object", Map([]), true)
   match object {
     Object(data) =>
-      data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = hook
+      data.bag.set_symbol(
+        interp.realm_state.well_known_symbols.to_primitive.id,
+        hook,
+      )
     _ => fail("expected object fixture")
   }
   let caught : Error? = try {

@@ -106,8 +106,8 @@ pub fn install_builtin_symbol_method(
   sym_id : Int32,
   func : Value,
 ) -> Unit {
-  data.bag.symbol_properties[sym_id] = func
-  data.bag.symbol_descriptors[sym_id] = builtin_method_desc()
+  data.bag.set_symbol(sym_id, func)
+  data.bag.set_symbol_descriptor(sym_id, builtin_method_desc())
 }
 
 ///|
@@ -117,8 +117,8 @@ pub fn install_builtin_symbol_frozen_data(
   sym_id : Int32,
   value : Value,
 ) -> Unit {
-  data.bag.symbol_properties[sym_id] = value
-  data.bag.symbol_descriptors[sym_id] = builtin_frozen_data_desc()
+  data.bag.set_symbol(sym_id, value)
+  data.bag.set_symbol_descriptor(sym_id, builtin_frozen_data_desc())
 }
 
 ///|
@@ -128,10 +128,10 @@ pub fn install_builtin_symbol_accessor(
   sym_id : Int32,
   getter : Value,
 ) -> Unit {
-  data.bag.symbol_properties[sym_id] = Undefined
-  data.bag.symbol_descriptors[sym_id] = builtin_accessor_desc(
-    Some(getter),
-    None,
+  data.bag.set_symbol(sym_id, Undefined)
+  data.bag.set_symbol_descriptor(
+    sym_id,
+    builtin_accessor_desc(Some(getter), None),
   )
 }
 
@@ -142,8 +142,8 @@ pub fn install_builtin_symbol_string(
   sym_id : Int32,
   tag : String,
 ) -> Unit {
-  data.bag.symbol_properties[sym_id] = Value::String_(tag)
-  data.bag.symbol_descriptors[sym_id] = builtin_non_writable_desc()
+  data.bag.set_symbol(sym_id, Value::String_(tag))
+  data.bag.set_symbol_descriptor(sym_id, builtin_non_writable_desc())
 }
 
 ///|

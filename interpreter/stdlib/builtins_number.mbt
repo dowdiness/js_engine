@@ -50,7 +50,7 @@ fn number_this_value(
     Value::Number(v) => v
     Object(data) =>
       if data.class_name == "Number" {
-        match data.bag.internal_slots.get(@runtime.NumberData) {
+        match data.bag.get_internal_slot(@runtime.NumberData) {
           Some(Value::Number(v)) => v
           _ =>
             raise @errors.TypeError(
@@ -432,16 +432,11 @@ fn setup_number_builtins(
   number_proto_descs["valueOf"] = num_method_desc
   number_proto_descs["constructor"] = num_method_desc
   let number_proto : Value = Value::Object({
-    bag: {
-      properties: number_proto_props,
-      symbol_properties: Map([]),
-      descriptors: number_proto_descs,
-      symbol_descriptors: Map([]),
-      internal_slots: Map::from_array([
-        (@runtime.NumberData, Value::Number(0.0)),
-      ]),
-      host_slots: Map([]),
-    },
+    bag: @runtime.make_property_bag(
+      properties=number_proto_props,
+      descriptors=number_proto_descs,
+      internal_slots=Map::from_array([(@runtime.NumberData, Value::Number(0.0))]),
+    ),
     prototype: @runtime.get_obj_proto(realm_state=Some(realm_state)),
     kind: Ordinary,
     class_name: "Number",
@@ -562,14 +557,10 @@ fn setup_number_builtins(
   number_descs["parseInt"] = num_method_desc
   number_descs["parseFloat"] = num_method_desc
   let number_ctor : Value = Value::Object({
-    bag: {
-      properties: number_props,
-      symbol_properties: Map([]),
-      descriptors: number_descs,
-      symbol_descriptors: Map([]),
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    },
+    bag: @runtime.make_property_bag(
+      properties=number_props,
+      descriptors=number_descs,
+    ),
     prototype: Null,
     kind: Callable(
       InterpreterCallableWithContext("Number", fn(
@@ -590,16 +581,11 @@ fn setup_number_builtins(
             intrinsic_name="Number",
           )
           Value::Object({
-            bag: {
-              properties: Map([]),
-              symbol_properties: Map([]),
-              descriptors: Map([]),
-              symbol_descriptors: Map([]),
-              internal_slots: Map::from_array([
+            bag: @runtime.make_property_bag(
+              internal_slots=Map::from_array([
                 (@runtime.NumberData, Value::Number(n)),
               ]),
-              host_slots: Map([]),
-            },
+            ),
             prototype: instance_proto,
             kind: Ordinary,
             class_name: "Number",

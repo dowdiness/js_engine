@@ -58,14 +58,7 @@ fn make_error_value_with_env(
     err_descs["name"] = err_desc
   }
   Object({
-    bag: {
-      properties: err_props,
-      symbol_properties: Map([]),
-      descriptors: err_descs,
-      symbol_descriptors: Map([]),
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    },
+    bag: make_property_bag(properties=err_props, descriptors=err_descs),
     prototype: proto,
     kind: Ordinary,
     class_name: name,
@@ -140,14 +133,7 @@ fn make_aggregate_error_value(
     err_descs["name"] = err_desc
   }
   Object({
-    bag: {
-      properties: err_props,
-      symbol_properties: Map([]),
-      descriptors: err_descs,
-      symbol_descriptors: Map([]),
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    },
+    bag: make_property_bag(properties=err_props, descriptors=err_descs),
     prototype: proto,
     kind: Ordinary,
     class_name: "AggregateError",

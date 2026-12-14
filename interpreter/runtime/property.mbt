@@ -151,12 +151,12 @@ fn callable_to_source_string(data : ObjectData, callable : Callable) -> String {
     FuncApplyMethod(_) => "function apply() { [native code] }"
     MethodCallable(n, _) => "function " + n + "() { [native code] }"
     InterpreterCallable(n, _) | InterpreterCallableWithContext(n, _) =>
-      match data.bag.internal_slots.get(SourceText) {
+      match data.bag.get_internal_slot(SourceText) {
         Some(String_(text)) => text
         _ => "function " + n + "() { [native code] }"
       }
     ExecutorCallable(executable) =>
-      match data.bag.internal_slots.get(SourceText) {
+      match data.bag.get_internal_slot(SourceText) {
         Some(String_(text)) => text
         _ => "function " + executable.name() + "() { [native code] }"
       }
@@ -634,8 +634,7 @@ fn Interpreter::get_property_of_object(
               match this_val {
                 Object(d) =>
                   match key_val {
-                    Symbol(sym) =>
-                      Bool(d.bag.symbol_properties.contains(sym.id))
+                    Symbol(sym) => Bool(d.bag.has_symbol(sym.id))
                     _ => Bool(d.bag.properties.contains(key_val.to_string()))
                   }
                 Array(ad) =>
@@ -763,7 +762,7 @@ fn Interpreter::get_computed_property_impl(
       match obj {
         Object(data) => {
           // Check for symbol accessor descriptor (getter)
-          match data.bag.symbol_descriptors.get(sym.id) {
+          match data.bag.get_symbol_descriptor(sym.id) {
             Some(desc) =>
               match desc.getter {
                 Some(getter) => return self.call_value(getter, obj, [], loc)
@@ -775,7 +774,7 @@ fn Interpreter::get_computed_property_impl(
             None => ()
           }
           // Look up symbol property
-          match data.bag.symbol_properties.get(sym.id) {
+          match data.bag.get_symbol(sym.id) {
             Some(v) => return v
             None => {
               // Walk prototype chain for symbol properties
@@ -784,7 +783,7 @@ fn Interpreter::get_computed_property_impl(
                 match current {
                   Object(proto_data) => {
                     // Check for accessor on prototype
-                    match proto_data.bag.symbol_descriptors.get(sym.id) {
+                    match proto_data.bag.get_symbol_descriptor(sym.id) {
                       Some(desc) =>
                         match desc.getter {
                           Some(getter) =>
@@ -796,7 +795,7 @@ fn Interpreter::get_computed_property_impl(
                         }
                       None => ()
                     }
-                    match proto_data.bag.symbol_properties.get(sym.id) {
+                    match proto_data.bag.get_symbol(sym.id) {
                       Some(v) => return v
                       None => current = proto_data.prototype
                     }
@@ -815,7 +814,7 @@ fn Interpreter::get_computed_property_impl(
               let iterator_sym = well_known_symbols.iterator
               if sym.id == iterator_sym.id {
                 if data.class_name == "String" {
-                  match data.bag.internal_slots.get(StringData) {
+                  match data.bag.get_internal_slot(StringData) {
                     Some(String_(_)) =>
                       return make_method_func(
                         name="[Symbol.iterator]",
@@ -826,7 +825,7 @@ fn Interpreter::get_computed_property_impl(
                             String_(sv) => sv
                             Object(d) =>
                               if d.class_name == "String" {
-                                match d.bag.internal_slots.get(StringData) {
+                                match d.bag.get_internal_slot(StringData) {
                                   Some(String_(sv)) => sv
                                   _ => this_val.to_string()
                                 }
@@ -875,7 +874,7 @@ fn Interpreter::get_computed_property_impl(
         }
         Array(arr) => {
           // Check for accessor descriptor (getter) on own symbol property.
-          match arr.bag.symbol_descriptors.get(sym.id) {
+          match arr.bag.get_symbol_descriptor(sym.id) {
             Some(desc) =>
               match desc.getter {
                 Some(getter) => return self.call_value(getter, obj, [], loc)
@@ -897,7 +896,7 @@ fn Interpreter::get_computed_property_impl(
           match get_array_prototype(self.realm_state, arr) {
             Object(proto_data) => {
               // Check symbol descriptors for getters
-              match proto_data.bag.symbol_descriptors.get(sym.id) {
+              match proto_data.bag.get_symbol_descriptor(sym.id) {
                 Some(desc) =>
                   match desc.getter {
                     Some(getter) => return self.call_value(getter, obj, [], loc)
@@ -909,7 +908,7 @@ fn Interpreter::get_computed_property_impl(
                 None => ()
               }
               // Check symbol properties
-              match proto_data.bag.symbol_properties.get(sym.id) {
+              match proto_data.bag.get_symbol(sym.id) {
                 Some(v) => return v
                 None => ()
               }
@@ -918,7 +917,7 @@ fn Interpreter::get_computed_property_impl(
               while true {
                 match current {
                   Object(ancestor) => {
-                    match ancestor.bag.symbol_descriptors.get(sym.id) {
+                    match ancestor.bag.get_symbol_descriptor(sym.id) {
                       Some(desc) =>
                         match desc.getter {
                           Some(getter) =>
@@ -927,7 +926,7 @@ fn Interpreter::get_computed_property_impl(
                         }
                       None => ()
                     }
-                    match ancestor.bag.symbol_properties.get(sym.id) {
+                    match ancestor.bag.get_symbol(sym.id) {
                       Some(v) => return v
                       None => current = ancestor.prototype
                     }
@@ -966,8 +965,8 @@ fn Interpreter::get_computed_property_impl(
                 // property or Proxy dispatch boundary.
                 let bare_prototype = map_data.prototype is None &&
                   self.realm_state.get_map_proto() is Null &&
-                  map_data.bag.symbol_descriptors.get(sym.id) is None &&
-                  map_data.bag.symbol_properties.get(sym.id) is None
+                  map_data.bag.get_symbol_descriptor(sym.id) is None &&
+                  map_data.bag.get_symbol(sym.id) is None
                 if bare_prototype {
                   return (self.stdlib_hooks.get_map_method)(
                     map_data,
@@ -982,7 +981,7 @@ fn Interpreter::get_computed_property_impl(
           }
           // Preserve Map's existing non-iterator symbol behavior: expandos
           // are local and unrecognized inherited symbols remain absent.
-          match map_data.bag.symbol_descriptors.get(sym.id) {
+          match map_data.bag.get_symbol_descriptor(sym.id) {
             Some(desc) =>
               match desc.getter {
                 Some(getter) => return self.call_value(getter, obj, [], loc)
@@ -990,7 +989,7 @@ fn Interpreter::get_computed_property_impl(
               }
             None => ()
           }
-          match map_data.bag.symbol_properties.get(sym.id) {
+          match map_data.bag.get_symbol(sym.id) {
             Some(v) => return v
             None => ()
           }
@@ -1014,8 +1013,8 @@ fn Interpreter::get_computed_property_impl(
               Undefined => {
                 let bare_prototype = set_data.prototype is None &&
                   self.realm_state.get_set_proto() is Null &&
-                  set_data.bag.symbol_descriptors.get(sym.id) is None &&
-                  set_data.bag.symbol_properties.get(sym.id) is None
+                  set_data.bag.get_symbol_descriptor(sym.id) is None &&
+                  set_data.bag.get_symbol(sym.id) is None
                 if bare_prototype {
                   return (self.stdlib_hooks.get_set_method)(
                     set_data,
@@ -1029,7 +1028,7 @@ fn Interpreter::get_computed_property_impl(
             }
           }
           // Preserve Set's existing non-iterator symbol behavior.
-          match set_data.bag.symbol_descriptors.get(sym.id) {
+          match set_data.bag.get_symbol_descriptor(sym.id) {
             Some(desc) =>
               match desc.getter {
                 Some(getter) => return self.call_value(getter, obj, [], loc)
@@ -1037,7 +1036,7 @@ fn Interpreter::get_computed_property_impl(
               }
             None => ()
           }
-          match set_data.bag.symbol_properties.get(sym.id) {
+          match set_data.bag.get_symbol(sym.id) {
             Some(v) => return v
             None => ()
           }
@@ -1050,7 +1049,7 @@ fn Interpreter::get_computed_property_impl(
         Promise(data) => {
           // Check expando symbol descriptors first (instance fields from subclasses,
           // accessor-type symbol properties)
-          match data.bag.symbol_descriptors.get(sym.id) {
+          match data.bag.get_symbol_descriptor(sym.id) {
             Some(desc) =>
               match desc.getter {
                 Some(getter) => return self.call_value(getter, obj, [], loc)
@@ -1058,7 +1057,7 @@ fn Interpreter::get_computed_property_impl(
               }
             None => ()
           }
-          match data.bag.symbol_properties.get(sym.id) {
+          match data.bag.get_symbol(sym.id) {
             Some(v) => return v
             None => ()
           }
@@ -1072,7 +1071,7 @@ fn Interpreter::get_computed_property_impl(
           let proto = self.realm_state.get_symbol_proto()
           match proto {
             Object(proto_data) => {
-              match proto_data.bag.symbol_descriptors.get(sym.id) {
+              match proto_data.bag.get_symbol_descriptor(sym.id) {
                 Some(desc) =>
                   match desc.getter {
                     Some(getter) => return self.call_value(getter, obj, [], loc)
@@ -1080,7 +1079,7 @@ fn Interpreter::get_computed_property_impl(
                   }
                 None => ()
               }
-              match proto_data.bag.symbol_properties.get(sym.id) {
+              match proto_data.bag.get_symbol(sym.id) {
                 Some(v) => return v
                 None => return Undefined
               }
@@ -1322,8 +1321,7 @@ fn Interpreter::get_computed_property_impl(
                   match this_val {
                     Object(d) =>
                       match key_val {
-                        Symbol(sym) =>
-                          Bool(d.bag.symbol_properties.contains(sym.id))
+                        Symbol(sym) => Bool(d.bag.has_symbol(sym.id))
                         _ =>
                           Bool(d.bag.properties.contains(key_val.to_string()))
                       }

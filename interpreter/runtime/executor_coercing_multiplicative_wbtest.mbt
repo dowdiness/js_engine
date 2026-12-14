@@ -227,12 +227,18 @@ test "coercing multiplicative converts left before right exactly once" {
   let right = make_object(Map([]), Null, Ordinary, "Right", Map([]), true)
   match left {
     Object(data) =>
-      data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = left_hook
+      data.bag.set_symbol(
+        interp.realm_state.well_known_symbols.to_primitive.id,
+        left_hook,
+      )
     _ => fail("expected object left operand")
   }
   match right {
     Object(data) =>
-      data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = right_hook
+      data.bag.set_symbol(
+        interp.realm_state.well_known_symbols.to_primitive.id,
+        right_hook,
+      )
     _ => fail("expected object right operand")
   }
   let result = run_multiplicative_root_for_wb(
@@ -260,7 +266,10 @@ test "coercing multiplicative left Symbol failure leaves right untouched" {
   let right = make_object(Map([]), Null, Ordinary, "Right", Map([]), true)
   match right {
     Object(data) =>
-      data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = right_hook
+      data.bag.set_symbol(
+        interp.realm_state.well_known_symbols.to_primitive.id,
+        right_hook,
+      )
     _ => fail("expected object right operand")
   }
   let error : Error? = try {
@@ -306,12 +315,18 @@ test "coercing multiplicative retains left effects when right throws" {
   let right = make_object(Map([]), Null, Ordinary, "Right", Map([]), true)
   match left {
     Object(data) =>
-      data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = left_hook
+      data.bag.set_symbol(
+        interp.realm_state.well_known_symbols.to_primitive.id,
+        left_hook,
+      )
     _ => fail("expected left object fixture")
   }
   match right {
     Object(data) =>
-      data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = right_hook
+      data.bag.set_symbol(
+        interp.realm_state.well_known_symbols.to_primitive.id,
+        right_hook,
+      )
     _ => fail("expected right object fixture")
   }
   let error : Error? = try {
@@ -390,7 +405,10 @@ test "coercing multiplicative observes Array own and inherited hooks" {
   let own_array = make_array([Number(1.0)])
   match own_array {
     Array(data) =>
-      data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = own_hook
+      data.bag.set_symbol(
+        interp.realm_state.well_known_symbols.to_primitive.id,
+        own_hook,
+      )
     _ => fail("expected own Array fixture")
   }
   own_receiver.val = own_array
@@ -428,7 +446,10 @@ test "coercing multiplicative observes Array own and inherited hooks" {
   )
   match proto {
     Object(data) =>
-      data.bag.symbol_properties[interp.realm_state.well_known_symbols.to_primitive.id] = inherited_hook
+      data.bag.set_symbol(
+        interp.realm_state.well_known_symbols.to_primitive.id,
+        inherited_hook,
+      )
     _ => fail("expected Array prototype fixture")
   }
   let inherited_array = make_array_with_prototype([Number(1.0)], proto)

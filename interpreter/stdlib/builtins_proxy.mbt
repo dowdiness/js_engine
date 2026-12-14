@@ -57,14 +57,7 @@ fn setup_proxy_builtins(
       result_props["proxy"] = proxy_val
       result_props["revoke"] = revoke_func
       Value::Object({
-        bag: {
-          properties: result_props,
-          symbol_properties: Map([]),
-          descriptors: Map([]),
-          symbol_descriptors: Map([]),
-          internal_slots: Map([]),
-          host_slots: Map([]),
-        },
+        bag: @runtime.make_property_bag(properties=result_props),
         prototype: Null,
         kind: Ordinary,
         class_name: "Object",

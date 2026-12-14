@@ -41,16 +41,13 @@ fn to_object(
         }
       }
       Value::Object({
-        bag: {
-          properties: props,
-          symbol_properties: Map([]),
-          descriptors: descs,
-          symbol_descriptors: Map([]),
-          internal_slots: Map::from_array([
+        bag: @runtime.make_property_bag(
+          properties=props,
+          descriptors=descs,
+          internal_slots=Map::from_array([
             (@runtime.StringData, Value::String_(s)),
           ]),
-          host_slots: Map([]),
-        },
+        ),
         prototype: string_proto,
         kind: Ordinary,
         class_name: "String",
@@ -60,16 +57,11 @@ fn to_object(
     Value::Number(n) => {
       let number_proto = realm.get_number_proto()
       Value::Object({
-        bag: {
-          properties: Map([]),
-          symbol_properties: Map([]),
-          descriptors: Map([]),
-          symbol_descriptors: Map([]),
-          internal_slots: Map::from_array([
+        bag: @runtime.make_property_bag(
+          internal_slots=Map::from_array([
             (@runtime.NumberData, Value::Number(n)),
           ]),
-          host_slots: Map([]),
-        },
+        ),
         prototype: number_proto,
         kind: Ordinary,
         class_name: "Number",
@@ -79,16 +71,11 @@ fn to_object(
     Value::Bool(b) => {
       let boolean_proto = realm.get_boolean_proto()
       Value::Object({
-        bag: {
-          properties: Map([]),
-          symbol_properties: Map([]),
-          descriptors: Map([]),
-          symbol_descriptors: Map([]),
-          internal_slots: Map::from_array([
+        bag: @runtime.make_property_bag(
+          internal_slots=Map::from_array([
             (@runtime.BooleanData, Value::Bool(b)),
           ]),
-          host_slots: Map([]),
-        },
+        ),
         prototype: boolean_proto,
         kind: Ordinary,
         class_name: "Boolean",
@@ -98,14 +85,9 @@ fn to_object(
     Symbol(_) => {
       let symbol_proto = realm.get_symbol_proto()
       Value::Object({
-        bag: {
-          properties: Map([]),
-          symbol_properties: Map([]),
-          descriptors: Map([]),
-          symbol_descriptors: Map([]),
-          internal_slots: Map::from_array([(@runtime.SymbolData, val)]),
-          host_slots: Map([]),
-        },
+        bag: @runtime.make_property_bag(
+          internal_slots=Map::from_array([(@runtime.SymbolData, val)]),
+        ),
         prototype: symbol_proto,
         kind: Ordinary,
         class_name: "Symbol",
@@ -125,19 +107,12 @@ pub fn make_data_desc_obj(
   realm_state~ : @runtime.RealmState? = None,
 ) -> Value {
   Value::Object({
-    bag: {
-      properties: {
-        "value": value,
-        "writable": Value::Bool(writable),
-        "enumerable": Value::Bool(enumerable),
-        "configurable": Value::Bool(configurable),
-      },
-      symbol_properties: Map([]),
-      descriptors: Map([]),
-      symbol_descriptors: Map([]),
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    },
+    bag: @runtime.make_property_bag(properties={
+      "value": value,
+      "writable": Value::Bool(writable),
+      "enumerable": Value::Bool(enumerable),
+      "configurable": Value::Bool(configurable),
+    }),
     prototype: @runtime.get_obj_proto(realm_state~),
     kind: Ordinary,
     class_name: "Object",
@@ -155,19 +130,12 @@ pub fn make_accessor_desc_obj(
   realm_state~ : @runtime.RealmState? = None,
 ) -> Value {
   Value::Object({
-    bag: {
-      properties: {
-        "get": getter_val,
-        "set": setter_val,
-        "enumerable": Value::Bool(enumerable),
-        "configurable": Value::Bool(configurable),
-      },
-      symbol_properties: Map([]),
-      descriptors: Map([]),
-      symbol_descriptors: Map([]),
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    },
+    bag: @runtime.make_property_bag(properties={
+      "get": getter_val,
+      "set": setter_val,
+      "enumerable": Value::Bool(enumerable),
+      "configurable": Value::Bool(configurable),
+    }),
     prototype: @runtime.get_obj_proto(realm_state~),
     kind: Ordinary,
     class_name: "Object",

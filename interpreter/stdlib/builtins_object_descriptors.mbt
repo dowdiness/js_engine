@@ -171,14 +171,10 @@ fn make_get_own_property_descriptors_func() -> Value {
       interp, obj, keys, descriptors_props, symbol_descriptors_props,
     )
     Value::Object({
-      bag: {
-        properties: descriptors_props,
-        symbol_properties: symbol_descriptors_props,
-        descriptors: Map([]),
-        symbol_descriptors: Map([]),
-        internal_slots: Map([]),
-        host_slots: Map([]),
-      },
+      bag: @runtime.make_property_bag(
+        properties=descriptors_props,
+        symbol_properties=symbol_descriptors_props,
+      ),
       prototype: @runtime.get_obj_proto(realm_state=Some(interp.realm_state)),
       kind: Ordinary,
       class_name: "Object",

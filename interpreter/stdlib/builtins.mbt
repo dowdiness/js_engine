@@ -65,16 +65,18 @@ fn stamp_realm_functions_in_bag(
   bag.properties.each(fn(_key, value) {
     stamp_realm_reachable_value(value, realm_state, depth, visited_objects)
   })
-  bag.symbol_properties.each(fn(key, value) {
-    // Negative symbol IDs are internal metadata (including the hidden function
-    // realm prototype slots that this stamp operation writes).  They point back
-    // into the intrinsic graph and are not a source of user-visible built-in
-    // functions, so following them makes the final stamp revisit the same realm
-    // prototypes for every callable.
-    if key >= 0 {
-      stamp_realm_reachable_value(value, realm_state, depth, visited_objects)
-    }
-  })
+  if bag.symbol_properties_opt() is Some(symbol_properties) {
+    symbol_properties.each(fn(key, value) {
+      // Negative symbol IDs are internal metadata (including the hidden function
+      // realm prototype slots that this stamp operation writes).  They point back
+      // into the intrinsic graph and are not a source of user-visible built-in
+      // functions, so following them makes the final stamp revisit the same realm
+      // prototypes for every callable.
+      if key >= 0 {
+        stamp_realm_reachable_value(value, realm_state, depth, visited_objects)
+      }
+    })
+  }
   // Accessors live in descriptors, not in the corresponding property values.
   let stamp_accessor = (accessor : Value?) => {
     match accessor {
@@ -87,12 +89,14 @@ fn stamp_realm_functions_in_bag(
     stamp_accessor(descriptor.getter)
     stamp_accessor(descriptor.setter)
   })
-  bag.symbol_descriptors.each((key, descriptor) => {
-    if key >= 0 {
-      stamp_accessor(descriptor.getter)
-      stamp_accessor(descriptor.setter)
-    }
-  })
+  if bag.symbol_descriptors_opt() is Some(symbol_descriptors) {
+    symbol_descriptors.each((key, descriptor) => {
+      if key >= 0 {
+        stamp_accessor(descriptor.getter)
+        stamp_accessor(descriptor.setter)
+      }
+    })
+  }
 }
 
 ///|
@@ -102,7 +106,7 @@ fn stamp_realm_object_seen_at_depth(
   visited_objects : Array[@runtime.ObjectData],
 ) -> Bool {
   let current_depth = depth.to_double()
-  match data.bag.symbol_properties.get(REALM_STAMP_VISITED_SYMBOL_ID) {
+  match data.bag.get_symbol(REALM_STAMP_VISITED_SYMBOL_ID) {
     Some(Number(seen_depth)) => {
       if seen_depth >= current_depth {
         return true
@@ -110,16 +114,12 @@ fn stamp_realm_object_seen_at_depth(
       // Preserve the previous depth-aware traversal semantics: if an object is
       // first reached through a shallower path, revisit it once when a later
       // root reaches it with more remaining depth.
-      data.bag.symbol_properties[REALM_STAMP_VISITED_SYMBOL_ID] = Number(
-        current_depth,
-      )
+      data.bag.set_symbol(REALM_STAMP_VISITED_SYMBOL_ID, Number(current_depth))
       false
     }
     Some(_) => true
     None => {
-      data.bag.symbol_properties[REALM_STAMP_VISITED_SYMBOL_ID] = Number(
-        current_depth,
-      )
+      data.bag.set_symbol(REALM_STAMP_VISITED_SYMBOL_ID, Number(current_depth))
       visited_objects.push(data)
       false
     }
@@ -131,7 +131,7 @@ fn clear_realm_stamp_markers(
   visited_objects : Array[@runtime.ObjectData],
 ) -> Unit {
   for data in visited_objects {
-    let _ = data.bag.symbol_properties.remove(REALM_STAMP_VISITED_SYMBOL_ID)
+    let _ = data.bag.delete_symbol(REALM_STAMP_VISITED_SYMBOL_ID)
   }
 }
 
@@ -270,17 +270,13 @@ fn setup_builtins_with_realm_state_active(
   // Indirect eval (0,eval)("code") is intercepted in call_value where the
   // interpreter is available for perform_eval.
   let eval_func : Value = Value::Object({
-    bag: {
-      properties: {
+    bag: @runtime.make_property_bag(
+      properties={
         "length": Value::Number(1.0),
         "name": Value::String_("eval"),
       },
-      symbol_properties: Map([]),
-      descriptors: { "length": nf_desc, "name": nf_desc },
-      symbol_descriptors: Map([]),
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    },
+      descriptors={ "length": nf_desc, "name": nf_desc },
+    ),
     prototype: Null,
     kind: Callable(
       NonConstructableCallable("eval", fn(args) {
@@ -569,10 +565,9 @@ fn setup_builtins_with_realm_state_active(
 
   // String constructor with static methods
   let string_proto : Value = Value::Object({
-    bag: {
-      properties: { "length": Value::Number(0.0) },
-      symbol_properties: Map([]),
-      descriptors: {
+    bag: @runtime.make_property_bag(
+      properties={ "length": Value::Number(0.0) },
+      descriptors={
         "length": {
           writable: false,
           enumerable: false,
@@ -582,20 +577,16 @@ fn setup_builtins_with_realm_state_active(
           is_accessor: false,
         },
       },
-      symbol_descriptors: Map([]),
-      internal_slots: Map::from_array([
-        (@runtime.StringData, Value::String_("")),
-      ]),
-      host_slots: Map([]),
-    },
+      internal_slots=Map::from_array([(@runtime.StringData, Value::String_(""))]),
+    ),
     prototype: @runtime.get_obj_proto(realm_state=Some(realm_state)),
     kind: Ordinary,
     class_name: "String",
     extensible: true,
   })
   let string_ctor : Value = Value::Object({
-    bag: {
-      properties: {
+    bag: @runtime.make_property_bag(
+      properties={
         "prototype": string_proto,
         "name": Value::String_("String"),
         "length": Value::Number(1.0),
@@ -606,7 +597,6 @@ fn setup_builtins_with_realm_state_active(
             let buf = StringBuilder()
             for arg in args {
               let code = interp.to_number(arg).to_int()
-              // fromCharCode uses UTF-16 code units, modulo 2^16
               let code_unit = code & 0xFFFF
               buf.write_char(code_unit.unsafe_to_char())
             }
@@ -617,31 +607,24 @@ fn setup_builtins_with_realm_state_active(
           name="fromCodePoint",
           length=1,
           fn(interp, args) raise {
-            // String.fromCodePoint() - accepts Unicode code points (not code units)
             let buf = StringBuilder()
             for arg in args {
               let num = interp.to_number(arg)
-              // Check if it's a valid number
               if num.is_nan() || num.is_inf() {
                 raise @errors.RangeError(message="Invalid code point")
               }
-              // Check if it's an integer (no fractional part)
               let code = num.to_int()
               if code.to_double() != num {
                 raise @errors.RangeError(message="Invalid code point")
               }
-              // Valid Unicode code points: 0 to 0x10FFFF
               if code < 0 || code > 0x10FFFF {
                 raise @errors.RangeError(
                   message="Invalid code point \{code.to_string()}",
                 )
               }
-              // Convert code point to UTF-16
               if code <= 0xFFFF {
-                // BMP (Basic Multilingual Plane) - single code unit
                 buf.write_char(code.unsafe_to_char())
               } else {
-                // Supplementary planes - surrogate pair
                 let code_adj = code - 0x10000
                 let high = 0xD800 + (code_adj >> 10)
                 let low = 0xDC00 + (code_adj & 0x3FF)
@@ -656,7 +639,6 @@ fn setup_builtins_with_realm_state_active(
           interp,
           args,
         ) raise {
-          // ES §22.1.2.5: every observable read is an ordinary [[Get]].
           let template = if args.length() > 0 { args[0] } else { Undefined }
           let cooked = to_object(template, interp)
           let raw_value = interp.get_property(
@@ -686,8 +668,7 @@ fn setup_builtins_with_realm_state_active(
           Value::String_(buf.to_string())
         }),
       },
-      symbol_properties: Map([]),
-      descriptors: {
+      descriptors={
         "name": nf_desc,
         "length": nf_desc,
         "prototype": {
@@ -702,10 +683,7 @@ fn setup_builtins_with_realm_state_active(
         "fromCodePoint": @runtime.builtin_method_desc(),
         "raw": @runtime.builtin_method_desc(),
       },
-      symbol_descriptors: Map([]),
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    },
+    ),
     prototype: Null,
     kind: Callable(
       InterpreterCallableWithContext("String", fn(
@@ -764,16 +742,13 @@ fn setup_builtins_with_realm_state_active(
             }
           }
           Value::Object({
-            bag: {
-              properties: props,
-              symbol_properties: Map([]),
-              descriptors: descs,
-              symbol_descriptors: Map([]),
-              internal_slots: Map::from_array([
+            bag: @runtime.make_property_bag(
+              properties=props,
+              descriptors=descs,
+              internal_slots=Map::from_array([
                 (@runtime.StringData, Value::String_(str)),
               ]),
-              host_slots: Map([]),
-            },
+            ),
             prototype: instance_proto,
             kind: Ordinary,
             class_name: "String",
@@ -867,16 +842,13 @@ fn setup_builtins_with_realm_state_active(
   boolean_proto_descs["toString"] = method_desc
   boolean_proto_descs["valueOf"] = method_desc
   let boolean_proto : Value = Value::Object({
-    bag: {
-      properties: boolean_proto_props,
-      symbol_properties: Map([]),
-      descriptors: boolean_proto_descs,
-      symbol_descriptors: Map([]),
-      internal_slots: Map::from_array([
+    bag: @runtime.make_property_bag(
+      properties=boolean_proto_props,
+      descriptors=boolean_proto_descs,
+      internal_slots=Map::from_array([
         (@runtime.BooleanData, Value::Bool(false)),
       ]),
-      host_slots: Map([]),
-    },
+    ),
     prototype: @runtime.get_obj_proto(realm_state=Some(realm_state)),
     kind: Ordinary,
     class_name: "Boolean",
@@ -885,14 +857,13 @@ fn setup_builtins_with_realm_state_active(
   // Store Boolean.prototype for ToObject wrapping
 
   let boolean_ctor : Value = Value::Object({
-    bag: {
-      properties: {
+    bag: @runtime.make_property_bag(
+      properties={
         "prototype": boolean_proto,
         "name": Value::String_("Boolean"),
         "length": Value::Number(1.0),
       },
-      symbol_properties: Map([]),
-      descriptors: {
+      descriptors={
         "name": nf_desc,
         "length": nf_desc,
         "prototype": {
@@ -904,10 +875,7 @@ fn setup_builtins_with_realm_state_active(
           is_accessor: false,
         },
       },
-      symbol_descriptors: Map([]),
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    },
+    ),
     prototype: Null,
     kind: Callable(
       InterpreterCallableWithContext("Boolean", fn(
@@ -928,16 +896,11 @@ fn setup_builtins_with_realm_state_active(
             intrinsic_name="Boolean",
           )
           Value::Object({
-            bag: {
-              properties: Map([]),
-              symbol_properties: Map([]),
-              descriptors: Map([]),
-              symbol_descriptors: Map([]),
-              internal_slots: Map::from_array([
+            bag: @runtime.make_property_bag(
+              internal_slots=Map::from_array([
                 (@runtime.BooleanData, Value::Bool(b)),
               ]),
-              host_slots: Map([]),
-            },
+            ),
             prototype: instance_proto,
             kind: Ordinary,
             class_name: "Boolean",
@@ -1247,14 +1210,12 @@ fn setup_builtins_with_realm_state_active(
       regexp_sym_props[split_sym.id] = make_regexp_split_method(realm_state)
       regexp_sym_descs[split_sym.id] = sym_method_desc
       let regexp_proto : Value = Value::Object({
-        bag: {
-          properties: regexp_proto_props,
-          symbol_properties: regexp_sym_props,
-          descriptors: regexp_proto_descs,
-          symbol_descriptors: regexp_sym_descs,
-          internal_slots: Map([]),
-          host_slots: Map([]),
-        },
+        bag: @runtime.make_property_bag(
+          properties=regexp_proto_props,
+          descriptors=regexp_proto_descs,
+          symbol_properties=regexp_sym_props,
+          symbol_descriptors=regexp_sym_descs,
+        ),
         prototype: obj_proto,
         kind: Ordinary,
         class_name: "Object",
@@ -1879,14 +1840,7 @@ fn make_realm_dollar262(ri : Interpreter) -> Value raise Error {
       },
     )
     Value::Object({
-      bag: {
-        properties: realm_props,
-        symbol_properties: Map([]),
-        descriptors: Map([]),
-        symbol_descriptors: Map([]),
-        internal_slots: Map([]),
-        host_slots: Map([]),
-      },
+      bag: @runtime.make_property_bag(properties=realm_props),
       prototype: Null,
       kind: Ordinary,
       class_name: "Object",
@@ -1957,14 +1911,7 @@ pub fn setup_harness_builtins(env : Environment, global_this : Value) -> Unit {
     },
   )
   let agent : Value = Value::Object({
-    bag: {
-      properties: agent_props,
-      symbol_properties: Map([]),
-      descriptors: Map([]),
-      symbol_descriptors: Map([]),
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    },
+    bag: @runtime.make_property_bag(properties=agent_props),
     prototype: Null,
     kind: Ordinary,
     class_name: "Object",
@@ -2034,14 +1981,7 @@ pub fn setup_harness_builtins(env : Environment, global_this : Value) -> Unit {
     },
   )
   let dollar262 : Value = Value::Object({
-    bag: {
-      properties: dollar262_props,
-      symbol_properties: Map([]),
-      descriptors: Map([]),
-      symbol_descriptors: Map([]),
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    },
+    bag: @runtime.make_property_bag(properties=dollar262_props),
     prototype: Null,
     kind: Ordinary,
     class_name: "Object",

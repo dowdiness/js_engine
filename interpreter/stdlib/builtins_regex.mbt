@@ -2775,14 +2775,10 @@ fn make_regex_match_array_with_domain(
       }
     }
     Object({
-      bag: {
-        properties: groups_props,
-        symbol_properties: Map([]),
-        descriptors: groups_descs,
-        symbol_descriptors: Map([]),
-        internal_slots: Map([]),
-        host_slots: Map([]),
-      },
+      bag: @runtime.make_property_bag(
+        properties=groups_props,
+        descriptors=groups_descs,
+      ),
       prototype: Null,
       kind: Ordinary,
       class_name: "Object",
@@ -2836,7 +2832,7 @@ const REGEXP_STRING_ITERATOR_DONE_SYMBOL_ID = -128
 
 ///|
 fn regexp_original_source_from_data(data : ObjectData) -> String? {
-  match data.bag.symbol_properties.get(REGEXP_ORIGINAL_SOURCE_SYMBOL_ID) {
+  match data.bag.get_symbol(REGEXP_ORIGINAL_SOURCE_SYMBOL_ID) {
     Some(Value::String_(s)) => Some(s)
     _ =>
       // Compatibility with older in-package construction paths while the
@@ -2851,7 +2847,7 @@ fn regexp_original_source_from_data(data : ObjectData) -> String? {
 
 ///|
 fn regexp_original_flags_from_data(data : ObjectData) -> String? {
-  match data.bag.symbol_properties.get(REGEXP_ORIGINAL_FLAGS_SYMBOL_ID) {
+  match data.bag.get_symbol(REGEXP_ORIGINAL_FLAGS_SYMBOL_ID) {
     Some(Value::String_(s)) => Some(s)
     _ =>
       match data.bag.properties.get("flags") {
@@ -2953,9 +2949,18 @@ fn regexp_internal_slot_descriptor() -> PropDescriptor {
 
 ///|
 fn set_regexp_internal_slot_descriptors(data : ObjectData) -> Unit {
-  data.bag.symbol_descriptors[REGEXP_ORIGINAL_SOURCE_SYMBOL_ID] = regexp_internal_slot_descriptor()
-  data.bag.symbol_descriptors[REGEXP_ORIGINAL_FLAGS_SYMBOL_ID] = regexp_internal_slot_descriptor()
-  data.bag.symbol_descriptors[REGEXP_MATCHER_SYMBOL_ID] = regexp_internal_slot_descriptor()
+  data.bag.set_symbol_descriptor(
+    REGEXP_ORIGINAL_SOURCE_SYMBOL_ID,
+    regexp_internal_slot_descriptor(),
+  )
+  data.bag.set_symbol_descriptor(
+    REGEXP_ORIGINAL_FLAGS_SYMBOL_ID,
+    regexp_internal_slot_descriptor(),
+  )
+  data.bag.set_symbol_descriptor(
+    REGEXP_MATCHER_SYMBOL_ID,
+    regexp_internal_slot_descriptor(),
+  )
 }
 
 ///|
@@ -2976,14 +2981,14 @@ fn set_regexp_original_source_flags(
 ) -> Unit raise Error {
   let sorted_flags = normalize_regexp_flags(flags)
   let parsed = parse_validated_regexp(source, sorted_flags)
-  data.bag.symbol_properties[REGEXP_ORIGINAL_SOURCE_SYMBOL_ID] = Value::String_(
-    source,
+  data.bag.set_symbol(REGEXP_ORIGINAL_SOURCE_SYMBOL_ID, Value::String_(source))
+  data.bag.set_symbol(
+    REGEXP_ORIGINAL_FLAGS_SYMBOL_ID,
+    Value::String_(sorted_flags),
   )
-  data.bag.symbol_properties[REGEXP_ORIGINAL_FLAGS_SYMBOL_ID] = Value::String_(
-    sorted_flags,
-  )
-  data.bag.symbol_properties[REGEXP_MATCHER_SYMBOL_ID] = make_regexp_matcher(
-    parsed, sorted_flags,
+  data.bag.set_symbol(
+    REGEXP_MATCHER_SYMBOL_ID,
+    make_regexp_matcher(parsed, sorted_flags),
   )
   set_regexp_internal_slot_descriptors(data)
 }
@@ -3174,17 +3179,13 @@ fn make_regexp_constructor(
   name_length_desc : PropDescriptor,
 ) -> Value {
   Value::Object({
-    bag: {
-      properties: {
+    bag: @runtime.make_property_bag(
+      properties={
         "name": Value::String_("RegExp"),
         "length": Value::Number(2.0),
       },
-      symbol_properties: Map([]),
-      descriptors: { "name": name_length_desc, "length": name_length_desc },
-      symbol_descriptors: Map([]),
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    },
+      descriptors={ "name": name_length_desc, "length": name_length_desc },
+    ),
     prototype: Null,
     kind: Callable(
       InterpreterCallableWithContext("RegExp", fn(
@@ -3499,14 +3500,12 @@ fn make_regexp_object_with_proto(
   re_sym_descs[REGEXP_MATCHER_SYMBOL_ID] = regexp_internal_slot_descriptor()
 
   Value::Object({
-    bag: {
-      properties: props,
-      symbol_properties: sym_props,
-      descriptors: re_descs,
-      symbol_descriptors: re_sym_descs,
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    },
+    bag: @runtime.make_property_bag(
+      properties=props,
+      descriptors=re_descs,
+      symbol_properties=sym_props,
+      symbol_descriptors=re_sym_descs,
+    ),
     prototype,
     kind: Ordinary,
     class_name: "RegExp",
@@ -3690,8 +3689,7 @@ fn regexp_builtin_exec(
             message="RegExp method called on incompatible receiver",
           )
       }
-      let matcher = match
-        data.bag.symbol_properties.get(REGEXP_MATCHER_SYMBOL_ID) {
+      let matcher = match data.bag.get_symbol(REGEXP_MATCHER_SYMBOL_ID) {
         Some(Object(matcher_data)) =>
           match matcher_data.kind {
             Callable(NonConstructableCallable(_, f)) => f
@@ -3814,7 +3812,7 @@ fn regexp_exec_for_symbol_method(
 
 ///|
 fn regexp_string_iterator_has_slots(data : ObjectData) -> Bool {
-  let slots = data.bag.symbol_properties
+  guard data.bag.symbol_properties_opt() is Some(slots) else { return false }
   slots.contains(REGEXP_STRING_ITERATOR_BRAND_SYMBOL_ID) &&
   slots.contains(REGEXP_STRING_ITERATOR_REGEXP_SYMBOL_ID) &&
   slots.contains(REGEXP_STRING_ITERATOR_STRING_SYMBOL_ID) &&
@@ -3832,7 +3830,7 @@ fn regexp_string_iterator_slot_type_error() -> Value raise Error {
 
 ///|
 fn regexp_string_iterator_set_done(data : ObjectData, done : Bool) -> Unit {
-  data.bag.symbol_properties[REGEXP_STRING_ITERATOR_DONE_SYMBOL_ID] = Bool(done)
+  data.bag.set_symbol(REGEXP_STRING_ITERATOR_DONE_SYMBOL_ID, Bool(done))
 }
 
 ///|
@@ -3847,7 +3845,9 @@ fn regexp_string_iterator_next(
   if !regexp_string_iterator_has_slots(data) {
     return regexp_string_iterator_slot_type_error()
   }
-  let slots = data.bag.symbol_properties
+  guard data.bag.symbol_properties_opt() is Some(slots) else {
+    return regexp_string_iterator_slot_type_error()
+  }
   match slots.get(REGEXP_STRING_ITERATOR_DONE_SYMBOL_ID) {
     Some(Bool(true)) => return @runtime.create_iter_result(Undefined, true)
     _ => ()
@@ -3928,14 +3928,10 @@ fn regexp_create_string_iterator(
   sym_descs[REGEXP_STRING_ITERATOR_UNICODE_SYMBOL_ID] = slot_desc
   sym_descs[REGEXP_STRING_ITERATOR_DONE_SYMBOL_ID] = slot_desc
   Value::Object({
-    bag: {
-      properties: Map([]),
-      symbol_properties: sym_props,
-      descriptors: Map([]),
-      symbol_descriptors: sym_descs,
-      internal_slots: Map([]),
-      host_slots: Map([]),
-    },
+    bag: @runtime.make_property_bag(
+      symbol_properties=sym_props,
+      symbol_descriptors=sym_descs,
+    ),
     prototype: get_regexp_string_iterator_proto(realm_state),
     kind: Ordinary,
     class_name: "RegExp String Iterator",
@@ -4418,8 +4414,7 @@ fn regexp_to_uint32(value : Value, interp : Interpreter) -> Int64 raise Error {
 fn regexp_default_constructor(realm_state : @runtime.RealmState) -> Value {
   match realm_state.regexp_prototype {
     Some(Object(data)) =>
-      match
-        data.bag.symbol_properties.get(REGEXP_INTRINSIC_CONSTRUCTOR_SYMBOL_ID) {
+      match data.bag.get_symbol(REGEXP_INTRINSIC_CONSTRUCTOR_SYMBOL_ID) {
         Some(ctor) => ctor
         None => Undefined
       }
@@ -4855,14 +4850,7 @@ fn call_replace_fn(
     }
     args.push(
       Value::Object({
-        bag: {
-          properties: groups_props,
-          symbol_properties: Map([]),
-          descriptors: Map([]),
-          symbol_descriptors: Map([]),
-          internal_slots: Map([]),
-          host_slots: Map([]),
-        },
+        bag: @runtime.make_property_bag(properties=groups_props),
         prototype: Null,
         kind: Ordinary,
         class_name: "Object",
@@ -5056,14 +5044,12 @@ pub fn get_regexp_string_iterator_proto(
         is_accessor: false,
       }
       let proto : Value = Value::Object({
-        bag: {
-          properties: proto_props,
-          symbol_properties: proto_sym_props,
-          descriptors: proto_descs,
-          symbol_descriptors: proto_sym_descs,
-          internal_slots: Map([]),
-          host_slots: Map([]),
-        },
+        bag: @runtime.make_property_bag(
+          properties=proto_props,
+          descriptors=proto_descs,
+          symbol_properties=proto_sym_props,
+          symbol_descriptors=proto_sym_descs,
+        ),
         prototype: realm_state.get_iterator_proto(),
         kind: Ordinary,
         class_name: "RegExp String Iterator",

@@ -57,15 +57,15 @@ fn setup_iterator_protocol(
           // (Array.prototype.values === Array.prototype[Symbol.iterator]).
           let values_fn = make_array_values_iterator_method(realm_state)
           realm_state.set_array_proto_values_intrinsic(values_fn)
-          proto_data.bag.symbol_properties[iterator_sym.id] = values_fn
-          proto_data.bag.symbol_descriptors[iterator_sym.id] = {
+          proto_data.bag.set_symbol(iterator_sym.id, values_fn)
+          proto_data.bag.set_symbol_descriptor(iterator_sym.id, {
             writable: true,
             enumerable: false,
             configurable: true,
             getter: None,
             setter: None,
             is_accessor: false,
-          }
+          })
           proto_data.bag.properties["values"] = values_fn
 
           proto_data.bag.properties["keys"] = make_array_keys_iterator_method(
@@ -103,29 +103,24 @@ fn setup_iterator_protocol(
               unscopable_props["toSorted"] = Value::Bool(true)
               unscopable_props["toSpliced"] = Value::Bool(true)
               unscopable_props["values"] = Value::Bool(true)
-              proto_data.bag.symbol_properties[unscopables_sym2.id] = Value::Object({
-                  bag: {
-                    properties: unscopable_props,
-                    symbol_properties: Map([]),
-                    descriptors: Map([]),
-                    symbol_descriptors: Map([]),
-                    internal_slots: Map([]),
-                    host_slots: Map([]),
-                  },
+              proto_data.bag.set_symbol(
+                unscopables_sym2.id,
+                Value::Object({
+                  bag: @runtime.make_property_bag(properties=unscopable_props),
                   prototype: Null,
                   kind: Ordinary,
                   class_name: "Object",
                   extensible: true,
-                },
+                }),
               )
-              proto_data.bag.symbol_descriptors[unscopables_sym2.id] = {
+              proto_data.bag.set_symbol_descriptor(unscopables_sym2.id, {
                 writable: false,
                 enumerable: false,
                 configurable: true,
                 getter: None,
                 setter: None,
                 is_accessor: false,
-              }
+              })
             }
             None => ()
           }
@@ -147,7 +142,7 @@ fn setup_iterator_protocol(
           realm_state.make_string_iterator_value(s)
         },
       )
-      proto_data.bag.symbol_properties[iterator_sym.id] = iter_method
+      proto_data.bag.set_symbol(iterator_sym.id, iter_method)
       let iter_method_desc : PropDescriptor = {
         writable: true,
         enumerable: false,
@@ -156,7 +151,7 @@ fn setup_iterator_protocol(
         setter: None,
         is_accessor: false,
       }
-      proto_data.bag.symbol_descriptors[iterator_sym.id] = iter_method_desc
+      proto_data.bag.set_symbol_descriptor(iterator_sym.id, iter_method_desc)
     }
     _ => ()
   }

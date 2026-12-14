@@ -1228,14 +1228,11 @@ fn box_primitive_call_this(value : Value, realm_state : RealmState) -> Value {
         }
       }
       Object({
-        bag: {
-          properties,
-          symbol_properties: Map([]),
-          descriptors,
-          symbol_descriptors: Map([]),
-          internal_slots: Map::from_array([(StringData, String_(s))]),
-          host_slots: Map([]),
-        },
+        bag: make_property_bag(
+          properties~,
+          descriptors~,
+          internal_slots=Map::from_array([(StringData, String_(s))]),
+        ),
         prototype: get_string_proto(realm_state=Some(realm_state)),
         kind: Ordinary,
         class_name: "String",
@@ -1244,14 +1241,9 @@ fn box_primitive_call_this(value : Value, realm_state : RealmState) -> Value {
     }
     Number(n) =>
       Object({
-        bag: {
-          properties: Map([]),
-          symbol_properties: Map([]),
-          descriptors: Map([]),
-          symbol_descriptors: Map([]),
-          internal_slots: Map::from_array([(NumberData, Number(n))]),
-          host_slots: Map([]),
-        },
+        bag: make_property_bag(
+          internal_slots=Map::from_array([(NumberData, Number(n))]),
+        ),
         prototype: get_number_proto(realm_state=Some(realm_state)),
         kind: Ordinary,
         class_name: "Number",
@@ -1259,14 +1251,9 @@ fn box_primitive_call_this(value : Value, realm_state : RealmState) -> Value {
       })
     Bool(b) =>
       Object({
-        bag: {
-          properties: Map([]),
-          symbol_properties: Map([]),
-          descriptors: Map([]),
-          symbol_descriptors: Map([]),
-          internal_slots: Map::from_array([(BooleanData, Bool(b))]),
-          host_slots: Map([]),
-        },
+        bag: make_property_bag(
+          internal_slots=Map::from_array([(BooleanData, Bool(b))]),
+        ),
         prototype: get_boolean_proto(realm_state=Some(realm_state)),
         kind: Ordinary,
         class_name: "Boolean",
@@ -1274,14 +1261,9 @@ fn box_primitive_call_this(value : Value, realm_state : RealmState) -> Value {
       })
     Symbol(sym) =>
       Object({
-        bag: {
-          properties: Map([]),
-          symbol_properties: Map([]),
-          descriptors: Map([]),
-          symbol_descriptors: Map([]),
-          internal_slots: Map::from_array([(SymbolData, Symbol(sym))]),
-          host_slots: Map([]),
-        },
+        bag: make_property_bag(
+          internal_slots=Map::from_array([(SymbolData, Symbol(sym))]),
+        ),
         prototype: get_symbol_proto(realm_state=Some(realm_state)),
         kind: Ordinary,
         class_name: "Symbol",
