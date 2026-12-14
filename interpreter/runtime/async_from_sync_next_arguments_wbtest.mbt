@@ -161,7 +161,7 @@ test "Async-from-Sync next turns a saved method throw into rejection" {
   match promise {
     Promise(data) =>
       match data.state {
-        Rejected => assert_true(physical_equal(data.result, reason))
+        Rejected(err) => assert_true(physical_equal(err, reason))
         _ => fail("expected saved next throw to reject the Promise")
       }
     _ => fail("expected throwing next to return a Promise")

@@ -10,5 +10,4 @@ using @runtime {
   type PromiseData,
   type ProxyData,
   type PropDescriptor,
-  type PromiseReaction,
 }

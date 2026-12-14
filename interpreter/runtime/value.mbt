@@ -494,57 +494,72 @@ pub fn SetData::effective_size(self : SetData) -> Int32 {
 
 ///|
 /// Promise state per ECMAScript spec
-pub(all) enum PromiseState {
-  Pending
-  Fulfilled
-  Rejected
+priv enum PromiseState {
+  Pending(
+    fulfill_reactions~ : Array[PromiseReaction],
+    reject_reactions~ : Array[PromiseReaction],
+  )
+  Fulfilled(Value)
+  Rejected(Value)
 }
 
 ///|
-/// Promise reaction record - stores callbacks for promise resolution
-/// Each reaction contains the handler (onFulfilled or onRejected) and the
-/// dependent promise's resolve/reject capabilities
-pub(all) struct PromiseReaction {
-  handler : Value? // The callback function (None means identity/thrower)
-  resolve : Value // Resolve function for the dependent promise
-  reject : Value // Reject function for the dependent promise
-  reaction_type : PromiseReactionType // Fulfill or Reject
+/// Promise reaction record - stores callbacks for promise resolution.
+priv enum PromiseReaction {
+  Chained(
+    handler~ : Value?,
+    resolve~ : Value,
+    reject~ : Value,
+    kind~ : PromiseReactionType,
+  )
+  Observe(handler~ : Value)
 }
 
 ///|
-pub(all) enum PromiseReactionType {
+priv enum PromiseReactionType {
   Fulfill
   Reject
 }
 
 ///|
-/// Promise data structure per ECMAScript spec
-/// Promises have a state, result value, and queues of pending reactions
-pub(all) struct PromiseData {
-  mut state : PromiseState
-  mut result : Value // undefined when pending, result when settled
-  fulfill_reactions : Array[PromiseReaction] // Called when fulfilled
-  reject_reactions : Array[PromiseReaction] // Called when rejected
-  mut is_handled : Bool // Whether .catch or second arg to .then was provided
-  bag : PropertyBag
-  mut extensible : Bool
+/// Promise data structure per ECMAScript spec (abstract outside runtime).
+pub struct PromiseData {
+  priv mut state : PromiseState
+  priv mut is_handled : Bool // Whether .catch or second arg to .then was provided
+  priv bag : PropertyBag
+  priv mut extensible : Bool
   // None = use realm's Promise.prototype; Some(Null) = explicit null; Some(v) = override
-  mut prototype : Value?
+  priv mut prototype : Value?
 }
 
 ///|
 /// Create a new pending promise data structure
-pub fn new_promise_data() -> PromiseData {
+pub fn new_promise_data(prototype? : Value) -> PromiseData {
   {
-    state: Pending,
-    result: Undefined,
-    fulfill_reactions: [],
-    reject_reactions: [],
+    state: Pending(fulfill_reactions=[], reject_reactions=[]),
     is_handled: false,
     bag: PropertyBag(),
     extensible: true,
-    prototype: None,
+    prototype,
   }
+}
+
+///|
+pub fn PromiseData::get_prototype(
+  self : PromiseData,
+  realm_state : RealmState,
+) -> Value {
+  self.prototype.unwrap_or_else(fn() { realm_state.get_promise_proto() })
+}
+
+///|
+pub fn PromiseData::set_prototype(self : PromiseData, proto : Value) -> Unit {
+  self.prototype = Some(proto)
+}
+
+///|
+pub fn PromiseData::property_bag(self : PromiseData) -> PropertyBag {
+  self.bag
 }
 
 ///|

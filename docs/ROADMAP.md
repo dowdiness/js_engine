@@ -36,7 +36,7 @@ which mode you mean.
 Skips account for most of the gap between the two rates: `Temporal`, `BigInt`,
 RegExp Unicode property escapes, iterator helpers, and the remaining entries in
 `scripts/test262_skip_metadata.json` (`skip_features`, `skip_flags`, and
-147 `skip_path_suffixes`). Implementing a skipped feature narrows the gap between
+one `skip_path_suffixes` entry for `star-iterable.js`). No `for-await-of` paths are skipped. Implementing a skipped feature narrows the gap between
 Passed / Discovered and Passed / Executed — and can temporarily lower Passed /
 Executed as newly executed tests begin running.
 
@@ -61,7 +61,7 @@ skipped features.
 
 1. **Language & Test262 conformance**
    - Close remaining **ES2022** failures (currently 56.3% strict Passed / Executed, ~2,201 failing tests, concentrated around class private/static edge cases).
-   - Resolve the 146 path-skipped `for-await-of` async-generator destructuring tests and remaining RegExp edge cases (supplementary-plane `.`, flag getters, subclass forwarding, duplicate named groups).
+   - Resolve remaining RegExp edge cases (supplementary-plane `.`, flag getters, subclass forwarding, duplicate named groups).
    - Plan and implement large skipped ECMAScript features (`BigInt`, iterator helpers, `Temporal`) incrementally with skip-list graduation.
 2. **Bytecode VM coverage & performance**
    - Expand verified bytecode compilation coverage across remaining language constructs so fewer activations fall back to the tree-walking evaluator.

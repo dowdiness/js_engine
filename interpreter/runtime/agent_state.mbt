@@ -139,7 +139,7 @@ pub fn Interpreter::mark_promise_handled(
 ) -> Unit {
   if !promise_data.is_handled {
     promise_data.is_handled = true
-    if promise_data.state is Rejected {
+    if promise_data.state is Rejected(_) {
       self.agent.notify_promise_rejection(Promise(promise_data), Handle)
     }
   }

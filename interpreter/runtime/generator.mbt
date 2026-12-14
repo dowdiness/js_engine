@@ -1508,33 +1508,6 @@ fn process_delegate_result(
 }
 
 ///|
-/// Wrap a value into a native Promise per PromiseResolve(%Promise%, value).
-/// If `value` is already a native Promise whose `constructor` is %Promise%,
-/// returns it directly without allocating an extra Promise.
-fn promise_resolve_value(
-  interp : Interpreter,
-  value : Value,
-) -> Value raise Error {
-  let loc = @token.Loc::default()
-  let promise_proto = interp.realm_state.get_promise_proto()
-  match value {
-    Promise(_) => {
-      let ctor = interp.get_property(value, "constructor", loc)
-      let intrinsic_ctor = interp.realm_state.get_promise_ctor()
-      if !(intrinsic_ctor is Undefined) && strict_equal(ctor, intrinsic_ctor) {
-        return value
-      }
-    }
-    _ => ()
-  }
-  let data = new_promise_data()
-  data.prototype = Some(promise_proto)
-  let (resolve, _) = create_resolving_functions(interp, data)
-  let _ = interp.call_value(resolve, Undefined, [value], loc)
-  Promise(data)
-}
-
-///|
 fn delegate_resume(
   interp : Interpreter,
   gen : GeneratorObject,
@@ -1580,8 +1553,8 @@ fn delegate_resume(
                   // ES2026 §15.5.5 / §7.4.11 AsyncIteratorClose:
                   // Await the .return() result before checking IsObject and
                   // throwing TypeError (or propagating rejection).
-                  let awaited_promise = promise_resolve_value(
-                    interp, close_result,
+                  let awaited_promise = Promise(
+                    promise_resolve_intrinsic(interp, close_result),
                   )
                   gen.delegation = ClosingForThrow
                   gen.state = SuspendedYield

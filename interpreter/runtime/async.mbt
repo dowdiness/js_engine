@@ -245,9 +245,10 @@ fn run_async_body(
   is_arrow~ : Bool = false,
   callee~ : Value = Undefined,
 ) -> Value {
-  let promise_data = new_promise_data()
-  let promise_val = Promise(promise_data)
-  let (resolve_fn, reject_fn) = create_resolving_functions(ip, promise_data)
+  let cap = PromiseCapability::intrinsic(ip)
+  let promise_val = cap.promise
+  let resolve_fn = cap.resolve
+  let reject_fn = cap.reject
   // Create a generator object from the async function body.
   // The prototype here is unused for step driving — async_step calls
   // generator_resume() directly, bypassing any prototype dispatch.
@@ -385,66 +386,9 @@ fn async_step(
         Undefined
       },
     )
-    // Wrap the awaited value in Promise.resolve() then schedule .then()
-    // This ensures all await continuations go through the microtask queue,
-    // matching spec behavior and preventing stack overflow.
-    let resolved_promise = try {
-      let promise_ctor = ip.get_property(
-        ip.global.get("Promise"),
-        "resolve",
-        loc,
-      )
-      ip.call_value(promise_ctor, ip.global.get("Promise"), [awaited], loc)
-    } catch {
-      _ => {
-        // Fallback: Promise.resolve() unavailable; inspect awaited directly
-        match awaited {
-          Promise(pd) => attach_promise_reactions(ip, pd, on_fulfill, on_reject)
-          _ => ip.enqueue_microtask(on_fulfill, [awaited])
-        }
-        return
-      }
-    }
-    // Fast path: if resolved_promise is a native Promise, bypass the JS-level
-    // .then property and attach reactions directly via the internal record.
-    // This avoids issues with overridden .then and matches spec PerformPromiseThen.
-    match resolved_promise {
-      Promise(pd) => attach_promise_reactions(ip, pd, on_fulfill, on_reject)
-      _ => {
-        // Non-native promise: use JS-level .then() property
-        let then_method = ip.get_property(resolved_promise, "then", loc) catch {
-          e => {
-            // get_property threw — propagate to on_reject
-            let err_val = js_error_to_value_with_env(e, Some(ip.global))
-            ip.enqueue_microtask(on_reject, [err_val])
-            return
-          }
-        }
-        // Check if then_method is callable before invoking
-        let is_callable = match then_method {
-          Object(od) => od.kind is Callable(_)
-          _ => false
-        }
-        if is_callable {
-          try {
-            let _ = ip.call_value(
-              then_method,
-              resolved_promise,
-              [on_fulfill, on_reject],
-              loc,
-            )
-          } catch {
-            e => {
-              // .then() threw — propagate to on_reject
-              let err_val = js_error_to_value_with_env(e, Some(ip.global))
-              ip.enqueue_microtask(on_reject, [err_val])
-            }
-          }
-        } else {
-          // Non-callable .then — treat as non-thenable, fulfill directly
-          ip.enqueue_microtask(on_fulfill, [resolved_promise])
-        }
-      }
+    // §27.7.5.3 Await(value): PromiseResolve(%Promise%, awaited) + PerformPromiseThen
+    await_intrinsic_promise(ip, awaited, on_fulfill, on_reject) catch {
+      e => async_step(ip, gen, ip.error_to_js_value(e), res_fn, rej_fn, true)
     }
   }
 }
@@ -637,54 +581,15 @@ fn make_async_gen_function_inner(
 }
 
 ///|
-/// Attach fulfill/reject reactions to a native Promise, dispatching based on state.
-/// Used by both async_step and async_generator_step.
-fn attach_promise_reactions(
-  ip : Interpreter,
-  pd : PromiseData,
-  on_fulfill : Value,
-  on_reject : Value,
-) -> Unit {
-  match pd.state {
-    Fulfilled => ip.enqueue_microtask(on_fulfill, [pd.result])
-    Rejected => ip.enqueue_microtask(on_reject, [pd.result])
-    Pending => {
-      let noop = make_interp_method_func(
-        name="",
-        length=0,
-        realm_state=Some(ip.realm_state),
-        fn(_i : Interpreter, _t : Value, _a : Array[Value]) -> Value {
-          Undefined
-        },
-      )
-      pd.fulfill_reactions.push({
-        handler: Some(on_fulfill),
-        resolve: noop,
-        reject: noop,
-        reaction_type: Fulfill,
-      })
-      pd.reject_reactions.push({
-        handler: Some(on_reject),
-        resolve: noop,
-        reject: noop,
-        reaction_type: Reject,
-      })
-    }
-  }
-}
-
-///|
 /// Async generator resume: drives generator and wraps result in a Promise.
 fn async_generator_resume(
   ip : Interpreter,
   this_val : Value,
   resume_kind : ResumeKind,
 ) -> Value {
-  let promise_data = new_promise_data()
-  let promise_val = Promise(promise_data)
-  let (resolve_fn, reject_fn) = create_resolving_functions(ip, promise_data)
-  async_generator_step(ip, this_val, resume_kind, resolve_fn, reject_fn)
-  promise_val
+  let cap = PromiseCapability::intrinsic(ip)
+  async_generator_step(ip, this_val, resume_kind, cap.resolve, cap.reject)
+  cap.promise
 }
 
 ///|
@@ -801,7 +706,12 @@ fn async_generator_step(
                 Undefined
               },
             )
-            attach_promise_reactions(ip, pd, on_fulfill, on_reject)
+            perform_promise_then(
+              ip,
+              pd,
+              on_fulfilled=on_fulfill,
+              on_rejected=on_reject,
+            )
           }
           Delegating(_, _) if gen_obj.is_async => {
             // Async yield* delegation: Promise resolves to IteratorResult {value, done}
@@ -927,7 +837,12 @@ fn async_generator_step(
                 Undefined
               },
             )
-            attach_promise_reactions(ip, pd, on_fulfill, on_reject)
+            perform_promise_then(
+              ip,
+              pd,
+              on_fulfilled=on_fulfill,
+              on_rejected=on_reject,
+            )
           }
           _ => {
             // Normal yield: Promise value — attach reactions to resume generator
@@ -951,7 +866,12 @@ fn async_generator_step(
                 Undefined
               },
             )
-            attach_promise_reactions(ip, pd, on_fulfill, on_reject)
+            perform_promise_then(
+              ip,
+              pd,
+              on_fulfilled=on_fulfill,
+              on_rejected=on_reject,
+            )
           }
         }
       }

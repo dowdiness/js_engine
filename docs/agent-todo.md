@@ -21,12 +21,10 @@ ES2022 currently has the largest concentration of executed Test262 failures
 (such as `make test262-filter FILTER=language/statements/class`) to isolate one
 spec requirement at a time and add targeted unit tests for each fix.
 
-### Async-generator destructuring in `for await`
+### Yield delegation
 
-`scripts/test262_skip_metadata.json` contains 146 path-specific exceptions for
-async-generator destructuring in `for-await-of`. Reproduce one skipped file
-locally, inspect its Test262 `info` field and the spec algorithm, land a narrow
-fix, and remove matching paths from `skip_path_suffixes` once they pass.
+Review the only remaining `skip_path_suffixes` entry, `star-iterable.js`, against
+the current iterator result rules. No `for-await-of` paths are skipped.
 
 ### RegExp gaps
 
