@@ -306,6 +306,55 @@ pub fn tokenize(
     }
   }
 
+  fn starts_identifier(c : Char) -> Bool {
+    is_id_start_cp(c.to_int()) ||
+    (c == '\\' && offset + 1 < len && char_at(offset + 1) == 'u')
+  }
+
+  fn scan_identifier(c : Char) -> (String, Bool) raise Error {
+    let ident_buf = StringBuilder()
+    let mut has_escape = false
+    if c == '\\' {
+      // Unicode escape at identifier start
+      has_escape = true
+      offset += 2 // skip \ and u
+      col += 2
+      let cp = parse_unicode_escape()
+      if !is_id_start_cp(cp) {
+        raise @errors.SyntaxError(
+          message="Invalid Unicode escape sequence at line \{line}, col \{col}",
+        )
+      }
+      write_code_point(ident_buf, cp)
+    } else {
+      ident_buf.write_char(c)
+      advance_char(c)
+      col += 1
+    }
+    while offset < len {
+      let ch = char_at(offset)
+      if is_id_continue_cp(ch.to_int()) {
+        ident_buf.write_char(ch)
+        advance_char(ch)
+        col += 1
+      } else if ch == '\\' && offset + 1 < len && char_at(offset + 1) == 'u' {
+        has_escape = true
+        offset += 2 // skip \ and u
+        col += 2
+        let cp = parse_unicode_escape()
+        if !is_id_continue_cp(cp) {
+          raise @errors.SyntaxError(
+            message="Invalid Unicode escape sequence at line \{line}, col \{col}",
+          )
+        }
+        write_code_point(ident_buf, cp)
+      } else {
+        break
+      }
+    }
+    (ident_buf.to_string(), has_escape)
+  }
+
   // Scan a contiguous run of digits matched by `is_valid`, writing each to `buf`.
   // Supports numeric separators (_) between digits per ES2021.
   // Raises SyntaxError for consecutive or trailing separators, or for an empty run.
@@ -1049,49 +1098,8 @@ pub fn tokenize(
       continue
     }
     // Identifiers / Keywords (including \uXXXX and \u{XXXXX} escapes)
-    if is_id_start_cp(c.to_int()) ||
-      (c == '\\' && offset + 1 < len && char_at(offset + 1) == 'u') {
-      let ident_buf = StringBuilder()
-      let mut has_escape = false
-      if c == '\\' {
-        // Unicode escape at identifier start
-        has_escape = true
-        offset += 2 // skip \ and u
-        col += 2
-        let cp = parse_unicode_escape()
-        if !is_id_start_cp(cp) {
-          raise @errors.SyntaxError(
-            message="Invalid Unicode escape sequence at line \{line}, col \{col}",
-          )
-        }
-        write_code_point(ident_buf, cp)
-      } else {
-        ident_buf.write_char(c)
-        advance_char(c)
-        col += 1
-      }
-      while offset < len {
-        let ch = char_at(offset)
-        if is_id_continue_cp(ch.to_int()) {
-          ident_buf.write_char(ch)
-          advance_char(ch)
-          col += 1
-        } else if ch == '\\' && offset + 1 < len && char_at(offset + 1) == 'u' {
-          has_escape = true
-          offset += 2 // skip \ and u
-          col += 2
-          let cp = parse_unicode_escape()
-          if !is_id_continue_cp(cp) {
-            raise @errors.SyntaxError(
-              message="Invalid Unicode escape sequence at line \{line}, col \{col}",
-            )
-          }
-          write_code_point(ident_buf, cp)
-        } else {
-          break
-        }
-      }
-      let decoded = ident_buf.to_string()
+    if starts_identifier(c) {
+      let (decoded, has_escape) = scan_identifier(c)
       // Per spec: identifiers formed with unicode escapes must not be
       // treated as keywords. Escaped reserved words are valid as IdentifierName
       // (property keys, member access) but invalid as Identifier (bindings).
@@ -1689,38 +1697,17 @@ pub fn tokenize(
     }
     // Private identifier (#name)
     if c == '#' {
-      let mut start_offset = offset + 1
-      if start_offset >= len {
+      offset += 1
+      col += 1
+      guard offset < len && starts_identifier(char_at(offset)) else {
         raise @errors.SyntaxError(
           message="Invalid private name at line \{line}, col \{col}",
         )
       }
-      let next = char_at(start_offset)
-      if !is_id_start_cp(next.to_int()) {
-        raise @errors.SyntaxError(
-          message="Invalid private name at line \{line}, col \{col}",
-        )
-      }
-      let name_buf = StringBuilder()
-      name_buf.write_char(next)
-      start_offset += 1
-      let mut col_offset = 2 // # + first char
-      while start_offset < len {
-        let ch = char_at(start_offset)
-        if is_id_continue_cp(ch.to_int()) {
-          name_buf.write_char(ch)
-          start_offset += 1
-          col_offset += 1
-        } else {
-          break
-        }
-      }
-      let name = name_buf.to_string()
-      let raw = "#" + name
-      tokens.push(@token.Token(PrivateName(name), loc, raw))
-      astral_count += name.length() - name.char_length()
-      offset = start_offset
-      col += col_offset
+      let (name, _) = scan_identifier(char_at(offset))
+      tokens.push(
+        @token.Token(PrivateName(name), loc, "#" + name, end_offset=utf16_pos()),
+      )
       continue
     }
 
