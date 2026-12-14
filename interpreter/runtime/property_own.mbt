@@ -819,7 +819,7 @@ pub fn Interpreter::get_own_property(
     Value::Proxy(pdata) => proxy_get_own_property(self, pdata, prop_key)
     Object(data) if data.class_name == "Module" =>
       self.module_namespace_get_own_property_pair(data, prop_key)
-    Object(data) if is_typedarray_class(data.class_name) =>
+    Object(data) if data.kind is TypedArray(_) =>
       self.typedarray_get_own_property_pair(data, prop_key)
     _ => ordinary_get_own_property_pair(val, prop_key)
   }
@@ -894,7 +894,7 @@ pub fn Interpreter::ordinary_define_own_property(
         Some(result) => return result
         None => ()
       }
-    Object(data) if is_typedarray_class(data.class_name) =>
+    Object(data) if data.kind is TypedArray(_) =>
       match self.typedarray_define_own_property_numeric(data, key, partial) {
         Some(result) => return result
         None => ()

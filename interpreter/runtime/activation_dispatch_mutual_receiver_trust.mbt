@@ -151,7 +151,7 @@ fn mutual_receiver_object_shape_matches(
         !(data.kind is Callable(_)) &&
         same_value(data.prototype, expected_object_prototype) &&
         data.extensible &&
-        !(data.kind is ArrayBufferBacked(_)) &&
+        data.kind is Ordinary &&
         data.bag.properties.length() == 3 &&
         data.bag.descriptors.is_empty() &&
         data.bag.symbol_properties.is_empty() &&

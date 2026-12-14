@@ -1,59 +1,4 @@
 ///|
-/// Get the byte array for a given buffer ID. Returns None if detached.
-fn get_arraybuffer_state_bytes(
-  arraybuffer_state : @runtime.ArrayBufferState,
-  id : Int32,
-) -> Array[Int32]? {
-  if arraybuffer_state.detached.contains(id) {
-    return None
-  }
-  arraybuffer_state.store.get(id)
-}
-
-///|
-/// Get the byte array for a given buffer ID. Returns None if detached.
-pub fn get_arraybuffer_bytes(
-  realm_state : @runtime.RealmState,
-  id : Int32,
-) -> Array[Int32]? {
-  get_arraybuffer_state_bytes(realm_state.arraybuffer_state, id)
-}
-
-///|
-fn detach_arraybuffer_state(
-  arraybuffer_state : @runtime.ArrayBufferState,
-  id : Int32,
-) -> Unit {
-  arraybuffer_state.detached[id] = true
-}
-
-///|
-/// Detach an ArrayBuffer by its ID.
-pub fn detach_arraybuffer(
-  realm_state : @runtime.RealmState,
-  id : Int32,
-) -> Unit {
-  detach_arraybuffer_state(realm_state.arraybuffer_state, id)
-}
-
-///|
-fn is_arraybuffer_state_detached(
-  arraybuffer_state : @runtime.ArrayBufferState,
-  id : Int32,
-) -> Bool {
-  arraybuffer_state.detached.contains(id)
-}
-
-///|
-/// Check if an ArrayBuffer is detached.
-pub fn is_arraybuffer_detached(
-  realm_state : @runtime.RealmState,
-  id : Int32,
-) -> Bool {
-  is_arraybuffer_state_detached(realm_state.arraybuffer_state, id)
-}
-
-///|
 fn arraybuffer_realm_from_env(env : Environment) -> @runtime.RealmState {
   match env.realm_state {
     Some(state) => state
@@ -66,46 +11,12 @@ fn arraybuffer_realm_from_env(env : Environment) -> @runtime.RealmState {
 }
 
 ///|
-fn arraybuffer_state_from_data(data : ObjectData) -> @runtime.ArrayBufferState? {
-  match data.kind {
-    ArrayBufferBacked(state) => Some(state)
-    _ => None
-  }
-}
-
-///|
-fn arraybuffer_state_from_value(value : Value) -> @runtime.ArrayBufferState? {
-  match value {
-    Object(data) => arraybuffer_state_from_data(data)
-    _ => None
-  }
-}
-
-///|
-/// Get the buffer ID from an ArrayBuffer Object value.
-pub fn get_buffer_id(obj : Value) -> Int32? {
-  match obj {
-    Object(data) =>
-      if data.class_name == "ArrayBuffer" {
-        match data.bag.internal_slots.get(@runtime.ArrayBufferID) {
-          Some(Value::Number(n)) => Some(n.to_int())
-          _ => None
-        }
-      } else {
-        None
-      }
-    _ => None
-  }
-}
-
-///|
 /// Create an ArrayBuffer object with the given byte length.
 pub fn make_arraybuffer_object(
-  realm_state : @runtime.RealmState,
   byte_length : Int32,
   proto : Value,
 ) -> Value raise Error {
-  match @runtime.make_arraybuffer_object(realm_state, byte_length, proto) {
+  match @runtime.make_arraybuffer_object(byte_length, proto) {
     Some(buffer) => buffer
     None =>
       raise @errors.RangeError(
@@ -168,38 +79,15 @@ pub fn setup_arraybuffer_builtins(
         this_val,
         _args,
       ) raise {
-        match this_val {
-          Object(data) =>
-            if data.class_name == "ArrayBuffer" {
-              guard arraybuffer_state_from_data(data) is Some(storage_state) else {
-                raise @errors.TypeError(
-                  message="Method get ArrayBuffer.prototype.byteLength called on incompatible receiver",
-                )
-              }
-              match data.bag.internal_slots.get(@runtime.ArrayBufferID) {
-                Some(Value::Number(id_n)) =>
-                  if is_arraybuffer_state_detached(storage_state, id_n.to_int()) {
-                    Value::Number(0.0)
-                  } else {
-                    match
-                      data.bag.internal_slots.get(
-                        @runtime.ArrayBufferByteLength,
-                      ) {
-                      Some(n) => n
-                      None => Value::Number(0.0)
-                    }
-                  }
-                _ => Value::Number(0.0)
-              }
-            } else {
-              raise @errors.TypeError(
-                message="get ArrayBuffer.prototype.byteLength called on incompatible receiver",
-              )
-            }
-          _ =>
-            raise @errors.TypeError(
-              message="get ArrayBuffer.prototype.byteLength called on incompatible receiver",
-            )
+        guard this_val is Object({ kind: ArrayBuffer(buf), .. }) else {
+          raise @errors.TypeError(
+            message="get ArrayBuffer.prototype.byteLength called on incompatible receiver",
+          )
+        }
+        if buf.detached {
+          Value::Number(0.0)
+        } else {
+          Value::Number(buf.bytes.length().to_double())
         }
       }),
     ),
@@ -212,155 +100,94 @@ pub fn setup_arraybuffer_builtins(
     name="slice",
     length=2,
     fn(interp, this_val, args) raise {
-      match this_val {
-        Object(data) =>
-          if data.class_name == "ArrayBuffer" {
-            guard arraybuffer_state_from_data(data) is Some(storage_state) else {
-              raise @errors.TypeError(
-                message="Method ArrayBuffer.prototype.slice called on incompatible receiver",
-              )
-            }
-            let buf_id = match
-              data.bag.internal_slots.get(@runtime.ArrayBufferID) {
-              Some(Value::Number(n)) => n.to_int()
-              _ =>
-                raise @errors.TypeError(
-                  message="ArrayBuffer.prototype.slice called on non-ArrayBuffer",
-                )
-            }
-            if is_arraybuffer_state_detached(storage_state, buf_id) {
-              raise @errors.TypeError(
-                message="Cannot perform slice on a detached ArrayBuffer",
-              )
-            }
-            let source_bytes = match
-              get_arraybuffer_state_bytes(storage_state, buf_id) {
-              Some(b) => b
-              None =>
-                raise @errors.TypeError(
-                  message="Cannot perform slice on a detached ArrayBuffer",
-                )
-            }
-            let len = source_bytes.length()
-            let relative_start = if args.length() > 0 {
-              interp.to_number(args[0]).to_int()
-            } else {
-              0
-            }
-            let start = if relative_start < 0 {
-              let s = len + relative_start
-              if s < 0 {
-                0
-              } else {
-                s
-              }
-            } else if relative_start > len {
-              len
-            } else {
-              relative_start
-            }
-            let relative_end = if args.length() > 1 {
-              match args[1] {
-                Undefined => len
-                _ => interp.to_number(args[1]).to_int()
-              }
-            } else {
-              len
-            }
-            let end = if relative_end < 0 {
-              let e = len + relative_end
-              if e < 0 {
-                0
-              } else {
-                e
-              }
-            } else if relative_end > len {
-              len
-            } else {
-              relative_end
-            }
-            let new_len = if end > start { end - start } else { 0 }
-            let default_ctor = env.get("ArrayBuffer")
-            let ctor = arraybuffer_species_constructor(
-              interp, this_val, default_ctor,
-            )
-            let new_buf = interp.construct_value(
-              ctor,
-              [Number(new_len.to_double())],
-              @token.Loc::default(),
-            )
-            let new_data = match new_buf {
-              Object(data) =>
-                if data.class_name == "ArrayBuffer" {
-                  data
-                } else {
-                  raise @errors.TypeError(
-                    message="ArrayBuffer species constructor produced non-ArrayBuffer",
-                  )
-                }
-              _ =>
-                raise @errors.TypeError(
-                  message="ArrayBuffer species constructor produced non-ArrayBuffer",
-                )
-            }
-            if same_value(new_buf, this_val) {
-              raise @errors.TypeError(
-                message="ArrayBuffer species constructor returned source buffer",
-              )
-            }
-            let new_id = match get_buffer_id(new_buf) {
-              Some(id) => id
-              None =>
-                raise @errors.TypeError(
-                  message="ArrayBuffer species constructor produced non-ArrayBuffer",
-                )
-            }
-            guard arraybuffer_state_from_data(new_data)
-              is Some(new_storage_state) else {
-              raise @errors.TypeError(
-                message="ArrayBuffer species constructor produced non-ArrayBuffer",
-              )
-            }
-            let new_bytes = match
-              get_arraybuffer_state_bytes(new_storage_state, new_id) {
-              Some(b) => b
-              None =>
-                raise @errors.TypeError(
-                  message="ArrayBuffer species constructor produced detached ArrayBuffer",
-                )
-            }
-            if new_bytes.length() < new_len {
-              raise @errors.TypeError(
-                message="ArrayBuffer species constructor produced too-small ArrayBuffer",
-              )
-            }
-            if is_arraybuffer_state_detached(storage_state, buf_id) {
-              raise @errors.TypeError(
-                message="Cannot perform slice on a detached ArrayBuffer",
-              )
-            }
-            let source_bytes = match
-              get_arraybuffer_state_bytes(storage_state, buf_id) {
-              Some(b) => b
-              None =>
-                raise @errors.TypeError(
-                  message="Cannot perform slice on a detached ArrayBuffer",
-                )
-            }
-            for i = 0; i < new_len; i = i + 1 {
-              new_bytes[i] = source_bytes[start + i]
-            }
-            new_buf
-          } else {
-            raise @errors.TypeError(
-              message="ArrayBuffer.prototype.slice called on non-ArrayBuffer",
-            )
-          }
-        _ =>
-          raise @errors.TypeError(
-            message="ArrayBuffer.prototype.slice called on non-ArrayBuffer",
-          )
+      guard this_val is Object({ kind: ArrayBuffer(src_buf), .. }) else {
+        raise @errors.TypeError(
+          message="ArrayBuffer.prototype.slice called on non-ArrayBuffer",
+        )
       }
+      if src_buf.detached {
+        raise @errors.TypeError(
+          message="Cannot perform slice on a detached ArrayBuffer",
+        )
+      }
+      let len = src_buf.bytes.length()
+      let relative_start = if args.length() > 0 {
+        interp.to_number(args[0]).to_int()
+      } else {
+        0
+      }
+      let start = if relative_start < 0 {
+        let s = len + relative_start
+        if s < 0 {
+          0
+        } else {
+          s
+        }
+      } else if relative_start > len {
+        len
+      } else {
+        relative_start
+      }
+      let relative_end = if args.length() > 1 {
+        match args[1] {
+          Undefined => len
+          _ => interp.to_number(args[1]).to_int()
+        }
+      } else {
+        len
+      }
+      let end = if relative_end < 0 {
+        let e = len + relative_end
+        if e < 0 {
+          0
+        } else {
+          e
+        }
+      } else if relative_end > len {
+        len
+      } else {
+        relative_end
+      }
+      let new_len = if end > start { end - start } else { 0 }
+      let default_ctor = env.get("ArrayBuffer")
+      let ctor = arraybuffer_species_constructor(interp, this_val, default_ctor)
+      let new_buf = interp.construct_value(
+        ctor,
+        [Number(new_len.to_double())],
+        @token.Loc::default(),
+      )
+      guard new_buf is Object({ kind: ArrayBuffer(new_buf_data), .. }) else {
+        raise @errors.TypeError(
+          message="ArrayBuffer species constructor produced non-ArrayBuffer",
+        )
+      }
+      if same_value(new_buf, this_val) {
+        raise @errors.TypeError(
+          message="ArrayBuffer species constructor returned source buffer",
+        )
+      }
+      if new_buf_data.detached {
+        raise @errors.TypeError(
+          message="ArrayBuffer species constructor produced detached ArrayBuffer",
+        )
+      }
+      if new_buf_data.bytes.length() < new_len {
+        raise @errors.TypeError(
+          message="ArrayBuffer species constructor produced too-small ArrayBuffer",
+        )
+      }
+      if src_buf.detached {
+        raise @errors.TypeError(
+          message="Cannot perform slice on a detached ArrayBuffer",
+        )
+      }
+      src_buf.bytes.blit_to(
+        new_buf_data.bytes,
+        len=new_len,
+        src_offset=start,
+        dst_offset=0,
+      )
+      new_buf
     },
   )
 
@@ -425,10 +252,7 @@ pub fn setup_arraybuffer_builtins(
       return Value::Bool(false)
     }
     match args[0] {
-      Object(data) =>
-        Bool(
-          data.class_name == "DataView" || is_typedarray_class(data.class_name),
-        )
+      Object({ kind: DataView(_) | TypedArray(_), .. }) => Value::Bool(true)
       _ => Value::Bool(false)
     }
   })
@@ -508,7 +332,7 @@ pub fn setup_arraybuffer_builtins(
           )
         }
         let byte_length = byte_length64.to_int()
-        make_arraybuffer_object(realm_state, byte_length, proto)
+        make_arraybuffer_object(byte_length, proto)
       }),
     ),
     class_name: "Function",
@@ -544,49 +368,12 @@ pub fn setup_arraybuffer_builtins(
 }
 
 ///|
-/// Check if a class_name represents a TypedArray type.
-pub fn is_typedarray_class(name : String) -> Bool {
-  match name {
-    "Int8Array"
-    | "Uint8Array"
-    | "Uint8ClampedArray"
-    | "Int16Array"
-    | "Uint16Array"
-    | "Int32Array"
-    | "Uint32Array"
-    | "Float32Array"
-    | "Float64Array"
-    | "BigInt64Array"
-    | "BigUint64Array" => true
-    _ => false
-  }
-}
-
-///|
 /// Validate that a TypedArray's underlying buffer is not detached.
 /// Throws TypeError if detached. Per spec, iteration methods must check this.
 pub fn validate_typedarray_buffer(data : ObjectData) -> Unit raise Error {
-  let buf_id = match data.bag.internal_slots.get(@runtime.ArrayBufferID) {
-    Some(Value::Number(n)) => n.to_int()
-    _ => -1
-  }
-  if buf_id >= 0 &&
-    arraybuffer_state_from_data(data) is Some(storage_state) &&
-    is_arraybuffer_state_detached(storage_state, buf_id) {
+  if data.kind is TypedArray(ta) && ta.buffer.detached {
     raise @errors.TypeError(
       message="Cannot perform operation on a detached ArrayBuffer",
     )
-  }
-}
-
-///|
-/// Get the bytes-per-element for a TypedArray type name.
-pub fn typed_array_bytes_per_element(name : String) -> Int32 {
-  match name {
-    "Int8Array" | "Uint8Array" | "Uint8ClampedArray" => 1
-    "Int16Array" | "Uint16Array" => 2
-    "Int32Array" | "Uint32Array" | "Float32Array" => 4
-    "Float64Array" | "BigInt64Array" | "BigUint64Array" => 8
-    _ => 1
   }
 }

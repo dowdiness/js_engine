@@ -153,8 +153,7 @@ fn tree_executor_resolve_call(
       }
       guard receiver is Object(data) &&
         data.class_name == "Object" &&
-        !(data.kind is Callable(_)) &&
-        !(data.kind is ArrayBufferBacked(_)) &&
+        data.kind is Ordinary &&
         data.bag.internal_slots.is_empty() &&
         data.bag.host_slots.is_empty() else {
         return None

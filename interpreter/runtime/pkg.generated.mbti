@@ -229,10 +229,6 @@ pub fn get_array_prototype_override(ArrayData) -> Value?
 
 pub fn get_array_symbol_prop(ArrayData, Int32) -> Value?
 
-pub fn get_arraybuffer_byte_length(ObjectData) -> Value?
-
-pub fn get_arraybuffer_id(ObjectData) -> Value?
-
 pub fn get_assignment_name_value(ExecContext, Environment, String) -> Value raise
 
 pub fn get_boolean_data(ObjectData) -> Value?
@@ -287,16 +283,6 @@ pub fn get_sync_next_method(ObjectData) -> Value?
 
 pub fn get_tostringtag_value(ObjectData, WellKnownSymbols) -> String? raise
 
-pub fn get_typedarray_array_length(ObjectData) -> Value?
-
-pub fn get_typedarray_buffer_id(ObjectData) -> Value?
-
-pub fn get_typedarray_byte_length(ObjectData) -> Value?
-
-pub fn get_typedarray_byte_offset(ObjectData) -> Value?
-
-pub fn get_typedarray_viewed_buffer(ObjectData) -> Value?
-
 pub fn has_array_like_element(Interpreter, Value, Int64) -> Bool raise
 
 pub fn has_brand(Value, Value) -> Bool
@@ -349,8 +335,6 @@ pub fn is_thenable_object_candidate(Value) -> Bool
 
 pub fn is_truthy(Value) -> Bool
 
-pub fn is_typedarray_class(String) -> Bool
-
 pub fn js_error_to_throw_value(Error) -> Value
 
 pub fn js_error_to_value(Error) -> Value
@@ -371,7 +355,7 @@ pub fn make_array_with_prototype(Array[Value], Value) -> Value
 
 pub fn make_arraybuffer_from_bytes(RealmState, BytesView) -> Value?
 
-pub fn make_arraybuffer_object(RealmState, Int32, Value) -> Value?
+pub fn make_arraybuffer_object(Int32, Value) -> Value?
 
 pub fn make_bound_func(Value, Value, Array[Value], prototype~ : Value, name~ : String, length~ : Double, realm_state? : RealmState?) -> Value
 
@@ -619,17 +603,15 @@ pub fn AgentState::new(host_hooks? : RuntimeHostHooks) -> Self
 pub fn AgentState::notify_promise_rejection(Self, Value, RejectionOperation) -> Unit
 pub fn[T] AgentState::with_execution_policy(Self, ExecutionPolicy, strict_hosted? : Bool, () -> T raise) -> T raise
 
+pub(all) struct ArrayBufferData {
+  mut bytes : FixedArray[Byte]
+  mut detached : Bool
+}
+
 pub(all) enum ArrayBufferExtractError {
   NotArrayBuffer
   Detached
 }
-
-pub(all) struct ArrayBufferState {
-  mut id_counter : Int32
-  store : Map[Int32, Array[Int32]]
-  detached : Map[Int32, Bool]
-}
-pub fn ArrayBufferState::ArrayBufferState() -> Self
 
 pub(all) struct ArrayData {
   elements : Array[Value]
@@ -729,6 +711,13 @@ pub struct CompiledScriptPreparation {
 }
 pub fn CompiledScriptPreparation::CompiledScriptPreparation(strict~ : Bool, var_names~ : Array[String], function_names~ : Array[String], lexical_bindings~ : Array[CompiledScriptLexicalBinding]) -> Self
 pub fn CompiledScriptPreparation::with_early_error_settlement(strict~ : Bool, var_names~ : Array[String], function_names~ : Array[String], lexical_bindings~ : Array[CompiledScriptLexicalBinding], settlement~ : CompiledScriptEarlyErrorSettlement) -> Self
+
+pub(all) struct DataViewData {
+  buffer : ArrayBufferData
+  viewed_buffer : Value
+  byte_offset : Int32
+  byte_length : Int32
+}
 
 pub(all) enum DelegationState {
   NotDelegating
@@ -1173,13 +1162,6 @@ pub(all) enum InternalSlotKey {
   BooleanData
   SymbolData
   PrimitiveValue
-  ArrayLength
-  TypedArrayName
-  ViewedArrayBuffer
-  ArrayBufferID
-  ByteOffset
-  ByteLength
-  ArrayBufferByteLength
   DateValue
   ExportName
   NamespaceObject
@@ -1352,7 +1334,9 @@ pub(all) struct ObjectData {
 pub(all) enum ObjectKind {
   Ordinary
   Callable(Callable)
-  ArrayBufferBacked(ArrayBufferState)
+  ArrayBuffer(ArrayBufferData)
+  TypedArray(TypedArrayData)
+  DataView(DataViewData)
   Generator(GeneratorObject)
 }
 
@@ -1494,7 +1478,6 @@ pub(all) struct RealmState {
   typedarray_constructors : Map[String, Value]
   template_object_cache : Map[String, Value]
   error_class_names : @set.Set[String]
-  arraybuffer_state : ArrayBufferState
   weakmap : WeakCollectionState[(Value, Value)]
   weakset : WeakCollectionState[Value]
   // private fields
@@ -1653,6 +1636,32 @@ pub(all) struct SymbolState {
 pub fn SymbolState::get_symbol_by_id(Self, Int32) -> SymbolData?
 pub fn SymbolState::new(initial_id? : Int32) -> Self
 pub fn SymbolState::new_symbol(Self, String?) -> SymbolData
+
+pub(all) struct TypedArrayData {
+  buffer : ArrayBufferData
+  viewed_buffer : Value
+  kind : TypedArrayKind
+  byte_offset : Int32
+  byte_length : Int32
+  array_length : Int32
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum TypedArrayKind {
+  Int8
+  Uint8
+  Uint8Clamped
+  Int16
+  Uint16
+  Int32
+  Uint32
+  Float32
+  Float64
+  BigInt64
+  BigUint64
+}
+pub fn TypedArrayKind::bytes_per_element(Self) -> Int32
+pub fn TypedArrayKind::name(Self) -> String
 
 pub(all) enum Value {
   Number(Double)

@@ -1,107 +1,158 @@
 ///|
 /// Read bytes from an ArrayBuffer for DataView operations.
 /// Handles endianness (little_endian parameter).
-fn dataview_get_int8(bytes : Array[Int32], offset : Int32) -> Value {
-  let v = bytes[offset]
-  let signed = if v >= 128 { v - 256 } else { v }
-  Value::Number(signed.to_double())
+fn dataview_get_int8(bytes : FixedArray[Byte], offset : Int32) -> Value {
+  Value::Number((bytes[offset].to_int() << 24 >> 24).to_double())
 }
 
 ///|
-fn dataview_get_uint8(bytes : Array[Int32], offset : Int32) -> Value {
+fn dataview_get_uint8(bytes : FixedArray[Byte], offset : Int32) -> Value {
   Value::Number(bytes[offset].to_double())
 }
 
 ///|
 fn dataview_get_int16(
-  bytes : Array[Int32],
+  bytes : FixedArray[Byte],
   offset : Int32,
   little_endian : Bool,
 ) -> Value {
-  let lo = if little_endian { bytes[offset] } else { bytes[offset + 1] }
-  let hi = if little_endian { bytes[offset + 1] } else { bytes[offset] }
-  let v = lo + hi * 256
-  let signed = if v >= 32768 { v - 65536 } else { v }
-  Value::Number(signed.to_double())
+  let lo = if little_endian {
+    bytes[offset].to_int()
+  } else {
+    bytes[offset + 1].to_int()
+  }
+  let hi = if little_endian {
+    bytes[offset + 1].to_int()
+  } else {
+    bytes[offset].to_int()
+  }
+  let v = lo | (hi << 8)
+  Value::Number((v << 16 >> 16).to_double())
 }
 
 ///|
 fn dataview_get_uint16(
-  bytes : Array[Int32],
+  bytes : FixedArray[Byte],
   offset : Int32,
   little_endian : Bool,
 ) -> Value {
-  let lo = if little_endian { bytes[offset] } else { bytes[offset + 1] }
-  let hi = if little_endian { bytes[offset + 1] } else { bytes[offset] }
-  Value::Number((lo + hi * 256).to_double())
+  let lo = if little_endian {
+    bytes[offset].to_int()
+  } else {
+    bytes[offset + 1].to_int()
+  }
+  let hi = if little_endian {
+    bytes[offset + 1].to_int()
+  } else {
+    bytes[offset].to_int()
+  }
+  Value::Number((lo | (hi << 8)).to_double())
 }
 
 ///|
 fn dataview_get_int32(
-  bytes : Array[Int32],
+  bytes : FixedArray[Byte],
   offset : Int32,
   little_endian : Bool,
 ) -> Value {
-  let b0 = if little_endian { bytes[offset] } else { bytes[offset + 3] }
-  let b1 = if little_endian { bytes[offset + 1] } else { bytes[offset + 2] }
-  let b2 = if little_endian { bytes[offset + 2] } else { bytes[offset + 1] }
-  let b3 = if little_endian { bytes[offset + 3] } else { bytes[offset] }
-  let v = b0.to_int64() +
-    b1.to_int64() * 256L +
-    b2.to_int64() * 65536L +
-    b3.to_int64() * 16777216L
-  let signed = if v >= 2147483648L { v - 4294967296L } else { v }
-  Value::Number(signed.to_double())
+  let b0 = if little_endian {
+    bytes[offset].to_int()
+  } else {
+    bytes[offset + 3].to_int()
+  }
+  let b1 = if little_endian {
+    bytes[offset + 1].to_int()
+  } else {
+    bytes[offset + 2].to_int()
+  }
+  let b2 = if little_endian {
+    bytes[offset + 2].to_int()
+  } else {
+    bytes[offset + 1].to_int()
+  }
+  let b3 = if little_endian {
+    bytes[offset + 3].to_int()
+  } else {
+    bytes[offset].to_int()
+  }
+  let v = b0 | (b1 << 8) | (b2 << 16) | (b3 << 24)
+  Value::Number(v.to_double())
 }
 
 ///|
 fn dataview_get_uint32(
-  bytes : Array[Int32],
+  bytes : FixedArray[Byte],
   offset : Int32,
   little_endian : Bool,
 ) -> Value {
-  let b0 = if little_endian { bytes[offset] } else { bytes[offset + 3] }
-  let b1 = if little_endian { bytes[offset + 1] } else { bytes[offset + 2] }
-  let b2 = if little_endian { bytes[offset + 2] } else { bytes[offset + 1] }
-  let b3 = if little_endian { bytes[offset + 3] } else { bytes[offset] }
-  let v = b0.to_int64() +
-    b1.to_int64() * 256L +
-    b2.to_int64() * 65536L +
-    b3.to_int64() * 16777216L
+  let b0 = if little_endian {
+    bytes[offset].to_uint()
+  } else {
+    bytes[offset + 3].to_uint()
+  }
+  let b1 = if little_endian {
+    bytes[offset + 1].to_uint()
+  } else {
+    bytes[offset + 2].to_uint()
+  }
+  let b2 = if little_endian {
+    bytes[offset + 2].to_uint()
+  } else {
+    bytes[offset + 1].to_uint()
+  }
+  let b3 = if little_endian {
+    bytes[offset + 3].to_uint()
+  } else {
+    bytes[offset].to_uint()
+  }
+  let v = b0 | (b1 << 8) | (b2 << 16) | (b3 << 24)
   Value::Number(v.to_double())
 }
 
 ///|
 fn dataview_get_float32(
-  bytes : Array[Int32],
+  bytes : FixedArray[Byte],
   offset : Int32,
   little_endian : Bool,
 ) -> Value {
-  let b0 = if little_endian { bytes[offset] } else { bytes[offset + 3] }
-  let b1 = if little_endian { bytes[offset + 1] } else { bytes[offset + 2] }
-  let b2 = if little_endian { bytes[offset + 2] } else { bytes[offset + 1] }
-  let b3 = if little_endian { bytes[offset + 3] } else { bytes[offset] }
-  let bits64 = b0.to_int64() +
-    b1.to_int64() * 256L +
-    b2.to_int64() * 65536L +
-    b3.to_int64() * 16777216L
-  Value::Number(float32_bits_to_double(bits64.to_int()))
+  let b0 = if little_endian {
+    bytes[offset].to_int()
+  } else {
+    bytes[offset + 3].to_int()
+  }
+  let b1 = if little_endian {
+    bytes[offset + 1].to_int()
+  } else {
+    bytes[offset + 2].to_int()
+  }
+  let b2 = if little_endian {
+    bytes[offset + 2].to_int()
+  } else {
+    bytes[offset + 1].to_int()
+  }
+  let b3 = if little_endian {
+    bytes[offset + 3].to_int()
+  } else {
+    bytes[offset].to_int()
+  }
+  let bits = b0 | (b1 << 8) | (b2 << 16) | (b3 << 24)
+  Value::Number(Float::reinterpret_from_int(bits).to_double())
 }
 
 ///|
 fn dataview_get_float64(
-  bytes : Array[Int32],
+  bytes : FixedArray[Byte],
   offset : Int32,
   little_endian : Bool,
 ) -> Value {
-  let mut bits = 0L
+  let mut bits = 0UL
   if little_endian {
     for i = 0; i < 8; i = i + 1 {
-      bits = bits + (bytes[offset + i].to_int64() << (i * 8))
+      bits = bits | (bytes[offset + i].to_uint64() << (i * 8))
     }
   } else {
     for i = 0; i < 8; i = i + 1 {
-      bits = bits + (bytes[offset + i].to_int64() << ((7 - i) * 8))
+      bits = bits | (bytes[offset + i].to_uint64() << ((7 - i) * 8))
     }
   }
   Value::Number(bits.reinterpret_as_double())
@@ -110,124 +161,126 @@ fn dataview_get_float64(
 ///|
 /// Set bytes in an ArrayBuffer for DataView operations.
 fn dataview_set_int8(
-  bytes : Array[Int32],
+  bytes : FixedArray[Byte],
   offset : Int32,
   value : Double,
 ) -> Unit {
-  let v = @runtime.to_int32(value) & 0xFF
-  bytes[offset] = v
+  bytes[offset] = @runtime.to_int32(value).to_byte()
 }
 
 ///|
 fn dataview_set_uint8(
-  bytes : Array[Int32],
+  bytes : FixedArray[Byte],
   offset : Int32,
   value : Double,
 ) -> Unit {
-  let v = @runtime.to_int32(value) & 0xFF
-  bytes[offset] = v
+  bytes[offset] = @runtime.to_int32(value).to_byte()
 }
 
 ///|
 fn dataview_set_int16(
-  bytes : Array[Int32],
+  bytes : FixedArray[Byte],
   offset : Int32,
   value : Double,
   little_endian : Bool,
 ) -> Unit {
-  let v = @runtime.to_int32(value) & 0xFFFF
+  let v = @runtime.to_int32(value)
   if little_endian {
-    bytes[offset] = v & 0xFF
-    bytes[offset + 1] = (v >> 8) & 0xFF
+    bytes[offset] = v.to_byte()
+    bytes[offset + 1] = (v >> 8).to_byte()
   } else {
-    bytes[offset] = (v >> 8) & 0xFF
-    bytes[offset + 1] = v & 0xFF
+    bytes[offset] = (v >> 8).to_byte()
+    bytes[offset + 1] = v.to_byte()
   }
 }
 
 ///|
 fn dataview_set_uint16(
-  bytes : Array[Int32],
+  bytes : FixedArray[Byte],
   offset : Int32,
   value : Double,
   little_endian : Bool,
 ) -> Unit {
-  let v = @runtime.to_int32(value) & 0xFFFF
+  let v = @runtime.to_int32(value)
   if little_endian {
-    bytes[offset] = v & 0xFF
-    bytes[offset + 1] = (v >> 8) & 0xFF
+    bytes[offset] = v.to_byte()
+    bytes[offset + 1] = (v >> 8).to_byte()
   } else {
-    bytes[offset] = (v >> 8) & 0xFF
-    bytes[offset + 1] = v & 0xFF
+    bytes[offset] = (v >> 8).to_byte()
+    bytes[offset + 1] = v.to_byte()
   }
 }
 
 ///|
 fn dataview_set_int32(
-  bytes : Array[Int32],
+  bytes : FixedArray[Byte],
   offset : Int32,
   value : Double,
   little_endian : Bool,
 ) -> Unit {
   let v = @runtime.to_int32(value)
   if little_endian {
-    bytes[offset] = v & 0xFF
-    bytes[offset + 1] = (v >> 8) & 0xFF
-    bytes[offset + 2] = (v >> 16) & 0xFF
-    bytes[offset + 3] = (v >> 24) & 0xFF
+    bytes[offset] = v.to_byte()
+    bytes[offset + 1] = (v >> 8).to_byte()
+    bytes[offset + 2] = (v >> 16).to_byte()
+    bytes[offset + 3] = (v >> 24).to_byte()
   } else {
-    bytes[offset] = (v >> 24) & 0xFF
-    bytes[offset + 1] = (v >> 16) & 0xFF
-    bytes[offset + 2] = (v >> 8) & 0xFF
-    bytes[offset + 3] = v & 0xFF
+    bytes[offset] = (v >> 24).to_byte()
+    bytes[offset + 1] = (v >> 16).to_byte()
+    bytes[offset + 2] = (v >> 8).to_byte()
+    bytes[offset + 3] = v.to_byte()
   }
 }
 
 ///|
 fn dataview_set_uint32(
-  bytes : Array[Int32],
+  bytes : FixedArray[Byte],
   offset : Int32,
   value : Double,
   little_endian : Bool,
 ) -> Unit {
   let v = @runtime.to_int32(value)
   if little_endian {
-    bytes[offset] = v & 0xFF
-    bytes[offset + 1] = (v >> 8) & 0xFF
-    bytes[offset + 2] = (v >> 16) & 0xFF
-    bytes[offset + 3] = (v >> 24) & 0xFF
+    bytes[offset] = v.to_byte()
+    bytes[offset + 1] = (v >> 8).to_byte()
+    bytes[offset + 2] = (v >> 16).to_byte()
+    bytes[offset + 3] = (v >> 24).to_byte()
   } else {
-    bytes[offset] = (v >> 24) & 0xFF
-    bytes[offset + 1] = (v >> 16) & 0xFF
-    bytes[offset + 2] = (v >> 8) & 0xFF
-    bytes[offset + 3] = v & 0xFF
+    bytes[offset] = (v >> 24).to_byte()
+    bytes[offset + 1] = (v >> 16).to_byte()
+    bytes[offset + 2] = (v >> 8).to_byte()
+    bytes[offset + 3] = v.to_byte()
   }
 }
 
 ///|
 fn dataview_set_float32(
-  bytes : Array[Int32],
+  bytes : FixedArray[Byte],
   offset : Int32,
   value : Double,
   little_endian : Bool,
 ) -> Unit {
-  let bits = double_to_float32_bits(value)
-  if little_endian {
-    bytes[offset] = bits & 0xFF
-    bytes[offset + 1] = (bits >> 8) & 0xFF
-    bytes[offset + 2] = (bits >> 16) & 0xFF
-    bytes[offset + 3] = (bits >> 24) & 0xFF
+  let bits = if value.is_nan() {
+    0x7FC00000
   } else {
-    bytes[offset] = (bits >> 24) & 0xFF
-    bytes[offset + 1] = (bits >> 16) & 0xFF
-    bytes[offset + 2] = (bits >> 8) & 0xFF
-    bytes[offset + 3] = bits & 0xFF
+    Float::from_double(value).reinterpret_as_int()
+  }
+  if little_endian {
+    bytes[offset] = bits.to_byte()
+    bytes[offset + 1] = (bits >> 8).to_byte()
+    bytes[offset + 2] = (bits >> 16).to_byte()
+    bytes[offset + 3] = (bits >> 24).to_byte()
+  } else {
+    bytes[offset] = (bits >> 24).to_byte()
+    bytes[offset + 1] = (bits >> 16).to_byte()
+    bytes[offset + 2] = (bits >> 8).to_byte()
+    bytes[offset + 3] = bits.to_byte()
   }
 }
 
 ///|
 fn dataview_set_float64(
-  bytes : Array[Int32],
+  bytes : FixedArray[Byte],
   offset : Int32,
   value : Double,
   little_endian : Bool,
@@ -235,11 +288,11 @@ fn dataview_set_float64(
   let bits = value.reinterpret_as_uint64()
   if little_endian {
     for i = 0; i < 8; i = i + 1 {
-      bytes[offset + i] = (bits >> (i * 8)).to_int() & 0xFF
+      bytes[offset + i] = (bits >> (i * 8)).to_byte()
     }
   } else {
     for i = 0; i < 8; i = i + 1 {
-      bytes[offset + i] = (bits >> ((7 - i) * 8)).to_int() & 0xFF
+      bytes[offset + i] = (bits >> ((7 - i) * 8)).to_byte()
     }
   }
 }
@@ -260,47 +313,24 @@ fn validate_dataview_access(
   data : ObjectData,
   byte_offset : Int64,
   element_size : Int32,
-) -> (Array[Int32], Int32) raise Error {
-  if data.class_name != "DataView" {
+) -> (FixedArray[Byte], Int32) raise Error {
+  guard data.kind is DataView(dv) else {
     raise @errors.TypeError(
       message="Method called on incompatible receiver: not a DataView",
     )
   }
-  let buf_id = match data.bag.internal_slots.get(@runtime.ArrayBufferID) {
-    Some(Value::Number(n)) => n.to_int()
-    _ => raise @errors.TypeError(message="DataView access on invalid object")
-  }
-  guard arraybuffer_state_from_data(data) is Some(storage_state) else {
-    raise @errors.TypeError(message="DataView access on invalid object")
-  }
-  if is_arraybuffer_state_detached(storage_state, buf_id) {
+  if dv.buffer.detached {
     raise @errors.TypeError(
       message="Cannot perform DataView operation on a detached ArrayBuffer",
     )
   }
-  let dv_offset = match data.bag.internal_slots.get(@runtime.ByteOffset) {
-    Some(Value::Number(n)) => n.to_int()
-    _ => 0
-  }
-  let dv_byte_length = match data.bag.internal_slots.get(@runtime.ByteLength) {
-    Some(Value::Number(n)) => n.to_int()
-    _ => 0
-  }
-  let element_size64 = element_size.to_int64()
-  let dv_byte_length64 = dv_byte_length.to_int64()
-  if byte_offset < 0L || byte_offset + element_size64 > dv_byte_length64 {
+  if byte_offset < 0L ||
+    byte_offset + element_size.to_int64() > dv.byte_length.to_int64() {
     raise @errors.RangeError(
       message="Offset is outside the bounds of the DataView",
     )
   }
-  let bytes = match get_arraybuffer_state_bytes(storage_state, buf_id) {
-    Some(b) => b
-    None =>
-      raise @errors.TypeError(
-        message="Cannot perform DataView operation on a detached ArrayBuffer",
-      )
-  }
-  (bytes, (dv_offset.to_int64() + byte_offset).to_int())
+  (dv.buffer.bytes, (dv.byte_offset.to_int64() + byte_offset).to_int())
 }
 
 ///|
@@ -345,13 +375,7 @@ pub fn setup_dataview_builtins(
   let dv_proto_descs : Map[String, PropDescriptor] = Map([])
 
   // Getters: buffer, byteLength, byteOffset
-  let dv_getter_props = [
-    ("buffer", @runtime.ViewedArrayBuffer),
-    ("byteLength", @runtime.ByteLength),
-    ("byteOffset", @runtime.ByteOffset),
-  ]
-  for pair in dv_getter_props {
-    let (getter_name, internal_slot) = pair
+  for getter_name in ["buffer", "byteLength", "byteOffset"] {
     dv_proto_props[getter_name] = Undefined
     dv_proto_descs[getter_name] = {
       writable: false,
@@ -362,42 +386,23 @@ pub fn setup_dataview_builtins(
           this_val,
           _args,
         ) raise {
-          match this_val {
-            Object(data) =>
-              if data.class_name == "DataView" {
-                if getter_name != "buffer" {
-                  let buf_id = match
-                    data.bag.internal_slots.get(@runtime.ArrayBufferID) {
-                    Some(Value::Number(n)) => n.to_int()
-                    _ =>
-                      raise @errors.TypeError(
-                        message="DataView accessor on invalid object",
-                      )
-                  }
-                  guard arraybuffer_state_from_data(data) is Some(storage_state) else {
-                    raise @errors.TypeError(
-                      message="DataView accessor on invalid object",
-                    )
-                  }
-                  if is_arraybuffer_state_detached(storage_state, buf_id) {
-                    raise @errors.TypeError(
-                      message="Cannot access DataView property on a detached ArrayBuffer",
-                    )
-                  }
-                }
-                match data.bag.internal_slots.get(internal_slot) {
-                  Some(n) => n
-                  None => Value::Number(0.0)
-                }
-              } else {
-                raise @errors.TypeError(
-                  message="get DataView.prototype.\{getter_name} called on incompatible receiver",
-                )
-              }
-            _ =>
-              raise @errors.TypeError(
-                message="get DataView.prototype.\{getter_name} called on incompatible receiver",
-              )
+          guard this_val is Object({ kind: DataView(dv), .. }) else {
+            raise @errors.TypeError(
+              message="get DataView.prototype.\{getter_name} called on incompatible receiver",
+            )
+          }
+          if getter_name == "buffer" {
+            return dv.viewed_buffer
+          }
+          if dv.buffer.detached {
+            raise @errors.TypeError(
+              message="Cannot access DataView property on a detached ArrayBuffer",
+            )
+          }
+          match getter_name {
+            "byteLength" => Value::Number(dv.byte_length.to_double())
+            "byteOffset" => Value::Number(dv.byte_offset.to_double())
+            _ => Value::Number(0.0)
           }
         }),
       ),
@@ -901,14 +906,7 @@ pub fn setup_dataview_builtins(
           )
         }
         let buffer = args[0]
-        let buf_id = match get_buffer_id(buffer) {
-          Some(id) => id
-          None =>
-            raise @errors.TypeError(
-              message="First argument to DataView constructor must be an ArrayBuffer",
-            )
-        }
-        guard arraybuffer_state_from_value(buffer) is Some(storage_state) else {
+        guard buffer is Object({ kind: ArrayBuffer(ab_data), .. }) else {
           raise @errors.TypeError(
             message="First argument to DataView constructor must be an ArrayBuffer",
           )
@@ -921,21 +919,12 @@ pub fn setup_dataview_builtins(
         } else {
           0L
         }
-        if is_arraybuffer_state_detached(storage_state, buf_id) {
+        if ab_data.detached {
           raise @errors.TypeError(
             message="Cannot construct DataView with a detached ArrayBuffer",
           )
         }
-        let buf_byte_length = match buffer {
-          Object(buf_data) =>
-            match
-              buf_data.bag.internal_slots.get(@runtime.ArrayBufferByteLength) {
-              Some(Value::Number(n)) => n.to_int()
-              _ => 0
-            }
-          _ => 0
-        }
-        let buf_byte_length64 = buf_byte_length.to_int64()
+        let buf_byte_length64 = ab_data.bytes.length().to_int64()
         if byte_offset > buf_byte_length64 {
           raise @errors.RangeError(
             message="Start offset \{byte_offset} is outside the bounds of the buffer",
@@ -967,30 +956,24 @@ pub fn setup_dataview_builtins(
           }
           None => dv_proto
         }
-        if is_arraybuffer_state_detached(storage_state, buf_id) {
+        if ab_data.detached {
           raise @errors.TypeError(
             message="Cannot construct DataView with a detached ArrayBuffer",
           )
         }
-        Value::Object({
-          bag: {
-            properties: Map([]),
-            symbol_properties: Map([]),
-            descriptors: Map([]),
-            symbol_descriptors: Map([]),
-            internal_slots: Map::from_array([
-              (@runtime.ViewedArrayBuffer, buffer),
-              (@runtime.ArrayBufferID, Value::Number(buf_id.to_double())),
-              (@runtime.ByteOffset, Value::Number(byte_offset.to_double())),
-              (@runtime.ByteLength, Value::Number(byte_length.to_double())),
-            ]),
-            host_slots: Map([]),
-          },
-          prototype: proto,
-          class_name: "DataView",
-          extensible: true,
-          kind: ArrayBufferBacked(storage_state),
-        })
+        @runtime.make_object(
+          Map([]),
+          proto,
+          DataView({
+            buffer: ab_data,
+            viewed_buffer: buffer,
+            byte_offset: byte_offset.to_int(),
+            byte_length: byte_length.to_int(),
+          }),
+          "DataView",
+          Map([]),
+          true,
+        )
       }),
     ),
     class_name: "Function",
