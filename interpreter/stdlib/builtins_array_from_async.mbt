@@ -21,7 +21,6 @@ priv struct FromAsync {
   output : Value
   mapper : Value
   this_arg : Value
-  promises : @runtime.PromiseIntrinsics
   resolve : Value
   reject : Value
   realm : @runtime.RealmState
@@ -33,12 +32,11 @@ fn FromAsync::FromAsync(
   output : Value,
   mapper : Value,
   this_arg : Value,
-  promises : @runtime.PromiseIntrinsics,
   resolve : Value,
   reject : Value,
   realm : @runtime.RealmState,
 ) -> FromAsync {
-  { source, output, mapper, this_arg, promises, resolve, reject, realm, }
+  { source, output, mapper, this_arg, resolve, reject, realm, }
 }
 
 ///|
@@ -72,7 +70,13 @@ fn FromAsync::await_value(
       Undefined
     },
   )
-  self.promises.await_value(interp, value, on_fulfill, on_reject) catch {
+  @runtime.await_intrinsic_promise(
+    interp,
+    value,
+    on_fulfill,
+    on_reject,
+    realm_state=self.realm,
+  ) catch {
     error =>
       self.drive(interp, index, rejected(from_async_reason(interp, error)))
   }
@@ -90,7 +94,13 @@ fn FromAsync::sync_call(
   closing~ : Bool,
 ) -> Value raise Error {
   let loc = @token.Loc::default()
-  let (promise, resolve, reject) = self.promises.new_capability(interp)
+  let cap = @runtime.PromiseCapability::intrinsic(
+    interp,
+    realm_state=self.realm,
+  )
+  let promise = cap.promise()
+  let resolve = cap.resolve_fn()
+  let reject = cap.reject_fn()
   try {
     let method_value = if closing {
       interp.get_property(iterator, "return", loc)
@@ -152,7 +162,13 @@ fn FromAsync::sync_call(
         ip.call_value(reject, Undefined, [args[0]], loc)
       },
     )
-    self.promises.await_value(interp, value, on_fulfill, on_reject) catch {
+    @runtime.await_intrinsic_promise(
+      interp,
+      value,
+      on_fulfill,
+      on_reject,
+      realm_state=self.realm,
+    ) catch {
       error => {
         let reason = from_async_reason(interp, error)
         let _ = interp.call_value(on_reject, Undefined, [reason], loc)
@@ -334,16 +350,16 @@ fn from_async_method(
 }
 
 ///|
-fn make_array_from_async(
-  realm : @runtime.RealmState,
-  promises : @runtime.PromiseIntrinsics,
-) -> Value {
+fn make_array_from_async(realm : @runtime.RealmState) -> Value {
   @runtime.make_interp_method_func(
     name="fromAsync",
     length=1,
     realm_state=Some(realm),
     fn(interp, ctor, args) raise {
-      let (promise, resolve, reject) = promises.new_capability(interp)
+      let cap = @runtime.PromiseCapability::intrinsic(interp, realm_state=realm)
+      let promise = cap.promise()
+      let resolve = cap.resolve_fn()
+      let reject = cap.reject_fn()
       let loc = @token.Loc::default()
       try {
         let input = if args.length() > 0 { args[0] } else { Undefined }
@@ -403,9 +419,11 @@ fn make_array_from_async(
           )
           array
         }
-        FromAsync(
-          source, output, mapper, this_arg, promises, resolve, reject, realm,
-        ).drive(interp, 0L, Next)
+        FromAsync(source, output, mapper, this_arg, resolve, reject, realm).drive(
+          interp,
+          0L,
+          Next,
+        )
       } catch {
         error => {
           let reason = from_async_reason(interp, error)

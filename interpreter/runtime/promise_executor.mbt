@@ -520,10 +520,8 @@ fn PromiseReactionExecutorCode::PromiseReactionExecutorCode(
 priv enum PromiseReactionPhase {
   PromiseReactionNeedHandler
   PromiseReactionAwaitHandler
-  PromiseReactionNeedResolve(Value)
-  PromiseReactionAwaitResolve
-  PromiseReactionNeedReject(Value)
-  PromiseReactionAwaitReject
+  PromiseReactionNeedSettlement(Value, Value)
+  PromiseReactionAwaitSettlement
   PromiseReactionComplete
 }
 
@@ -551,8 +549,8 @@ impl ExecutorActivationFrame for PromiseReactionExecutorFrame with fn step(
 ) {
   match self.phase {
     PromiseReactionNeedHandler =>
-      match self.reaction.handler {
-        Some(handler) => {
+      match self.reaction {
+        Observe(handler~) | Chained(handler=Some(handler), ..) => {
           self.phase = PromiseReactionAwaitHandler
           executor_activation_call(
             handler,
@@ -561,50 +559,26 @@ impl ExecutorActivationFrame for PromiseReactionExecutorFrame with fn step(
             @token.Loc::default(),
           )
         }
-        None =>
-          match self.reaction.reaction_type {
-            Fulfill => {
-              self.phase = PromiseReactionAwaitResolve
-              executor_activation_call(
-                self.reaction.resolve,
-                Undefined,
-                [self.argument],
-                @token.Loc::default(),
-              )
-            }
-            Reject => {
-              self.phase = PromiseReactionAwaitReject
-              executor_activation_call(
-                self.reaction.reject,
-                Undefined,
-                [self.argument],
-                @token.Loc::default(),
-              )
-            }
+        Chained(handler=None, resolve~, reject~, kind~) => {
+          let target = match kind {
+            Fulfill => resolve
+            Reject => reject
           }
+          self.phase = PromiseReactionAwaitSettlement
+          executor_activation_call(
+            target,
+            Undefined,
+            [self.argument],
+            @token.Loc::default(),
+          )
+        }
       }
-    PromiseReactionNeedResolve(value) => {
-      self.phase = PromiseReactionAwaitResolve
-      executor_activation_call(
-        self.reaction.resolve,
-        Undefined,
-        [value],
-        @token.Loc::default(),
-      )
-    }
-    PromiseReactionNeedReject(reason) => {
-      self.phase = PromiseReactionAwaitReject
-      executor_activation_call(
-        self.reaction.reject,
-        Undefined,
-        [reason],
-        @token.Loc::default(),
-      )
+    PromiseReactionNeedSettlement(target, arg) => {
+      self.phase = PromiseReactionAwaitSettlement
+      executor_activation_call(target, Undefined, [arg], @token.Loc::default())
     }
     PromiseReactionComplete => ExecutorActivationReturn(Undefined)
-    PromiseReactionAwaitHandler
-    | PromiseReactionAwaitResolve
-    | PromiseReactionAwaitReject =>
+    PromiseReactionAwaitHandler | PromiseReactionAwaitSettlement =>
       raise @errors.InternalError(
         message="Promise reaction frame stepped while awaiting a child",
       )
@@ -624,12 +598,14 @@ impl ExecutorActivationFrame for PromiseReactionExecutorFrame with fn deliver_ac
     ExecutorActivationCompletionNormal(value) =>
       match self.phase {
         PromiseReactionAwaitHandler =>
-          self.phase = PromiseReactionNeedResolve(value)
-        PromiseReactionAwaitResolve | PromiseReactionAwaitReject =>
-          self.phase = PromiseReactionComplete
+          match self.reaction {
+            Chained(resolve~, ..) =>
+              self.phase = PromiseReactionNeedSettlement(resolve, value)
+            Observe(_) => self.phase = PromiseReactionComplete
+          }
+        PromiseReactionAwaitSettlement => self.phase = PromiseReactionComplete
         PromiseReactionNeedHandler
-        | PromiseReactionNeedResolve(_)
-        | PromiseReactionNeedReject(_)
+        | PromiseReactionNeedSettlement(_, _)
         | PromiseReactionComplete =>
           raise @errors.InternalError(
             message="Promise reaction frame received an unexpected completion",
@@ -639,13 +615,17 @@ impl ExecutorActivationFrame for PromiseReactionExecutorFrame with fn deliver_ac
       match self.phase {
         PromiseReactionAwaitHandler =>
           match promise_guest_error_value(error, self.global) {
-            Some(reason) => self.phase = PromiseReactionNeedReject(reason)
+            Some(reason) =>
+              match self.reaction {
+                Chained(reject~, ..) =>
+                  self.phase = PromiseReactionNeedSettlement(reject, reason)
+                Observe(_) => self.phase = PromiseReactionComplete
+              }
             None => raise error
           }
-        PromiseReactionAwaitResolve | PromiseReactionAwaitReject => raise error
+        PromiseReactionAwaitSettlement => raise error
         PromiseReactionNeedHandler
-        | PromiseReactionNeedResolve(_)
-        | PromiseReactionNeedReject(_)
+        | PromiseReactionNeedSettlement(_, _)
         | PromiseReactionComplete =>
           raise @errors.InternalError(
             message="Promise reaction frame received an unexpected abrupt completion",

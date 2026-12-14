@@ -10,14 +10,6 @@
 // getOwnProperty* inspection, and the Object constructor callable.
 
 ///|
-fn promise_instance_prototype(
-  interp : Interpreter,
-  data : PromiseData,
-) -> Value {
-  data.prototype.unwrap_or_else(fn() { interp.realm_state.get_promise_proto() })
-}
-
-///|
 /// Object.prototype.toString's built-in tag, before an observable
 /// @@toStringTag lookup overrides it.
 fn object_prototype_builtin_tag(value : Value) -> String raise Error {
@@ -310,7 +302,7 @@ pub fn setup_object_builtins(
             Some(proto) => proto
             None => interp.realm_state.get_array_proto()
           }
-        Promise(data) => promise_instance_prototype(interp, data)
+        Promise(data) => data.get_prototype(interp.realm_state)
         _ => return Value::Bool(false)
       }
       while true {
@@ -549,7 +541,7 @@ pub fn setup_object_builtins(
           data.prototype.unwrap_or_else(fn() {
             interp.realm_state.get_set_proto()
           })
-        Promise(data) => promise_instance_prototype(interp, data)
+        Promise(data) => data.get_prototype(interp.realm_state)
         _ => interp.realm_state.get_obj_proto()
       }
     },
@@ -801,7 +793,7 @@ pub fn setup_object_builtins(
                   data.prototype.unwrap_or_else(fn() {
                     interp.realm_state.get_set_proto()
                   })
-                Promise(data) => promise_instance_prototype(interp, data)
+                Promise(data) => data.get_prototype(interp.realm_state)
                 Value::Proxy(proxy_data) =>
                   @runtime.proxy_get_prototype_of(interp, proxy_data)
               }
@@ -878,7 +870,7 @@ pub fn setup_object_builtins(
                   @runtime.set_array_prototype_override(data, proto)
                 Map(data) => data.prototype = Some(proto)
                 Set(data) => data.prototype = Some(proto)
-                Promise(data) => data.prototype = Some(proto)
+                Promise(data) => data.set_prototype(proto)
                 _ => ()
               }
               obj

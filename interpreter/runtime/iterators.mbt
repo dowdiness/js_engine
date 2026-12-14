@@ -607,24 +607,6 @@ fn try_close_on_rejection(
 }
 
 ///|
-/// Perform Promise.prototype.then with error handling.
-/// Returns the result promise, or a rejected promise on error.
-fn perform_promise_then(
-  ip : Interpreter,
-  promise : Value,
-  on_fulfill : Value,
-  on_reject : Value,
-  loc : @token.Loc,
-) -> Value {
-  try {
-    let then_m = ip.get_property(promise, "then", loc)
-    ip.call_value(then_m, promise, [on_fulfill, on_reject], loc)
-  } catch {
-    e => make_rejected_promise(ip, ip.error_to_js_value(e))
-  }
-}
-
-///|
 /// AsyncFromSyncIteratorContinuation (§27.1.4.1.1)
 /// Resolves the sync iterator result value through a Promise chain,
 /// and optionally closes the sync iterator on rejection.
@@ -640,33 +622,21 @@ fn async_from_sync_continuation(
 
   // Steps 1-2: IteratorComplete(result)
   let done = extract_iterator_done(ip, result, loc) catch {
-    e => return make_rejected_promise(ip, ip.error_to_js_value(e))
+    e => return make_rejected_intrinsic_promise(ip, ip.error_to_js_value(e))
   }
 
   // Steps 3-4: IteratorValue(result)
   let value = extract_iterator_value(ip, result, loc) catch {
-    e => return make_rejected_promise(ip, ip.error_to_js_value(e))
+    e => return make_rejected_intrinsic_promise(ip, ip.error_to_js_value(e))
   }
 
   // Step 5: PromiseResolve(%Promise%, value)
-  let promise_ctor = ip.global.get("Promise") catch {
-    e => {
-      try_close_on_rejection(ip, sync_iterator, loc, done, close_on_rejection)
-      return make_rejected_promise(ip, ip.error_to_js_value(e))
-    }
-  }
-  let resolve_m = ip.get_property(promise_ctor, "resolve", loc) catch {
-    e => {
-      try_close_on_rejection(ip, sync_iterator, loc, done, close_on_rejection)
-      return make_rejected_promise(ip, ip.error_to_js_value(e))
-    }
-  }
-  let resolved = ip.call_value(resolve_m, promise_ctor, [value], loc) catch {
+  let resolved = promise_resolve_intrinsic(ip, value) catch {
     e => {
       // Step 6: If abrupt, done is false, and closeOnRejection is true → close iterator
       try_close_on_rejection(ip, sync_iterator, loc, done, close_on_rejection)
       // Step 7: IfAbruptRejectPromise
-      return make_rejected_promise(ip, ip.error_to_js_value(e))
+      return make_rejected_intrinsic_promise(ip, ip.error_to_js_value(e))
     }
   }
 
@@ -686,25 +656,35 @@ fn async_from_sync_continuation(
   )
 
   // Steps 12-14: onRejected depends on closeOnRejection and done
-  if done || !close_on_rejection {
+  let on_reject : Value? = if done || !close_on_rejection {
     // Step 12: onRejected is undefined
-    perform_promise_then(ip, resolved, on_fulfill, Undefined, loc)
+    None
   } else {
     // Step 13: Create onRejected that closes the iterator first
-    let on_reject = make_interp_method_func(
-      name="",
-      length=1,
-      realm_state=Some(ip.realm_state),
-      fn(i : Interpreter, _this : Value, args : Array[Value]) -> Value raise {
-        let e = if args.length() > 0 { args[0] } else { Undefined }
-        // Step 13.a.i: Return ? IteratorClose(syncIteratorRecord, ThrowCompletion(error))
-        i.iterator_close_throw(sync_iterator, loc)
-        raise JsException(e)
-      },
+    Some(
+      make_interp_method_func(
+        name="",
+        length=1,
+        realm_state=Some(ip.realm_state),
+        fn(i : Interpreter, _this : Value, args : Array[Value]) -> Value raise {
+          let e = if args.length() > 0 { args[0] } else { Undefined }
+          // Step 13.a.i: Return ? IteratorClose(syncIteratorRecord, ThrowCompletion(error))
+          i.iterator_close_throw(sync_iterator, loc)
+          raise JsException(e)
+        },
+      ),
     )
-    // Step 14: PerformPromiseThen
-    perform_promise_then(ip, resolved, on_fulfill, on_reject, loc)
   }
+  let capability = PromiseCapability::intrinsic(ip)
+  // Step 14: PerformPromiseThen(promise, onFulfilled, onRejected, resultCapability)
+  perform_promise_then(
+    ip,
+    resolved,
+    on_fulfilled=on_fulfill,
+    on_rejected?=on_reject,
+    capability~,
+  )
+  capability.promise
 }
 
 ///|
@@ -739,7 +719,7 @@ fn extract_iterator_value(
 /// Catches any raise and returns a rejected promise instead.
 fn reject_on_error(ip : Interpreter, action : () -> Value raise Error) -> Value {
   action() catch {
-    e => make_rejected_promise(ip, ip.error_to_js_value(e))
+    e => make_rejected_intrinsic_promise(ip, ip.error_to_js_value(e))
   }
 }
 
@@ -804,7 +784,7 @@ fn async_from_sync_return(
         let result = make_iterator_result_object_with_proto(
           arg, true, obj_proto,
         )
-        make_resolved_promise(ip, result)
+        make_fulfilled_intrinsic_promise(ip, result)
       }
       _ => {
         let call_result = if args.length() > 0 {
@@ -989,20 +969,4 @@ fn create_async_from_sync_iterator(
     class_name: "Async-from-Sync Iterator",
     extensible: true,
   })
-}
-
-///|
-fn make_resolved_promise(_interp : Interpreter, value : Value) -> Value {
-  let promise_data = new_promise_data()
-  promise_data.state = Fulfilled
-  promise_data.result = value
-  Promise(promise_data)
-}
-
-///|
-fn make_rejected_promise(_interp : Interpreter, value : Value) -> Value {
-  let promise_data = new_promise_data()
-  promise_data.state = Rejected
-  promise_data.result = value
-  Promise(promise_data)
 }

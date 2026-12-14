@@ -137,32 +137,22 @@ fn get_promise_species_constructor(
   promise : Value,
   loc : @token.Loc,
 ) -> Value raise Error {
-  let default_ctor = interp.global.get("Promise") catch { _ => Undefined }
+  let default_ctor = interp.realm_state.get_promise_ctor()
   let ctor = interp.get_property(promise, "constructor", loc)
   match ctor {
     Undefined => default_ctor
     Object(_) => {
-      let symbol_ctor = interp.global.get("Symbol") catch { _ => Undefined }
-      let species_key = match symbol_ctor {
-        Object(_) =>
-          interp.get_property(symbol_ctor, "species", loc) catch {
-            _ => Undefined
-          }
-        _ => Undefined
-      }
-      match species_key {
-        Symbol(_) => {
-          let species = interp.get_computed_property(ctor, species_key, loc)
-          match species {
-            Undefined | Null => default_ctor
-            _ if @runtime.is_function_value(species) => species
-            _ =>
-              raise @errors.TypeError(
-                message="Promise species is not a constructor",
-              )
-          }
-        }
-        _ => default_ctor
+      let species_key = Value::Symbol(
+        interp.realm_state.well_known_symbols.species,
+      )
+      let species = interp.get_computed_property(ctor, species_key, loc)
+      match species {
+        Undefined | Null => default_ctor
+        _ if @runtime.is_function_value(species) => species
+        _ =>
+          raise @errors.TypeError(
+            message="Promise species is not a constructor",
+          )
       }
     }
     _ => raise @errors.TypeError(message="Promise constructor is not an object")
@@ -186,7 +176,7 @@ fn create_promise_capability_from_constructor(
   interp : Interpreter,
   ctor : Value,
   loc : @token.Loc,
-) -> (Value, Value, Value) raise Error {
+) -> @runtime.PromiseCapability raise Error {
   let resolve_ref : Ref[Value] = { val: Undefined, }
   let reject_ref : Ref[Value] = { val: Undefined, }
   let executor = @runtime.make_interp_method_func(
@@ -210,15 +200,11 @@ fn create_promise_capability_from_constructor(
     },
   )
   let promise = construct_with_value(interp, ctor, [executor], loc)
-  let resolve = resolve_ref.val
-  let reject = reject_ref.val
-  guard @runtime.is_function_value(resolve) else {
-    raise @errors.TypeError(message="Promise resolve function is not callable")
-  }
-  guard @runtime.is_function_value(reject) else {
-    raise @errors.TypeError(message="Promise reject function is not callable")
-  }
-  (promise, resolve, reject)
+  @runtime.PromiseCapability::from_custom(
+    promise~,
+    resolve=resolve_ref.val,
+    reject=reject_ref.val,
+  )
 }
 
 ///|
@@ -268,7 +254,7 @@ pub fn setup_promise(
         Value::Promise(promise_data) => {
           let loc = @token.Loc::default()
           let ctor = get_promise_species_constructor(interp, this_val, loc)
-          let (result_promise, resolve, reject) = create_promise_capability_from_constructor(
+          let capability = create_promise_capability_from_constructor(
             interp, ctor, loc,
           )
           let on_fulfilled = match args {
@@ -280,43 +266,14 @@ pub fn setup_promise(
             _ => None
           }
 
-          // §27.2.5.4.1 PerformPromiseThen step 13: mark parent promise handled
-          interp.mark_promise_handled(promise_data)
-
-          // Create reactions
-          let fulfill_reaction : PromiseReaction = {
-            handler: on_fulfilled,
-            resolve,
-            reject,
-            reaction_type: Fulfill,
-          }
-          let reject_reaction : PromiseReaction = {
-            handler: on_rejected,
-            resolve,
-            reject,
-            reaction_type: Reject,
-          }
-
-          // Depending on promise state, either queue reactions or enqueue jobs
-          match promise_data.state {
-            Pending => {
-              promise_data.fulfill_reactions.push(fulfill_reaction)
-              promise_data.reject_reactions.push(reject_reaction)
-            }
-            Fulfilled =>
-              @runtime.enqueue_promise_reaction_job(
-                interp,
-                fulfill_reaction,
-                promise_data.result,
-              )
-            Rejected =>
-              @runtime.enqueue_promise_reaction_job(
-                interp,
-                reject_reaction,
-                promise_data.result,
-              )
-          }
-          result_promise
+          @runtime.perform_promise_then(
+            interp,
+            promise_data,
+            on_fulfilled?,
+            on_rejected?,
+            capability~,
+          )
+          capability.promise()
         }
         _ =>
           raise @errors.TypeError(
@@ -481,11 +438,11 @@ pub fn setup_promise(
         _ => ()
       }
 
-      let (promise, resolve, _reject) = create_promise_capability_from_constructor(
+      let cap = create_promise_capability_from_constructor(
         interp, this_val, loc,
       )
-      let _ = interp.call_value(resolve, Undefined, [value], loc)
-      promise
+      let _ = interp.call_value(cap.resolve_fn(), Undefined, [value], loc)
+      cap.promise()
     },
   )
 
@@ -500,11 +457,11 @@ pub fn setup_promise(
       }
       let reason = if args.length() > 0 { args[0] } else { Undefined }
       let loc = @token.Loc::default()
-      let (promise, _resolve, reject) = create_promise_capability_from_constructor(
+      let cap = create_promise_capability_from_constructor(
         interp, this_val, loc,
       )
-      let _ = interp.call_value(reject, Undefined, [reason], loc)
-      promise
+      let _ = interp.call_value(cap.reject_fn(), Undefined, [reason], loc)
+      cap.promise()
     },
   )
 
@@ -515,9 +472,12 @@ pub fn setup_promise(
     length=0,
     fn(interp, this_val, _args) raise {
       let loc = @token.Loc::default()
-      let (promise, resolve, reject) = create_promise_capability_from_constructor(
+      let cap = create_promise_capability_from_constructor(
         interp, this_val, loc,
       )
+      let promise = cap.promise()
+      let resolve = cap.resolve_fn()
+      let reject = cap.reject_fn()
       let props : Map[String, Value] = Map([])
       props["promise"] = promise
       props["resolve"] = resolve
@@ -540,9 +500,12 @@ pub fn setup_promise(
     fn(interp, this_val, args) raise {
       let loc = @token.Loc::default()
       // Step 1-3: NewPromiseCapability(C) — validates C is a constructor
-      let (promise, resolve, reject) = create_promise_capability_from_constructor(
+      let cap = create_promise_capability_from_constructor(
         interp, this_val, loc,
       )
+      let promise = cap.promise()
+      let resolve = cap.resolve_fn()
+      let reject = cap.reject_fn()
       // Extract callbackFn and rest args
       let callback = if args.length() > 0 { args[0] } else { Undefined }
       let call_args : Array[Value] = if args.length() > 1 {
@@ -591,9 +554,10 @@ pub fn setup_promise(
     fn(interp, _this, args) raise {
       let iterable = if args.length() > 0 { args[0] } else { Undefined }
       let loc = @token.Loc::default()
-      let (result_promise, resolve, reject) = create_promise_capability_from_constructor(
-        interp, _this, loc,
-      )
+      let cap = create_promise_capability_from_constructor(interp, _this, loc)
+      let result_promise = cap.promise()
+      let resolve = cap.resolve_fn()
+      let reject = cap.reject_fn()
       let results : Array[Value] = []
       let remaining : Ref[Int32] = { val: 1, }
       let mut iterator : Value = Undefined
@@ -708,9 +672,10 @@ pub fn setup_promise(
     fn(interp, _this, args) raise {
       let iterable = if args.length() > 0 { args[0] } else { Undefined }
       let loc = @token.Loc::default()
-      let (result_promise, resolve, reject) = create_promise_capability_from_constructor(
-        interp, _this, loc,
-      )
+      let cap = create_promise_capability_from_constructor(interp, _this, loc)
+      let result_promise = cap.promise()
+      let resolve = cap.resolve_fn()
+      let reject = cap.reject_fn()
       let mut iterator : Value = Undefined
       let mut has_iterator = false
       let mut iterator_done = false
@@ -785,9 +750,10 @@ pub fn setup_promise(
     fn(interp, _this, args) raise {
       let iterable = if args.length() > 0 { args[0] } else { Undefined }
       let loc = @token.Loc::default()
-      let (result_promise, resolve, reject) = create_promise_capability_from_constructor(
-        interp, _this, loc,
-      )
+      let cap = create_promise_capability_from_constructor(interp, _this, loc)
+      let result_promise = cap.promise()
+      let resolve = cap.resolve_fn()
+      let reject = cap.reject_fn()
       let results : Array[Value] = []
       let remaining : Ref[Int32] = { val: 1, }
       let mut iterator : Value = Undefined
@@ -944,9 +910,10 @@ pub fn setup_promise(
     fn(interp, _this, args) raise {
       let iterable = if args.length() > 0 { args[0] } else { Undefined }
       let loc = @token.Loc::default()
-      let (result_promise, resolve, reject) = create_promise_capability_from_constructor(
-        interp, _this, loc,
-      )
+      let cap = create_promise_capability_from_constructor(interp, _this, loc)
+      let result_promise = cap.promise()
+      let resolve = cap.resolve_fn()
+      let reject = cap.reject_fn()
       let errors : Array[Value] = []
       let remaining : Ref[Int32] = { val: 1, }
       let mut iterator : Value = Undefined
@@ -1128,10 +1095,13 @@ pub fn setup_promise(
         }
 
         // Create new promise
-        let promise_data = @runtime.new_promise_data()
-        if @runtime.is_object_value(new_target_proto) {
-          promise_data.prototype = Some(new_target_proto)
-        }
+        let promise_data = @runtime.new_promise_data(
+          prototype?=if @runtime.is_object_value(new_target_proto) {
+            Some(new_target_proto)
+          } else {
+            None
+          },
+        )
         let promise = Value::Promise(promise_data)
 
         // Create resolving functions
@@ -1209,10 +1179,7 @@ pub fn setup_promise(
       @runtime.install_builtin_method(
         data,
         "fromAsync",
-        make_array_from_async(
-          realm_state,
-          @runtime.PromiseIntrinsics(promise_ctor, promise_proto),
-        ),
+        make_array_from_async(realm_state),
       )
     _ => ()
   }

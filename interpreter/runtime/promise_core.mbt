@@ -167,18 +167,13 @@ pub fn fulfill_promise(
   value : Value,
 ) -> Unit {
   // Can only transition from Pending
-  guard promise_data.state is Pending else { return }
-  promise_data.state = Fulfilled
-  promise_data.result = value
+  guard promise_data.state is Pending(fulfill_reactions~, ..) else { return }
+  promise_data.state = Fulfilled(value)
 
   // Trigger all fulfill reactions
-  for reaction in promise_data.fulfill_reactions {
+  for reaction in fulfill_reactions {
     enqueue_promise_reaction_job(interp, reaction, value)
   }
-
-  // Clear reaction queues
-  promise_data.fulfill_reactions.clear()
-  promise_data.reject_reactions.clear()
 }
 
 ///|
@@ -190,9 +185,8 @@ pub fn reject_promise(
   reason : Value,
 ) -> Unit {
   // Can only transition from Pending
-  guard promise_data.state is Pending else { return }
-  promise_data.state = Rejected
-  promise_data.result = reason
+  guard promise_data.state is Pending(reject_reactions~, ..) else { return }
+  promise_data.state = Rejected(reason)
 
   // §27.2.1.9 HostPromiseRejectionTracker(promise, "reject") when unhandled
   if !promise_data.is_handled {
@@ -200,19 +194,15 @@ pub fn reject_promise(
   }
 
   // Trigger all reject reactions
-  for reaction in promise_data.reject_reactions {
+  for reaction in reject_reactions {
     enqueue_promise_reaction_job(interp, reaction, reason)
   }
-
-  // Clear reaction queues
-  promise_data.fulfill_reactions.clear()
-  promise_data.reject_reactions.clear()
 }
 
 ///|
 /// Enqueue a promise reaction job (microtask).
 /// This implements NewPromiseReactionJob from ECMAScript spec.
-pub fn enqueue_promise_reaction_job(
+fn enqueue_promise_reaction_job(
   interp : Interpreter,
   reaction : PromiseReaction,
   argument : Value,

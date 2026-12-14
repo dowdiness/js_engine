@@ -98,6 +98,4 @@ validated by `make test262-validate-skips`. It currently defines:
     `regexp-unicode-property-escapes`, `regexp-v-flag`
   - ArrayBuffer extensions: `arraybuffer-transfer`, `resizable-arraybuffer`
 - **2 runner flags (`skip_flags`):** `CanBlockIsFalse`, `CanBlockIsTrue`
-- **147 path-specific suffixes (`skip_path_suffixes`):** 146
-  `for-await-of` async-generator destructuring exceptions and 1 `star-iterable.js`
-  spec-draft exception.
+- **Path skips (`skip_path_suffixes`)** include only `star-iterable.js`. No `for-await-of` paths are skipped.
