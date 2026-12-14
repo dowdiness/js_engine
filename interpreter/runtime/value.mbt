@@ -121,17 +121,23 @@ pub(all) struct ClassFieldInit {
 }
 
 ///|
+priv enum InstanceFieldEntry {
+  PublicInstanceField(ClassFieldInit)
+  PrivateInstanceField(ClassFieldInit)
+}
+
+///|
 pub(all) struct ClassConstructorData {
   name : String // class name
   proto : Value // prototype object given to new instances
   super_ctor : Value? // super constructor when class uses `extends`
   ctor_fn : (Array[@ast.Param], String?, Array[@ast.Stmt])? // (params, rest_name, body); None = no explicit ctor
   closure : Environment // lexical environment where the class was defined
-  instance_fields : Array[ClassFieldInit] // instance field initializers, run before ctor body
-  private_instance_fields : Array[ClassFieldInit] // private instance field initializers, run before ctor body
+  priv instance_fields : Array[InstanceFieldEntry] // public + private instance field initializers in source order
   materializer : FunctionMaterializer? // defining-source capability for deferred constructor execution
   source_text : String?
-  private_brand : Value // Brand symbol for private field/method access checks
+  priv private_brand : PrivateBrand // Brand for private field/method access checks
+  priv mut has_private_methods : Bool
 }
 
 ///|

@@ -147,12 +147,18 @@ fn Interpreter::eval_update(
       )
       plan.expression_value()
     }
-    PrivateMember(obj_expr, name, _) => {
+    PrivateMember(obj_expr, name, private_loc) => {
       let obj = self.eval_expr(ctx, obj_expr, env)
-      let current = get_private_member(obj, name, env)
+      let current = self.get_private_member(obj, name, env, private_loc)
       let num = self.to_number(current)
       let plan = plan_numeric_update(num, op, prefix)
-      set_private_member(obj, name, plan.assigned_value(), env)
+      self.set_private_member(
+        obj,
+        name,
+        plan.assigned_value(),
+        env,
+        private_loc,
+      )
       plan.expression_value()
     }
     Call(_, _, _) => {
@@ -306,12 +312,12 @@ fn Interpreter::eval_compound_assign(
       )
       result
     }
-    PrivateMember(obj_expr, name, _) => {
+    PrivateMember(obj_expr, name, private_loc) => {
       let obj = self.eval_expr(ctx, obj_expr, env)
-      let current = get_private_member(obj, name, env)
+      let current = self.get_private_member(obj, name, env, private_loc)
       let rhs = self.eval_expr(ctx, value_expr, env)
       let result = eval_binary_op(bin_op, current, rhs, loc, interp=Some(self))
-      set_private_member(obj, name, result, env)
+      self.set_private_member(obj, name, result, env, private_loc)
       result
     }
     Call(_, _, _) => {
@@ -407,12 +413,12 @@ fn Interpreter::eval_logical_assign(
         current
       }
     }
-    PrivateMember(obj_expr, name, _) => {
+    PrivateMember(obj_expr, name, private_loc) => {
       let obj = self.eval_expr(ctx, obj_expr, env)
-      let current = get_private_member(obj, name, env)
+      let current = self.get_private_member(obj, name, env, private_loc)
       if should_assign(current) {
         let rhs = self.eval_expr(ctx, value_expr, env)
-        set_private_member(obj, name, rhs, env)
+        self.set_private_member(obj, name, rhs, env, private_loc)
         rhs
       } else {
         current

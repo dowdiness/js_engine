@@ -103,31 +103,42 @@ pub fn EnvironmentSlot::assign(
 ///|
 
 ///|
+/// ECMA-262 §9.3 typed PrivateBrand symbol ID.
+priv struct PrivateBrand(Int32)
+
+///|
+priv enum PrivateAccessorKind {
+  GetOnly(Value)
+  SetOnly(Value)
+  GetSet(getter~ : Value, setter~ : Value)
+}
+
+///|
 /// ECMA-262 §9.3 PrivateName binding kind within a PrivateEnvironment.
-pub(all) enum PrivateNameEntry {
-  PrivateField(Value) // brand symbol (instance or static)
-  PrivateMethod(Value, Value) // (brand symbol, method function value)
+priv enum PrivateNameEntry {
+  PrivateField(PrivateBrand)
+  PrivateMethod(PrivateBrand, Value)
+  PrivateAccessor(PrivateBrand, PrivateAccessorKind)
 }
 
 ///|
 /// ECMA-262 §9.3 PrivateEnvironment Record.
 /// Represents the lexical private name scope introduced by a class declaration
-/// or expression, mapping each declared `#name` to its brand symbol and
-/// optional shared private method value.
-pub(all) struct PrivateEnvironment {
+/// or expression, mapping each declared `#name` to its brand and binding.
+priv struct PrivateEnvironment {
   outer : PrivateEnvironment?
   names : Map[String, PrivateNameEntry]
 }
 
 ///|
-pub fn PrivateEnvironment::new(
+fn PrivateEnvironment::new(
   outer~ : PrivateEnvironment? = None,
 ) -> PrivateEnvironment {
   { outer, names: Map([]), }
 }
 
 ///|
-pub fn PrivateEnvironment::resolve(
+fn PrivateEnvironment::resolve(
   self : PrivateEnvironment,
   name : String,
 ) -> PrivateNameEntry? {
@@ -191,7 +202,7 @@ pub(all) struct Environment {
   mut is_var_scope : Bool // true for function/global scopes (where var is hoisted to)
   mut realm_state : RealmState? // Realm that owns host-installed builtin functions.
   mut interpreter_context : Interpreter? // Interpreter explicitly threaded through this scope chain.
-  mut private_env : PrivateEnvironment? // Lexical PrivateEnvironment (ECMA-262 §9.3).
+  priv mut private_env : PrivateEnvironment? // Lexical PrivateEnvironment (ECMA-262 §9.3).
   /// Semantic kind of this scope.
   scope_kind : ScopeKind
   /// Lazily allocated set of non-strict `eval`-created var names that remain

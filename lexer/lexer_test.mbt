@@ -1075,3 +1075,35 @@ test "hashbang and html comments in FunctionBody goal" {
     "Return", "Number(1)", "Semicolon", "EOF",
   ])
 }
+
+///|
+test "private identifier escapes preserve source spans" {
+  for
+    (source, expected) in [
+      ("#\\u{6F}", "o"),
+      ("#\\u2118", "℘"),
+      ("#ZW_\\u200C_NJ", "ZW_\u200C_NJ"),
+      ("#ZW_\\u200D_J", "ZW_\u200D_J"),
+      ("#\\u{10400}", "𐐀"),
+      ("#𐐀\\u{10400}", "𐐀𐐀"),
+      ("#a𐐀", "a𐐀"),
+    ] {
+    let tokens = @lexer.tokenize(source + ";", goal=@token.Script)
+    guard tokens[0].kind is PrivateName(name) else { fail(source) }
+    assert_eq(name, expected)
+    assert_eq(tokens[0].end_offset, source.length())
+    assert_eq(tokens[1].loc.offset, source.length())
+    assert_eq(tokens[1].loc.col, source.char_length() + 1)
+  }
+}
+
+///|
+test "private identifier escapes reject invalid code points and syntax" {
+  for source in ["#\\x", "#\\u123", "#\\u{110000}", "#\\u{30}", "#a\\u{20}"] {
+    let _ = tok_kinds(source) catch {
+      @errors.SyntaxError(_) => continue
+      e => raise e
+    }
+    fail(source)
+  }
+}
