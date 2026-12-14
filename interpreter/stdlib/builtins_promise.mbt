@@ -137,32 +137,22 @@ fn get_promise_species_constructor(
   promise : Value,
   loc : @token.Loc,
 ) -> Value raise Error {
-  let default_ctor = interp.global.get("Promise") catch { _ => Undefined }
+  let default_ctor = interp.realm_state.get_promise_ctor()
   let ctor = interp.get_property(promise, "constructor", loc)
   match ctor {
     Undefined => default_ctor
     Object(_) => {
-      let symbol_ctor = interp.global.get("Symbol") catch { _ => Undefined }
-      let species_key = match symbol_ctor {
-        Object(_) =>
-          interp.get_property(symbol_ctor, "species", loc) catch {
-            _ => Undefined
-          }
-        _ => Undefined
-      }
-      match species_key {
-        Symbol(_) => {
-          let species = interp.get_computed_property(ctor, species_key, loc)
-          match species {
-            Undefined | Null => default_ctor
-            _ if @runtime.is_function_value(species) => species
-            _ =>
-              raise @errors.TypeError(
-                message="Promise species is not a constructor",
-              )
-          }
-        }
-        _ => default_ctor
+      let species_key = Value::Symbol(
+        interp.realm_state.well_known_symbols.species,
+      )
+      let species = interp.get_computed_property(ctor, species_key, loc)
+      match species {
+        Undefined | Null => default_ctor
+        _ if @runtime.is_function_value(species) => species
+        _ =>
+          raise @errors.TypeError(
+            message="Promise species is not a constructor",
+          )
       }
     }
     _ => raise @errors.TypeError(message="Promise constructor is not an object")
@@ -280,42 +270,13 @@ pub fn setup_promise(
             _ => None
           }
 
-          // §27.2.5.4.1 PerformPromiseThen step 13: mark parent promise handled
-          interp.mark_promise_handled(promise_data)
-
-          // Create reactions
-          let fulfill_reaction : PromiseReaction = {
-            handler: on_fulfilled,
-            resolve,
-            reject,
-            reaction_type: Fulfill,
-          }
-          let reject_reaction : PromiseReaction = {
-            handler: on_rejected,
-            resolve,
-            reject,
-            reaction_type: Reject,
-          }
-
-          // Depending on promise state, either queue reactions or enqueue jobs
-          match promise_data.state {
-            Pending => {
-              promise_data.fulfill_reactions.push(fulfill_reaction)
-              promise_data.reject_reactions.push(reject_reaction)
-            }
-            Fulfilled =>
-              @runtime.enqueue_promise_reaction_job(
-                interp,
-                fulfill_reaction,
-                promise_data.result,
-              )
-            Rejected =>
-              @runtime.enqueue_promise_reaction_job(
-                interp,
-                reject_reaction,
-                promise_data.result,
-              )
-          }
+          @runtime.perform_promise_then(
+            interp,
+            promise_data,
+            on_fulfilled,
+            on_rejected,
+            capability=Some((resolve, reject)),
+          )
           result_promise
         }
         _ =>
@@ -1239,10 +1200,7 @@ pub fn setup_promise(
       @runtime.install_builtin_method(
         data,
         "fromAsync",
-        make_array_from_async(
-          realm_state,
-          @runtime.PromiseIntrinsics(promise_ctor, promise_proto),
-        ),
+        make_array_from_async(realm_state),
       )
     _ => ()
   }

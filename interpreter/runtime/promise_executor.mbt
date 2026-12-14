@@ -562,45 +562,66 @@ impl ExecutorActivationFrame for PromiseReactionExecutorFrame with fn step(
           )
         }
         None =>
-          match self.reaction.reaction_type {
-            Fulfill => {
-              self.phase = PromiseReactionAwaitResolve
-              executor_activation_call(
-                self.reaction.resolve,
-                Undefined,
-                [self.argument],
-                @token.Loc::default(),
-              )
+          match self.reaction.capability {
+            None => {
+              self.phase = PromiseReactionComplete
+              ExecutorActivationReturn(Undefined)
             }
-            Reject => {
-              self.phase = PromiseReactionAwaitReject
-              executor_activation_call(
-                self.reaction.reject,
-                Undefined,
-                [self.argument],
-                @token.Loc::default(),
-              )
-            }
+            Some((resolve, reject)) =>
+              match self.reaction.reaction_type {
+                Fulfill => {
+                  self.phase = PromiseReactionAwaitResolve
+                  executor_activation_call(
+                    resolve,
+                    Undefined,
+                    [self.argument],
+                    @token.Loc::default(),
+                  )
+                }
+                Reject => {
+                  self.phase = PromiseReactionAwaitReject
+                  executor_activation_call(
+                    reject,
+                    Undefined,
+                    [self.argument],
+                    @token.Loc::default(),
+                  )
+                }
+              }
           }
       }
-    PromiseReactionNeedResolve(value) => {
-      self.phase = PromiseReactionAwaitResolve
-      executor_activation_call(
-        self.reaction.resolve,
-        Undefined,
-        [value],
-        @token.Loc::default(),
-      )
-    }
-    PromiseReactionNeedReject(reason) => {
-      self.phase = PromiseReactionAwaitReject
-      executor_activation_call(
-        self.reaction.reject,
-        Undefined,
-        [reason],
-        @token.Loc::default(),
-      )
-    }
+    PromiseReactionNeedResolve(value) =>
+      match self.reaction.capability {
+        Some((resolve, _)) => {
+          self.phase = PromiseReactionAwaitResolve
+          executor_activation_call(
+            resolve,
+            Undefined,
+            [value],
+            @token.Loc::default(),
+          )
+        }
+        None => {
+          self.phase = PromiseReactionComplete
+          ExecutorActivationReturn(Undefined)
+        }
+      }
+    PromiseReactionNeedReject(reason) =>
+      match self.reaction.capability {
+        Some((_, reject)) => {
+          self.phase = PromiseReactionAwaitReject
+          executor_activation_call(
+            reject,
+            Undefined,
+            [reason],
+            @token.Loc::default(),
+          )
+        }
+        None => {
+          self.phase = PromiseReactionComplete
+          ExecutorActivationReturn(Undefined)
+        }
+      }
     PromiseReactionComplete => ExecutorActivationReturn(Undefined)
     PromiseReactionAwaitHandler
     | PromiseReactionAwaitResolve
@@ -624,7 +645,11 @@ impl ExecutorActivationFrame for PromiseReactionExecutorFrame with fn deliver_ac
     ExecutorActivationCompletionNormal(value) =>
       match self.phase {
         PromiseReactionAwaitHandler =>
-          self.phase = PromiseReactionNeedResolve(value)
+          if self.reaction.capability is Some(_) {
+            self.phase = PromiseReactionNeedResolve(value)
+          } else {
+            self.phase = PromiseReactionComplete
+          }
         PromiseReactionAwaitResolve | PromiseReactionAwaitReject =>
           self.phase = PromiseReactionComplete
         PromiseReactionNeedHandler
@@ -639,7 +664,12 @@ impl ExecutorActivationFrame for PromiseReactionExecutorFrame with fn deliver_ac
       match self.phase {
         PromiseReactionAwaitHandler =>
           match promise_guest_error_value(error, self.global) {
-            Some(reason) => self.phase = PromiseReactionNeedReject(reason)
+            Some(reason) =>
+              if self.reaction.capability is Some(_) {
+                self.phase = PromiseReactionNeedReject(reason)
+              } else {
+                self.phase = PromiseReactionComplete
+              }
             None => raise error
           }
         PromiseReactionAwaitResolve | PromiseReactionAwaitReject => raise error

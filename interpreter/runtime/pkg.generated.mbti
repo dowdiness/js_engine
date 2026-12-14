@@ -31,6 +31,8 @@ pub fn apply_object_literal_static_data_property(Value, String, Value) -> Unit r
 
 pub fn array_species_create(Interpreter, Value, Int64) -> Value raise
 
+pub fn await_intrinsic_promise(Interpreter, Value, Value, Value, realm_state? : RealmState) -> Unit raise
+
 pub fn begin_executor_binding_assignment_load(Interpreter, ExecContext, Environment, String, @token.Loc) -> ExecutorBindingStart raise
 
 pub fn begin_executor_binding_direct_eval(Interpreter, ExecContext, Environment, @token.Loc) -> ExecutorBindingStart raise
@@ -417,6 +419,8 @@ pub fn mark_as_method(Value) -> Value
 
 pub fn module_namespace_set_prototype_result(ObjectData, Value) -> Bool?
 
+pub fn new_intrinsic_promise_capability(Interpreter, realm_state? : RealmState) -> (Value, Value, Value)
+
 pub fn new_promise_data() -> PromiseData
 
 pub fn number_exponentiate(Double, Double) -> Double
@@ -446,6 +450,8 @@ pub fn ordinary_set_prototype(Interpreter, ObjectData, Value) -> Bool
 pub fn own_string_property_names(Interpreter, Value) -> Value raise
 
 pub fn own_symbol_properties(Interpreter, Value) -> Value raise
+
+pub fn perform_promise_then(Interpreter, PromiseData, Value?, Value?, capability? : (Value, Value)?) -> Unit
 
 pub fn plan_numeric_update(Double, @ast.UpdateOp, Bool) -> NumericUpdatePlan
 
@@ -1405,18 +1411,9 @@ pub(all) struct PromiseData {
   mut prototype : Value?
 }
 
-pub struct PromiseIntrinsics {
-  ctor : Value
-  prototype : Value
-}
-pub fn PromiseIntrinsics::PromiseIntrinsics(Value, Value) -> Self
-pub fn PromiseIntrinsics::await_value(Self, Interpreter, Value, Value, Value) -> Unit raise
-pub fn PromiseIntrinsics::new_capability(Self, Interpreter) -> (Value, Value, Value)
-
 pub(all) struct PromiseReaction {
   handler : Value?
-  resolve : Value
-  reject : Value
+  capability : (Value, Value)?
   reaction_type : PromiseReactionType
 }
 

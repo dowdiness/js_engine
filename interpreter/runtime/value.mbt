@@ -447,8 +447,7 @@ pub(all) enum PromiseState {
 /// dependent promise's resolve/reject capabilities
 pub(all) struct PromiseReaction {
   handler : Value? // The callback function (None means identity/thrower)
-  resolve : Value // Resolve function for the dependent promise
-  reject : Value // Reject function for the dependent promise
+  capability : (Value, Value)? // Some((resolve, reject)), or None when resultCapability is absent (§27.2.5.4.1)
   reaction_type : PromiseReactionType // Fulfill or Reject
 }
 

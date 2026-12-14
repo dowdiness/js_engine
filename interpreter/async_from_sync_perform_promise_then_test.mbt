@@ -87,3 +87,58 @@ test "async from sync return propagates rejection without a second close" {
   interp.drain_jobs()
   json_inspect(host.output, content=["return", "reason"])
 }
+
+///|
+test "for await ignores overridden Promise.resolve and deleted globalThis.Promise" {
+  let source =
+    #|Promise.resolve = () => { throw "bad-resolve"; };
+    #|globalThis.Promise = undefined;
+    #|async function run() {
+    #|  for await (const x of [1, 2]) console.log(x);
+    #|}
+    #|run();
+  json_inspect(run_output_async(source), content=["1", "2"])
+}
+
+///|
+test "await uses intrinsic PromiseResolve and propagates constructor getter throw" {
+  let source =
+    #|const p = Promise.resolve(1);
+    #|Object.defineProperty(p, "constructor", {
+    #|  get() { throw new Error("ctor-boom"); }
+    #|});
+    #|Promise.resolve = () => { throw "bad-resolve"; };
+    #|Promise.prototype.then = () => { throw "bad-then"; };
+    #|async function run() {
+    #|  console.log(await 1);
+    #|  try {
+    #|    await p;
+    #|  } catch (e) {
+    #|    console.log("caught:" + e.message);
+    #|  }
+    #|}
+    #|run();
+  json_inspect(run_output_async(source), content=["1", "caught:ctor-boom"])
+}
+
+///|
+test "Promise.prototype.then SpeciesConstructor uses intrinsic Promise and Symbol.species" {
+  let source =
+    #|const species = Symbol.species;
+    #|const SavedPromise = Promise;
+    #|const p1 = SavedPromise.resolve(10);
+    #|p1.constructor = undefined;
+    #|function Custom(exec) {
+    #|  console.log("species");
+    #|  return new SavedPromise(exec);
+    #|}
+    #|const p2 = SavedPromise.resolve(20);
+    #|p2.constructor = { [species]: Custom };
+    #|globalThis.Promise = undefined;
+    #|globalThis.Symbol = undefined;
+    #|p1.then(v => console.log("default:" + v));
+    #|p2.then(v => console.log("custom:" + v));
+  json_inspect(run_output_async(source), content=[
+    "species", "default:10", "custom:20",
+  ])
+}

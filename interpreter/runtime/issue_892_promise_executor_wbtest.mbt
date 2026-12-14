@@ -2,12 +2,10 @@
 test "issue 892 settlement clears completed reaction records" {
   let interp = Interpreter::new()
   let promise_data = new_promise_data()
-  let noop = make_native_func(name="promise-reaction-noop", _args => Undefined)
   let (resolve, reject) = make_promise_resolving_functions(interp, promise_data)
   promise_data.fulfill_reactions.push({
     handler: None,
-    resolve,
-    reject,
+    capability: Some((resolve, reject)),
     reaction_type: Fulfill,
   })
   fulfill_promise(interp, promise_data, Number(1.0))
@@ -16,7 +14,6 @@ test "issue 892 settlement clears completed reaction records" {
   assert_eq(interp.agent.job_queue.length(), 1)
   interp.drain_jobs()
   assert_eq(interp.agent.job_queue.length(), 0)
-  ignore(noop)
 }
 
 ///|
@@ -29,19 +26,13 @@ test "issue 892 runtime activation failure consumes selected reaction and retain
   ) raise {
     raise failure
   })
-  let noop = make_native_func(name="promise-reaction-noop", _args => Undefined)
   let suffix = make_native_func(name="suffix", fn(_args) {
     events.push("suffix")
     Undefined
   })
   enqueue_promise_reaction_job(
     interp,
-    {
-      handler: Some(handler),
-      resolve: noop,
-      reject: noop,
-      reaction_type: Fulfill,
-    },
+    { handler: Some(handler), capability: None, reaction_type: Fulfill, },
     Number(1.0),
   )
   interp.enqueue_microtask(suffix, [])
@@ -67,19 +58,13 @@ test "issue 892 preselection failure retains the full Promise suffix" {
     events.push("reaction")
     Undefined
   })
-  let noop = make_native_func(name="promise-reaction-noop", _args => Undefined)
   let suffix = make_native_func(name="suffix", fn(_args) {
     events.push("suffix")
     Undefined
   })
   enqueue_promise_reaction_job(
     interp,
-    {
-      handler: Some(handler),
-      resolve: noop,
-      reject: noop,
-      reaction_type: Fulfill,
-    },
+    { handler: Some(handler), capability: None, reaction_type: Fulfill, },
     Number(1.0),
   )
   interp.enqueue_microtask(suffix, [])
