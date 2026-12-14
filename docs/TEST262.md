@@ -250,9 +250,8 @@ editing it.
 ### Current skip categories
 
 The shared metadata defines 37 `skip_features`, 2 `skip_flags`
-(`CanBlockIsFalse`, `CanBlockIsTrue`), and 147 `skip_path_suffixes` (146
-`for-await-of` async-generator destructuring exceptions plus 1 legacy
-`star-iterable.js` spec-draft exception):
+(`CanBlockIsFalse`, `CanBlockIsTrue`), and one `skip_path_suffixes` entry for
+`star-iterable.js`. No `for-await-of` paths are skipped. The feature skips include:
 
 - **BigInt**, **Temporal**, **ShadowRealm**, **SharedArrayBuffer**, **Atomics**,
   **Float16Array**, **FinalizationRegistry**, **WeakRef**, **IsHTMLDDA**

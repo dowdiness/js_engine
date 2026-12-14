@@ -636,7 +636,7 @@ fn try_close_on_rejection(
 }
 
 ///|
-/// Perform Promise.prototype.then with error handling.
+/// PerformPromiseThen (§27.2.5.4.1) with an intrinsic result capability.
 /// Returns the result promise, or a rejected promise on error.
 fn perform_promise_then(
   ip : Interpreter,
@@ -645,6 +645,42 @@ fn perform_promise_then(
   on_reject : Value,
   loc : @token.Loc,
 ) -> Value {
+  if promise is Value::Promise(promise_data) {
+    let result = new_promise_data()
+    let (resolve, reject) = create_resolving_functions(ip, result)
+    let fulfill_reaction : PromiseReaction = {
+      handler: if is_function_value(on_fulfill) {
+        Some(on_fulfill)
+      } else {
+        None
+      },
+      resolve,
+      reject,
+      reaction_type: Fulfill,
+    }
+    let reject_reaction : PromiseReaction = {
+      handler: if is_function_value(on_reject) {
+        Some(on_reject)
+      } else {
+        None
+      },
+      resolve,
+      reject,
+      reaction_type: Reject,
+    }
+    ip.mark_promise_handled(promise_data)
+    match promise_data.state {
+      Pending => {
+        promise_data.fulfill_reactions.push(fulfill_reaction)
+        promise_data.reject_reactions.push(reject_reaction)
+      }
+      Fulfilled =>
+        enqueue_promise_reaction_job(ip, fulfill_reaction, promise_data.result)
+      Rejected =>
+        enqueue_promise_reaction_job(ip, reject_reaction, promise_data.result)
+    }
+    return Promise(result)
+  }
   try {
     let then_m = ip.get_property(promise, "then", loc)
     ip.call_value(then_m, promise, [on_fulfill, on_reject], loc)
