@@ -6,9 +6,9 @@
 /// Abstract PromiseCapability Record (§27.2.1.1).
 /// Guarantees `resolve` and `reject` are callable functions.
 pub struct PromiseCapability {
-  promise : Value
-  resolve : Value
-  reject : Value
+  priv promise : Value
+  priv resolve : Value
+  priv reject : Value
 }
 
 ///|

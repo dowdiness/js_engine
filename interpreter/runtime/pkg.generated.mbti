@@ -1397,9 +1397,7 @@ pub(all) enum PrivateNameEntry {
 }
 
 pub struct PromiseCapability {
-  promise : Value
-  resolve : Value
-  reject : Value
+  // private fields
 }
 pub fn PromiseCapability::from_custom(promise~ : Value, resolve~ : Value, reject~ : Value) -> Self raise
 pub fn PromiseCapability::intrinsic(Interpreter, realm_state? : RealmState) -> Self
