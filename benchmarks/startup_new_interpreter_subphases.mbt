@@ -391,7 +391,7 @@ fn startup_stamp_realm_functions_in_value(
       )
     Value::Promise(data) =>
       startup_stamp_realm_functions_in_bag(
-        data.bag,
+        data.property_bag(),
         realm_state,
         next_depth,
         visited_objects,

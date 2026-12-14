@@ -704,16 +704,16 @@ fn async_from_sync_continuation(
       ),
     )
   }
-  let (result_promise, resolve, reject) = new_intrinsic_promise_capability(ip)
+  let capability = PromiseCapability::intrinsic(ip)
   // Step 14: PerformPromiseThen(promise, onFulfilled, onRejected, resultCapability)
   perform_promise_then(
     ip,
     resolved,
-    Some(on_fulfill),
-    on_reject,
-    capability=Some((resolve, reject)),
+    on_fulfilled=on_fulfill,
+    on_rejected?=on_reject,
+    capability~,
   )
-  result_promise
+  capability.promise
 }
 
 ///|

@@ -3,14 +3,12 @@ test "issue 892 settlement clears completed reaction records" {
   let interp = Interpreter::new()
   let promise_data = new_promise_data()
   let (resolve, reject) = make_promise_resolving_functions(interp, promise_data)
-  promise_data.fulfill_reactions.push({
-    handler: None,
-    capability: Some((resolve, reject)),
-    reaction_type: Fulfill,
-  })
+  guard promise_data.state is Pending(fulfill_reactions~, ..) else {
+    fail("expected Pending")
+  }
+  fulfill_reactions.push(Chained(handler=None, resolve~, reject~, kind=Fulfill))
   fulfill_promise(interp, promise_data, Number(1.0))
-  assert_eq(promise_data.fulfill_reactions.length(), 0)
-  assert_eq(promise_data.reject_reactions.length(), 0)
+  assert_true(promise_data.state is Fulfilled(Number(1.0)))
   assert_eq(interp.agent.job_queue.length(), 1)
   interp.drain_jobs()
   assert_eq(interp.agent.job_queue.length(), 0)
@@ -30,11 +28,7 @@ test "issue 892 runtime activation failure consumes selected reaction and retain
     events.push("suffix")
     Undefined
   })
-  enqueue_promise_reaction_job(
-    interp,
-    { handler: Some(handler), capability: None, reaction_type: Fulfill, },
-    Number(1.0),
-  )
+  enqueue_promise_reaction_job(interp, Observe(handler~), Number(1.0))
   interp.enqueue_microtask(suffix, [])
   let observed = try {
     interp.drain_jobs()
@@ -62,11 +56,7 @@ test "issue 892 preselection failure retains the full Promise suffix" {
     events.push("suffix")
     Undefined
   })
-  enqueue_promise_reaction_job(
-    interp,
-    { handler: Some(handler), capability: None, reaction_type: Fulfill, },
-    Number(1.0),
-  )
+  enqueue_promise_reaction_job(interp, Observe(handler~), Number(1.0))
   interp.enqueue_microtask(suffix, [])
   let control = ExecutionControl(
     remaining_steps=0,

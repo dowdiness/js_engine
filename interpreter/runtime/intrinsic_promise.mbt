@@ -3,17 +3,55 @@
 /// global properties (`globalThis.Promise`, `Promise.resolve`, `Promise.prototype.then`).
 
 ///|
-/// Create an intrinsic Promise capability (`Promise`, `resolve`, `reject`)
-/// using the realm's `%Promise.prototype%`.
-pub fn new_intrinsic_promise_capability(
+/// Abstract PromiseCapability Record (§27.2.1.1).
+/// Guarantees `resolve` and `reject` are callable functions.
+pub struct PromiseCapability {
+  promise : Value
+  resolve : Value
+  reject : Value
+}
+
+///|
+/// Create an intrinsic PromiseCapability (`%Promise%`) using the realm's `%Promise.prototype%`.
+pub fn PromiseCapability::intrinsic(
   interp : Interpreter,
   realm_state? : RealmState,
-) -> (Value, Value, Value) {
+) -> PromiseCapability {
   let realm = realm_state.unwrap_or(interp.realm_state)
-  let data = new_promise_data()
-  data.prototype = realm.promise_prototype
+  let data = new_promise_data(prototype?=realm.promise_prototype)
   let (resolve, reject) = create_resolving_functions(interp, data)
-  (Promise(data), resolve, reject)
+  { promise: Promise(data), resolve, reject, }
+}
+
+///|
+/// Construct a PromiseCapability from a custom constructor's executor outputs (§27.2.1.5).
+pub fn PromiseCapability::from_custom(
+  promise~ : Value,
+  resolve~ : Value,
+  reject~ : Value,
+) -> PromiseCapability raise Error {
+  guard is_function_value(resolve) else {
+    raise @errors.TypeError(message="Promise resolve function is not callable")
+  }
+  guard is_function_value(reject) else {
+    raise @errors.TypeError(message="Promise reject function is not callable")
+  }
+  { promise, resolve, reject, }
+}
+
+///|
+pub fn PromiseCapability::promise(self : PromiseCapability) -> Value {
+  self.promise
+}
+
+///|
+pub fn PromiseCapability::resolve_fn(self : PromiseCapability) -> Value {
+  self.resolve
+}
+
+///|
+pub fn PromiseCapability::reject_fn(self : PromiseCapability) -> Value {
+  self.reject
 }
 
 ///|
@@ -38,8 +76,7 @@ fn promise_resolve_intrinsic(
       None => return data
     }
   }
-  let data = new_promise_data()
-  data.prototype = realm.promise_prototype
+  let data = new_promise_data(prototype?=realm.promise_prototype)
   let (resolve, _) = create_resolving_functions(interp, data)
   let _ = interp.call_value(resolve, Undefined, [value], loc)
   data
@@ -51,34 +88,55 @@ fn promise_resolve_intrinsic(
 pub fn perform_promise_then(
   interp : Interpreter,
   promise_data : PromiseData,
-  on_fulfilled : Value?,
-  on_rejected : Value?,
-  capability~ : (Value, Value)? = None,
+  on_fulfilled? : Value,
+  on_rejected? : Value,
+  capability? : PromiseCapability,
 ) -> Unit {
-  let fulfill_reaction : PromiseReaction = {
-    handler: on_fulfilled,
-    capability,
-    reaction_type: Fulfill,
-  }
-  let reject_reaction : PromiseReaction = {
-    handler: on_rejected,
-    capability,
-    reaction_type: Reject,
+  let (fulfill_reaction, reject_reaction) : (PromiseReaction?, PromiseReaction?) = match
+    capability {
+    Some(cap) =>
+      (
+        Some(
+          Chained(
+            handler=on_fulfilled,
+            resolve=cap.resolve,
+            reject=cap.reject,
+            kind=Fulfill,
+          ),
+        ),
+        Some(
+          Chained(
+            handler=on_rejected,
+            resolve=cap.resolve,
+            reject=cap.reject,
+            kind=Reject,
+          ),
+        ),
+      )
+    None =>
+      (
+        on_fulfilled.map(fn(handler) { Observe(handler~) }),
+        on_rejected.map(fn(handler) { Observe(handler~) }),
+      )
   }
   interp.mark_promise_handled(promise_data)
   match promise_data.state {
-    Pending => {
-      promise_data.fulfill_reactions.push(fulfill_reaction)
-      promise_data.reject_reactions.push(reject_reaction)
+    Pending(fulfill_reactions~, reject_reactions~) => {
+      if fulfill_reaction is Some(reaction) {
+        fulfill_reactions.push(reaction)
+      }
+      if reject_reaction is Some(reaction) {
+        reject_reactions.push(reaction)
+      }
     }
-    Fulfilled =>
-      enqueue_promise_reaction_job(
-        interp,
-        fulfill_reaction,
-        promise_data.result,
-      )
-    Rejected =>
-      enqueue_promise_reaction_job(interp, reject_reaction, promise_data.result)
+    Fulfilled(value) =>
+      if fulfill_reaction is Some(reaction) {
+        enqueue_promise_reaction_job(interp, reaction, value)
+      }
+    Rejected(reason) =>
+      if reject_reaction is Some(reaction) {
+        enqueue_promise_reaction_job(interp, reaction, reason)
+      }
   }
 }
 
@@ -93,7 +151,12 @@ pub fn await_intrinsic_promise(
   realm_state? : RealmState,
 ) -> Unit raise Error {
   let promise_data = promise_resolve_intrinsic(interp, value, realm_state?)
-  perform_promise_then(interp, promise_data, Some(on_fulfill), Some(on_reject))
+  perform_promise_then(
+    interp,
+    promise_data,
+    on_fulfilled=on_fulfill,
+    on_rejected=on_reject,
+  )
 }
 
 ///|
@@ -102,8 +165,9 @@ fn make_fulfilled_intrinsic_promise(
   interp : Interpreter,
   value : Value,
 ) -> Value {
-  let promise_data = new_promise_data()
-  promise_data.prototype = interp.realm_state.promise_prototype
+  let promise_data = new_promise_data(
+    prototype?=interp.realm_state.promise_prototype,
+  )
   fulfill_promise(interp, promise_data, value)
   Promise(promise_data)
 }
@@ -114,8 +178,9 @@ fn make_rejected_intrinsic_promise(
   interp : Interpreter,
   reason : Value,
 ) -> Value {
-  let promise_data = new_promise_data()
-  promise_data.prototype = interp.realm_state.promise_prototype
+  let promise_data = new_promise_data(
+    prototype?=interp.realm_state.promise_prototype,
+  )
   reject_promise(interp, promise_data, reason)
   Promise(promise_data)
 }

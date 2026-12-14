@@ -245,9 +245,10 @@ fn run_async_body(
   is_arrow~ : Bool = false,
   callee~ : Value = Undefined,
 ) -> Value {
-  let (promise_val, resolve_fn, reject_fn) = new_intrinsic_promise_capability(
-    ip,
-  )
+  let cap = PromiseCapability::intrinsic(ip)
+  let promise_val = cap.promise
+  let resolve_fn = cap.resolve
+  let reject_fn = cap.reject
   // Create a generator object from the async function body.
   // The prototype here is unused for step driving — async_step calls
   // generator_resume() directly, bypassing any prototype dispatch.
@@ -586,11 +587,9 @@ fn async_generator_resume(
   this_val : Value,
   resume_kind : ResumeKind,
 ) -> Value {
-  let (promise_val, resolve_fn, reject_fn) = new_intrinsic_promise_capability(
-    ip,
-  )
-  async_generator_step(ip, this_val, resume_kind, resolve_fn, reject_fn)
-  promise_val
+  let cap = PromiseCapability::intrinsic(ip)
+  async_generator_step(ip, this_val, resume_kind, cap.resolve, cap.reject)
+  cap.promise
 }
 
 ///|
@@ -707,7 +706,12 @@ fn async_generator_step(
                 Undefined
               },
             )
-            perform_promise_then(ip, pd, Some(on_fulfill), Some(on_reject))
+            perform_promise_then(
+              ip,
+              pd,
+              on_fulfilled=on_fulfill,
+              on_rejected=on_reject,
+            )
           }
           Delegating(_, _) if gen_obj.is_async => {
             // Async yield* delegation: Promise resolves to IteratorResult {value, done}
@@ -833,7 +837,12 @@ fn async_generator_step(
                 Undefined
               },
             )
-            perform_promise_then(ip, pd, Some(on_fulfill), Some(on_reject))
+            perform_promise_then(
+              ip,
+              pd,
+              on_fulfilled=on_fulfill,
+              on_rejected=on_reject,
+            )
           }
           _ => {
             // Normal yield: Promise value — attach reactions to resume generator
@@ -857,7 +866,12 @@ fn async_generator_step(
                 Undefined
               },
             )
-            perform_promise_then(ip, pd, Some(on_fulfill), Some(on_reject))
+            perform_promise_then(
+              ip,
+              pd,
+              on_fulfilled=on_fulfill,
+              on_rejected=on_reject,
+            )
           }
         }
       }

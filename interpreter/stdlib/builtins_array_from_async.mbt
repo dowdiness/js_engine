@@ -94,10 +94,13 @@ fn FromAsync::sync_call(
   closing~ : Bool,
 ) -> Value raise Error {
   let loc = @token.Loc::default()
-  let (promise, resolve, reject) = @runtime.new_intrinsic_promise_capability(
+  let cap = @runtime.PromiseCapability::intrinsic(
     interp,
     realm_state=self.realm,
   )
+  let promise = cap.promise()
+  let resolve = cap.resolve_fn()
+  let reject = cap.reject_fn()
   try {
     let method_value = if closing {
       interp.get_property(iterator, "return", loc)
@@ -353,10 +356,10 @@ fn make_array_from_async(realm : @runtime.RealmState) -> Value {
     length=1,
     realm_state=Some(realm),
     fn(interp, ctor, args) raise {
-      let (promise, resolve, reject) = @runtime.new_intrinsic_promise_capability(
-        interp,
-        realm_state=realm,
-      )
+      let cap = @runtime.PromiseCapability::intrinsic(interp, realm_state=realm)
+      let promise = cap.promise()
+      let resolve = cap.resolve_fn()
+      let reject = cap.reject_fn()
       let loc = @token.Loc::default()
       try {
         let input = if args.length() > 0 { args[0] } else { Undefined }

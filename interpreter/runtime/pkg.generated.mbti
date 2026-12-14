@@ -117,8 +117,6 @@ pub fn detach_arraybuffer_value(Value) -> Bool
 
 pub fn detach_keyed_collection_iterator_target(ObjectData, Int32) -> Unit
 
-pub fn enqueue_promise_reaction_job(Interpreter, PromiseReaction, Value) -> Unit
-
 pub fn eval_binary_op(@ast.BinOp, Value, Value, @token.Loc, interp? : Interpreter?) -> Value raise
 
 pub fn eval_delete_computed_property(Interpreter, Value, Value, Bool) -> Value raise
@@ -419,9 +417,7 @@ pub fn mark_as_method(Value) -> Value
 
 pub fn module_namespace_set_prototype_result(ObjectData, Value) -> Bool?
 
-pub fn new_intrinsic_promise_capability(Interpreter, realm_state? : RealmState) -> (Value, Value, Value)
-
-pub fn new_promise_data() -> PromiseData
+pub fn new_promise_data(prototype? : Value) -> PromiseData
 
 pub fn number_exponentiate(Double, Double) -> Double
 
@@ -451,7 +447,7 @@ pub fn own_string_property_names(Interpreter, Value) -> Value raise
 
 pub fn own_symbol_properties(Interpreter, Value) -> Value raise
 
-pub fn perform_promise_then(Interpreter, PromiseData, Value?, Value?, capability? : (Value, Value)?) -> Unit
+pub fn perform_promise_then(Interpreter, PromiseData, on_fulfilled? : Value, on_rejected? : Value, capability? : PromiseCapability) -> Unit
 
 pub fn plan_numeric_update(Double, @ast.UpdateOp, Bool) -> NumericUpdatePlan
 
@@ -1400,33 +1396,23 @@ pub(all) enum PrivateNameEntry {
   PrivateMethod(Value, Value)
 }
 
-pub(all) struct PromiseData {
-  mut state : PromiseState
-  mut result : Value
-  fulfill_reactions : Array[PromiseReaction]
-  reject_reactions : Array[PromiseReaction]
-  mut is_handled : Bool
-  bag : PropertyBag
-  mut extensible : Bool
-  mut prototype : Value?
+pub struct PromiseCapability {
+  promise : Value
+  resolve : Value
+  reject : Value
 }
+pub fn PromiseCapability::from_custom(promise~ : Value, resolve~ : Value, reject~ : Value) -> Self raise
+pub fn PromiseCapability::intrinsic(Interpreter, realm_state? : RealmState) -> Self
+pub fn PromiseCapability::promise(Self) -> Value
+pub fn PromiseCapability::reject_fn(Self) -> Value
+pub fn PromiseCapability::resolve_fn(Self) -> Value
 
-pub(all) struct PromiseReaction {
-  handler : Value?
-  capability : (Value, Value)?
-  reaction_type : PromiseReactionType
+pub struct PromiseData {
+  // private fields
 }
-
-pub(all) enum PromiseReactionType {
-  Fulfill
-  Reject
-}
-
-pub(all) enum PromiseState {
-  Pending
-  Fulfilled
-  Rejected
-}
+pub fn PromiseData::get_prototype(Self, RealmState) -> Value
+pub fn PromiseData::property_bag(Self) -> PropertyBag
+pub fn PromiseData::set_prototype(Self, Value) -> Unit
 
 pub(all) struct PropDescriptor {
   mut writable : Bool
