@@ -269,6 +269,47 @@ async fn run_single_test(
   }
   let exe = cmd[0]
   let args = cmd[1:]
+  let mut result = execute_single_attempt(
+    exe, args, test_path, mode, meta, is_async, timeout,
+  )
+  let mut retries_left = if is_wall_clock_boundary_test(test_path) {
+    WALL_CLOCK_RETRY_ATTEMPTS
+  } else {
+    0
+  }
+  while result.status == "fail" && retries_left > 0 {
+    retries_left -= 1
+    result = execute_single_attempt(
+      exe, args, test_path, mode, meta, is_async, timeout,
+    )
+  }
+  result
+}
+
+///|
+/// Known Test262 wall-clock boundary tests that compare two consecutive
+/// wall-clock reads (e.g. `Date()` vs `(new Date()).toString()`) and spuriously
+/// fail when execution straddles a 1-second boundary. Retrying up to 2 times
+/// eliminates the boundary flake while still failing deterministically if the
+/// engine's Date implementation is broken.
+const WALL_CLOCK_RETRY_ATTEMPTS : Int32 = 2
+
+///|
+fn is_wall_clock_boundary_test(test_path : String) -> Bool {
+  let normalized = test_path.replace_all(old="\\", new="/")
+  normalized.has_suffix("built-ins/Date/S15.9.2.1_A2.js")
+}
+
+///|
+async fn execute_single_attempt(
+  exe : String,
+  args : ArrayView[String],
+  test_path : String,
+  mode : String,
+  meta : TestMetadata,
+  is_async : Bool,
+  timeout : Int32,
+) -> TestResult {
   let start_time = @async.now()
   let result = @async.with_timeout_opt(timeout * 1000, () => {
     collect_output_hard(exe, args)

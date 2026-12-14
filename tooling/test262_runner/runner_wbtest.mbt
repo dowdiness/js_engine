@@ -785,3 +785,113 @@ async test "run_single_test preserves external subprocess status semantics" {
     _ => ()
   }
 }
+
+///|
+test "is_wall_clock_boundary_test matches only known Date boundary paths" {
+  inspect(
+    is_wall_clock_boundary_test("test262/test/built-ins/Date/S15.9.2.1_A2.js"),
+    content="true",
+  )
+  inspect(
+    is_wall_clock_boundary_test(
+      "test262\\test\\built-ins\\Date\\S15.9.2.1_A2.js",
+    ),
+    content="true",
+  )
+  inspect(
+    is_wall_clock_boundary_test("test262/test/built-ins/Date/S15.9.2.1_A1.js"),
+    content="false",
+  )
+  inspect(
+    is_wall_clock_boundary_test("test262/test/language/expressions/add.js"),
+    content="false",
+  )
+}
+
+///|
+async test "run_single_test retries known wall-clock boundary flakes without masking persistent failures" {
+  let root = @path_utils.join_path(TEST_ROOT, "wallclock/test262")
+  let harness_dir = @path_utils.join_path(root, "harness")
+  write_text(@path_utils.join_path(harness_dir, "sta.js"), "")
+  write_text(@path_utils.join_path(harness_dir, "assert.js"), "")
+  let counter_file = @path_utils.join_path(TEST_ROOT, "wallclock/count.txt")
+  let engine = @path_utils.join_path(TEST_ROOT, "wallclock/flaky_engine.sh")
+  write_text(
+    engine,
+    (
+      #|count_file="$1"
+      #|shift
+      #|last=""
+      #|while [ "$#" -gt 0 ]; do
+      #|  last="$1"
+      #|  shift
+      #|done
+      #|count=0
+      #|if [ -f "$count_file" ]; then
+      #|  count=$(cat "$count_file")
+      #|fi
+      #|count=$((count + 1))
+      #|printf '%s' "$count" > "$count_file"
+      #|case "$last" in
+      #|  *FAIL_ONCE*)
+      #|    if [ "$count" -eq 1 ]; then
+      #|      echo 'Test262Error: second boundary mismatch'
+      #|      exit 1
+      #|    fi
+      #|    exit 0
+      #|    ;;
+      #|  *ALWAYS_FAIL*)
+      #|    echo 'Test262Error: broken Date'
+      #|    exit 1
+      #|    ;;
+      #|  *)
+      #|    exit 0
+      #|    ;;
+      #|esac
+    ),
+  )
+  let date_dir = @path_utils.join_path(root, "test/built-ins/Date")
+  let flaky_test = @path_utils.join_path(date_dir, "S15.9.2.1_A2.js")
+  let non_flaky_test = @path_utils.join_path(date_dir, "S15.9.2.1_A1.js")
+  let metadata = @metadata.load_skip_metadata(root=".")
+  let engine_cmd = ["sh", engine, counter_file]
+
+  // Case 1: Known wall-clock test fails once then passes on retry.
+  write_text(counter_file, "0")
+  write_test_file(flaky_test, body="FAIL_ONCE")
+  let recovered = run_single_test(
+    engine_cmd,
+    root,
+    flaky_test,
+    2,
+    skip_metadata=metadata,
+  )
+  inspect(recovered.status, content="pass")
+  inspect(@fs.read_file_to_string(counter_file), content="2")
+
+  // Case 2: Known wall-clock test fails persistently -> still fails after 1 + 2 attempts.
+  write_text(counter_file, "0")
+  write_test_file(flaky_test, body="ALWAYS_FAIL")
+  let persistent = run_single_test(
+    engine_cmd,
+    root,
+    flaky_test,
+    2,
+    skip_metadata=metadata,
+  )
+  inspect(persistent.status, content="fail")
+  inspect(@fs.read_file_to_string(counter_file), content="3")
+
+  // Case 3: Non-allowlisted test is never retried.
+  write_text(counter_file, "0")
+  write_test_file(non_flaky_test, body="ALWAYS_FAIL")
+  let non_retried = run_single_test(
+    engine_cmd,
+    root,
+    non_flaky_test,
+    2,
+    skip_metadata=metadata,
+  )
+  inspect(non_retried.status, content="fail")
+  inspect(@fs.read_file_to_string(counter_file), content="1")
+}
