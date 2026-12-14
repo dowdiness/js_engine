@@ -335,8 +335,6 @@ pub fn is_thenable_object_candidate(Value) -> Bool
 
 pub fn is_truthy(Value) -> Bool
 
-pub fn is_typedarray_class(String) -> Bool
-
 pub fn js_error_to_throw_value(Error) -> Value
 
 pub fn js_error_to_value(Error) -> Value
@@ -1642,11 +1640,28 @@ pub fn SymbolState::new_symbol(Self, String?) -> SymbolData
 pub(all) struct TypedArrayData {
   buffer : ArrayBufferData
   viewed_buffer : Value
-  type_name : String
+  kind : TypedArrayKind
   byte_offset : Int32
   byte_length : Int32
   array_length : Int32
 }
+
+#derive(Eq, @debug.Debug)
+pub(all) enum TypedArrayKind {
+  Int8
+  Uint8
+  Uint8Clamped
+  Int16
+  Uint16
+  Int32
+  Uint32
+  Float32
+  Float64
+  BigInt64
+  BigUint64
+}
+pub fn TypedArrayKind::bytes_per_element(Self) -> Int32
+pub fn TypedArrayKind::name(Self) -> String
 
 pub(all) enum Value {
   Number(Double)

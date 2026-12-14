@@ -6240,7 +6240,7 @@ test "property-set fallback covers native inherited proxy data getter primitive 
     kind: TypedArray({
       buffer: { bytes: [], detached: false, },
       viewed_buffer: Null,
-      type_name: "Uint8Array",
+      kind: Uint8,
       byte_offset: 0,
       byte_length: 0,
       array_length: 0,

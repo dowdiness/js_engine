@@ -207,11 +207,57 @@ pub(all) struct ArrayBufferData {
 }
 
 ///|
+/// ECMA-262 TypedArray element kind (ECMA-262 Table 71).
+#derive(Eq, Debug)
+pub(all) enum TypedArrayKind {
+  Int8
+  Uint8
+  Uint8Clamped
+  Int16
+  Uint16
+  Int32
+  Uint32
+  Float32
+  Float64
+  BigInt64
+  BigUint64
+}
+
+///|
+/// Element size in bytes for this TypedArray kind.
+pub fn TypedArrayKind::bytes_per_element(self : TypedArrayKind) -> Int32 {
+  match self {
+    Int8 | Uint8 | Uint8Clamped => 1
+    Int16 | Uint16 => 2
+    Int32 | Uint32 | Float32 => 4
+    Float64 | BigInt64 | BigUint64 => 8
+  }
+}
+
+///|
+/// Canonical ECMA-262 `[[TypedArrayName]]` string for this kind.
+pub fn TypedArrayKind::name(self : TypedArrayKind) -> String {
+  match self {
+    Int8 => "Int8Array"
+    Uint8 => "Uint8Array"
+    Uint8Clamped => "Uint8ClampedArray"
+    Int16 => "Int16Array"
+    Uint16 => "Uint16Array"
+    Int32 => "Int32Array"
+    Uint32 => "Uint32Array"
+    Float32 => "Float32Array"
+    Float64 => "Float64Array"
+    BigInt64 => "BigInt64Array"
+    BigUint64 => "BigUint64Array"
+  }
+}
+
+///|
 /// ECMA-262 TypedArray view state (ECMA-262 §10.4.5).
 pub(all) struct TypedArrayData {
   buffer : ArrayBufferData
   viewed_buffer : Value
-  type_name : String
+  kind : TypedArrayKind
   byte_offset : Int32
   byte_length : Int32
   array_length : Int32

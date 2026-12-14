@@ -365,25 +365,6 @@ pub fn setup_arraybuffer_builtins(
 }
 
 ///|
-/// Check if a class_name represents a TypedArray type.
-pub fn is_typedarray_class(name : String) -> Bool {
-  match name {
-    "Int8Array"
-    | "Uint8Array"
-    | "Uint8ClampedArray"
-    | "Int16Array"
-    | "Uint16Array"
-    | "Int32Array"
-    | "Uint32Array"
-    | "Float32Array"
-    | "Float64Array"
-    | "BigInt64Array"
-    | "BigUint64Array" => true
-    _ => false
-  }
-}
-
-///|
 /// Validate that a TypedArray's underlying buffer is not detached.
 /// Throws TypeError if detached. Per spec, iteration methods must check this.
 pub fn validate_typedarray_buffer(data : ObjectData) -> Unit raise Error {
@@ -391,17 +372,5 @@ pub fn validate_typedarray_buffer(data : ObjectData) -> Unit raise Error {
     raise @errors.TypeError(
       message="Cannot perform operation on a detached ArrayBuffer",
     )
-  }
-}
-
-///|
-/// Get the bytes-per-element for a TypedArray type name.
-pub fn typed_array_bytes_per_element(name : String) -> Int32 {
-  match name {
-    "Int8Array" | "Uint8Array" | "Uint8ClampedArray" => 1
-    "Int16Array" | "Uint16Array" => 2
-    "Int32Array" | "Uint32Array" | "Float32Array" => 4
-    "Float64Array" | "BigInt64Array" | "BigUint64Array" => 8
-    _ => 1
   }
 }

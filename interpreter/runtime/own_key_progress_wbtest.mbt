@@ -88,7 +88,7 @@ fn own_key_runtime_typed_array(detached : Bool) -> Value {
     kind: TypedArray({
       buffer,
       viewed_buffer: Null,
-      type_name: "Uint8Array",
+      kind: Uint8,
       byte_offset: 0,
       byte_length: OWN_KEY_RUNTIME_SOURCE_SIZE,
       array_length: OWN_KEY_RUNTIME_SOURCE_SIZE,

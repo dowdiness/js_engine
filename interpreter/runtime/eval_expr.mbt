@@ -2836,7 +2836,7 @@ pub fn Interpreter::delete_property_key(
     Object(data) =>
       match prop_key {
         Symbol(sym) => delete_symbol_property_from_bag(data.bag, sym.id, strict)
-        String_(prop) if is_typedarray_class(data.class_name) =>
+        String_(prop) if data.kind is TypedArray(_) =>
           delete_typedarray_string_property(self, data, prop, strict)
         String_(prop) => delete_string_property_from_bag(data.bag, prop, strict)
         _ => true

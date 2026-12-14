@@ -30,8 +30,6 @@ pub fn get_weakmap_method(String, @runtime.RealmState) -> @runtime.Value
 
 pub fn get_weakset_method(String, @runtime.RealmState) -> @runtime.Value
 
-pub fn is_typedarray_class(String) -> Bool
-
 pub fn make_accessor_desc_obj(@runtime.Value, @runtime.Value, Bool, Bool, realm_state? : @runtime.RealmState?) -> @runtime.Value
 
 pub fn make_arraybuffer_object(Int32, @runtime.Value) -> @runtime.Value raise
@@ -44,7 +42,7 @@ pub fn make_regexp_object(String, String) -> @runtime.Value raise
 
 pub fn make_regexp_object_with_realm_state(String, String, @runtime.RealmState) -> @runtime.Value raise
 
-pub fn make_typedarray_object(String, Int32, @runtime.Value, @runtime.Environment) -> @runtime.Value raise
+pub fn make_typedarray_object(@runtime.TypedArrayKind, Int32, @runtime.Value, @runtime.Environment) -> @runtime.Value raise
 
 pub fn profile_setup_builtins_with_realm_state(@runtime.Environment, @runtime.RealmState, annex_b? : Bool) -> Array[(String, Double)]
 
@@ -93,8 +91,6 @@ pub fn string_search_regex(String, String, String) -> @runtime.Value
 pub fn substring(Array[Char], Int32, Int32) -> String
 
 pub fn this_to_string(@runtime.Value) -> String raise
-
-pub fn typed_array_bytes_per_element(String) -> Int32
 
 pub fn typed_array_species_create(@runtime.Interpreter, @runtime.Value, Array[@runtime.Value]) -> @runtime.Value raise
 

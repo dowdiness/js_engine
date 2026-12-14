@@ -173,7 +173,7 @@ pub fn Interpreter::set_property(
       // The classifier raises nothing; to_number does — keep the raising
       // call outside any try/catch so Symbol → TypeError propagates per
       // §10.4.5.16 (PR #75 wide-catch fix).
-      if is_typedarray_class(data.class_name) {
+      if data.kind is TypedArray(_) {
         match classify_typedarray_string_key(prop) {
           Some(idx) =>
             return self.typedarray_set_dispatch(
@@ -240,7 +240,7 @@ pub fn Interpreter::set_property(
           while true {
             match current {
               Object(proto_data) => {
-                if is_typedarray_class(proto_data.class_name) {
+                if proto_data.kind is TypedArray(_) {
                   match classify_typedarray_string_key(prop) {
                     Some(idx) =>
                       return self.typedarray_set_dispatch(
@@ -1119,7 +1119,7 @@ fn Interpreter::set_missing_array_index_via_proto_chain(
   while true {
     match current {
       Object(proto_data) => {
-        if is_typedarray_class(proto_data.class_name) {
+        if proto_data.kind is TypedArray(_) {
           match classify_typedarray_string_key(prop) {
             Some(idx) =>
               return Some(
@@ -1226,7 +1226,7 @@ fn Interpreter::define_value_on_receiver(
     Proxy(_) =>
       self.landing_via_define_own_property(receiver, key, value, loc, strict)
     Object(rdata) => {
-      if rdata.class_name == "Module" || is_typedarray_class(rdata.class_name) {
+      if rdata.class_name == "Module" || rdata.kind is TypedArray(_) {
         return self.landing_via_define_own_property(
           receiver, key, value, loc, strict,
         )
@@ -1508,7 +1508,7 @@ pub fn Interpreter::set_computed_property(
           // - If P is canonical numeric AND O !== Receiver AND valid
           //   index: fall through to OrdinarySet on Receiver (lands as
           //   ordinary data property on the receiver, NOT in O's buffer).
-          if is_typedarray_class(data.class_name) {
+          if data.kind is TypedArray(_) {
             match key {
               Number(n) => {
                 let idx = n.to_int()
@@ -1569,7 +1569,7 @@ pub fn Interpreter::set_computed_property(
               while true {
                 match current {
                   Object(proto_data) => {
-                    if is_typedarray_class(proto_data.class_name) {
+                    if proto_data.kind is TypedArray(_) {
                       match classify_typedarray_string_key(prop) {
                         Some(idx) =>
                           return self.typedarray_set_dispatch(

@@ -145,7 +145,7 @@ pub fn Interpreter::own_property_keys(
           data.bag.symbol_properties,
           sym_state,
         )
-      } else if is_typedarray_class(data.class_name) {
+      } else if data.kind is TypedArray(_) {
         append_typedarray_own_keys(self, keys, data, sym_state)
       } else {
         append_bag_own_keys_observed(self, keys, data.bag, sym_state)
