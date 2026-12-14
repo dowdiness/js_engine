@@ -153,13 +153,6 @@ pub(all) enum InternalSlotKey {
   BooleanData
   SymbolData
   PrimitiveValue
-  ArrayLength
-  TypedArrayName
-  ViewedArrayBuffer
-  ArrayBufferID
-  ByteOffset
-  ByteLength
-  ArrayBufferByteLength
   DateValue
   ExportName
   NamespaceObject
@@ -206,29 +199,49 @@ pub fn PropertyBag::PropertyBag() -> PropertyBag {
 }
 
 ///|
-pub(all) struct ArrayBufferState {
-  mut id_counter : Int32
-  store : Map[Int32, Array[Int32]]
-  detached : Map[Int32, Bool]
+/// Mutable backing byte storage for an ECMA-262 ArrayBuffer, shared directly by
+/// TypedArray and DataView views and reclaimed by GC when unreachable.
+pub(all) struct ArrayBufferData {
+  mut bytes : Array[Int32]
+  mut detached : Bool
 }
 
 ///|
-pub fn ArrayBufferState::ArrayBufferState() -> ArrayBufferState {
-  { id_counter: 0, store: Map([]), detached: Map([]), }
+/// ECMA-262 TypedArray view state (ECMA-262 §10.4.5).
+pub(all) struct TypedArrayData {
+  buffer : ArrayBufferData
+  viewed_buffer : Value
+  type_name : String
+  byte_offset : Int32
+  byte_length : Int32
+  array_length : Int32
+}
+
+///|
+/// ECMA-262 DataView view state (ECMA-262 §25.3).
+pub(all) struct DataViewData {
+  buffer : ArrayBufferData
+  viewed_buffer : Value
+  byte_offset : Int32
+  byte_length : Int32
 }
 
 ///|
 /// Semantic kind of an `ObjectData` instance, unifying mutually exclusive
 /// callable, ArrayBuffer/view, and generator payloads into a single algebraic
-/// data type so illegal combinations are unrepresentable and generators are
-/// directly GC-collectible without a side table.
+/// data type so illegal combinations are unrepresentable and backing stores are
+/// directly GC-collectible without side tables.
 pub(all) enum ObjectKind {
   /// Plain JS object without callable, ArrayBuffer/view, or generator payload.
   Ordinary
   /// Function or class constructor carrying its `Callable` implementation.
   Callable(Callable)
-  /// ArrayBuffer, TypedArray, or DataView backed by an `ArrayBufferState`.
-  ArrayBufferBacked(ArrayBufferState)
+  /// ArrayBuffer owning its `ArrayBufferData` backing store directly.
+  ArrayBuffer(ArrayBufferData)
+  /// TypedArray view referencing an `ArrayBufferData` backing store directly.
+  TypedArray(TypedArrayData)
+  /// DataView referencing an `ArrayBufferData` backing store directly.
+  DataView(DataViewData)
   /// Generator or AsyncGenerator instance owning its `GeneratorObject` directly.
   Generator(GeneratorObject)
 }

@@ -107,7 +107,6 @@ pub(all) struct RealmState {
   template_object_cache : Map[String, Value]
   // Registry of class_names that carry [[ErrorData]] semantics (consumed by Error.isError).
   error_class_names : @set.Set[String]
-  arraybuffer_state : ArrayBufferState
   weakmap : WeakCollectionState[(Value, Value)]
   weakset : WeakCollectionState[Value]
 }
@@ -121,7 +120,6 @@ pub fn RealmState::RealmState() -> RealmState {
 
 ///|
 pub fn RealmState::from_symbols(symbols : SymbolState) -> RealmState {
-  let arraybuffer_state = ArrayBufferState()
   let constructor_prototype_registry = Object({
     bag: PropertyBag(),
     prototype: Null,
@@ -165,7 +163,6 @@ pub fn RealmState::from_symbols(symbols : SymbolState) -> RealmState {
     typedarray_constructors: Map([]),
     template_object_cache: Map([]),
     error_class_names: Set([]),
-    arraybuffer_state,
     weakmap: WeakCollectionState(),
     weakset: WeakCollectionState(),
   }
@@ -418,31 +415,15 @@ pub(all) enum ArrayBufferExtractError {
 
 ///|
 fn make_arraybuffer_with_backing(
-  realm_state : RealmState,
   backing : Array[Int32],
   prototype : Value,
 ) -> Value {
-  let state = realm_state.arraybuffer_state
-  let id = state.id_counter
-  state.id_counter = id + 1
-  let byte_length = backing.length()
-  state.store[id] = backing
   Value::Object({
-    bag: {
-      properties: Map([]),
-      symbol_properties: Map([]),
-      descriptors: Map([]),
-      symbol_descriptors: Map([]),
-      internal_slots: Map::from_array([
-        (ArrayBufferID, Value::Number(id.to_double())),
-        (ArrayBufferByteLength, Value::Number(byte_length.to_double())),
-      ]),
-      host_slots: Map([]),
-    },
+    bag: PropertyBag(),
     prototype,
     class_name: "ArrayBuffer",
     extensible: true,
-    kind: ArrayBufferBacked(state),
+    kind: ArrayBuffer({ bytes: backing, detached: false, }),
   })
 }
 
@@ -450,20 +431,13 @@ fn make_arraybuffer_with_backing(
 /// Allocate a zero-initialized ECMA-262 `ArrayBuffer`.
 /// Returns `None` if `byte_length` is negative or exceeds `MAX_ARRAYBUFFER_BYTE_LENGTH`.
 pub fn make_arraybuffer_object(
-  realm_state : RealmState,
   byte_length : Int32,
   prototype : Value,
 ) -> Value? {
   if byte_length < 0 || byte_length > MAX_ARRAYBUFFER_BYTE_LENGTH {
     return None
   }
-  Some(
-    make_arraybuffer_with_backing(
-      realm_state,
-      Array::make(byte_length, 0),
-      prototype,
-    ),
-  )
+  Some(make_arraybuffer_with_backing(Array::make(byte_length, 0), prototype))
 }
 
 ///|
@@ -479,7 +453,6 @@ pub fn make_arraybuffer_from_bytes(
   }
   Some(
     make_arraybuffer_with_backing(
-      realm_state,
       Array::makei(byte_length, fn(i) { bytes[i].to_int() }),
       realm_state.get_arraybuffer_proto(),
     ),
@@ -491,37 +464,23 @@ pub fn make_arraybuffer_from_bytes(
 pub fn extract_arraybuffer_bytes(
   value : Value,
 ) -> Result[Bytes, ArrayBufferExtractError] {
-  guard value is Object(data) &&
-    data.class_name == "ArrayBuffer" &&
-    data.kind is ArrayBufferBacked(state) else {
+  guard value is Object({ kind: ArrayBuffer(buf), .. }) else {
     return Err(NotArrayBuffer)
   }
-  guard data.bag.internal_slots.get(ArrayBufferID) is Some(Number(n)) else {
-    return Err(NotArrayBuffer)
-  }
-  let id = n.to_int()
-  if state.detached.contains(id) {
+  if buf.detached {
     return Err(Detached)
   }
-  match state.store.get(id) {
-    Some(buf) =>
-      Ok(Bytes::makei(buf.length(), fn(i) { (buf[i] & 0xFF).to_byte() }))
-    None => Err(Detached)
-  }
+  Ok(
+    Bytes::makei(buf.bytes.length(), fn(i) { (buf.bytes[i] & 0xFF).to_byte() }),
+  )
 }
 
 ///|
 /// Detach an `ArrayBuffer` object (ECMA-262 §25.1.2.3).
 /// Returns `true` if `value` is an `ArrayBuffer`, `false` otherwise.
 pub fn detach_arraybuffer_value(value : Value) -> Bool {
-  guard value is Object(data) &&
-    data.class_name == "ArrayBuffer" &&
-    data.kind is ArrayBufferBacked(state) else {
-    return false
-  }
-  guard data.bag.internal_slots.get(ArrayBufferID) is Some(Number(n)) else {
-    return false
-  }
-  state.detached[n.to_int()] = true
+  guard value is Object({ kind: ArrayBuffer(buf), .. }) else { return false }
+  buf.detached = true
+  buf.bytes = []
   true
 }

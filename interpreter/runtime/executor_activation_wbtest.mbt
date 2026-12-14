@@ -696,7 +696,7 @@ fn ExecutorActivationTestFrame::ExecutorActivationTestFrame(
 ///|
 fn make_direct_property_getter_target(
   getter : Value,
-  arraybuffer_state : ArrayBufferState?,
+  kind : ObjectKind,
   internal_slot? : (InternalSlotKey, Value),
   host_slot? : (Int32, Value),
 ) -> Value {
@@ -717,22 +717,13 @@ fn make_direct_property_getter_target(
     Some((key, value)) => bag.host_slots[key] = value
     None => ()
   }
-  Object({
-    bag,
-    prototype: Null,
-    kind: match arraybuffer_state {
-      Some(state) => ArrayBufferBacked(state)
-      None => Ordinary
-    },
-    class_name: "Object",
-    extensible: true,
-  })
+  Object({ bag, prototype: Null, kind, class_name: "Object", extensible: true, })
 }
 
 ///|
 fn make_direct_property_setter_target(
   setter : Value,
-  arraybuffer_state : ArrayBufferState?,
+  kind : ObjectKind,
   internal_slot? : (InternalSlotKey, Value),
   host_slot? : (Int32, Value),
 ) -> Value {
@@ -753,16 +744,7 @@ fn make_direct_property_setter_target(
     Some((key, value)) => bag.host_slots[key] = value
     None => ()
   }
-  Object({
-    bag,
-    prototype: Null,
-    kind: match arraybuffer_state {
-      Some(state) => ArrayBufferBacked(state)
-      None => Ordinary
-    },
-    class_name: "Object",
-    extensible: true,
-  })
+  Object({ bag, prototype: Null, kind, class_name: "Object", extensible: true, })
 }
 
 ///|
@@ -1013,24 +995,24 @@ test "static property getter admission rejects mutable exotic state" {
     ExecutorActivationTestCode(starts~, steps~),
     constructable=false,
   )
-  let ordinary = make_direct_property_getter_target(getter, None)
+  let ordinary = make_direct_property_getter_target(getter, Ordinary)
   guard direct_executor_property_getter(ordinary, "x") is Some(_) else {
     fail("ordinary object getter should be admitted")
   }
   let with_arraybuffer = make_direct_property_getter_target(
     getter,
-    Some(ArrayBufferState::ArrayBufferState()),
+    ArrayBuffer({ bytes: [], detached: false, }),
   )
   assert_true(direct_executor_property_getter(with_arraybuffer, "x") is None)
   let with_internal_slot = make_direct_property_getter_target(
     getter,
-    None,
+    Ordinary,
     internal_slot=(StringData, String_("state")),
   )
   assert_true(direct_executor_property_getter(with_internal_slot, "x") is None)
   let with_host_slot = make_direct_property_getter_target(
     getter,
-    None,
+    Ordinary,
     host_slot=(1, Number(1.0)),
   )
   assert_true(direct_executor_property_getter(with_host_slot, "x") is None)
@@ -1048,7 +1030,7 @@ test "computed property admission seals only primitive string own accessors" {
     ExecutorActivationValueCode(starts~, value=Number(1.0)),
     constructable=false,
   )
-  let target = make_direct_property_getter_target(getter, None)
+  let target = make_direct_property_getter_target(getter, Ordinary)
   match
     executor_activation_computed_property_get_if_admitted(
       target,
@@ -1173,7 +1155,7 @@ test "static property getter exotic fallback runs once and preserves identity" {
   )
   let target = make_direct_property_getter_target(
     getter,
-    Some(ArrayBufferState::ArrayBufferState()),
+    ArrayBuffer({ bytes: [], detached: false, }),
   )
   let root = ExecutorActivationPropertyGetFrame(
       target~,
@@ -1203,7 +1185,7 @@ test "property activation lifecycle nests outer scope around inner call" {
     ExecutorActivationValueCode(starts~, value=Number(9.0)),
     constructable=false,
   )
-  let target = make_direct_property_getter_target(getter, None)
+  let target = make_direct_property_getter_target(getter, Ordinary)
   dispatch_shell_test_install_realm_sentinel(interp, 59)
   let root = ExecutorActivationPropertyGetFrame(
       target~,
@@ -1234,7 +1216,7 @@ test "property activation setup rejection releases its outer scope" {
     ExecutorActivationStartErrorCode(error=sentinel),
     constructable=false,
   )
-  let target = make_direct_property_getter_target(getter, None)
+  let target = make_direct_property_getter_target(getter, Ordinary)
   dispatch_shell_test_install_realm_sentinel(interp, 61)
   let root = ExecutorActivationPropertyGetFrame(
       target~,
@@ -1273,7 +1255,7 @@ test "property activation denied observation restores scope without release" {
     ExecutorActivationValueCode(starts~, value=Number(11.0)),
     constructable=false,
   )
-  let target = make_direct_property_getter_target(getter, None)
+  let target = make_direct_property_getter_target(getter, Ordinary)
   dispatch_shell_test_install_realm_sentinel(interp, 63)
   let root = ExecutorActivationPropertyGetFrame(
       target~,
@@ -2084,7 +2066,7 @@ test "activation coordinator does not redeliver fallback completion failures" {
     @errors.RangeError(message="construct delivery sentinel"),
   )
   let getter = make_native_func(name="normal-property", _args => Number(3.0))
-  let target = make_direct_property_getter_target(getter, None)
+  let target = make_direct_property_getter_target(getter, Ordinary)
   assert_executor_activation_delivery_error(
     RecoverProperty(target),
     @errors.RangeError(message="property delivery sentinel"),
@@ -2245,7 +2227,7 @@ test "activation coordinator delivers synchronous fallback property errors to th
   let getter = make_native_func(name="property-error", fn(_args) raise {
     raise sentinel
   })
-  let target = make_direct_property_getter_target(getter, None)
+  let target = make_direct_property_getter_target(getter, Ordinary)
   let root = ExecutorActivationRecoverRequestFrame(
       request=RecoverProperty(target),
       expected=sentinel,
@@ -4443,7 +4425,7 @@ test "property activation rejects depth before body and releases for later leaf"
     ExecutorActivationValueCode(starts~, value=Number(7.0)),
     constructable=false,
   )
-  let target = make_direct_property_getter_target(getter, None)
+  let target = make_direct_property_getter_target(getter, Ordinary)
   dispatch_shell_test_install_realm_sentinel(interp, 47)
   interp.in_nonarrow_param_default_eval = true
   let rejected_control = ExecutionControl(
@@ -4507,7 +4489,7 @@ test "property activation abrupt getter restores outer realm and depth" {
     ExecutorActivationThrowCode(error=sentinel),
     constructable=false,
   )
-  let target = make_direct_property_getter_target(getter, None)
+  let target = make_direct_property_getter_target(getter, Ordinary)
   dispatch_shell_test_install_realm_sentinel(interp, 53)
   interp.in_nonarrow_param_default_eval = true
   let control = ExecutionControl(
@@ -4550,25 +4532,25 @@ test "static property setter admission rejects mutable exotic state" {
     ExecutorActivationValueCode(starts~, value=Number(1.0)),
     constructable=false,
   )
-  let ordinary = make_direct_property_setter_target(setter, None)
+  let ordinary = make_direct_property_setter_target(setter, Ordinary)
   match direct_executor_property_setter(ordinary, "x") {
     Some((admitted, _)) => assert_true(physical_equal(admitted, setter))
     None => fail("ordinary object setter should be admitted")
   }
   let with_arraybuffer = make_direct_property_setter_target(
     setter,
-    Some(ArrayBufferState::ArrayBufferState()),
+    ArrayBuffer({ bytes: [], detached: false, }),
   )
   assert_true(direct_executor_property_setter(with_arraybuffer, "x") is None)
   let with_internal_slot = make_direct_property_setter_target(
     setter,
-    None,
+    Ordinary,
     internal_slot=(StringData, String_("state")),
   )
   assert_true(direct_executor_property_setter(with_internal_slot, "x") is None)
   let with_host_slot = make_direct_property_setter_target(
     setter,
-    None,
+    Ordinary,
     host_slot=(1, Number(1.0)),
   )
   assert_true(direct_executor_property_setter(with_host_slot, "x") is None)
@@ -4586,7 +4568,7 @@ test "property activation setter returns original RHS and releases scope" {
     ExecutorActivationValueCode(starts~, value=Number(99.0)),
     constructable=false,
   )
-  let target = make_direct_property_setter_target(setter, None)
+  let target = make_direct_property_setter_target(setter, Ordinary)
   let rhs = Object({
     bag: PropertyBag::PropertyBag(),
     prototype: Null,
@@ -5968,7 +5950,7 @@ test "property activation setter setup error preserves identity and cleanup" {
     ExecutorActivationStartErrorCode(error=sentinel),
     constructable=false,
   )
-  let target = make_direct_property_setter_target(setter, None)
+  let target = make_direct_property_setter_target(setter, Ordinary)
   let events : Array[String] = []
   let control = ExecutionControl(
     remaining_steps=100,
@@ -6016,7 +5998,7 @@ test "property activation setter delivery error cleans child once" {
     ExecutorActivationValueCode(starts~, value=Number(9.0)),
     constructable=false,
   )
-  let target = make_direct_property_setter_target(setter, None)
+  let target = make_direct_property_setter_target(setter, Ordinary)
   let deliveries : Ref[Int32] = { val: 0, }
   let root = ExecutorActivationPropertySetDeliveryErrorFrame(
       target~,
@@ -6072,7 +6054,7 @@ test "property activation setter rejects depth before over-limit body and reuses
     ),
     constructable=false,
   )
-  let target = make_direct_property_setter_target(setter, None)
+  let target = make_direct_property_setter_target(setter, Ordinary)
   target_ref.val = target
   let events : Array[String] = []
   let control = ExecutionControl(
@@ -6129,14 +6111,20 @@ test "property-set fallback covers native inherited proxy data getter primitive 
     native_calls.val += 1
     Undefined
   })
-  let native_target = make_direct_property_setter_target(native_setter, None)
+  let native_target = make_direct_property_setter_target(
+    native_setter,
+    Ordinary,
+  )
   let native_result = run_executor_property_set_root_for_wb(
     interp, native_target, "x", rhs, false,
   )
   assert_true(physical_equal(native_result, rhs))
   inspect(native_calls.val, content="1")
 
-  let inherited_proto = make_direct_property_setter_target(native_setter, None)
+  let inherited_proto = make_direct_property_setter_target(
+    native_setter,
+    Ordinary,
+  )
   let inherited_target = Object({
     bag: PropertyBag::PropertyBag(),
     prototype: inherited_proto,
@@ -6214,7 +6202,7 @@ test "property-set fallback covers native inherited proxy data getter primitive 
 
   let getter_only = make_direct_property_getter_target(
     make_native_func(name="getterOnly", _args => Number(1.0)),
-    None,
+    Ordinary,
   )
   let getter_result = run_executor_property_set_root_for_wb(
     interp, getter_only, "x", rhs, false,
@@ -6249,7 +6237,14 @@ test "property-set fallback covers native inherited proxy data getter primitive 
     prototype: Null,
     class_name: "Uint8Array",
     extensible: true,
-    kind: ArrayBufferBacked(ArrayBufferState::ArrayBufferState()),
+    kind: TypedArray({
+      buffer: { bytes: [], detached: false, },
+      viewed_buffer: Null,
+      type_name: "Uint8Array",
+      byte_offset: 0,
+      byte_length: 0,
+      array_length: 0,
+    }),
   })
   let typed_result = run_executor_property_set_root_for_wb(
     interp, typed_target, "x", rhs, false,

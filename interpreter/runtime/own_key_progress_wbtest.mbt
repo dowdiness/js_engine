@@ -8,17 +8,9 @@ fn own_key_runtime_typedarray_hooks() -> StdlibHooks {
   {
     ..default_stdlib_hooks(),
     typedarray_is_valid_index: fn(data, index) {
-      let length = match data.bag.internal_slots.get(ArrayLength) {
-        Some(Number(n)) => n.to_int()
-        _ => 0
-      }
-      guard index >= 0 && index < length else { return false }
-      let buffer_id = match data.bag.internal_slots.get(ArrayBufferID) {
-        Some(Number(n)) => n.to_int()
-        _ => return false
-      }
       match data.kind {
-        ArrayBufferBacked(state) => !state.detached.contains(buffer_id)
+        TypedArray(ta) =>
+          !ta.buffer.detached && index >= 0 && index < ta.array_length
         _ => false
       }
     },
@@ -87,21 +79,20 @@ fn own_key_runtime_sparse_array() -> Value {
 
 ///|
 fn own_key_runtime_typed_array(detached : Bool) -> Value {
-  let storage = ArrayBufferState()
-  if detached {
-    storage.detached[0] = true
-  }
-  let bag = PropertyBag()
-  bag.internal_slots[ArrayBufferID] = Number(0.0)
-  bag.internal_slots[ArrayLength] = Number(
-    OWN_KEY_RUNTIME_SOURCE_SIZE.to_double(),
-  )
+  let buffer : ArrayBufferData = { bytes: [], detached, }
   Object({
-    bag,
+    bag: PropertyBag(),
     prototype: Null,
     class_name: "Uint8Array",
     extensible: true,
-    kind: ArrayBufferBacked(storage),
+    kind: TypedArray({
+      buffer,
+      viewed_buffer: Null,
+      type_name: "Uint8Array",
+      byte_offset: 0,
+      byte_length: OWN_KEY_RUNTIME_SOURCE_SIZE,
+      array_length: OWN_KEY_RUNTIME_SOURCE_SIZE,
+    }),
   })
 }
 

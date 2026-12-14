@@ -147,8 +147,7 @@ fn changing_receiver_is_ordinary(value : Value) -> Bool {
   match value {
     Object(data) =>
       data.class_name == "Object" &&
-      !(data.kind is Callable(_)) &&
-      !(data.kind is ArrayBufferBacked(_)) &&
+      data.kind is Ordinary &&
       data.bag.symbol_properties.is_empty() &&
       data.bag.symbol_descriptors.is_empty() &&
       data.bag.internal_slots.is_empty() &&
@@ -193,9 +192,7 @@ fn changing_receiver_resolves_prototype_data_method(
     match current {
       Null => return false
       Object(prototype) => {
-        guard prototype.class_name == "Object" &&
-          !(prototype.kind is Callable(_)) &&
-          !(prototype.kind is ArrayBufferBacked(_)) else {
+        guard prototype.class_name == "Object" && prototype.kind is Ordinary else {
           return false
         }
         for prior in seen {

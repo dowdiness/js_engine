@@ -261,46 +261,23 @@ fn validate_dataview_access(
   byte_offset : Int64,
   element_size : Int32,
 ) -> (Array[Int32], Int32) raise Error {
-  if data.class_name != "DataView" {
+  guard data.kind is DataView(dv) else {
     raise @errors.TypeError(
       message="Method called on incompatible receiver: not a DataView",
     )
   }
-  let buf_id = match data.bag.internal_slots.get(@runtime.ArrayBufferID) {
-    Some(Value::Number(n)) => n.to_int()
-    _ => raise @errors.TypeError(message="DataView access on invalid object")
-  }
-  guard arraybuffer_state_from_data(data) is Some(storage_state) else {
-    raise @errors.TypeError(message="DataView access on invalid object")
-  }
-  if is_arraybuffer_state_detached(storage_state, buf_id) {
+  if dv.buffer.detached {
     raise @errors.TypeError(
       message="Cannot perform DataView operation on a detached ArrayBuffer",
     )
   }
-  let dv_offset = match data.bag.internal_slots.get(@runtime.ByteOffset) {
-    Some(Value::Number(n)) => n.to_int()
-    _ => 0
-  }
-  let dv_byte_length = match data.bag.internal_slots.get(@runtime.ByteLength) {
-    Some(Value::Number(n)) => n.to_int()
-    _ => 0
-  }
-  let element_size64 = element_size.to_int64()
-  let dv_byte_length64 = dv_byte_length.to_int64()
-  if byte_offset < 0L || byte_offset + element_size64 > dv_byte_length64 {
+  if byte_offset < 0L ||
+    byte_offset + element_size.to_int64() > dv.byte_length.to_int64() {
     raise @errors.RangeError(
       message="Offset is outside the bounds of the DataView",
     )
   }
-  let bytes = match get_arraybuffer_state_bytes(storage_state, buf_id) {
-    Some(b) => b
-    None =>
-      raise @errors.TypeError(
-        message="Cannot perform DataView operation on a detached ArrayBuffer",
-      )
-  }
-  (bytes, (dv_offset.to_int64() + byte_offset).to_int())
+  (dv.buffer.bytes, (dv.byte_offset.to_int64() + byte_offset).to_int())
 }
 
 ///|
@@ -345,13 +322,7 @@ pub fn setup_dataview_builtins(
   let dv_proto_descs : Map[String, PropDescriptor] = Map([])
 
   // Getters: buffer, byteLength, byteOffset
-  let dv_getter_props = [
-    ("buffer", @runtime.ViewedArrayBuffer),
-    ("byteLength", @runtime.ByteLength),
-    ("byteOffset", @runtime.ByteOffset),
-  ]
-  for pair in dv_getter_props {
-    let (getter_name, internal_slot) = pair
+  for getter_name in ["buffer", "byteLength", "byteOffset"] {
     dv_proto_props[getter_name] = Undefined
     dv_proto_descs[getter_name] = {
       writable: false,
@@ -362,42 +333,23 @@ pub fn setup_dataview_builtins(
           this_val,
           _args,
         ) raise {
-          match this_val {
-            Object(data) =>
-              if data.class_name == "DataView" {
-                if getter_name != "buffer" {
-                  let buf_id = match
-                    data.bag.internal_slots.get(@runtime.ArrayBufferID) {
-                    Some(Value::Number(n)) => n.to_int()
-                    _ =>
-                      raise @errors.TypeError(
-                        message="DataView accessor on invalid object",
-                      )
-                  }
-                  guard arraybuffer_state_from_data(data) is Some(storage_state) else {
-                    raise @errors.TypeError(
-                      message="DataView accessor on invalid object",
-                    )
-                  }
-                  if is_arraybuffer_state_detached(storage_state, buf_id) {
-                    raise @errors.TypeError(
-                      message="Cannot access DataView property on a detached ArrayBuffer",
-                    )
-                  }
-                }
-                match data.bag.internal_slots.get(internal_slot) {
-                  Some(n) => n
-                  None => Value::Number(0.0)
-                }
-              } else {
-                raise @errors.TypeError(
-                  message="get DataView.prototype.\{getter_name} called on incompatible receiver",
-                )
-              }
-            _ =>
-              raise @errors.TypeError(
-                message="get DataView.prototype.\{getter_name} called on incompatible receiver",
-              )
+          guard this_val is Object({ kind: DataView(dv), .. }) else {
+            raise @errors.TypeError(
+              message="get DataView.prototype.\{getter_name} called on incompatible receiver",
+            )
+          }
+          if getter_name == "buffer" {
+            return dv.viewed_buffer
+          }
+          if dv.buffer.detached {
+            raise @errors.TypeError(
+              message="Cannot access DataView property on a detached ArrayBuffer",
+            )
+          }
+          match getter_name {
+            "byteLength" => Value::Number(dv.byte_length.to_double())
+            "byteOffset" => Value::Number(dv.byte_offset.to_double())
+            _ => Value::Number(0.0)
           }
         }),
       ),
@@ -901,14 +853,7 @@ pub fn setup_dataview_builtins(
           )
         }
         let buffer = args[0]
-        let buf_id = match get_buffer_id(buffer) {
-          Some(id) => id
-          None =>
-            raise @errors.TypeError(
-              message="First argument to DataView constructor must be an ArrayBuffer",
-            )
-        }
-        guard arraybuffer_state_from_value(buffer) is Some(storage_state) else {
+        guard buffer is Object({ kind: ArrayBuffer(ab_data), .. }) else {
           raise @errors.TypeError(
             message="First argument to DataView constructor must be an ArrayBuffer",
           )
@@ -921,21 +866,12 @@ pub fn setup_dataview_builtins(
         } else {
           0L
         }
-        if is_arraybuffer_state_detached(storage_state, buf_id) {
+        if ab_data.detached {
           raise @errors.TypeError(
             message="Cannot construct DataView with a detached ArrayBuffer",
           )
         }
-        let buf_byte_length = match buffer {
-          Object(buf_data) =>
-            match
-              buf_data.bag.internal_slots.get(@runtime.ArrayBufferByteLength) {
-              Some(Value::Number(n)) => n.to_int()
-              _ => 0
-            }
-          _ => 0
-        }
-        let buf_byte_length64 = buf_byte_length.to_int64()
+        let buf_byte_length64 = ab_data.bytes.length().to_int64()
         if byte_offset > buf_byte_length64 {
           raise @errors.RangeError(
             message="Start offset \{byte_offset} is outside the bounds of the buffer",
@@ -967,30 +903,24 @@ pub fn setup_dataview_builtins(
           }
           None => dv_proto
         }
-        if is_arraybuffer_state_detached(storage_state, buf_id) {
+        if ab_data.detached {
           raise @errors.TypeError(
             message="Cannot construct DataView with a detached ArrayBuffer",
           )
         }
-        Value::Object({
-          bag: {
-            properties: Map([]),
-            symbol_properties: Map([]),
-            descriptors: Map([]),
-            symbol_descriptors: Map([]),
-            internal_slots: Map::from_array([
-              (@runtime.ViewedArrayBuffer, buffer),
-              (@runtime.ArrayBufferID, Value::Number(buf_id.to_double())),
-              (@runtime.ByteOffset, Value::Number(byte_offset.to_double())),
-              (@runtime.ByteLength, Value::Number(byte_length.to_double())),
-            ]),
-            host_slots: Map([]),
-          },
-          prototype: proto,
-          class_name: "DataView",
-          extensible: true,
-          kind: ArrayBufferBacked(storage_state),
-        })
+        @runtime.make_object(
+          Map([]),
+          proto,
+          DataView({
+            buffer: ab_data,
+            viewed_buffer: buffer,
+            byte_offset: byte_offset.to_int(),
+            byte_length: byte_length.to_int(),
+          }),
+          "DataView",
+          Map([]),
+          true,
+        )
       }),
     ),
     class_name: "Function",

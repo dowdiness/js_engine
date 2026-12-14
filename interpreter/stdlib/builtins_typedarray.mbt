@@ -303,36 +303,27 @@ pub fn make_typedarray_object(
   let byte_length = length * bpe
   let realm_state = arraybuffer_realm_from_env(env)
   let buffer = make_arraybuffer_object(
-    realm_state,
     byte_length,
     realm_state.get_arraybuffer_proto(),
   )
-  let storage_state = realm_state.arraybuffer_state
-  let buf_id = match get_buffer_id(buffer) {
-    Some(id) => id
-    None => -1
+  guard buffer is Object({ kind: ArrayBuffer(ab_data), .. }) else {
+    raise @errors.TypeError(message="Failed to allocate ArrayBuffer")
   }
-  Value::Object({
-    bag: {
-      properties: Map([]),
-      symbol_properties: Map([]),
-      descriptors: Map([]),
-      symbol_descriptors: Map([]),
-      internal_slots: Map::from_array([
-        (@runtime.TypedArrayName, Value::String_(type_name)),
-        (@runtime.ViewedArrayBuffer, buffer),
-        (@runtime.ArrayBufferID, Value::Number(buf_id.to_double())),
-        (@runtime.ByteOffset, Value::Number(0.0)),
-        (@runtime.ByteLength, Value::Number(byte_length.to_double())),
-        (@runtime.ArrayLength, Value::Number(length.to_double())),
-      ]),
-      host_slots: Map([]),
-    },
-    prototype: proto,
-    class_name: type_name,
-    extensible: true,
-    kind: ArrayBufferBacked(storage_state),
-  })
+  @runtime.make_object(
+    Map([]),
+    proto,
+    TypedArray({
+      buffer: ab_data,
+      viewed_buffer: buffer,
+      type_name,
+      byte_offset: 0,
+      byte_length,
+      array_length: length,
+    }),
+    type_name,
+    Map([]),
+    true,
+  )
 }
 
 ///|
@@ -453,38 +444,28 @@ fn install_shape_only_bigint_typedarray_constructor(
 fn make_typedarray_from_buffer(
   type_name : String,
   buffer : Value,
-  storage_state : @runtime.ArrayBufferState,
+  ab_data : @runtime.ArrayBufferData,
   byte_offset : Int32,
   length : Int32,
   proto : Value,
 ) -> Value {
-  let buf_id = match get_buffer_id(buffer) {
-    Some(id) => id
-    None => -1
-  }
   let bpe = typed_array_bytes_per_element(type_name)
   let byte_length = length * bpe
-  Value::Object({
-    bag: {
-      properties: Map([]),
-      symbol_properties: Map([]),
-      descriptors: Map([]),
-      symbol_descriptors: Map([]),
-      internal_slots: Map::from_array([
-        (@runtime.TypedArrayName, Value::String_(type_name)),
-        (@runtime.ViewedArrayBuffer, buffer),
-        (@runtime.ArrayBufferID, Value::Number(buf_id.to_double())),
-        (@runtime.ByteOffset, Value::Number(byte_offset.to_double())),
-        (@runtime.ByteLength, Value::Number(byte_length.to_double())),
-        (@runtime.ArrayLength, Value::Number(length.to_double())),
-      ]),
-      host_slots: Map([]),
-    },
-    prototype: proto,
-    class_name: type_name,
-    extensible: true,
-    kind: ArrayBufferBacked(storage_state),
-  })
+  @runtime.make_object(
+    Map([]),
+    proto,
+    TypedArray({
+      buffer: ab_data,
+      viewed_buffer: buffer,
+      type_name,
+      byte_offset,
+      byte_length,
+      array_length: length,
+    }),
+    type_name,
+    Map([]),
+    true,
+  )
 }
 
 ///|
@@ -528,21 +509,11 @@ fn typedarray_to_array_like_length(
 /// the classifier in `classify_typedarray_string_key` filters those out by
 /// returning Some(-1) for canonical-invalid forms.
 pub fn typedarray_is_valid_index(data : ObjectData, index : Int32) -> Bool {
-  let length = match @runtime.get_typedarray_array_length(data) {
-    Some(Value::Number(n)) => n.to_int()
-    _ => 0
+  match data.kind {
+    TypedArray(ta) =>
+      !ta.buffer.detached && index >= 0 && index < ta.array_length
+    _ => false
   }
-  if index < 0 || index >= length {
-    return false
-  }
-  let buf_id = match @runtime.get_typedarray_buffer_id(data) {
-    Some(Value::Number(n)) => n.to_int()
-    _ => return false
-  }
-  guard arraybuffer_state_from_data(data) is Some(storage_state) else {
-    return false
-  }
-  !is_arraybuffer_state_detached(storage_state, buf_id)
 }
 
 ///|
@@ -552,16 +523,9 @@ pub fn typedarray_is_valid_index(data : ObjectData, index : Int32) -> Bool {
 fn require_typed_array_object(
   this_val : Value,
   method_name : String,
-) -> ObjectData raise Error {
+) -> (ObjectData, @runtime.TypedArrayData) raise Error {
   match this_val {
-    Object(d) =>
-      if is_typedarray_class(d.class_name) {
-        d
-      } else {
-        raise @errors.TypeError(
-          message="\{method_name} called on non-TypedArray",
-        )
-      }
+    Object({ kind: TypedArray(ta), .. } as d) => (d, ta)
     _ =>
       raise @errors.TypeError(message="\{method_name} called on non-TypedArray")
   }
@@ -570,35 +534,26 @@ fn require_typed_array_object(
 ///|
 /// Validate that `this` is a TypedArray with a non-detached buffer.
 ///
-/// Returns `(data, buf_id)` so the caller doesn't re-read them. `buf_id` is
-/// guaranteed `>= 0` and non-detached when this returns normally. Methods
-/// whose arguments can detach the buffer should call this again at the
-/// spec-mandated post-coercion checkpoint.
+/// Returns `(data, ta)` so callers can access typed metadata directly.
+/// Methods whose arguments can detach the buffer should call this again at
+/// the spec-mandated post-coercion checkpoint.
 pub fn validate_typed_array(
   this_val : Value,
   method_name : String,
-) -> (ObjectData, Int32) raise Error {
-  let data = require_typed_array_object(this_val, method_name)
-  let buf_id = match @runtime.get_typedarray_buffer_id(data) {
-    Some(Value::Number(n)) => n.to_int()
-    _ =>
-      raise @errors.TypeError(message="\{method_name} called on non-TypedArray")
-  }
-  guard arraybuffer_state_from_data(data) is Some(storage_state) else {
-    raise @errors.TypeError(message="\{method_name} called on non-TypedArray")
-  }
-  if is_arraybuffer_state_detached(storage_state, buf_id) {
+) -> (ObjectData, @runtime.TypedArrayData) raise Error {
+  let (data, ta) = require_typed_array_object(this_val, method_name)
+  if ta.buffer.detached {
     raise @errors.TypeError(
       message="Cannot perform \{method_name} on a detached ArrayBuffer",
     )
   }
-  (data, buf_id)
+  (data, ta)
 }
 
 ///|
 fn typedarray_length(data : ObjectData) -> Int32 {
-  match @runtime.get_typedarray_array_length(data) {
-    Some(Value::Number(n)) => n.to_int()
+  match data.kind {
+    TypedArray(ta) => ta.array_length
     _ => 0
   }
 }
@@ -610,8 +565,8 @@ fn validate_typedarray_result_length(
   min_length : Int32,
   too_short_message : String,
 ) -> Unit raise Error {
-  let (result_data, _) = validate_typed_array(result, method_name)
-  if typedarray_length(result_data) < min_length {
+  let (_, result_ta) = validate_typed_array(result, method_name)
+  if result_ta.array_length < min_length {
     raise @errors.TypeError(message=too_short_message)
   }
 }
@@ -736,33 +691,16 @@ pub fn typed_array_species_create(
 ///|
 /// Get a typed element from a TypedArray object at the given index.
 pub fn typedarray_get_index(data : ObjectData, index : Int32) -> Value {
-  let length = match @runtime.get_typedarray_array_length(data) {
-    Some(Value::Number(n)) => n.to_int()
-    _ => 0
-  }
-  if index < 0 || index >= length {
+  guard data.kind is TypedArray(ta) else { return Undefined }
+  if index < 0 || index >= ta.array_length || ta.buffer.detached {
     return Undefined
   }
-  let buf_id = match @runtime.get_typedarray_buffer_id(data) {
-    Some(Value::Number(n)) => n.to_int()
-    _ => return Undefined
-  }
-  guard arraybuffer_state_from_data(data) is Some(storage_state) else {
-    return Undefined
-  }
-  if is_arraybuffer_state_detached(storage_state, buf_id) {
-    return Undefined
-  }
-  let byte_offset = match @runtime.get_typedarray_byte_offset(data) {
-    Some(Value::Number(n)) => n.to_int()
-    _ => 0
-  }
-  let bpe = typed_array_bytes_per_element(data.class_name)
-  let elem_offset = byte_offset + index * bpe
-  match get_arraybuffer_state_bytes(storage_state, buf_id) {
-    Some(bytes) => typed_array_get_element(bytes, elem_offset, data.class_name)
-    None => Undefined
-  }
+  let bpe = typed_array_bytes_per_element(ta.type_name)
+  typed_array_get_element(
+    ta.buffer.bytes,
+    ta.byte_offset + index * bpe,
+    ta.type_name,
+  )
 }
 
 ///|
@@ -782,58 +720,40 @@ pub fn typedarray_set_index(
   index : Int32,
   value : Double,
 ) -> Unit {
-  let length = match @runtime.get_typedarray_array_length(data) {
-    Some(Value::Number(n)) => n.to_int()
-    _ => 0
-  }
-  if index < 0 || index >= length {
+  guard data.kind is TypedArray(ta) else { return }
+  if index < 0 || index >= ta.array_length || ta.buffer.detached {
     return
   }
-  let buf_id = match @runtime.get_typedarray_buffer_id(data) {
-    Some(Value::Number(n)) => n.to_int()
-    _ => return
-  }
-  guard arraybuffer_state_from_data(data) is Some(storage_state) else { return }
-  if is_arraybuffer_state_detached(storage_state, buf_id) {
-    return
-  }
-  let byte_offset = match @runtime.get_typedarray_byte_offset(data) {
-    Some(Value::Number(n)) => n.to_int()
-    _ => 0
-  }
-  let bpe = typed_array_bytes_per_element(data.class_name)
-  let elem_offset = byte_offset + index * bpe
-  match get_arraybuffer_state_bytes(storage_state, buf_id) {
-    Some(bytes) =>
-      typed_array_set_element(bytes, elem_offset, data.class_name, value)
-    None => ()
-  }
+  let bpe = typed_array_bytes_per_element(ta.type_name)
+  typed_array_set_element(
+    ta.buffer.bytes,
+    ta.byte_offset + index * bpe,
+    ta.type_name,
+    value,
+  )
 }
 
 ///|
 fn typedarray_is_detached(data : ObjectData) -> Bool {
-  match
-    (@runtime.get_typedarray_buffer_id(data), arraybuffer_state_from_data(data)) {
-    (Some(Value::Number(n)), Some(storage_state)) =>
-      is_arraybuffer_state_detached(storage_state, n.to_int())
+  match data.kind {
+    TypedArray(ta) => ta.buffer.detached
     _ => false
   }
 }
 
 ///|
-fn typedarray_get_view_slot(data : ObjectData, internal_slot : String) -> Value {
-  if typedarray_is_detached(data) {
+fn typedarray_get_view_slot(
+  ta : @runtime.TypedArrayData,
+  prop : String,
+) -> Value {
+  if ta.buffer.detached {
     Value::Number(0.0)
   } else {
-    let value = match internal_slot {
-      "[[ArrayLength]]" => @runtime.get_typedarray_array_length(data)
-      "[[ByteLength]]" => @runtime.get_typedarray_byte_length(data)
-      "[[ByteOffset]]" => @runtime.get_typedarray_byte_offset(data)
-      _ => None
-    }
-    match value {
-      Some(n) => n
-      None => Value::Number(0.0)
+    match prop {
+      "length" => Value::Number(ta.array_length.to_double())
+      "byteLength" => Value::Number(ta.byte_length.to_double())
+      "byteOffset" => Value::Number(ta.byte_offset.to_double())
+      _ => Value::Number(0.0)
     }
   }
 }
@@ -842,13 +762,15 @@ fn typedarray_get_view_slot(data : ObjectData, internal_slot : String) -> Value 
 /// Get a TypedArray property by name (handles length, byteLength, byteOffset, buffer, and methods).
 pub fn get_typedarray_prop(data : ObjectData, prop : String) -> Value {
   match prop {
-    "length" => typedarray_get_view_slot(data, "[[ArrayLength]]")
-    "byteLength" => typedarray_get_view_slot(data, "[[ByteLength]]")
-    "byteOffset" => typedarray_get_view_slot(data, "[[ByteOffset]]")
+    "length" | "byteLength" | "byteOffset" =>
+      match data.kind {
+        TypedArray(ta) => typedarray_get_view_slot(ta, prop)
+        _ => Value::Number(0.0)
+      }
     "buffer" =>
-      match @runtime.get_typedarray_viewed_buffer(data) {
-        Some(buf) => buf
-        None => Undefined
+      match data.kind {
+        TypedArray(ta) => ta.viewed_buffer
+        _ => Undefined
       }
     "BYTES_PER_ELEMENT" =>
       Value::Number(typed_array_bytes_per_element(data.class_name).to_double())
@@ -900,13 +822,7 @@ pub fn setup_typedarray_builtins(
   let ta_proto_descs : Map[String, PropDescriptor] = Map([])
 
   // --- Prototype getters ---
-  let getter_props = [
-    ("length", "[[ArrayLength]]"),
-    ("byteLength", "[[ByteLength]]"),
-    ("byteOffset", "[[ByteOffset]]"),
-  ]
-  for pair in getter_props {
-    let (getter_name, internal_slot) = pair
+  for getter_name in ["length", "byteLength", "byteOffset"] {
     ta_proto_props[getter_name] = Undefined
     ta_proto_descs[getter_name] = {
       writable: false,
@@ -917,20 +833,12 @@ pub fn setup_typedarray_builtins(
           this_val,
           _args,
         ) raise {
-          match this_val {
-            Object(data) =>
-              if is_typedarray_class(data.class_name) {
-                typedarray_get_view_slot(data, internal_slot)
-              } else {
-                raise @errors.TypeError(
-                  message="get \{getter_name} called on incompatible receiver",
-                )
-              }
-            _ =>
-              raise @errors.TypeError(
-                message="get \{getter_name} called on incompatible receiver",
-              )
+          guard this_val is Object({ kind: TypedArray(ta), .. }) else {
+            raise @errors.TypeError(
+              message="get \{getter_name} called on incompatible receiver",
+            )
           }
+          typedarray_get_view_slot(ta, getter_name)
         }),
       ),
       setter: None,
@@ -949,23 +857,12 @@ pub fn setup_typedarray_builtins(
         this_val,
         _args,
       ) raise {
-        match this_val {
-          Object(data) =>
-            if is_typedarray_class(data.class_name) {
-              match @runtime.get_typedarray_viewed_buffer(data) {
-                Some(buf) => buf
-                None => Undefined
-              }
-            } else {
-              raise @errors.TypeError(
-                message="get buffer called on incompatible receiver",
-              )
-            }
-          _ =>
-            raise @errors.TypeError(
-              message="get buffer called on incompatible receiver",
-            )
+        guard this_val is Object({ kind: TypedArray(ta), .. }) else {
+          raise @errors.TypeError(
+            message="get buffer called on incompatible receiver",
+          )
         }
+        ta.viewed_buffer
       }),
     ),
     setter: None,
@@ -979,7 +876,7 @@ pub fn setup_typedarray_builtins(
     name="set",
     length=1,
     fn(interp, this_val, args) raise {
-      let data = require_typed_array_object(
+      let (data, ta) = require_typed_array_object(
         this_val, "TypedArray.prototype.set",
       )
       if args.length() == 0 {
@@ -992,27 +889,21 @@ pub fn setup_typedarray_builtins(
       } else {
         0L
       }
-      if typedarray_is_detached(data) {
+      if ta.buffer.detached {
         raise @errors.TypeError(
           message="Cannot perform TypedArray.prototype.set on a detached ArrayBuffer",
         )
       }
-      let ta_length = match @runtime.get_typedarray_array_length(data) {
-        Some(Value::Number(n)) => n.to_int()
-        _ => 0
-      }
+      let ta_length = ta.array_length
       match args[0] {
         // Source is a TypedArray
-        Object(src_data) if is_typedarray_class(src_data.class_name) => {
-          if typedarray_is_detached(src_data) {
+        Object({ kind: TypedArray(src_ta), .. } as src_data) => {
+          if src_ta.buffer.detached {
             raise @errors.TypeError(
               message="Cannot perform TypedArray.prototype.set on a detached ArrayBuffer",
             )
           }
-          let src_len = match @runtime.get_typedarray_array_length(src_data) {
-            Some(Value::Number(n)) => n.to_int()
-            _ => 0
-          }
+          let src_len = src_ta.array_length
           if target_offset + src_len.to_int64() > ta_length.to_int64() {
             raise @errors.RangeError(message="Source is too large")
           }
@@ -1058,11 +949,8 @@ pub fn setup_typedarray_builtins(
     name="subarray",
     length=2,
     fn(interp, this_val, args) raise {
-      let data = require_typed_array_object(this_val, "subarray")
-      let ta_length = match @runtime.get_typedarray_array_length(data) {
-        Some(Value::Number(n)) => n.to_int()
-        _ => 0
-      }
+      let (_, ta) = require_typed_array_object(this_val, "subarray")
+      let ta_length = ta.array_length
       let relative_begin = if args.length() > 0 {
         interp.to_number(args[0]).to_int()
       } else {
@@ -1105,16 +993,9 @@ pub fn setup_typedarray_builtins(
       } else {
         0
       }
-      let buffer = match @runtime.get_typedarray_viewed_buffer(data) {
-        Some(buf) => buf
-        None => raise @errors.TypeError(message="TypedArray has no buffer")
-      }
-      let cur_offset = match @runtime.get_typedarray_byte_offset(data) {
-        Some(Value::Number(n)) => n.to_int()
-        _ => 0
-      }
-      let bpe = typed_array_bytes_per_element(data.class_name)
-      let new_offset = cur_offset + begin_index * bpe
+      let buffer = ta.viewed_buffer
+      let bpe = typed_array_bytes_per_element(ta.type_name)
+      let new_offset = ta.byte_offset + begin_index * bpe
       // §22.2.3.27 step 22: TypedArraySpeciesCreate(O, « buffer, byteOffset,
       // newLength »). The species constructor receives the underlying buffer
       // + offset + length and is responsible for creating a view; the
@@ -1133,10 +1014,7 @@ pub fn setup_typedarray_builtins(
     length=2,
     fn(interp, this_val, args) raise {
       let (data, _) = validate_typed_array(this_val, "slice")
-      let ta_length = match @runtime.get_typedarray_array_length(data) {
-        Some(Value::Number(n)) => n.to_int()
-        _ => 0
-      }
+      let ta_length = typedarray_length(data)
       let relative_begin = if args.length() > 0 {
         interp.to_number(args[0]).to_int()
       } else {
@@ -1217,10 +1095,7 @@ pub fn setup_typedarray_builtins(
     length=2,
     fn(interp, this_val, args) raise {
       let (data, _) = validate_typed_array(this_val, "copyWithin")
-      let len = match @runtime.get_typedarray_array_length(data) {
-        Some(Value::Number(n)) => n.to_int()
-        _ => 0
-      }
+      let len = typedarray_length(data)
       let target_idx = if args.length() > 0 {
         let t = interp.to_number(args[0]).to_int()
         if t < 0 {
@@ -1313,10 +1188,7 @@ pub fn setup_typedarray_builtins(
     length=1,
     fn(interp, this_val, args) raise {
       let (data, _) = validate_typed_array(this_val, "fill")
-      let len = match @runtime.get_typedarray_array_length(data) {
-        Some(Value::Number(n)) => n.to_int()
-        _ => 0
-      }
+      let len = typedarray_length(data)
       let fill_val = if args.length() > 0 {
         interp.to_number(args[0])
       } else {
@@ -1376,10 +1248,7 @@ pub fn setup_typedarray_builtins(
     length=1,
     fn(interp, this_val, args) raise {
       let (data, _) = validate_typed_array(this_val, "indexOf")
-      let len = match @runtime.get_typedarray_array_length(data) {
-        Some(Value::Number(n)) => n.to_int()
-        _ => 0
-      }
+      let len = typedarray_length(data)
       if len == 0 || args.length() == 0 {
         return Value::Number(-1.0)
       }
@@ -1418,10 +1287,7 @@ pub fn setup_typedarray_builtins(
     length=1,
     fn(interp, this_val, args) raise {
       let (data, _) = validate_typed_array(this_val, "lastIndexOf")
-      let len = match @runtime.get_typedarray_array_length(data) {
-        Some(Value::Number(n)) => n.to_int()
-        _ => 0
-      }
+      let len = typedarray_length(data)
       if len == 0 || args.length() == 0 {
         return Value::Number(-1.0)
       }
@@ -1457,10 +1323,7 @@ pub fn setup_typedarray_builtins(
     length=1,
     fn(interp, this_val, args) raise {
       let (data, _) = validate_typed_array(this_val, "includes")
-      let len = match @runtime.get_typedarray_array_length(data) {
-        Some(Value::Number(n)) => n.to_int()
-        _ => 0
-      }
+      let len = typedarray_length(data)
       if len == 0 || args.length() == 0 {
         return Value::Bool(false)
       }
@@ -1497,10 +1360,7 @@ pub fn setup_typedarray_builtins(
     length=1,
     fn(interp, this_val, args) raise {
       let (data, _) = validate_typed_array(this_val, "join")
-      let len = match @runtime.get_typedarray_array_length(data) {
-        Some(Value::Number(n)) => n.to_int()
-        _ => 0
-      }
+      let len = typedarray_length(data)
       let sep = if args.length() > 0 {
         match args[0] {
           Undefined => ","
@@ -1537,10 +1397,7 @@ pub fn setup_typedarray_builtins(
         _args,
       ) raise {
         let (data, _) = validate_typed_array(this_val, "toString")
-        let len = match @runtime.get_typedarray_array_length(data) {
-          Some(Value::Number(n)) => n.to_int()
-          _ => 0
-        }
+        let len = typedarray_length(data)
         let buf = StringBuilder()
         for i = 0; i < len; i = i + 1 {
           interp.observe_execution_step()
@@ -1560,10 +1417,7 @@ pub fn setup_typedarray_builtins(
     length=0,
     fn(interp, this_val, _args) raise {
       let (data, _) = validate_typed_array(this_val, "toLocaleString")
-      let len = match @runtime.get_typedarray_array_length(data) {
-        Some(Value::Number(n)) => n.to_int()
-        _ => 0
-      }
+      let len = typedarray_length(data)
       let parts : Array[String] = []
       let loc = @token.Loc::default()
       for i = 0; i < len; i = i + 1 {
@@ -1594,10 +1448,7 @@ pub fn setup_typedarray_builtins(
     length=0,
     fn(interp, this_val, _args) raise {
       let (data, _) = validate_typed_array(this_val, "reverse")
-      let len = match @runtime.get_typedarray_array_length(data) {
-        Some(Value::Number(n)) => n.to_int()
-        _ => 0
-      }
+      let len = typedarray_length(data)
       let mut lo = 0
       let mut hi = len - 1
       while lo < hi {
@@ -1634,10 +1485,7 @@ pub fn setup_typedarray_builtins(
         raise @errors.TypeError(message="sort comparefn is not callable")
       }
       let (data, _) = validate_typed_array(this_val, "sort")
-      let len = match @runtime.get_typedarray_array_length(data) {
-        Some(Value::Number(n)) => n.to_int()
-        _ => 0
-      }
+      let len = typedarray_length(data)
       if len > 0 {
         interp.reject_unobserved_native_progress()
       }
@@ -1743,10 +1591,7 @@ pub fn setup_typedarray_builtins(
     args,
   ) raise {
     let (data, _) = validate_typed_array(this_val, "at")
-    let len = match @runtime.get_typedarray_array_length(data) {
-      Some(Value::Number(n)) => n.to_int()
-      _ => 0
-    }
+    let len = typedarray_length(data)
     let idx = if args.length() > 0 {
       interp.to_number(args[0]).to_int()
     } else {
@@ -1769,21 +1614,12 @@ pub fn setup_typedarray_builtins(
       let index_ref : Ref[Int32] = { val: 0, }
       let next_method = @runtime.make_native_func(name="next", fn(_a) raise {
         // Re-check detachment and length on each next() call per spec
-        let buf_id = match @runtime.get_typedarray_buffer_id(data) {
-          Some(Value::Number(n)) => n.to_int()
-          _ => -1
-        }
-        if buf_id >= 0 &&
-          arraybuffer_state_from_data(data) is Some(storage_state) &&
-          is_arraybuffer_state_detached(storage_state, buf_id) {
+        if typedarray_is_detached(data) {
           raise @errors.TypeError(
             message="Cannot iterate over a detached ArrayBuffer",
           )
         }
-        let len = match @runtime.get_typedarray_array_length(data) {
-          Some(Value::Number(n)) => n.to_int()
-          _ => 0
-        }
+        let len = typedarray_length(data)
         let idx = index_ref.val
         if idx < len {
           let value = typedarray_get_index(data, idx)
@@ -1857,21 +1693,12 @@ pub fn setup_typedarray_builtins(
     let index_ref : Ref[Int32] = { val: 0, }
     let next_method = @runtime.make_native_func(name="next", fn(_a) raise {
       // Re-check detachment and length on each next() call per spec
-      let buf_id = match @runtime.get_typedarray_buffer_id(data) {
-        Some(Value::Number(n)) => n.to_int()
-        _ => -1
-      }
-      if buf_id >= 0 &&
-        arraybuffer_state_from_data(data) is Some(storage_state) &&
-        is_arraybuffer_state_detached(storage_state, buf_id) {
+      if typedarray_is_detached(data) {
         raise @errors.TypeError(
           message="Cannot iterate over a detached ArrayBuffer",
         )
       }
-      let len = match @runtime.get_typedarray_array_length(data) {
-        Some(Value::Number(n)) => n.to_int()
-        _ => 0
-      }
+      let len = typedarray_length(data)
       let idx = index_ref.val
       if idx < len {
         index_ref.val = idx + 1
@@ -1942,21 +1769,12 @@ pub fn setup_typedarray_builtins(
     let index_ref : Ref[Int32] = { val: 0, }
     let next_method = @runtime.make_native_func(name="next", fn(_a) raise {
       // Re-check detachment and length on each next() call per spec
-      let buf_id = match @runtime.get_typedarray_buffer_id(data) {
-        Some(Value::Number(n)) => n.to_int()
-        _ => -1
-      }
-      if buf_id >= 0 &&
-        arraybuffer_state_from_data(data) is Some(storage_state) &&
-        is_arraybuffer_state_detached(storage_state, buf_id) {
+      if typedarray_is_detached(data) {
         raise @errors.TypeError(
           message="Cannot iterate over a detached ArrayBuffer",
         )
       }
-      let len = match @runtime.get_typedarray_array_length(data) {
-        Some(Value::Number(n)) => n.to_int()
-        _ => 0
-      }
+      let len = typedarray_length(data)
       let idx = index_ref.val
       if idx < len {
         let value = typedarray_get_index(data, idx)
@@ -2034,10 +1852,7 @@ pub fn setup_typedarray_builtins(
         raise @errors.TypeError(message="forEach callback is not callable")
       }
       let this_arg = if args.length() > 1 { args[1] } else { Undefined }
-      let len = match @runtime.get_typedarray_array_length(data) {
-        Some(Value::Number(n)) => n.to_int()
-        _ => 0
-      }
+      let len = typedarray_length(data)
       let loc = @token.Loc::default()
       for i = 0; i < len; i = i + 1 {
         interp.observe_execution_step()
@@ -2068,10 +1883,7 @@ pub fn setup_typedarray_builtins(
         raise @errors.TypeError(message="map callback is not callable")
       }
       let this_arg = if args.length() > 1 { args[1] } else { Undefined }
-      let len = match @runtime.get_typedarray_array_length(data) {
-        Some(Value::Number(n)) => n.to_int()
-        _ => 0
-      }
+      let len = typedarray_length(data)
       let loc = @token.Loc::default()
       // §22.2.3.20 step 5: TypedArraySpeciesCreate(O, « len »).
       // Note: §22.2.3.20 has NO post-species source-detach validation. If a
@@ -2118,10 +1930,7 @@ pub fn setup_typedarray_builtins(
         raise @errors.TypeError(message="filter callback is not callable")
       }
       let this_arg = if args.length() > 1 { args[1] } else { Undefined }
-      let len = match @runtime.get_typedarray_array_length(data) {
-        Some(Value::Number(n)) => n.to_int()
-        _ => 0
-      }
+      let len = typedarray_length(data)
       let loc = @token.Loc::default()
       let kept : Array[Double] = []
       for i = 0; i < len; i = i + 1 {
@@ -2172,10 +1981,7 @@ pub fn setup_typedarray_builtins(
       if !@runtime.is_callable(callback) {
         raise @errors.TypeError(message="reduce callback is not callable")
       }
-      let len = match @runtime.get_typedarray_array_length(data) {
-        Some(Value::Number(n)) => n.to_int()
-        _ => 0
-      }
+      let len = typedarray_length(data)
       let loc = @token.Loc::default()
       let mut accumulator : Value = Undefined
       let mut start_idx = 0
@@ -2216,10 +2022,7 @@ pub fn setup_typedarray_builtins(
       if !@runtime.is_callable(callback) {
         raise @errors.TypeError(message="reduceRight callback is not callable")
       }
-      let len = match @runtime.get_typedarray_array_length(data) {
-        Some(Value::Number(n)) => n.to_int()
-        _ => 0
-      }
+      let len = typedarray_length(data)
       let loc = @token.Loc::default()
       let mut accumulator : Value = Undefined
       let mut start_idx = len - 1
@@ -2264,10 +2067,7 @@ pub fn setup_typedarray_builtins(
         raise @errors.TypeError(message="every callback is not callable")
       }
       let this_arg = if args.length() > 1 { args[1] } else { Undefined }
-      let len = match @runtime.get_typedarray_array_length(data) {
-        Some(Value::Number(n)) => n.to_int()
-        _ => 0
-      }
+      let len = typedarray_length(data)
       let loc = @token.Loc::default()
       for i = 0; i < len; i = i + 1 {
         interp.observe_execution_step()
@@ -2301,10 +2101,7 @@ pub fn setup_typedarray_builtins(
         raise @errors.TypeError(message="some callback is not callable")
       }
       let this_arg = if args.length() > 1 { args[1] } else { Undefined }
-      let len = match @runtime.get_typedarray_array_length(data) {
-        Some(Value::Number(n)) => n.to_int()
-        _ => 0
-      }
+      let len = typedarray_length(data)
       let loc = @token.Loc::default()
       for i = 0; i < len; i = i + 1 {
         interp.observe_execution_step()
@@ -2335,10 +2132,7 @@ pub fn setup_typedarray_builtins(
         raise @errors.TypeError(message="find callback is not callable")
       }
       let this_arg = if args.length() > 1 { args[1] } else { Undefined }
-      let len = match @runtime.get_typedarray_array_length(data) {
-        Some(Value::Number(n)) => n.to_int()
-        _ => 0
-      }
+      let len = typedarray_length(data)
       let loc = @token.Loc::default()
       for i = 0; i < len; i = i + 1 {
         interp.observe_execution_step()
@@ -2369,10 +2163,7 @@ pub fn setup_typedarray_builtins(
         raise @errors.TypeError(message="findIndex callback is not callable")
       }
       let this_arg = if args.length() > 1 { args[1] } else { Undefined }
-      let len = match @runtime.get_typedarray_array_length(data) {
-        Some(Value::Number(n)) => n.to_int()
-        _ => 0
-      }
+      let len = typedarray_length(data)
       let loc = @token.Loc::default()
       for i = 0; i < len; i = i + 1 {
         interp.observe_execution_step()
@@ -2403,10 +2194,7 @@ pub fn setup_typedarray_builtins(
       }
       let this_arg = if args.length() > 1 { args[1] } else { Undefined }
       let loc = @token.Loc::default()
-      let len = match @runtime.get_typedarray_array_length(data) {
-        Some(Value::Number(n)) => n.to_int()
-        _ => 0
-      }
+      let len = typedarray_length(data)
       for i = len - 1; i >= 0; i = i - 1 {
         interp.observe_execution_step()
         let elem = typedarray_get_index(data, i)
@@ -2438,10 +2226,7 @@ pub fn setup_typedarray_builtins(
       }
       let this_arg = if args.length() > 1 { args[1] } else { Undefined }
       let loc = @token.Loc::default()
-      let len = match @runtime.get_typedarray_array_length(data) {
-        Some(Value::Number(n)) => n.to_int()
-        _ => 0
-      }
+      let len = typedarray_length(data)
       for i = len - 1; i >= 0; i = i - 1 {
         interp.observe_execution_step()
         let elem = typedarray_get_index(data, i)
@@ -2465,10 +2250,7 @@ pub fn setup_typedarray_builtins(
     length=0,
     fn(interp, this_val, _args) raise {
       let (data, _) = validate_typed_array(this_val, "toReversed")
-      let len = match @runtime.get_typedarray_array_length(data) {
-        Some(Value::Number(n)) => n.to_int()
-        _ => 0
-      }
+      let len = typedarray_length(data)
       let proto = data.prototype
       let new_ta = make_typedarray_object(data.class_name, len, proto, env)
       match new_ta {
@@ -2509,10 +2291,7 @@ pub fn setup_typedarray_builtins(
         None
       }
       let (data, _) = validate_typed_array(this_val, "toSorted")
-      let len = match @runtime.get_typedarray_array_length(data) {
-        Some(Value::Number(n)) => n.to_int()
-        _ => 0
-      }
+      let len = typedarray_length(data)
       if len > 0 {
         interp.reject_unobserved_native_progress()
       }
@@ -2620,10 +2399,7 @@ pub fn setup_typedarray_builtins(
       let index_val = if args.length() > 0 { args[0] } else { Undefined }
       let value_val = if args.length() > 1 { args[1] } else { Undefined }
       let (data, _) = validate_typed_array(this_val, "with")
-      let len = match @runtime.get_typedarray_array_length(data) {
-        Some(Value::Number(n)) => n.to_int()
-        _ => 0
-      }
+      let len = typedarray_length(data)
       let mut idx = interp.to_number(index_val).to_int()
       let replacement_num = interp.to_number(value_val)
       if idx < 0 {
@@ -3109,12 +2885,8 @@ pub fn setup_typedarray_builtins(
               )
             }
             // From another TypedArray
-            Object(src_data) if is_typedarray_class(src_data.class_name) => {
-              let src_len = match
-                @runtime.get_typedarray_array_length(src_data) {
-                Some(Value::Number(ln)) => ln.to_int()
-                _ => 0
-              }
+            Object({ kind: TypedArray(src_ta), .. } as src_data) => {
+              let src_len = src_ta.array_length
               let result = make_typedarray_object(
                 type_name,
                 src_len,
@@ -3137,59 +2909,60 @@ pub fn setup_typedarray_builtins(
               }
               result
             }
-            // From ArrayBuffer
-            Object(buf_data) if buf_data.class_name == "ArrayBuffer" => {
-              let buf_byte_length = match
-                @runtime.get_arraybuffer_byte_length(buf_data) {
-                Some(Value::Number(n)) => n.to_int()
-                _ => 0
-              }
+            // From ArrayBuffer (ECMA-262 §23.2.5.1.1 InitializeTypedArrayFromArrayBuffer)
+            Object({ kind: ArrayBuffer(ab_data), .. }) => {
               let byte_offset = if args.length() > 1 {
                 match args[1] {
                   Undefined => 0
-                  _ => {
-                    let n = typedarray_index_to_int(
+                  _ =>
+                    typedarray_index_to_int(
                       interp.to_index(args[1]),
                       "Start offset is outside the bounds of the buffer",
                     )
-                    n
-                  }
                 }
               } else {
                 0
-              }
-              if byte_offset > buf_byte_length {
-                raise @errors.RangeError(
-                  message="Start offset \{byte_offset} is outside the bounds of the buffer",
-                )
               }
               if byte_offset % bpe != 0 {
                 raise @errors.RangeError(
                   message="start offset of \{type_name} should be a multiple of \{bpe}",
                 )
               }
-              let length = if args.length() > 2 {
+              let explicit_length : Int32? = if args.length() > 2 {
                 match args[2] {
-                  Undefined =>
-                    if (buf_byte_length - byte_offset) % bpe != 0 {
-                      raise @errors.RangeError(
-                        message="byte length of \{type_name} should be a multiple of \{bpe}",
-                      )
-                    } else {
-                      (buf_byte_length - byte_offset) / bpe
-                    }
+                  Undefined => None
                   _ =>
-                    typedarray_index_to_int(
-                      interp.to_index(args[2]),
-                      "Invalid typed array length",
+                    Some(
+                      typedarray_index_to_int(
+                        interp.to_index(args[2]),
+                        "Invalid typed array length",
+                      ),
                     )
                 }
-              } else if (buf_byte_length - byte_offset) % bpe != 0 {
-                raise @errors.RangeError(
-                  message="byte length of \{type_name} should be a multiple of \{bpe}",
-                )
               } else {
-                (buf_byte_length - byte_offset) / bpe
+                None
+              }
+              if ab_data.detached {
+                raise @errors.TypeError(
+                  message="Cannot construct a TypedArray with a detached ArrayBuffer",
+                )
+              }
+              let buf_byte_length = ab_data.bytes.length()
+              if byte_offset > buf_byte_length {
+                raise @errors.RangeError(
+                  message="Start offset \{byte_offset} is outside the bounds of the buffer",
+                )
+              }
+              let length = match explicit_length {
+                Some(len) => len
+                None =>
+                  if (buf_byte_length - byte_offset) % bpe != 0 {
+                    raise @errors.RangeError(
+                      message="byte length of \{type_name} should be a multiple of \{bpe}",
+                    )
+                  } else {
+                    (buf_byte_length - byte_offset) / bpe
+                  }
               }
               if length < 0 {
                 raise @errors.RangeError(message="Invalid typed array length")
@@ -3199,28 +2972,14 @@ pub fn setup_typedarray_builtins(
                   message="Invalid typed array length: \{length}",
                 )
               }
-              let check_buf_id = match @runtime.get_arraybuffer_id(buf_data) {
-                Some(Value::Number(n)) => n.to_int()
-                _ => -1
-              }
-              guard arraybuffer_state_from_data(buf_data) is Some(storage_state) else {
-                raise @errors.TypeError(
-                  message="Cannot construct a TypedArray with an invalid ArrayBuffer",
-                )
-              }
-              if check_buf_id >= 0 &&
-                is_arraybuffer_state_detached(storage_state, check_buf_id) {
+              let proto = resolve_ctor_proto()
+              if ab_data.detached {
                 raise @errors.TypeError(
                   message="Cannot construct a TypedArray with a detached ArrayBuffer",
                 )
               }
               make_typedarray_from_buffer(
-                type_name,
-                first,
-                storage_state,
-                byte_offset,
-                length,
-                resolve_ctor_proto(),
+                type_name, first, ab_data, byte_offset, length, proto,
               )
             }
             // From array-like or iterable arrays

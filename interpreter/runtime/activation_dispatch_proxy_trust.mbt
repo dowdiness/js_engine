@@ -241,7 +241,7 @@ fn proxy_get_recursion_empty_target_matches(
       !(data.kind is Callable(_)) &&
       same_value(data.prototype, expected_object_prototype) &&
       data.extensible &&
-      !(data.kind is ArrayBufferBacked(_)) &&
+      data.kind is Ordinary &&
       data.bag.properties.is_empty() &&
       data.bag.descriptors.is_empty() &&
       data.bag.symbol_properties.is_empty() &&
@@ -264,7 +264,7 @@ fn proxy_get_recursion_handler_matches(
       !(data.kind is Callable(_)) &&
       same_value(data.prototype, expected_object_prototype) &&
       data.extensible &&
-      !(data.kind is ArrayBufferBacked(_)) &&
+      data.kind is Ordinary &&
       data.bag.properties.length() == 1 &&
       data.bag.properties.get(PROXY_GET_RECURSION_TRAP_NAME)
       is Some(actual_trap) &&

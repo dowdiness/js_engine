@@ -1218,7 +1218,7 @@ fn stamp_function_realm_from_state_if_unstamped(
 ///|
 fn object_data_function_realm_protos(data : ObjectData) -> FunctionRealmProtos {
   match data.kind {
-    Ordinary | ArrayBufferBacked(_) | Generator(_) =>
+    Ordinary | ArrayBuffer(_) | TypedArray(_) | DataView(_) | Generator(_) =>
       empty_function_realm_protos()
     Callable(_) =>
       match

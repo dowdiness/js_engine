@@ -2126,7 +2126,11 @@ fn Interpreter::eval_instanceof_values(
           // No @@hasInstance — fall back to OrdinaryHasInstance.
           // Step 2: Check if RHS is callable (required for OrdinaryHasInstance)
           match r_data.kind {
-            Ordinary | ArrayBufferBacked(_) | Generator(_) =>
+            Ordinary
+            | ArrayBuffer(_)
+            | TypedArray(_)
+            | DataView(_)
+            | Generator(_) =>
               raise @errors.TypeError(
                 message="Right-hand side of 'instanceof' is not callable",
               )
