@@ -415,7 +415,7 @@ pub(all) enum ArrayBufferExtractError {
 
 ///|
 fn make_arraybuffer_with_backing(
-  backing : Array[Int32],
+  backing : FixedArray[Byte],
   prototype : Value,
 ) -> Value {
   Value::Object({
@@ -437,7 +437,12 @@ pub fn make_arraybuffer_object(
   if byte_length < 0 || byte_length > MAX_ARRAYBUFFER_BYTE_LENGTH {
     return None
   }
-  Some(make_arraybuffer_with_backing(Array::make(byte_length, 0), prototype))
+  Some(
+    make_arraybuffer_with_backing(
+      FixedArray::make(byte_length, b'\x00'),
+      prototype,
+    ),
+  )
 }
 
 ///|
@@ -453,7 +458,7 @@ pub fn make_arraybuffer_from_bytes(
   }
   Some(
     make_arraybuffer_with_backing(
-      Array::makei(byte_length, fn(i) { bytes[i].to_int() }),
+      FixedArray::makei(byte_length, fn(i) { bytes[i] }),
       realm_state.get_arraybuffer_proto(),
     ),
   )
@@ -470,9 +475,7 @@ pub fn extract_arraybuffer_bytes(
   if buf.detached {
     return Err(Detached)
   }
-  Ok(
-    Bytes::makei(buf.bytes.length(), fn(i) { (buf.bytes[i] & 0xFF).to_byte() }),
-  )
+  Ok(Bytes::from_array(buf.bytes))
 }
 
 ///|

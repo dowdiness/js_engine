@@ -181,9 +181,12 @@ pub fn setup_arraybuffer_builtins(
           message="Cannot perform slice on a detached ArrayBuffer",
         )
       }
-      for i = 0; i < new_len; i = i + 1 {
-        new_buf_data.bytes[i] = src_buf.bytes[start + i]
-      }
+      src_buf.bytes.blit_to(
+        new_buf_data.bytes,
+        len=new_len,
+        src_offset=start,
+        dst_offset=0,
+      )
       new_buf
     },
   )

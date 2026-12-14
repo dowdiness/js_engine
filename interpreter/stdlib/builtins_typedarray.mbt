@@ -37,67 +37,48 @@ fn typedarray_stable_sort_tie_break(a_index : Int32, b_index : Int32) -> Int32 {
 /// Read a typed element from an ArrayBuffer's byte array at the given byte offset.
 /// Returns the JS Number value.
 fn typed_array_get_element(
-  bytes : Array[Int32],
+  bytes : FixedArray[Byte],
   byte_offset : Int32,
   kind : @runtime.TypedArrayKind,
 ) -> Value {
   match kind {
-    Int8 => {
-      let v = bytes[byte_offset]
-      let signed = if v >= 128 { v - 256 } else { v }
-      Value::Number(signed.to_double())
-    }
+    Int8 => Value::Number((bytes[byte_offset].to_int() << 24 >> 24).to_double())
     Uint8 | Uint8Clamped => Value::Number(bytes[byte_offset].to_double())
     Int16 => {
-      let lo = bytes[byte_offset]
-      let hi = bytes[byte_offset + 1]
-      let v = lo + hi * 256
-      let signed = if v >= 32768 { v - 65536 } else { v }
-      Value::Number(signed.to_double())
+      let v = bytes[byte_offset].to_int() |
+        (bytes[byte_offset + 1].to_int() << 8)
+      Value::Number((v << 16 >> 16).to_double())
     }
     Uint16 => {
-      let lo = bytes[byte_offset]
-      let hi = bytes[byte_offset + 1]
-      Value::Number((lo + hi * 256).to_double())
+      let v = bytes[byte_offset].to_int() |
+        (bytes[byte_offset + 1].to_int() << 8)
+      Value::Number(v.to_double())
     }
     Int32 => {
-      let b0 = bytes[byte_offset]
-      let b1 = bytes[byte_offset + 1]
-      let b2 = bytes[byte_offset + 2]
-      let b3 = bytes[byte_offset + 3]
-      let v = b0.to_int64() +
-        b1.to_int64() * 256L +
-        b2.to_int64() * 65536L +
-        b3.to_int64() * 16777216L
-      let signed = if v >= 2147483648L { v - 4294967296L } else { v }
-      Value::Number(signed.to_double())
+      let v = bytes[byte_offset].to_int() |
+        (bytes[byte_offset + 1].to_int() << 8) |
+        (bytes[byte_offset + 2].to_int() << 16) |
+        (bytes[byte_offset + 3].to_int() << 24)
+      Value::Number(v.to_double())
     }
     Uint32 => {
-      let b0 = bytes[byte_offset]
-      let b1 = bytes[byte_offset + 1]
-      let b2 = bytes[byte_offset + 2]
-      let b3 = bytes[byte_offset + 3]
-      let v = b0.to_int64() +
-        b1.to_int64() * 256L +
-        b2.to_int64() * 65536L +
-        b3.to_int64() * 16777216L
+      let v = bytes[byte_offset].to_uint() |
+        (bytes[byte_offset + 1].to_uint() << 8) |
+        (bytes[byte_offset + 2].to_uint() << 16) |
+        (bytes[byte_offset + 3].to_uint() << 24)
       Value::Number(v.to_double())
     }
     Float32 => {
-      let b0 = bytes[byte_offset]
-      let b1 = bytes[byte_offset + 1]
-      let b2 = bytes[byte_offset + 2]
-      let b3 = bytes[byte_offset + 3]
-      let bits64 = b0.to_int64() +
-        b1.to_int64() * 256L +
-        b2.to_int64() * 65536L +
-        b3.to_int64() * 16777216L
-      Value::Number(float32_bits_to_double(bits64.to_int()))
+      let bits = bytes[byte_offset].to_int() |
+        (bytes[byte_offset + 1].to_int() << 8) |
+        (bytes[byte_offset + 2].to_int() << 16) |
+        (bytes[byte_offset + 3].to_int() << 24)
+      Value::Number(Float::reinterpret_from_int(bits).to_double())
     }
     Float64 => {
-      let mut bits = 0L
+      let mut bits = 0UL
       for i = 0; i < 8; i = i + 1 {
-        bits = bits + (bytes[byte_offset + i].to_int64() << (i * 8))
+        bits = bits | (bytes[byte_offset + i].to_uint64() << (i * 8))
       }
       Value::Number(bits.reinterpret_as_double())
     }
@@ -108,22 +89,13 @@ fn typed_array_get_element(
 ///|
 /// Write a typed element into an ArrayBuffer's byte array at the given byte offset.
 fn typed_array_set_element(
-  bytes : Array[Int32],
+  bytes : FixedArray[Byte],
   byte_offset : Int32,
   kind : @runtime.TypedArrayKind,
   value : Double,
 ) -> Unit {
   match kind {
-    Int8 => {
-      let v = @runtime.to_int32(value)
-      let byte_val = v & 0xFF
-      bytes[byte_offset] = byte_val
-    }
-    Uint8 => {
-      let v = @runtime.to_int32(value)
-      let byte_val = v & 0xFF
-      bytes[byte_offset] = byte_val
-    }
+    Int8 | Uint8 => bytes[byte_offset] = @runtime.to_int32(value).to_byte()
     Uint8Clamped => {
       // ToUint8Clamp: clamp to 0..255 with round-half-to-even (banker's rounding)
       let v = if value.is_nan() || value <= 0.0 {
@@ -145,149 +117,39 @@ fn typed_array_set_element(
           n + 1
         }
       }
-      bytes[byte_offset] = v
+      bytes[byte_offset] = v.to_byte()
     }
-    Int16 => {
-      let v = @runtime.to_int32(value) & 0xFFFF
-      bytes[byte_offset] = v & 0xFF
-      bytes[byte_offset + 1] = (v >> 8) & 0xFF
-    }
-    Uint16 => {
-      let v = @runtime.to_int32(value) & 0xFFFF
-      bytes[byte_offset] = v & 0xFF
-      bytes[byte_offset + 1] = (v >> 8) & 0xFF
+    Int16 | Uint16 => {
+      let v = @runtime.to_int32(value)
+      bytes[byte_offset] = v.to_byte()
+      bytes[byte_offset + 1] = (v >> 8).to_byte()
     }
     Int32 | Uint32 => {
       let v = @runtime.to_int32(value)
-      bytes[byte_offset] = v & 0xFF
-      bytes[byte_offset + 1] = (v >> 8) & 0xFF
-      bytes[byte_offset + 2] = (v >> 16) & 0xFF
-      bytes[byte_offset + 3] = (v >> 24) & 0xFF
+      bytes[byte_offset] = v.to_byte()
+      bytes[byte_offset + 1] = (v >> 8).to_byte()
+      bytes[byte_offset + 2] = (v >> 16).to_byte()
+      bytes[byte_offset + 3] = (v >> 24).to_byte()
     }
     Float32 => {
-      let bits = double_to_float32_bits(value)
-      bytes[byte_offset] = bits & 0xFF
-      bytes[byte_offset + 1] = (bits >> 8) & 0xFF
-      bytes[byte_offset + 2] = (bits >> 16) & 0xFF
-      bytes[byte_offset + 3] = (bits >> 24) & 0xFF
+      let bits = if value.is_nan() {
+        0x7FC00000
+      } else {
+        Float::from_double(value).reinterpret_as_int()
+      }
+      bytes[byte_offset] = bits.to_byte()
+      bytes[byte_offset + 1] = (bits >> 8).to_byte()
+      bytes[byte_offset + 2] = (bits >> 16).to_byte()
+      bytes[byte_offset + 3] = (bits >> 24).to_byte()
     }
     Float64 => {
       let bits = value.reinterpret_as_uint64()
       for i = 0; i < 8; i = i + 1 {
-        bytes[byte_offset + i] = (bits >> (i * 8)).to_int() & 0xFF
+        bytes[byte_offset + i] = (bits >> (i * 8)).to_byte()
       }
     }
     BigInt64 | BigUint64 => ()
   }
-}
-
-///|
-/// Convert IEEE 754 single-precision bits (as int) to double.
-fn float32_bits_to_double(bits : Int32) -> Double {
-  let sign = if ((bits >> 31) & 1) == 1 { -1.0 } else { 1.0 }
-  let exponent = (bits >> 23) & 0xFF
-  let mantissa = bits & 0x7FFFFF
-  if exponent == 0xFF {
-    if mantissa != 0 {
-      return 0.0 / 0.0 // NaN
-    } else {
-      return sign * (1.0 / 0.0) // Infinity
-    }
-  }
-  if exponent == 0 {
-    if mantissa == 0 {
-      return sign * 0.0
-    }
-    // Denormalized number
-    return sign * mantissa.to_double() * 1.401298464324817e-45 // 2^-149
-  }
-  // Normalized number: (-1)^sign * 2^(exp-127) * (1 + mantissa/2^23)
-  let exp_val = exponent - 127
-  let frac = 1.0 + mantissa.to_double() / 8388608.0 // 8388608 = 2^23
-  sign * ldexp(frac, exp_val)
-}
-
-///|
-/// Convert double to IEEE 754 single-precision bits (as int).
-fn double_to_float32_bits(value : Double) -> Int32 {
-  if value.is_nan() {
-    return 0x7FC00000 // Canonical NaN
-  }
-  if value == 0.0 {
-    // Check for -0: 0x80000000 as signed int = -2147483648
-    if 1.0 / value < 0.0 {
-      return -2147483648 // -0.0 float32 bits
-    }
-    return 0
-  }
-  if value.is_inf() {
-    // +Inf = 0x7F800000, -Inf = 0xFF800000 (signed = -8388608)
-    return if value > 0.0 { 0x7F800000 } else { -8388608 }
-  }
-  let sign_bit = if value < 0.0 { 1 } else { 0 }
-  let abs_val = value.abs()
-  // Find exponent and mantissa
-  let mut exp = 0
-  let mut frac = abs_val
-  if frac >= 2.0 {
-    while frac >= 2.0 {
-      frac = frac / 2.0
-      exp = exp + 1
-    }
-  } else if frac < 1.0 && frac > 0.0 {
-    while frac < 1.0 && exp > -126 {
-      frac = frac * 2.0
-      exp = exp - 1
-    }
-  }
-  if exp > 127 {
-    // Overflow to infinity
-    return (sign_bit << 31) | 0x7F800000
-  }
-  if exp <= -126 && frac < 1.0 {
-    // Denormalized
-    let mantissa_raw = (frac * 8388608.0 + 0.5).to_int()
-    if mantissa_raw == 0x800000 {
-      // Mantissa rounds up to smallest normal: denormal -> normal with biased_exp=1
-      return (sign_bit << 31) | (1 << 23)
-    }
-    let mantissa = mantissa_raw & 0x7FFFFF
-    return (sign_bit << 31) | mantissa
-  }
-  // Normalized: frac is in [1.0, 2.0)
-  let mantissa_raw = ((frac - 1.0) * 8388608.0 + 0.5).to_int()
-  let mut biased_exp = exp + 127
-  let mantissa = if mantissa_raw == 0x800000 {
-    // Mantissa rounds up: carry into exponent, mantissa becomes 0
-    biased_exp = biased_exp + 1
-    if biased_exp >= 0xFF {
-      // Exponent saturates to infinity
-      return (sign_bit << 31) | 0x7F800000
-    }
-    0
-  } else {
-    mantissa_raw & 0x7FFFFF
-  }
-  (sign_bit << 31) | ((biased_exp & 0xFF) << 23) | mantissa
-}
-
-///|
-/// Simple ldexp: multiply by 2^exp
-fn ldexp(value : Double, exp : Int32) -> Double {
-  let mut result = value
-  let mut e = exp
-  if e > 0 {
-    while e > 0 {
-      result = result * 2.0
-      e = e - 1
-    }
-  } else {
-    while e < 0 {
-      result = result / 2.0
-      e = e + 1
-    }
-  }
-  result
 }
 
 ///|

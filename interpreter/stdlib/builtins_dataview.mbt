@@ -1,107 +1,158 @@
 ///|
 /// Read bytes from an ArrayBuffer for DataView operations.
 /// Handles endianness (little_endian parameter).
-fn dataview_get_int8(bytes : Array[Int32], offset : Int32) -> Value {
-  let v = bytes[offset]
-  let signed = if v >= 128 { v - 256 } else { v }
-  Value::Number(signed.to_double())
+fn dataview_get_int8(bytes : FixedArray[Byte], offset : Int32) -> Value {
+  Value::Number((bytes[offset].to_int() << 24 >> 24).to_double())
 }
 
 ///|
-fn dataview_get_uint8(bytes : Array[Int32], offset : Int32) -> Value {
+fn dataview_get_uint8(bytes : FixedArray[Byte], offset : Int32) -> Value {
   Value::Number(bytes[offset].to_double())
 }
 
 ///|
 fn dataview_get_int16(
-  bytes : Array[Int32],
+  bytes : FixedArray[Byte],
   offset : Int32,
   little_endian : Bool,
 ) -> Value {
-  let lo = if little_endian { bytes[offset] } else { bytes[offset + 1] }
-  let hi = if little_endian { bytes[offset + 1] } else { bytes[offset] }
-  let v = lo + hi * 256
-  let signed = if v >= 32768 { v - 65536 } else { v }
-  Value::Number(signed.to_double())
+  let lo = if little_endian {
+    bytes[offset].to_int()
+  } else {
+    bytes[offset + 1].to_int()
+  }
+  let hi = if little_endian {
+    bytes[offset + 1].to_int()
+  } else {
+    bytes[offset].to_int()
+  }
+  let v = lo | (hi << 8)
+  Value::Number((v << 16 >> 16).to_double())
 }
 
 ///|
 fn dataview_get_uint16(
-  bytes : Array[Int32],
+  bytes : FixedArray[Byte],
   offset : Int32,
   little_endian : Bool,
 ) -> Value {
-  let lo = if little_endian { bytes[offset] } else { bytes[offset + 1] }
-  let hi = if little_endian { bytes[offset + 1] } else { bytes[offset] }
-  Value::Number((lo + hi * 256).to_double())
+  let lo = if little_endian {
+    bytes[offset].to_int()
+  } else {
+    bytes[offset + 1].to_int()
+  }
+  let hi = if little_endian {
+    bytes[offset + 1].to_int()
+  } else {
+    bytes[offset].to_int()
+  }
+  Value::Number((lo | (hi << 8)).to_double())
 }
 
 ///|
 fn dataview_get_int32(
-  bytes : Array[Int32],
+  bytes : FixedArray[Byte],
   offset : Int32,
   little_endian : Bool,
 ) -> Value {
-  let b0 = if little_endian { bytes[offset] } else { bytes[offset + 3] }
-  let b1 = if little_endian { bytes[offset + 1] } else { bytes[offset + 2] }
-  let b2 = if little_endian { bytes[offset + 2] } else { bytes[offset + 1] }
-  let b3 = if little_endian { bytes[offset + 3] } else { bytes[offset] }
-  let v = b0.to_int64() +
-    b1.to_int64() * 256L +
-    b2.to_int64() * 65536L +
-    b3.to_int64() * 16777216L
-  let signed = if v >= 2147483648L { v - 4294967296L } else { v }
-  Value::Number(signed.to_double())
+  let b0 = if little_endian {
+    bytes[offset].to_int()
+  } else {
+    bytes[offset + 3].to_int()
+  }
+  let b1 = if little_endian {
+    bytes[offset + 1].to_int()
+  } else {
+    bytes[offset + 2].to_int()
+  }
+  let b2 = if little_endian {
+    bytes[offset + 2].to_int()
+  } else {
+    bytes[offset + 1].to_int()
+  }
+  let b3 = if little_endian {
+    bytes[offset + 3].to_int()
+  } else {
+    bytes[offset].to_int()
+  }
+  let v = b0 | (b1 << 8) | (b2 << 16) | (b3 << 24)
+  Value::Number(v.to_double())
 }
 
 ///|
 fn dataview_get_uint32(
-  bytes : Array[Int32],
+  bytes : FixedArray[Byte],
   offset : Int32,
   little_endian : Bool,
 ) -> Value {
-  let b0 = if little_endian { bytes[offset] } else { bytes[offset + 3] }
-  let b1 = if little_endian { bytes[offset + 1] } else { bytes[offset + 2] }
-  let b2 = if little_endian { bytes[offset + 2] } else { bytes[offset + 1] }
-  let b3 = if little_endian { bytes[offset + 3] } else { bytes[offset] }
-  let v = b0.to_int64() +
-    b1.to_int64() * 256L +
-    b2.to_int64() * 65536L +
-    b3.to_int64() * 16777216L
+  let b0 = if little_endian {
+    bytes[offset].to_uint()
+  } else {
+    bytes[offset + 3].to_uint()
+  }
+  let b1 = if little_endian {
+    bytes[offset + 1].to_uint()
+  } else {
+    bytes[offset + 2].to_uint()
+  }
+  let b2 = if little_endian {
+    bytes[offset + 2].to_uint()
+  } else {
+    bytes[offset + 1].to_uint()
+  }
+  let b3 = if little_endian {
+    bytes[offset + 3].to_uint()
+  } else {
+    bytes[offset].to_uint()
+  }
+  let v = b0 | (b1 << 8) | (b2 << 16) | (b3 << 24)
   Value::Number(v.to_double())
 }
 
 ///|
 fn dataview_get_float32(
-  bytes : Array[Int32],
+  bytes : FixedArray[Byte],
   offset : Int32,
   little_endian : Bool,
 ) -> Value {
-  let b0 = if little_endian { bytes[offset] } else { bytes[offset + 3] }
-  let b1 = if little_endian { bytes[offset + 1] } else { bytes[offset + 2] }
-  let b2 = if little_endian { bytes[offset + 2] } else { bytes[offset + 1] }
-  let b3 = if little_endian { bytes[offset + 3] } else { bytes[offset] }
-  let bits64 = b0.to_int64() +
-    b1.to_int64() * 256L +
-    b2.to_int64() * 65536L +
-    b3.to_int64() * 16777216L
-  Value::Number(float32_bits_to_double(bits64.to_int()))
+  let b0 = if little_endian {
+    bytes[offset].to_int()
+  } else {
+    bytes[offset + 3].to_int()
+  }
+  let b1 = if little_endian {
+    bytes[offset + 1].to_int()
+  } else {
+    bytes[offset + 2].to_int()
+  }
+  let b2 = if little_endian {
+    bytes[offset + 2].to_int()
+  } else {
+    bytes[offset + 1].to_int()
+  }
+  let b3 = if little_endian {
+    bytes[offset + 3].to_int()
+  } else {
+    bytes[offset].to_int()
+  }
+  let bits = b0 | (b1 << 8) | (b2 << 16) | (b3 << 24)
+  Value::Number(Float::reinterpret_from_int(bits).to_double())
 }
 
 ///|
 fn dataview_get_float64(
-  bytes : Array[Int32],
+  bytes : FixedArray[Byte],
   offset : Int32,
   little_endian : Bool,
 ) -> Value {
-  let mut bits = 0L
+  let mut bits = 0UL
   if little_endian {
     for i = 0; i < 8; i = i + 1 {
-      bits = bits + (bytes[offset + i].to_int64() << (i * 8))
+      bits = bits | (bytes[offset + i].to_uint64() << (i * 8))
     }
   } else {
     for i = 0; i < 8; i = i + 1 {
-      bits = bits + (bytes[offset + i].to_int64() << ((7 - i) * 8))
+      bits = bits | (bytes[offset + i].to_uint64() << ((7 - i) * 8))
     }
   }
   Value::Number(bits.reinterpret_as_double())
@@ -110,124 +161,126 @@ fn dataview_get_float64(
 ///|
 /// Set bytes in an ArrayBuffer for DataView operations.
 fn dataview_set_int8(
-  bytes : Array[Int32],
+  bytes : FixedArray[Byte],
   offset : Int32,
   value : Double,
 ) -> Unit {
-  let v = @runtime.to_int32(value) & 0xFF
-  bytes[offset] = v
+  bytes[offset] = @runtime.to_int32(value).to_byte()
 }
 
 ///|
 fn dataview_set_uint8(
-  bytes : Array[Int32],
+  bytes : FixedArray[Byte],
   offset : Int32,
   value : Double,
 ) -> Unit {
-  let v = @runtime.to_int32(value) & 0xFF
-  bytes[offset] = v
+  bytes[offset] = @runtime.to_int32(value).to_byte()
 }
 
 ///|
 fn dataview_set_int16(
-  bytes : Array[Int32],
+  bytes : FixedArray[Byte],
   offset : Int32,
   value : Double,
   little_endian : Bool,
 ) -> Unit {
-  let v = @runtime.to_int32(value) & 0xFFFF
+  let v = @runtime.to_int32(value)
   if little_endian {
-    bytes[offset] = v & 0xFF
-    bytes[offset + 1] = (v >> 8) & 0xFF
+    bytes[offset] = v.to_byte()
+    bytes[offset + 1] = (v >> 8).to_byte()
   } else {
-    bytes[offset] = (v >> 8) & 0xFF
-    bytes[offset + 1] = v & 0xFF
+    bytes[offset] = (v >> 8).to_byte()
+    bytes[offset + 1] = v.to_byte()
   }
 }
 
 ///|
 fn dataview_set_uint16(
-  bytes : Array[Int32],
+  bytes : FixedArray[Byte],
   offset : Int32,
   value : Double,
   little_endian : Bool,
 ) -> Unit {
-  let v = @runtime.to_int32(value) & 0xFFFF
+  let v = @runtime.to_int32(value)
   if little_endian {
-    bytes[offset] = v & 0xFF
-    bytes[offset + 1] = (v >> 8) & 0xFF
+    bytes[offset] = v.to_byte()
+    bytes[offset + 1] = (v >> 8).to_byte()
   } else {
-    bytes[offset] = (v >> 8) & 0xFF
-    bytes[offset + 1] = v & 0xFF
+    bytes[offset] = (v >> 8).to_byte()
+    bytes[offset + 1] = v.to_byte()
   }
 }
 
 ///|
 fn dataview_set_int32(
-  bytes : Array[Int32],
+  bytes : FixedArray[Byte],
   offset : Int32,
   value : Double,
   little_endian : Bool,
 ) -> Unit {
   let v = @runtime.to_int32(value)
   if little_endian {
-    bytes[offset] = v & 0xFF
-    bytes[offset + 1] = (v >> 8) & 0xFF
-    bytes[offset + 2] = (v >> 16) & 0xFF
-    bytes[offset + 3] = (v >> 24) & 0xFF
+    bytes[offset] = v.to_byte()
+    bytes[offset + 1] = (v >> 8).to_byte()
+    bytes[offset + 2] = (v >> 16).to_byte()
+    bytes[offset + 3] = (v >> 24).to_byte()
   } else {
-    bytes[offset] = (v >> 24) & 0xFF
-    bytes[offset + 1] = (v >> 16) & 0xFF
-    bytes[offset + 2] = (v >> 8) & 0xFF
-    bytes[offset + 3] = v & 0xFF
+    bytes[offset] = (v >> 24).to_byte()
+    bytes[offset + 1] = (v >> 16).to_byte()
+    bytes[offset + 2] = (v >> 8).to_byte()
+    bytes[offset + 3] = v.to_byte()
   }
 }
 
 ///|
 fn dataview_set_uint32(
-  bytes : Array[Int32],
+  bytes : FixedArray[Byte],
   offset : Int32,
   value : Double,
   little_endian : Bool,
 ) -> Unit {
   let v = @runtime.to_int32(value)
   if little_endian {
-    bytes[offset] = v & 0xFF
-    bytes[offset + 1] = (v >> 8) & 0xFF
-    bytes[offset + 2] = (v >> 16) & 0xFF
-    bytes[offset + 3] = (v >> 24) & 0xFF
+    bytes[offset] = v.to_byte()
+    bytes[offset + 1] = (v >> 8).to_byte()
+    bytes[offset + 2] = (v >> 16).to_byte()
+    bytes[offset + 3] = (v >> 24).to_byte()
   } else {
-    bytes[offset] = (v >> 24) & 0xFF
-    bytes[offset + 1] = (v >> 16) & 0xFF
-    bytes[offset + 2] = (v >> 8) & 0xFF
-    bytes[offset + 3] = v & 0xFF
+    bytes[offset] = (v >> 24).to_byte()
+    bytes[offset + 1] = (v >> 16).to_byte()
+    bytes[offset + 2] = (v >> 8).to_byte()
+    bytes[offset + 3] = v.to_byte()
   }
 }
 
 ///|
 fn dataview_set_float32(
-  bytes : Array[Int32],
+  bytes : FixedArray[Byte],
   offset : Int32,
   value : Double,
   little_endian : Bool,
 ) -> Unit {
-  let bits = double_to_float32_bits(value)
-  if little_endian {
-    bytes[offset] = bits & 0xFF
-    bytes[offset + 1] = (bits >> 8) & 0xFF
-    bytes[offset + 2] = (bits >> 16) & 0xFF
-    bytes[offset + 3] = (bits >> 24) & 0xFF
+  let bits = if value.is_nan() {
+    0x7FC00000
   } else {
-    bytes[offset] = (bits >> 24) & 0xFF
-    bytes[offset + 1] = (bits >> 16) & 0xFF
-    bytes[offset + 2] = (bits >> 8) & 0xFF
-    bytes[offset + 3] = bits & 0xFF
+    Float::from_double(value).reinterpret_as_int()
+  }
+  if little_endian {
+    bytes[offset] = bits.to_byte()
+    bytes[offset + 1] = (bits >> 8).to_byte()
+    bytes[offset + 2] = (bits >> 16).to_byte()
+    bytes[offset + 3] = (bits >> 24).to_byte()
+  } else {
+    bytes[offset] = (bits >> 24).to_byte()
+    bytes[offset + 1] = (bits >> 16).to_byte()
+    bytes[offset + 2] = (bits >> 8).to_byte()
+    bytes[offset + 3] = bits.to_byte()
   }
 }
 
 ///|
 fn dataview_set_float64(
-  bytes : Array[Int32],
+  bytes : FixedArray[Byte],
   offset : Int32,
   value : Double,
   little_endian : Bool,
@@ -235,11 +288,11 @@ fn dataview_set_float64(
   let bits = value.reinterpret_as_uint64()
   if little_endian {
     for i = 0; i < 8; i = i + 1 {
-      bytes[offset + i] = (bits >> (i * 8)).to_int() & 0xFF
+      bytes[offset + i] = (bits >> (i * 8)).to_byte()
     }
   } else {
     for i = 0; i < 8; i = i + 1 {
-      bytes[offset + i] = (bits >> ((7 - i) * 8)).to_int() & 0xFF
+      bytes[offset + i] = (bits >> ((7 - i) * 8)).to_byte()
     }
   }
 }
@@ -260,7 +313,7 @@ fn validate_dataview_access(
   data : ObjectData,
   byte_offset : Int64,
   element_size : Int32,
-) -> (Array[Int32], Int32) raise Error {
+) -> (FixedArray[Byte], Int32) raise Error {
   guard data.kind is DataView(dv) else {
     raise @errors.TypeError(
       message="Method called on incompatible receiver: not a DataView",

@@ -202,7 +202,7 @@ pub fn PropertyBag::PropertyBag() -> PropertyBag {
 /// Mutable backing byte storage for an ECMA-262 ArrayBuffer, shared directly by
 /// TypedArray and DataView views and reclaimed by GC when unreachable.
 pub(all) struct ArrayBufferData {
-  mut bytes : Array[Int32]
+  mut bytes : FixedArray[Byte]
   mut detached : Bool
 }
 

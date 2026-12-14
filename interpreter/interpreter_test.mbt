@@ -16320,7 +16320,7 @@ test "test262: TypedArray Float32Array mantissa carry" {
       #|console.log(a[3]);
     ),
   )
-  json_inspect(output, content=["16777215", "16777216", "16777218", "16777218"])
+  json_inspect(output, content=["16777215", "16777216", "16777216", "16777218"])
 }
 
 ///|

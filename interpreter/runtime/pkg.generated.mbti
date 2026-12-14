@@ -604,7 +604,7 @@ pub fn AgentState::notify_promise_rejection(Self, Value, RejectionOperation) -> 
 pub fn[T] AgentState::with_execution_policy(Self, ExecutionPolicy, strict_hosted? : Bool, () -> T raise) -> T raise
 
 pub(all) struct ArrayBufferData {
-  mut bytes : Array[Int32]
+  mut bytes : FixedArray[Byte]
   mut detached : Bool
 }
 

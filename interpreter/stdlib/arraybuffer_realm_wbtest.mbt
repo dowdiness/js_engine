@@ -11,8 +11,8 @@ test "ArrayBuffer backing store and detached state are instance-isolated" {
     fail("buffer B missing ArrayBufferData")
   }
 
-  data_a.bytes[0] = 42
-  assert_eq(data_b.bytes[0], 0)
+  data_a.bytes[0] = b'\x2a'
+  assert_eq(data_b.bytes[0], b'\x00')
 
   assert_true(@runtime.detach_arraybuffer_value(buffer_a))
   assert_true(data_a.detached)
