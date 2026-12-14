@@ -851,11 +851,11 @@ fn Interpreter::eval_chain_expr(
         _ => (self.get_property(obj, prop, loc), false)
       }
     }
-    OptionalPrivateMember(obj_expr, name, _) => {
+    OptionalPrivateMember(obj_expr, name, private_loc) => {
       let obj = self.eval_expr(ctx, obj_expr, env)
       match obj {
         Null | Undefined => (Undefined, true)
-        _ => (get_private_member(obj, name, env), false)
+        _ => (self.get_private_member(obj, name, env, private_loc), false)
       }
     }
     OptionalComputedMember(obj_expr, key_expr, loc) => {
@@ -876,12 +876,12 @@ fn Interpreter::eval_chain_expr(
         (self.get_property(obj, prop, loc), false)
       }
     }
-    ChainPrivateMember(obj_expr, name, _) => {
+    ChainPrivateMember(obj_expr, name, private_loc) => {
       let (obj, short_circuited) = self.eval_chain_expr(ctx, obj_expr, env)
       if short_circuited {
         (Undefined, true)
       } else {
-        (get_private_member(obj, name, env), false)
+        (self.get_private_member(obj, name, env, private_loc), false)
       }
     }
     ChainComputedMember(obj_expr, key_expr, loc) => {
@@ -957,32 +957,34 @@ fn Interpreter::eval_chain_expr(
           let func_val = self.get_computed_property(obj, key, mloc)
           self.eval_optional_call_tail(ctx, func_val, obj, arg_exprs, env, loc)
         }
-        OptionalPrivateMember(obj_expr, name, _) => {
+        OptionalPrivateMember(obj_expr, name, private_loc) => {
           let obj = self.eval_expr(ctx, obj_expr, env)
           match obj {
             Null | Undefined => (Undefined, true)
             _ => {
-              let func_val = get_private_member(obj, name, env)
+              let func_val = self.get_private_member(
+                obj, name, env, private_loc,
+              )
               self.eval_optional_call_tail(
                 ctx, func_val, obj, arg_exprs, env, loc,
               )
             }
           }
         }
-        ChainPrivateMember(obj_expr, name, _) => {
+        ChainPrivateMember(obj_expr, name, private_loc) => {
           let (obj, short_circuited) = self.eval_chain_expr(ctx, obj_expr, env)
           if short_circuited {
             (Undefined, true)
           } else {
-            let func_val = get_private_member(obj, name, env)
+            let func_val = self.get_private_member(obj, name, env, private_loc)
             self.eval_optional_call_tail(
               ctx, func_val, obj, arg_exprs, env, loc,
             )
           }
         }
-        PrivateMember(obj_expr, name, _) => {
+        PrivateMember(obj_expr, name, private_loc) => {
           let obj = self.eval_expr(ctx, obj_expr, env)
-          let func_val = get_private_member(obj, name, env)
+          let func_val = self.get_private_member(obj, name, env, private_loc)
           self.eval_optional_call_tail(ctx, func_val, obj, arg_exprs, env, loc)
         }
         SuperMember(prop, sloc) => {
@@ -1058,23 +1060,23 @@ fn Interpreter::eval_chain_expr(
         (self.call_value(func_val, obj, args, loc), false)
       }
     }
-    Call(OptionalPrivateMember(obj_expr, name, _), arg_exprs, loc) => {
+    Call(OptionalPrivateMember(obj_expr, name, private_loc), arg_exprs, loc) => {
       let obj = self.eval_expr(ctx, obj_expr, env)
       match obj {
         Null | Undefined => (Undefined, true)
         _ => {
-          let func_val = get_private_member(obj, name, env)
+          let func_val = self.get_private_member(obj, name, env, private_loc)
           let args = self.eval_args_with_spread(ctx, arg_exprs, env)
           (self.call_value(func_val, obj, args, loc), false)
         }
       }
     }
-    Call(ChainPrivateMember(obj_expr, name, _), arg_exprs, loc) => {
+    Call(ChainPrivateMember(obj_expr, name, private_loc), arg_exprs, loc) => {
       let (obj, short_circuited) = self.eval_chain_expr(ctx, obj_expr, env)
       if short_circuited {
         (Undefined, true)
       } else {
-        let func_val = get_private_member(obj, name, env)
+        let func_val = self.get_private_member(obj, name, env, private_loc)
         let args = self.eval_args_with_spread(ctx, arg_exprs, env)
         (self.call_value(func_val, obj, args, loc), false)
       }
@@ -1131,36 +1133,73 @@ fn require_private_name(
 }
 
 ///|
-fn get_private_member(
+fn check_private_brand(
+  obj : Value,
+  brand : PrivateBrand,
+  name : String,
+) -> Unit raise Error {
+  guard has_brand(obj, brand) else {
+    raise @errors.TypeError(
+      message="Cannot access private member #\{name} from object of different class",
+    )
+  }
+}
+
+///|
+fn Interpreter::get_private_member(
+  self : Interpreter,
   obj : Value,
   name : String,
   env : Environment,
+  loc : @token.Loc,
 ) -> Value raise Error {
   match require_private_name(env, name) {
     PrivateMethod(brand, method_val) => {
-      if !has_brand(obj, brand) {
-        raise @errors.TypeError(
-          message="Cannot read private member #\{name} from object of different class",
-        )
-      }
+      check_private_brand(obj, brand, name)
       method_val
+    }
+    PrivateAccessor(brand, accessor_kind) => {
+      check_private_brand(obj, brand, name)
+      match accessor_kind {
+        GetOnly(get) | GetSet(getter=get, ..) =>
+          self.call_value(get, obj, [], loc)
+        SetOnly(_) =>
+          raise @errors.TypeError(
+            message="Private accessor #\{name} has no getter",
+          )
+      }
     }
     PrivateField(brand) => get_private_field(obj, brand, name)
   }
 }
 
 ///|
-fn set_private_member(
+fn Interpreter::set_private_member(
+  self : Interpreter,
   obj : Value,
   name : String,
   value : Value,
   env : Environment,
+  loc : @token.Loc,
 ) -> Unit raise Error {
   match require_private_name(env, name) {
-    PrivateMethod(_, _) =>
+    PrivateMethod(brand, _) => {
+      check_private_brand(obj, brand, name)
       raise @errors.TypeError(
         message="Private method '#\{name}' is not writable",
       )
+    }
+    PrivateAccessor(brand, accessor_kind) => {
+      check_private_brand(obj, brand, name)
+      match accessor_kind {
+        SetOnly(set) | GetSet(setter=set, ..) =>
+          ignore(self.call_value(set, obj, [value], loc))
+        GetOnly(_) =>
+          raise @errors.TypeError(
+            message="Private accessor #\{name} has no setter",
+          )
+      }
+    }
     PrivateField(brand) => set_private_field(obj, brand, name, value)
   }
 }
@@ -1545,10 +1584,10 @@ fn Interpreter::eval_expr(
       let value = self.eval_expr(ctx, value_expr, env)
       self.set_property(obj, prop, value, loc, strict=ctx.strict)
     }
-    PrivateMemberAssign(obj_expr, name, value_expr, _) => {
+    PrivateMemberAssign(obj_expr, name, value_expr, private_loc) => {
       let obj = self.eval_expr(ctx, obj_expr, env)
       let value = self.eval_expr(ctx, value_expr, env)
-      set_private_member(obj, name, value, env)
+      self.set_private_member(obj, name, value, env, private_loc)
       value
     }
     ComputedAssign(obj_expr, key_expr, value_expr, loc) => {
@@ -1749,11 +1788,11 @@ fn Interpreter::eval_expr(
         _ => self.get_property(obj, prop, loc)
       }
     }
-    OptionalPrivateMember(obj_expr, name, _) => {
+    OptionalPrivateMember(obj_expr, name, private_loc) => {
       let obj = self.eval_expr(ctx, obj_expr, env)
       match obj {
         Null | Undefined => Undefined
-        _ => get_private_member(obj, name, env)
+        _ => self.get_private_member(obj, name, env, private_loc)
       }
     }
     OptionalComputedMember(obj_expr, key_expr, loc) => {
@@ -1868,12 +1907,14 @@ fn Interpreter::eval_expr(
             }
           }
         }
-        OptionalPrivateMember(obj_expr, name, _) => {
+        OptionalPrivateMember(obj_expr, name, private_loc) => {
           let obj = self.eval_expr(ctx, obj_expr, env)
           match obj {
             Null | Undefined => Undefined
             _ => {
-              let func_val = get_private_member(obj, name, env)
+              let func_val = self.get_private_member(
+                obj, name, env, private_loc,
+              )
               match func_val {
                 Null | Undefined => Undefined
                 _ => {
@@ -1884,12 +1925,12 @@ fn Interpreter::eval_expr(
             }
           }
         }
-        ChainPrivateMember(obj_expr, name, _) => {
+        ChainPrivateMember(obj_expr, name, private_loc) => {
           let (obj, short_circuited) = self.eval_chain_expr(ctx, obj_expr, env)
           if short_circuited {
             Undefined
           } else {
-            let func_val = get_private_member(obj, name, env)
+            let func_val = self.get_private_member(obj, name, env, private_loc)
             match func_val {
               Null | Undefined => Undefined
               _ => {
@@ -1899,9 +1940,9 @@ fn Interpreter::eval_expr(
             }
           }
         }
-        PrivateMember(obj_expr, name, _) => {
+        PrivateMember(obj_expr, name, private_loc) => {
           let obj = self.eval_expr(ctx, obj_expr, env)
-          let func_val = get_private_member(obj, name, env)
+          let func_val = self.get_private_member(obj, name, env, private_loc)
           match func_val {
             Null | Undefined => Undefined
             _ => {
@@ -1978,9 +2019,9 @@ fn Interpreter::eval_expr(
     }
     NewTargetExpr(_) => eval_new_target_value(env)
     PrivateIdent(name, _) => fail("TODO: bare private name reference: #\{name}")
-    PrivateMember(obj, name, _) => {
+    PrivateMember(obj, name, private_loc) => {
       let obj_val = self.eval_expr(ctx, obj, env)
-      get_private_member(obj_val, name, env)
+      self.get_private_member(obj_val, name, env, private_loc)
     }
   }
 }
@@ -2266,7 +2307,8 @@ fn Interpreter::eval_binary(
             )
           }
           match resolve_private_name(env, name) {
-            Some(PrivateMethod(brand, _)) => Bool(has_brand(right, brand))
+            Some(PrivateMethod(brand, _) | PrivateAccessor(brand, _)) =>
+              Bool(has_brand(right, brand))
             Some(PrivateField(brand)) =>
               Bool(has_private_field(right, brand, name))
             None => Bool(false)

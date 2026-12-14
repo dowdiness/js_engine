@@ -80,10 +80,10 @@ fn Interpreter::eval_class_field_initializer(
 }
 
 ///|
-fn Interpreter::install_instance_fields(
+fn Interpreter::install_single_public_field(
   self : Interpreter,
   this_arg : Value,
-  fields : Array[ClassFieldInit],
+  field : ClassFieldInit,
 ) -> Unit raise Error {
   let field_desc : PropDescriptor = {
     writable: true,
@@ -93,168 +93,166 @@ fn Interpreter::install_instance_fields(
     setter: None,
     is_accessor: false,
   }
-  for field in fields {
-    let field_value = self.eval_class_field_initializer(this_arg, field)
-    match this_arg {
-      Object(data) =>
-        // CreateDataPropertyOrThrow semantics: check [[DefineOwnProperty]]
-        // invariants before writing (non-extensible objects, non-configurable
-        // existing properties must throw TypeError per spec).
-        match field.key {
-          Symbol(sym) => {
-            if !data.bag.symbol_properties.contains(sym.id) && !data.extensible {
-              raise @errors.TypeError(
-                message="Cannot define class field on non-extensible object",
-              )
-            }
-            match data.bag.symbol_descriptors.get(sym.id) {
-              Some(d) =>
-                if !d.configurable {
-                  raise @errors.TypeError(
-                    message="Cannot redefine non-configurable class field",
-                  )
-                }
-              None => ()
-            }
-            data.bag.symbol_properties[sym.id] = field_value
-            data.bag.symbol_descriptors[sym.id] = field_desc
+  let field_value = self.eval_class_field_initializer(this_arg, field)
+  match this_arg {
+    Object(data) =>
+      // CreateDataPropertyOrThrow semantics: check [[DefineOwnProperty]]
+      // invariants before writing (non-extensible objects, non-configurable
+      // existing properties must throw TypeError per spec).
+      match field.key {
+        Symbol(sym) => {
+          if !data.bag.symbol_properties.contains(sym.id) && !data.extensible {
+            raise @errors.TypeError(
+              message="Cannot define class field on non-extensible object",
+            )
           }
-          String_(key_str) => {
-            if !data.bag.properties.contains(key_str) && !data.extensible {
-              raise @errors.TypeError(
-                message="Cannot define class field on non-extensible object",
-              )
-            }
-            match data.bag.descriptors.get(key_str) {
-              Some(d) =>
-                if !d.configurable {
-                  raise @errors.TypeError(
-                    message="Cannot redefine non-configurable class field",
-                  )
-                }
-              None => ()
-            }
-            data.bag.properties[key_str] = field_value
-            data.bag.descriptors[key_str] = field_desc
+          match data.bag.symbol_descriptors.get(sym.id) {
+            Some(d) =>
+              if !d.configurable {
+                raise @errors.TypeError(
+                  message="Cannot redefine non-configurable class field",
+                )
+              }
+            None => ()
           }
-          _ => {
-            let key_str = to_js_string(field.key)
-            if !data.bag.properties.contains(key_str) && !data.extensible {
-              raise @errors.TypeError(
-                message="Cannot define class field on non-extensible object",
-              )
-            }
-            match data.bag.descriptors.get(key_str) {
-              Some(d) =>
-                if !d.configurable {
-                  raise @errors.TypeError(
-                    message="Cannot redefine non-configurable class field",
-                  )
-                }
-              None => ()
-            }
-            data.bag.properties[key_str] = field_value
-            data.bag.descriptors[key_str] = field_desc
-          }
+          data.bag.symbol_properties[sym.id] = field_value
+          data.bag.symbol_descriptors[sym.id] = field_desc
         }
-      Proxy(proxy_data) => {
-        // Use [[DefineOwnProperty]] semantics for Proxy: invoke the
-        // "defineProperty" trap so the proxy observes definition rather than
-        // [[Set]] (which would invoke the "set" trap instead).
-        let trap = get_proxy_trap(proxy_data, "defineProperty", self)
-        let target = get_proxy_target(proxy_data)
-        let handler = get_proxy_handler(proxy_data)
-        match trap {
-          Some(trap_fn) => {
-            let desc_obj = Object({
-              bag: {
-                properties: {
-                  "value": field_value,
-                  "writable": Bool(true),
-                  "enumerable": Bool(true),
-                  "configurable": Bool(true),
-                },
-                symbol_properties: Map([]),
-                descriptors: Map([]),
-                symbol_descriptors: Map([]),
-                internal_slots: Map([]),
-                host_slots: Map([]),
+        String_(key_str) => {
+          if !data.bag.properties.contains(key_str) && !data.extensible {
+            raise @errors.TypeError(
+              message="Cannot define class field on non-extensible object",
+            )
+          }
+          match data.bag.descriptors.get(key_str) {
+            Some(d) =>
+              if !d.configurable {
+                raise @errors.TypeError(
+                  message="Cannot redefine non-configurable class field",
+                )
+              }
+            None => ()
+          }
+          data.bag.properties[key_str] = field_value
+          data.bag.descriptors[key_str] = field_desc
+        }
+        _ => {
+          let key_str = to_js_string(field.key)
+          if !data.bag.properties.contains(key_str) && !data.extensible {
+            raise @errors.TypeError(
+              message="Cannot define class field on non-extensible object",
+            )
+          }
+          match data.bag.descriptors.get(key_str) {
+            Some(d) =>
+              if !d.configurable {
+                raise @errors.TypeError(
+                  message="Cannot redefine non-configurable class field",
+                )
+              }
+            None => ()
+          }
+          data.bag.properties[key_str] = field_value
+          data.bag.descriptors[key_str] = field_desc
+        }
+      }
+    Proxy(proxy_data) => {
+      // Use [[DefineOwnProperty]] semantics for Proxy: invoke the
+      // "defineProperty" trap so the proxy observes definition rather than
+      // [[Set]] (which would invoke the "set" trap instead).
+      let trap = get_proxy_trap(proxy_data, "defineProperty", self)
+      let target = get_proxy_target(proxy_data)
+      let handler = get_proxy_handler(proxy_data)
+      match trap {
+        Some(trap_fn) => {
+          let desc_obj = Object({
+            bag: {
+              properties: {
+                "value": field_value,
+                "writable": Bool(true),
+                "enumerable": Bool(true),
+                "configurable": Bool(true),
               },
-              prototype: Null,
-              kind: Ordinary,
-              class_name: "Object",
-              extensible: true,
-            })
-            let trap_result = self.call_value(
-              trap_fn,
-              handler,
-              [target, field.key, desc_obj],
-              @token.Loc::default(),
-            )
-            // Per spec, if the trap returns a falsy value, throw TypeError
-            if !is_truthy(trap_result) {
-              raise @errors.TypeError(
-                message="'defineProperty' on proxy: trap returned falsish for class field",
-              )
-            }
-          }
-          None => {
-            // No defineProperty trap: define directly on the target
-            let _ = self.set_computed_property(
-              target,
-              field.key,
-              field_value,
-              @token.Loc::default(),
-              strict=true,
+              symbol_properties: Map([]),
+              descriptors: Map([]),
+              symbol_descriptors: Map([]),
+              internal_slots: Map([]),
+              host_slots: Map([]),
+            },
+            prototype: Null,
+            kind: Ordinary,
+            class_name: "Object",
+            extensible: true,
+          })
+          let trap_result = self.call_value(
+            trap_fn,
+            handler,
+            [target, field.key, desc_obj],
+            @token.Loc::default(),
+          )
+          // Per spec, if the trap returns a falsy value, throw TypeError
+          if !is_truthy(trap_result) {
+            raise @errors.TypeError(
+              message="'defineProperty' on proxy: trap returned falsish for class field",
             )
           }
         }
-      }
-      Map(data) =>
-        // CreateDataPropertyOrThrow on Map expando properties
-        match field.key {
-          Symbol(sym) => {
-            data.bag.symbol_properties[sym.id] = field_value
-            data.bag.symbol_descriptors[sym.id] = field_desc
-          }
-          String_(key_str) => {
-            data.bag.properties[key_str] = field_value
-            data.bag.descriptors[key_str] = field_desc
-          }
-          _ => {
-            let key_str = to_js_string(field.key)
-            data.bag.properties[key_str] = field_value
-            data.bag.descriptors[key_str] = field_desc
-          }
+        None => {
+          // No defineProperty trap: define directly on the target
+          let _ = self.set_computed_property(
+            target,
+            field.key,
+            field_value,
+            @token.Loc::default(),
+            strict=true,
+          )
         }
-      Set(data) =>
-        // CreateDataPropertyOrThrow on Set expando properties
-        match field.key {
-          Symbol(sym) => {
-            data.bag.symbol_properties[sym.id] = field_value
-            data.bag.symbol_descriptors[sym.id] = field_desc
-          }
-          String_(key_str) => {
-            data.bag.properties[key_str] = field_value
-            data.bag.descriptors[key_str] = field_desc
-          }
-          _ => {
-            let key_str = to_js_string(field.key)
-            data.bag.properties[key_str] = field_value
-            data.bag.descriptors[key_str] = field_desc
-          }
-        }
-      _ => {
-        // Array, Promise — set_computed_property has define-own semantics
-        // for these (no prototype-chain setter lookup).
-        let _ = self.set_computed_property(
-          this_arg,
-          field.key,
-          field_value,
-          @token.Loc::default(),
-          strict=true,
-        )
       }
+    }
+    Map(data) =>
+      // CreateDataPropertyOrThrow on Map expando properties
+      match field.key {
+        Symbol(sym) => {
+          data.bag.symbol_properties[sym.id] = field_value
+          data.bag.symbol_descriptors[sym.id] = field_desc
+        }
+        String_(key_str) => {
+          data.bag.properties[key_str] = field_value
+          data.bag.descriptors[key_str] = field_desc
+        }
+        _ => {
+          let key_str = to_js_string(field.key)
+          data.bag.properties[key_str] = field_value
+          data.bag.descriptors[key_str] = field_desc
+        }
+      }
+    Set(data) =>
+      // CreateDataPropertyOrThrow on Set expando properties
+      match field.key {
+        Symbol(sym) => {
+          data.bag.symbol_properties[sym.id] = field_value
+          data.bag.symbol_descriptors[sym.id] = field_desc
+        }
+        String_(key_str) => {
+          data.bag.properties[key_str] = field_value
+          data.bag.descriptors[key_str] = field_desc
+        }
+        _ => {
+          let key_str = to_js_string(field.key)
+          data.bag.properties[key_str] = field_value
+          data.bag.descriptors[key_str] = field_desc
+        }
+      }
+    _ => {
+      // Array, Promise — set_computed_property has define-own semantics
+      // for these (no prototype-chain setter lookup).
+      let _ = self.set_computed_property(
+        this_arg,
+        field.key,
+        field_value,
+        @token.Loc::default(),
+        strict=true,
+      )
     }
   }
 }
@@ -262,16 +260,12 @@ fn Interpreter::install_instance_fields(
 ///|
 /// Ensure the per-brand private storage object exists on `target`.
 /// Returns `None` for non-Object values (exotic types that cannot carry private slots).
-fn ensure_brand_storage(target : Value, brand : Value) -> ObjectData? {
+fn ensure_brand_storage(target : Value, brand : PrivateBrand) -> ObjectData? {
   let data : ObjectData = match target {
     Object(d) => d
     _ => return None
   }
-  let sym_id : Int32 = match brand {
-    Symbol(s) => s.id
-    _ => abort("brand must be a Symbol")
-  }
-  let brand_key : String = sym_id.to_string()
+  let brand_key : String = brand.0.to_string()
   let brand_store : Value = match
     data.bag.internal_slots.get(PrivateBrandStore) {
     Some(store) => store
@@ -312,31 +306,36 @@ fn ensure_brand_storage(target : Value, brand : Value) -> ObjectData? {
 }
 
 ///|
-/// Initialize private instance fields during construction.
-/// Each private field is stored in the instance's PrivateBrandStore internal slot:
-///   obj.internal_slots[PrivateBrandStore]
-///     → Object { bag.properties: { "brandId": Object { bag.properties: { "fieldName": value } } } }
-/// The brand symbol's integer id is used as the key for the per-brand sub-storage.
-fn Interpreter::install_private_fields(
+/// ECMA-262 §7.3.34 / §15.7.14 PrivateBrandAdd(O, brand).
+fn add_private_brand(target : Value, brand : PrivateBrand) -> Unit raise Error {
+  if has_brand(target, brand) {
+    raise @errors.TypeError(
+      message="Cannot initialize private methods of class twice on the same object",
+    )
+  }
+  ignore(ensure_brand_storage(target, brand))
+}
+
+///|
+/// Install the instance brand (when needed) and evaluate public + private
+/// instance field initializers in source order.
+fn Interpreter::initialize_instance_elements(
   self : Interpreter,
   this_arg : Value,
-  fields : Array[ClassFieldInit],
-  brand : Value,
+  fields : Array[InstanceFieldEntry],
+  brand : PrivateBrand,
+  has_private_methods : Bool,
 ) -> Unit raise Error {
-  // Always install the brand on the instance so that private method
-  // brand checks work even without private fields.
-  guard ensure_brand_storage(this_arg, brand) is Some(brand_storage) else {
-    return
+  if has_private_methods {
+    add_private_brand(this_arg, brand)
   }
-  // Evaluate and install each private field
-  for field in fields {
-    let field_value = self.eval_class_field_initializer(this_arg, field)
-    // For private fields, key is always String_(name)
-    let field_name : String = match field.key {
-      String_(s) => s
-      _ => self.to_js_string(field.key)
+  for entry in fields {
+    match entry {
+      PublicInstanceField(field) =>
+        self.install_single_public_field(this_arg, field)
+      PrivateInstanceField(field) =>
+        self.install_single_private_field(this_arg, field, brand)
     }
-    brand_storage.bag.properties[field_name] = field_value
   }
 }
 
@@ -348,7 +347,7 @@ fn Interpreter::install_single_private_field(
   self : Interpreter,
   target : Value,
   field : ClassFieldInit,
-  brand : Value,
+  brand : PrivateBrand,
 ) -> Unit raise Error {
   let field_value = self.eval_class_field_initializer(target, field)
   guard ensure_brand_storage(target, brand) is Some(brand_storage) else {
@@ -369,9 +368,9 @@ fn Interpreter::install_single_private_field(
 ///|
 /// Read a private field value from an object.
 /// Returns the field value on success, raises TypeError if brand check fails.
-pub fn get_private_field(
+fn get_private_field(
   obj : Value,
-  brand : Value,
+  brand : PrivateBrand,
   name : String,
 ) -> Value raise Error {
   let data : ObjectData = match obj {
@@ -381,11 +380,7 @@ pub fn get_private_field(
         message="Cannot read private member from non-object",
       )
   }
-  let sym_id : Int32 = match brand {
-    Symbol(s) => s.id
-    _ => abort("brand must be a Symbol")
-  }
-  let brand_key : String = sym_id.to_string()
+  let brand_key : String = brand.0.to_string()
   match data.bag.internal_slots.get(PrivateBrandStore) {
     Some(Object(store_data)) =>
       match store_data.bag.properties.get(brand_key) {
@@ -412,9 +407,9 @@ pub fn get_private_field(
 ///|
 /// Write a private field value on an object.
 /// Raises TypeError if brand check fails.
-pub fn set_private_field(
+fn set_private_field(
   obj : Value,
-  brand : Value,
+  brand : PrivateBrand,
   name : String,
   value : Value,
 ) -> Unit raise Error {
@@ -423,11 +418,7 @@ pub fn set_private_field(
     _ =>
       raise @errors.TypeError(message="Cannot set private member on non-object")
   }
-  let sym_id : Int32 = match brand {
-    Symbol(s) => s.id
-    _ => abort("brand must be a Symbol")
-  }
-  let brand_key : String = sym_id.to_string()
+  let brand_key : String = brand.0.to_string()
   match data.bag.internal_slots.get(PrivateBrandStore) {
     Some(Object(store_data)) =>
       match store_data.bag.properties.get(brand_key) {
@@ -454,16 +445,12 @@ pub fn set_private_field(
 ///|
 /// Check if an object has been branded with the given private brand.
 /// Returns false for non-object values (no TypeError).
-pub fn has_brand(obj : Value, brand : Value) -> Bool {
+fn has_brand(obj : Value, brand : PrivateBrand) -> Bool {
   let data : ObjectData? = match obj {
     Object(d) => Some(d)
     _ => None
   }
-  let sym_id : Int32 = match brand {
-    Symbol(s) => s.id
-    _ => abort("brand must be a Symbol")
-  }
-  let brand_key : String = sym_id.to_string()
+  let brand_key : String = brand.0.to_string()
   match data {
     Some(data) =>
       match data.bag.internal_slots.get(PrivateBrandStore) {
@@ -478,16 +465,12 @@ pub fn has_brand(obj : Value, brand : Value) -> Bool {
 ///|
 /// Check if an object has a specific private field under the given brand.
 /// Returns false for non-object values (no TypeError).
-fn has_private_field(obj : Value, brand : Value, name : String) -> Bool {
+fn has_private_field(obj : Value, brand : PrivateBrand, name : String) -> Bool {
   let data : ObjectData? = match obj {
     Object(d) => Some(d)
     _ => None
   }
-  let sym_id : Int32 = match brand {
-    Symbol(s) => s.id
-    _ => abort("brand must be a Symbol")
-  }
-  let brand_key : String = sym_id.to_string()
+  let brand_key : String = brand.0.to_string()
   match data {
     Some(data) =>
       match data.bag.internal_slots.get(PrivateBrandStore) {
@@ -507,9 +490,9 @@ fn has_private_field(obj : Value, brand : Value, name : String) -> Bool {
 /// Stored as [[InitInstanceFields]] in the constructor env so the super()
 /// call site can apply the fields to the actual `this` after super() returns.
 fn make_instance_fields_init(
-  fields : Array[ClassFieldInit],
-  private_fields : Array[ClassFieldInit],
-  private_brand : Value?,
+  fields : Array[InstanceFieldEntry],
+  private_brand : PrivateBrand,
+  has_private_methods : Bool,
   realm_state : RealmState,
 ) -> Value {
   stamp_function_realm(
@@ -522,14 +505,9 @@ fn make_instance_fields_init(
           this_arg,
           _,
         ) raise {
-          interp.install_instance_fields(this_arg, fields)
-          match private_brand {
-            Some(brand) =>
-              if private_fields.length() > 0 {
-                interp.install_private_fields(this_arg, private_fields, brand)
-              }
-            None => ()
-          }
+          interp.initialize_instance_elements(
+            this_arg, fields, private_brand, has_private_methods,
+          )
           Undefined
         }),
       ),
@@ -1180,9 +1158,9 @@ fn Interpreter::construct_class_constructor(
     ctor_fn,
     closure,
     instance_fields,
-    private_instance_fields,
     materializer,
     private_brand,
+    has_private_methods,
     ..
   } = class_data
   // Class bodies are always strict mode
@@ -1214,12 +1192,12 @@ fn Interpreter::construct_class_constructor(
       // For implicit constructors (ctor_fn=None): fields are applied
       // directly at each return/fallthrough site in the None arm below.
       let init_instance_fields = if ctor_fn is Some(_) &&
-        (instance_fields.length() > 0 || private_instance_fields.length() > 0) {
+        (has_private_methods || instance_fields.length() > 0) {
         Some(
           make_instance_fields_init(
             instance_fields,
-            private_instance_fields,
-            Some(private_brand),
+            private_brand,
+            has_private_methods,
             self.realm_state,
           ),
         )
@@ -1249,9 +1227,8 @@ fn Interpreter::construct_class_constructor(
     None => {
       ctor_env.def_builtin("this", new_obj)
       // Base class: initialize instance fields before constructor body
-      self.install_instance_fields(new_obj, instance_fields)
-      self.install_private_fields(
-        new_obj, private_instance_fields, private_brand,
+      self.initialize_instance_elements(
+        new_obj, instance_fields, private_brand, has_private_methods,
       )
     }
   }
@@ -1295,9 +1272,8 @@ fn Interpreter::construct_class_constructor(
             @token.Loc::default(),
             new_target=Some(new_target),
           )
-          self.install_instance_fields(super_result, instance_fields)
-          self.install_private_fields(
-            super_result, private_instance_fields, private_brand,
+          self.initialize_instance_elements(
+            super_result, instance_fields, private_brand, has_private_methods,
           )
           super_result
         }

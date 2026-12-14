@@ -31,6 +31,149 @@ priv enum OrderedStaticElement {
 }
 
 ///|
+fn Interpreter::materialize_class_method(
+  self : Interpreter,
+  class_ctx : ExecContext,
+  method_expr : @ast.Expr,
+  method_closure : Environment,
+  is_computed~ : Bool = false,
+) -> Value raise Error {
+  let method_form = if is_computed {
+    ComputedMethodFunction
+  } else {
+    MethodFunction
+  }
+  match method_expr {
+    FuncExpr(fn_name, params, body, loc, method_source_text) => {
+      let strict_body = ensure_strict_body(body)
+      validate_function_signature(true, fn_name, params, strict_body)
+      self.materialize_function(
+        FunctionMaterializationRequest(
+          form=method_form,
+          site=loc,
+          name=fn_name,
+          parameters=SimpleFunctionParameters(params),
+          body=strict_body,
+          closure=method_closure,
+          strict=true,
+          source_text=method_source_text,
+        ),
+      )
+    }
+    FuncExprExt(fn_name, params, rest, body, loc, method_source_text) => {
+      let strict_body = ensure_strict_body(body)
+      validate_function_signature_ext(true, fn_name, params, rest, strict_body)
+      self.materialize_function(
+        FunctionMaterializationRequest(
+          form=method_form,
+          site=loc,
+          name=fn_name,
+          parameters=ExtendedFunctionParameters(params, rest),
+          body=strict_body,
+          closure=method_closure,
+          strict=true,
+          source_text=method_source_text,
+        ),
+      )
+    }
+    // Generator/async methods: fast path with has_name_binding=false.
+    // Class MethodDefinitionEvaluation must not create a FunctionExpressionName
+    // binding; generator/async can't be stripped post-hoc so suppress at creation.
+    GeneratorExpr(fn_name, params, body, _, method_source_text) => {
+      let strict_body = ensure_strict_body(body)
+      validate_function_signature(true, fn_name, params, strict_body)
+      self.make_generator_function(
+        fn_name,
+        params,
+        None,
+        strict_body,
+        true,
+        method_closure,
+        has_name_binding=false,
+        is_method=true,
+        source_text=method_source_text,
+      )
+    }
+    GeneratorExprExt(fn_name, params, rest, body, _, method_source_text) => {
+      let strict_body = ensure_strict_body(body)
+      validate_function_signature_ext(true, fn_name, params, rest, strict_body)
+      self.make_generator_function_ext(
+        fn_name,
+        params,
+        rest,
+        strict_body,
+        true,
+        method_closure,
+        has_name_binding=false,
+        is_method=true,
+        source_text=method_source_text,
+      )
+    }
+    AsyncFuncExpr(fn_name, params, body, _, method_source_text) => {
+      let strict_body = ensure_strict_body(body)
+      validate_function_signature(true, fn_name, params, strict_body)
+      self.make_async_function(
+        fn_name,
+        params,
+        None,
+        strict_body,
+        true,
+        method_closure,
+        has_name_binding=false,
+        is_method=true,
+        source_text=method_source_text,
+      )
+    }
+    AsyncFuncExprExt(fn_name, params, rest, body, _, method_source_text) => {
+      let strict_body = ensure_strict_body(body)
+      validate_function_signature_ext(true, fn_name, params, rest, strict_body)
+      self.make_async_function_ext(
+        fn_name,
+        params,
+        rest,
+        strict_body,
+        true,
+        method_closure,
+        has_name_binding=false,
+        is_method=true,
+        source_text=method_source_text,
+      )
+    }
+    AsyncGeneratorExpr(fn_name, params, body, _, method_source_text) => {
+      let strict_body = ensure_strict_body(body)
+      validate_function_signature(true, fn_name, params, strict_body)
+      self.make_async_generator_function(
+        fn_name,
+        params,
+        None,
+        strict_body,
+        true,
+        method_closure,
+        has_name_binding=false,
+        is_method=true,
+        source_text=method_source_text,
+      )
+    }
+    AsyncGeneratorExprExt(fn_name, params, rest, body, _, method_source_text) => {
+      let strict_body = ensure_strict_body(body)
+      validate_function_signature_ext(true, fn_name, params, rest, strict_body)
+      self.make_async_generator_function_ext(
+        fn_name,
+        params,
+        rest,
+        strict_body,
+        true,
+        method_closure,
+        has_name_binding=false,
+        is_method=true,
+        source_text=method_source_text,
+      )
+    }
+    _ => self.eval_expr(class_ctx, method_expr, method_closure)
+  }
+}
+
+///|
 fn Interpreter::create_class(
   self : Interpreter,
   ctx : ExecContext,
@@ -134,34 +277,23 @@ fn Interpreter::create_class(
   let mut ctor_fn : (Array[@ast.Param], String?, Array[@ast.Stmt])? = None
   let mut ctor_materializer = self.capture_deferred_function_materializer()
   let mut ctor_param_count : Int32 = 0
+  let mut has_static_private_methods = false
   let mut constructor_overridden : Bool = false
-  // Collect instance field initializers (evaluated during construction)
-  let instance_fields : Array[ClassFieldInit] = []
+  // Collect public and private instance field initializers in source order.
+  let instance_fields : Array[InstanceFieldEntry] = []
   // Collect public static elements in source order. Keys are evaluated during
   // the member pass; initializers and blocks run after class setup below.
   let static_elements : Array[OrderedStaticElement] = []
-  // Collect private instance field initializers (evaluated during construction)
-  let private_instance_fields : Array[ClassFieldInit] = []
   // Lexical PrivateEnvironment (ECMA-262 §9.3) for this class, chained to
   // the enclosing PrivateEnvironment. Attached to class_env before creating
   // method environments so all methods, fields, and nested classes inherit it.
   let priv_env = PrivateEnvironment::new(outer=env.private_env)
   class_env.private_env = Some(priv_env)
-  // Generate private brand symbol for this class declaration
-  let private_brand : Value = if name != "" {
-    Value::Symbol(self.realm_state.symbols.new_symbol(Some("[\{name}]")))
-  } else {
-    Value::Symbol(self.realm_state.symbols.new_symbol(Some("[anonymous]")))
-  }
-  // Generate separate static private brand symbol so static private fields on
-  // the class constructor stay isolated from instance private fields/methods.
-  let static_private_brand : Value = if name != "" {
-    Value::Symbol(self.realm_state.symbols.new_symbol(Some("[\{name}:static]")))
-  } else {
-    Value::Symbol(
-      self.realm_state.symbols.new_symbol(Some("[anonymous:static]")),
-    )
-  }
+  // Typed private brands for instance vs static private members.
+  let private_brand = PrivateBrand(self.realm_state.symbols.new_symbol(None).id)
+  let static_private_brand = PrivateBrand(
+    self.realm_state.symbols.new_symbol(None).id,
+  )
   // Create prototype object upfront (ECMA-262 §15.7.14) so instance_method_env
   // can carry its immutable MethodHome(proto) before evaluating class elements.
   let proto = Object({
@@ -264,6 +396,18 @@ fn Interpreter::create_class(
   // Create the class constructor function upfront so static_method_env can
   // carry its immutable MethodHome(class_obj). Static properties and instance
   // fields are populated into the shared bags/arrays during member evaluation.
+  let class_ctor_data : ClassConstructorData = {
+    name,
+    proto,
+    super_ctor,
+    ctor_fn,
+    closure: instance_method_env,
+    instance_fields,
+    materializer: ctor_materializer,
+    source_text,
+    private_brand,
+    has_private_methods: false,
+  }
   let class_obj = stamp_function_realm(
     Object({
       bag: {
@@ -275,20 +419,7 @@ fn Interpreter::create_class(
         host_slots: Map([]),
       },
       prototype: class_proto,
-      kind: Callable(
-        ClassConstructor({
-          name,
-          proto,
-          super_ctor,
-          ctor_fn,
-          closure: instance_method_env,
-          instance_fields,
-          private_instance_fields,
-          materializer: ctor_materializer,
-          source_text,
-          private_brand,
-        }),
-      ),
+      kind: Callable(ClassConstructor(class_ctor_data)),
       class_name: "Function",
       extensible: true,
     }),
@@ -304,56 +435,107 @@ fn Interpreter::create_class(
   for mbr in members {
     match mbr {
       @ast.ClassMember::Field(f) => {
-        // Evaluate key now (computed field keys are evaluated in order at class definition)
-        // ToPropertyKey: keep Symbol as-is; coerce everything else to String once,
-        // so side-effectful toString/valueOf don't re-run per-construction.
-        let key_val : Value = match f.key {
-          StringLit(s, _, _, _) => String_(s)
-          PrivateIdent(name, _) => String_(name) // private fields: use name directly
-          _ => {
-            let v = self.eval_expr(class_ctx, f.key, class_env)
-            to_property_key(v, interp=Some(self))
-          }
-        }
-        let field_init : ClassFieldInit = {
-          key: key_val,
-          initializer: f.initializer,
-          closure: if f.is_static {
-            static_method_env
-          } else {
-            instance_method_env
-          },
-          materializer: self.capture_deferred_function_materializer(),
-        }
-        if f.is_private {
-          let priv_name : String = match f.key {
-            PrivateIdent(n, _) => n
-            _ => self.to_js_string(key_val)
-          }
-          let brand = if f.is_static {
-            static_private_brand
-          } else {
-            private_brand
-          }
-          priv_env.names[priv_name] = PrivateField(brand)
-          if f.is_static {
-            static_elements.push(StaticPrivateField(field_init))
-          } else {
-            private_instance_fields.push(field_init)
-          }
-        } else if f.is_static {
-          static_elements.push(StaticField(field_init))
+        let closure = if f.is_static {
+          static_method_env
         } else {
-          instance_fields.push(field_init)
+          instance_method_env
+        }
+        let materializer = self.capture_deferred_function_materializer()
+        match f.key {
+          PrivateIdent(priv_name, _) => {
+            let field_init : ClassFieldInit = {
+              key: String_(priv_name),
+              initializer: f.initializer,
+              closure,
+              materializer,
+            }
+            let brand = if f.is_static {
+              static_private_brand
+            } else {
+              private_brand
+            }
+            priv_env.names[priv_name] = PrivateField(brand)
+            if f.is_static {
+              static_elements.push(StaticPrivateField(field_init))
+            } else {
+              instance_fields.push(PrivateInstanceField(field_init))
+            }
+          }
+          _ => {
+            // Evaluate key now (computed field keys are evaluated in order at class definition)
+            // ToPropertyKey: keep Symbol as-is; coerce everything else to String once,
+            // so side-effectful toString/valueOf don't re-run per-construction.
+            let key_val : Value = match f.key {
+              StringLit(s, _, _, _) => String_(s)
+              _ => {
+                let v = self.eval_expr(class_ctx, f.key, class_env)
+                to_property_key(v, interp=Some(self))
+              }
+            }
+            let field_init : ClassFieldInit = {
+              key: key_val,
+              initializer: f.initializer,
+              closure,
+              materializer,
+            }
+            if f.is_static {
+              static_elements.push(StaticField(field_init))
+            } else {
+              instance_fields.push(PublicInstanceField(field_init))
+            }
+          }
         }
       }
       @ast.ClassMember::StaticBlock(stmts, _) =>
         static_elements.push(StaticBlock(stmts))
-      @ast.ClassMember::Method(m) => { // method branch
-        // Get the method key - could be string or symbol
+      @ast.ClassMember::Method(m) => {
+        let method_closure = if m.is_static {
+          static_method_env
+        } else {
+          instance_method_env
+        }
+        match m.key {
+          PrivateIdent(priv_name, _) => {
+            let method_val = self.materialize_class_method(
+              class_ctx,
+              m.value,
+              method_closure,
+            )
+            let function_name = "#" + priv_name
+            match m.kind {
+              Get => set_function_name(method_val, "get " + function_name)
+              Set => set_function_name(method_val, "set " + function_name)
+              _ => set_function_name(method_val, function_name)
+            }
+            let brand = if m.is_static {
+              has_static_private_methods = true
+              static_private_brand
+            } else {
+              class_ctor_data.has_private_methods = true
+              private_brand
+            }
+            priv_env.names[priv_name] = match m.kind {
+              Get =>
+                match priv_env.names.get(priv_name) {
+                  Some(PrivateAccessor(_, SetOnly(setter))) =>
+                    PrivateAccessor(brand, GetSet(getter=method_val, setter~))
+                  _ => PrivateAccessor(brand, GetOnly(method_val))
+                }
+              Set =>
+                match priv_env.names.get(priv_name) {
+                  Some(PrivateAccessor(_, GetOnly(getter))) =>
+                    PrivateAccessor(brand, GetSet(getter~, setter=method_val))
+                  _ => PrivateAccessor(brand, SetOnly(method_val))
+                }
+              _ => PrivateMethod(brand, method_val)
+            }
+            continue
+          }
+          _ => ()
+        }
+        // Public method: evaluate property key
         let key_val : Value = match m.key {
           StringLit(s, _, _, _) => String_(s)
-          PrivateIdent(name, _) => String_(name) // private methods: use name directly
           _ =>
             to_property_key(
               self.eval_expr(class_ctx, m.key, class_env),
@@ -366,8 +548,6 @@ fn Interpreter::create_class(
         }
         // ES2022 §15.7.10 ClassElementEvaluation: a static MethodDefinition
         // whose property key is the String "prototype" throws TypeError.
-        // Symbol keys are exempt (key_val is Symbol(_), method_key_str is the
-        // Symbol description, not the literal "prototype").
         if m.is_static && key_val is String_("prototype") {
           raise @errors.TypeError(
             message="Class static method or accessor cannot be named 'prototype'",
@@ -376,195 +556,23 @@ fn Interpreter::create_class(
         // Per ES2022 §15.7.13, only a non-computed `constructor` method
         // becomes the class's [[Construct]]. Computed `["constructor"]` is
         // a regular prototype method.
-        if method_key_str == "constructor" &&
-          !m.is_static &&
-          !m.is_private &&
-          !m.computed {
+        if method_key_str == "constructor" && !m.is_static && !m.computed {
           // Already resolved into `class_obj` before member evaluation.
           continue
         }
-        // A method that reaches here with key "constructor" on the prototype
-        // (computed `["constructor"]`) overrides the spec back-reference write.
-        // Static "constructor" doesn't touch the prototype slot, so gate on
-        // !m.is_static.
         if method_key_str == "constructor" && !m.is_static {
           constructor_overridden = true
         }
-        // Create the method function value
-        // Class methods are always strict — ensure body has "use strict"
-        // Use the appropriate method environment for super.method() support
-        let method_closure = if m.is_static {
-          static_method_env
-        } else {
-          instance_method_env
-        }
-        let method_val : Value = match m.value {
-          FuncExpr(fn_name, params, body, loc, method_source_text) => {
-            let strict_body = ensure_strict_body(body)
-            validate_function_signature(true, fn_name, params, strict_body)
-            self.materialize_function(
-              FunctionMaterializationRequest(
-                form=if m.computed {
-                  ComputedMethodFunction
-                } else {
-                  MethodFunction
-                },
-                site=loc,
-                name=fn_name,
-                parameters=SimpleFunctionParameters(params),
-                body=strict_body,
-                closure=method_closure,
-                strict=true,
-                source_text=method_source_text,
-              ),
-            )
-          }
-          FuncExprExt(fn_name, params, rest, body, loc, method_source_text) => {
-            let strict_body = ensure_strict_body(body)
-            validate_function_signature_ext(
-              true, fn_name, params, rest, strict_body,
-            )
-            self.materialize_function(
-              FunctionMaterializationRequest(
-                form=if m.computed {
-                  ComputedMethodFunction
-                } else {
-                  MethodFunction
-                },
-                site=loc,
-                name=fn_name,
-                parameters=ExtendedFunctionParameters(params, rest),
-                body=strict_body,
-                closure=method_closure,
-                strict=true,
-                source_text=method_source_text,
-              ),
-            )
-          }
-          // Generator/async methods: fast path with has_name_binding=false.
-          // Class MethodDefinitionEvaluation must not create a FunctionExpressionName
-          // binding; generator/async can't be stripped post-hoc so suppress at creation.
-          GeneratorExpr(fn_name, params, body, _, method_source_text) => {
-            let strict_body = ensure_strict_body(body)
-            validate_function_signature(true, fn_name, params, strict_body)
-            self.make_generator_function(
-              fn_name,
-              params,
-              None,
-              strict_body,
-              true,
-              method_closure,
-              has_name_binding=false,
-              is_method=true,
-              source_text=method_source_text,
-            )
-          }
-          GeneratorExprExt(fn_name, params, rest, body, _, method_source_text) => {
-            let strict_body = ensure_strict_body(body)
-            validate_function_signature_ext(
-              true, fn_name, params, rest, strict_body,
-            )
-            self.make_generator_function_ext(
-              fn_name,
-              params,
-              rest,
-              strict_body,
-              true,
-              method_closure,
-              has_name_binding=false,
-              is_method=true,
-              source_text=method_source_text,
-            )
-          }
-          AsyncFuncExpr(fn_name, params, body, _, method_source_text) => {
-            let strict_body = ensure_strict_body(body)
-            validate_function_signature(true, fn_name, params, strict_body)
-            self.make_async_function(
-              fn_name,
-              params,
-              None,
-              strict_body,
-              true,
-              method_closure,
-              has_name_binding=false,
-              is_method=true,
-              source_text=method_source_text,
-            )
-          }
-          AsyncFuncExprExt(fn_name, params, rest, body, _, method_source_text) => {
-            let strict_body = ensure_strict_body(body)
-            validate_function_signature_ext(
-              true, fn_name, params, rest, strict_body,
-            )
-            self.make_async_function_ext(
-              fn_name,
-              params,
-              rest,
-              strict_body,
-              true,
-              method_closure,
-              has_name_binding=false,
-              is_method=true,
-              source_text=method_source_text,
-            )
-          }
-          AsyncGeneratorExpr(fn_name, params, body, _, method_source_text) => {
-            let strict_body = ensure_strict_body(body)
-            validate_function_signature(true, fn_name, params, strict_body)
-            self.make_async_generator_function(
-              fn_name,
-              params,
-              None,
-              strict_body,
-              true,
-              method_closure,
-              has_name_binding=false,
-              is_method=true,
-              source_text=method_source_text,
-            )
-          }
-          AsyncGeneratorExprExt(
-            fn_name,
-            params,
-            rest,
-            body,
-            _,
-            method_source_text,
-          ) => {
-            let strict_body = ensure_strict_body(body)
-            validate_function_signature_ext(
-              true, fn_name, params, rest, strict_body,
-            )
-            self.make_async_generator_function_ext(
-              fn_name,
-              params,
-              rest,
-              strict_body,
-              true,
-              method_closure,
-              has_name_binding=false,
-              is_method=true,
-              source_text=method_source_text,
-            )
-          }
-          _ => self.eval_expr(class_ctx, m.value, method_closure)
-        }
-        // Handle getter/setter vs regular method
-        // Class methods are non-enumerable per spec
-        // Set appropriate function name with get/set prefix
+        let method_val = self.materialize_class_method(
+          class_ctx,
+          m.value,
+          method_closure,
+          is_computed=m.computed,
+        )
         match m.kind {
           Get => set_function_name(method_val, "get " + method_key_str)
           Set => set_function_name(method_val, "set " + method_key_str)
           _ => set_function_name(method_val, method_key_str)
-        }
-        // Private methods: skip public installation, record in PrivateEnvironment
-        if m.is_private {
-          let priv_name : String = match m.key {
-            PrivateIdent(n, _) => n
-            _ => method_key_str
-          }
-          priv_env.names[priv_name] = PrivateMethod(private_brand, method_val)
-          continue
         }
         match m.kind {
           Get =>
@@ -733,6 +741,9 @@ fn Interpreter::create_class(
   match class_binding {
     Some(binding) => class_env.initialize(binding, class_obj)
     None => ()
+  }
+  if has_static_private_methods {
+    add_private_brand(class_obj, static_private_brand)
   }
   // Evaluate static elements (run once at class definition time) in source
   // order. Class bodies are strict, but initializers are not generator bodies.

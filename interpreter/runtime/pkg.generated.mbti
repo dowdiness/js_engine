@@ -257,8 +257,6 @@ pub fn get_number_proto(realm_state? : RealmState?) -> Value
 
 pub fn get_obj_proto(realm_state? : RealmState?) -> Value
 
-pub fn get_private_field(Value, Value, String) -> Value raise
-
 pub fn get_promise_proto(realm_state? : RealmState?) -> Value
 
 pub fn get_proxy_handler(ProxyData) -> Value raise
@@ -284,8 +282,6 @@ pub fn get_sync_next_method(ObjectData) -> Value?
 pub fn get_tostringtag_value(ObjectData, WellKnownSymbols) -> String? raise
 
 pub fn has_array_like_element(Interpreter, Value, Int64) -> Bool raise
-
-pub fn has_brand(Value, Value) -> Bool
 
 pub fn has_host_slot(ObjectData, HostSlotKey) -> Bool
 
@@ -497,8 +493,6 @@ pub fn set_integrity_sealed(Interpreter, Value) -> Value raise
 
 pub fn set_keyed_collection_iterator_next_index(ObjectData, Int32, Value) -> Unit
 
-pub fn set_private_field(Value, Value, String, Value) -> Unit raise
-
 pub fn setup_async_function_constructor(Environment, RealmState, well_known_symbols~ : WellKnownSymbols) -> Unit
 
 pub fn setup_async_generator_function_constructor(Environment, RealmState, well_known_symbols~ : WellKnownSymbols) -> Unit
@@ -685,11 +679,9 @@ pub(all) struct ClassConstructorData {
   super_ctor : Value?
   ctor_fn : (Array[@ast.Param], String?, Array[@ast.Stmt])?
   closure : Environment
-  instance_fields : Array[ClassFieldInit]
-  private_instance_fields : Array[ClassFieldInit]
   materializer : FunctionMaterializer?
   source_text : String?
-  private_brand : Value
+  // private fields
 }
 
 pub(all) struct ClassFieldInit {
@@ -748,9 +740,9 @@ pub(all) struct Environment {
   mut is_var_scope : Bool
   mut realm_state : RealmState?
   mut interpreter_context : Interpreter?
-  mut private_env : PrivateEnvironment?
   scope_kind : ScopeKind
   mut eval_deletable_vars : @set.Set[String]?
+  // private fields
 }
 pub fn Environment::assign(Self, String, Value) -> Unit raise
 pub fn Environment::assign_var(Self, String, Value) -> Unit raise
@@ -1367,18 +1359,6 @@ pub struct PreparedExecutorActivation {
 pub fn PreparedExecutorActivation::arguments(Self) -> ArrayView[Value]
 pub fn PreparedExecutorActivation::context(Self) -> ExecContext
 pub fn PreparedExecutorActivation::environment(Self) -> Environment
-
-pub(all) struct PrivateEnvironment {
-  outer : PrivateEnvironment?
-  names : Map[String, PrivateNameEntry]
-}
-pub fn PrivateEnvironment::new(outer? : Self?) -> Self
-pub fn PrivateEnvironment::resolve(Self, String) -> PrivateNameEntry?
-
-pub(all) enum PrivateNameEntry {
-  PrivateField(Value)
-  PrivateMethod(Value, Value)
-}
 
 pub struct PromiseCapability {
   // private fields
