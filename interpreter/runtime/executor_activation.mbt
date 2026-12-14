@@ -2753,8 +2753,7 @@ fn direct_executor_property_getter(
 ) -> (Value, ExecutorCallableData)? {
   match target {
     Object(data) if data.class_name == "Object" &&
-      !(data.kind is Callable(_)) &&
-      !(data.kind is ArrayBufferBacked(_)) &&
+      data.kind is Ordinary &&
       data.bag.internal_slots.is_empty() &&
       data.bag.host_slots.is_empty() =>
       match data.bag.descriptors.get(property_name) {
@@ -2786,8 +2785,7 @@ fn direct_executor_property_getter_in_plain_chain(
   for current = target {
     match current {
       Object(data) if data.class_name == "Object" &&
-        !(data.kind is Callable(_)) &&
-        !(data.kind is ArrayBufferBacked(_)) &&
+        data.kind is Ordinary &&
         data.bag.internal_slots.is_empty() &&
         data.bag.host_slots.is_empty() =>
         match data.bag.descriptors.get(property_name) {
@@ -2825,8 +2823,7 @@ fn direct_executor_property_setter(
   for current = target {
     match current {
       Object(data) if data.class_name == "Object" &&
-        !(data.kind is Callable(_)) &&
-        !(data.kind is ArrayBufferBacked(_)) &&
+        data.kind is Ordinary &&
         data.bag.internal_slots.is_empty() &&
         data.bag.host_slots.is_empty() =>
         match data.bag.descriptors.get(property_name) {
@@ -2861,8 +2858,7 @@ fn direct_executor_symbol_property_setter_in_plain_chain(
   for current = target {
     match current {
       Object(data) if data.class_name == "Object" &&
-        !(data.kind is Callable(_)) &&
-        !(data.kind is ArrayBufferBacked(_)) &&
+        data.kind is Ordinary &&
         data.bag.internal_slots.is_empty() &&
         data.bag.host_slots.is_empty() =>
         match data.bag.symbol_descriptors.get(symbol_id) {
@@ -2899,8 +2895,7 @@ fn direct_executor_symbol_property_getter_in_plain_chain(
   for current = target {
     match current {
       Object(data) if data.class_name == "Object" &&
-        !(data.kind is Callable(_)) &&
-        !(data.kind is ArrayBufferBacked(_)) &&
+        data.kind is Ordinary &&
         data.bag.internal_slots.is_empty() &&
         data.bag.host_slots.is_empty() =>
         match data.bag.symbol_descriptors.get(symbol_id) {
@@ -2939,8 +2934,7 @@ fn direct_executor_proxy_boundary_in_plain_chain(
     match current {
       Proxy(_) => break Some(current)
       Object(data) if data.class_name == "Object" &&
-        !(data.kind is Callable(_)) &&
-        !(data.kind is ArrayBufferBacked(_)) &&
+        data.kind is Ordinary &&
         data.bag.internal_slots.is_empty() &&
         data.bag.host_slots.is_empty() => {
         let has_own = match key {

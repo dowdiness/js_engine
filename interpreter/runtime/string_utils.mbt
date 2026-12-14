@@ -38,25 +38,6 @@ pub fn utf16_length(s : String) -> Int32 {
 }
 
 ///|
-/// Check if a class name corresponds to a TypedArray type.
-pub fn is_typedarray_class(name : String) -> Bool {
-  match name {
-    "Int8Array"
-    | "Uint8Array"
-    | "Uint8ClampedArray"
-    | "Int16Array"
-    | "Uint16Array"
-    | "Int32Array"
-    | "Uint32Array"
-    | "Float32Array"
-    | "Float64Array"
-    | "BigInt64Array"
-    | "BigUint64Array" => true
-    _ => false
-  }
-}
-
-///|
 /// Classify a string property key for TypedArray indexed-element interception
 /// per ES §10.4.5 IntegerIndexedExoticObject + §7.1.21 CanonicalNumericIndexString.
 ///

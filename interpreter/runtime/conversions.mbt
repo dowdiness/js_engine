@@ -1062,7 +1062,7 @@ fn Interpreter::has_object_property(
   data : ObjectData,
   key : Value,
 ) -> Bool raise Error {
-  if is_typedarray_class(data.class_name) {
+  if data.kind is TypedArray(_) {
     match key {
       String_(s) =>
         match classify_typedarray_string_key(s) {

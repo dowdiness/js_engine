@@ -200,7 +200,7 @@ pub fn Interpreter::get_property(
     Object(data) => {
       // Constant string keys and computed keys must share integer-indexed
       // [[Get]], including the terminal undefined result for invalid indices.
-      if is_typedarray_class(data.class_name) {
+      if data.kind is TypedArray(_) {
         match classify_typedarray_string_key(prop) {
           Some(-1) => return Undefined
           Some(index) =>
@@ -1101,7 +1101,7 @@ fn Interpreter::get_computed_property_impl(
   match obj {
     Object(data) => {
       // TypedArray indexed access: intercept numeric keys before regular property lookup
-      if is_typedarray_class(data.class_name) {
+      if data.kind is TypedArray(_) {
         match key {
           Number(n) => {
             let idx = n.to_int()

@@ -2371,12 +2371,8 @@ pub fn collect_for_in_keys(
         // IntegerIndexedElementGet would report them present. A detached
         // buffer makes every index invalid for [[GetOwnProperty]], so for-in
         // must skip them instead of yielding stale 0..length-1 keys.
-        if is_typedarray_class(data.class_name) {
-          let ta_len = match data.bag.internal_slots.get(ArrayLength) {
-            Some(Number(n)) => n.to_int()
-            _ => 0
-          }
-          for i = 0; i < ta_len; i = i + 1 {
+        if data.kind is TypedArray(ta) {
+          for i = 0; i < ta.array_length; i = i + 1 {
             interp.observe_execution_step()
             let k = i.to_string()
             if !seen.contains(k) &&

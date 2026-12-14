@@ -1,36 +1,22 @@
-///| Whitebox tests for stdlib ArrayBuffer backing-store ownership by RealmState.
+///| Whitebox tests for direct ArrayBuffer backing-store ownership on ObjectKind.
 
 ///|
-test "ArrayBuffer backing store and detached state are realm-isolated" {
-  let realm_a = @runtime.RealmState()
-  let realm_b = @runtime.RealmState()
-  let buffer_a = make_arraybuffer_object(realm_a, 4, Value::Null)
-  let buffer_b = make_arraybuffer_object(realm_b, 4, Value::Null)
-  let id_a = match get_buffer_id(buffer_a) {
-    Some(id) => id
-    None => fail("realm A ArrayBuffer id missing")
+test "ArrayBuffer backing store and detached state are instance-isolated" {
+  let buffer_a = make_arraybuffer_object(4, Value::Null)
+  let buffer_b = make_arraybuffer_object(4, Value::Null)
+  guard buffer_a is Object({ kind: ArrayBuffer(data_a), .. }) else {
+    fail("buffer A missing ArrayBufferData")
   }
-  let id_b = match get_buffer_id(buffer_b) {
-    Some(id) => id
-    None => fail("realm B ArrayBuffer id missing")
+  guard buffer_b is Object({ kind: ArrayBuffer(data_b), .. }) else {
+    fail("buffer B missing ArrayBufferData")
   }
 
-  // This pins the target RealmState behavior: each realm owns its own
-  // ArrayBuffer id counter, so the first buffer in two fresh realms can use
-  // the same numeric id without sharing backing bytes or detached state.
-  assert_eq(id_a, 0)
-  assert_eq(id_b, 0)
+  data_a.bytes[0] = b'\x2a'
+  assert_eq(data_b.bytes[0], b'\x00')
 
-  match get_arraybuffer_bytes(realm_a, id_a) {
-    Some(bytes) => bytes[0] = 42
-    None => fail("realm A ArrayBuffer bytes missing")
-  }
-  match get_arraybuffer_bytes(realm_b, id_b) {
-    Some(bytes) => assert_eq(bytes[0], 0)
-    None => fail("realm B ArrayBuffer bytes missing")
-  }
-
-  detach_arraybuffer(realm_a, id_a)
-  assert_true(is_arraybuffer_detached(realm_a, id_a))
-  assert_false(is_arraybuffer_detached(realm_b, id_b))
+  assert_true(@runtime.detach_arraybuffer_value(buffer_a))
+  assert_true(data_a.detached)
+  assert_eq(data_a.bytes.length(), 0)
+  assert_false(data_b.detached)
+  assert_eq(data_b.bytes.length(), 4)
 }
