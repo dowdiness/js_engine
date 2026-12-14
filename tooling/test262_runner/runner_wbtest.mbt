@@ -799,6 +799,14 @@ test "is_wall_clock_boundary_test matches only known Date boundary paths" {
     content="true",
   )
   inspect(
+    is_wall_clock_boundary_test("built-ins/Date/S15.9.2.1_A2.js"),
+    content="true",
+  )
+  inspect(
+    is_wall_clock_boundary_test("xbuilt-ins/Date/S15.9.2.1_A2.js"),
+    content="false",
+  )
+  inspect(
     is_wall_clock_boundary_test("test262/test/built-ins/Date/S15.9.2.1_A1.js"),
     content="false",
   )

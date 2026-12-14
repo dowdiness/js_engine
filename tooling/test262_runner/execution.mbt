@@ -296,8 +296,9 @@ const WALL_CLOCK_RETRY_ATTEMPTS : Int32 = 2
 
 ///|
 fn is_wall_clock_boundary_test(test_path : String) -> Bool {
+  let suffix = "built-ins/Date/S15.9.2.1_A2.js"
   let normalized = test_path.replace_all(old="\\", new="/")
-  normalized.has_suffix("built-ins/Date/S15.9.2.1_A2.js")
+  normalized == suffix || normalized.has_suffix("/" + suffix)
 }
 
 ///|
