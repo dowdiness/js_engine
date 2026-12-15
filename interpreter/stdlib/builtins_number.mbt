@@ -47,21 +47,7 @@ fn number_this_value(
   method_name : String,
 ) -> Double raise Error {
   match this_val {
-    Value::Number(v) => v
-    Object(data) =>
-      if data.class_name == "Number" {
-        match data.bag.get_internal_slot(@runtime.NumberData) {
-          Some(Value::Number(v)) => v
-          _ =>
-            raise @errors.TypeError(
-              message="Number.prototype.\{method_name} requires that 'this' be a Number",
-            )
-        }
-      } else {
-        raise @errors.TypeError(
-          message="Number.prototype.\{method_name} requires that 'this' be a Number",
-        )
-      }
+    Value::Number(v) | Object({ kind: NumberObject(v), .. }) => v
     _ =>
       raise @errors.TypeError(
         message="Number.prototype.\{method_name} requires that 'this' be a Number",
@@ -435,10 +421,9 @@ fn setup_number_builtins(
     bag: @runtime.make_property_bag(
       properties=number_proto_props,
       descriptors=number_proto_descs,
-      internal_slots=Map::from_array([(@runtime.NumberData, Value::Number(0.0))]),
     ),
     prototype: @runtime.get_obj_proto(realm_state=Some(realm_state)),
-    kind: Ordinary,
+    kind: NumberObject(0.0),
     class_name: "Number",
     extensible: true,
   })
@@ -581,13 +566,9 @@ fn setup_number_builtins(
             intrinsic_name="Number",
           )
           Value::Object({
-            bag: @runtime.make_property_bag(
-              internal_slots=Map::from_array([
-                (@runtime.NumberData, Value::Number(n)),
-              ]),
-            ),
+            bag: @runtime.make_property_bag(),
             prototype: instance_proto,
-            kind: Ordinary,
+            kind: NumberObject(n),
             class_name: "Number",
             extensible: true,
           })

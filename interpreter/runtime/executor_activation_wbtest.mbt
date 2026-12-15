@@ -697,7 +697,7 @@ fn ExecutorActivationTestFrame::ExecutorActivationTestFrame(
 fn make_direct_property_getter_target(
   getter : Value,
   kind : ObjectKind,
-  internal_slot? : (InternalSlotKey, Value),
+  private_brand? : (Int32, String, Value),
   host_slot? : (Int32, Value),
 ) -> Value {
   let bag = PropertyBag::PropertyBag()
@@ -709,8 +709,9 @@ fn make_direct_property_getter_target(
     setter: None,
     is_accessor: true,
   }
-  match internal_slot {
-    Some((key, value)) => bag.set_internal_slot(key, value)
+  match private_brand {
+    Some((brand_id, name, value)) =>
+      bag.ensure_private_brand(brand_id)[name] = value
     None => ()
   }
   match host_slot {
@@ -724,7 +725,7 @@ fn make_direct_property_getter_target(
 fn make_direct_property_setter_target(
   setter : Value,
   kind : ObjectKind,
-  internal_slot? : (InternalSlotKey, Value),
+  private_brand? : (Int32, String, Value),
   host_slot? : (Int32, Value),
 ) -> Value {
   let bag = PropertyBag::PropertyBag()
@@ -736,8 +737,9 @@ fn make_direct_property_setter_target(
     setter: Some(setter),
     is_accessor: true,
   }
-  match internal_slot {
-    Some((key, value)) => bag.set_internal_slot(key, value)
+  match private_brand {
+    Some((brand_id, name, value)) =>
+      bag.ensure_private_brand(brand_id)[name] = value
     None => ()
   }
   match host_slot {
@@ -1004,12 +1006,12 @@ test "static property getter admission rejects mutable exotic state" {
     ArrayBuffer({ bytes: [], detached: false, }),
   )
   assert_true(direct_executor_property_getter(with_arraybuffer, "x") is None)
-  let with_internal_slot = make_direct_property_getter_target(
+  let with_private_brand = make_direct_property_getter_target(
     getter,
     Ordinary,
-    internal_slot=(StringData, String_("state")),
+    private_brand=(1, "#state", String_("state")),
   )
-  assert_true(direct_executor_property_getter(with_internal_slot, "x") is None)
+  assert_true(direct_executor_property_getter(with_private_brand, "x") is None)
   let with_host_slot = make_direct_property_getter_target(
     getter,
     Ordinary,
@@ -4542,12 +4544,12 @@ test "static property setter admission rejects mutable exotic state" {
     ArrayBuffer({ bytes: [], detached: false, }),
   )
   assert_true(direct_executor_property_setter(with_arraybuffer, "x") is None)
-  let with_internal_slot = make_direct_property_setter_target(
+  let with_private_brand = make_direct_property_setter_target(
     setter,
     Ordinary,
-    internal_slot=(StringData, String_("state")),
+    private_brand=(1, "#state", String_("state")),
   )
-  assert_true(direct_executor_property_setter(with_internal_slot, "x") is None)
+  assert_true(direct_executor_property_setter(with_private_brand, "x") is None)
   let with_host_slot = make_direct_property_setter_target(
     setter,
     Ordinary,

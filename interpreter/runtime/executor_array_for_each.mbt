@@ -188,7 +188,7 @@ fn ExecutorArrayIterationFrame::step_frame(
           )
         _ => ()
       }
-      let object = box_primitive_call_this(
+      let object = box_primitive_to_object(
         self.request.this_value,
         interp.realm_state,
       )

@@ -715,7 +715,7 @@ test "Task 6C: ImportedNamespace preserves identity cache and resolve set" {
     }
   }
   assert_true(module_export_resolution_same(first, second))
-  assert_true(exports.contains(MODULE_NAMESPACE_OBJECT_KEY))
+  assert_eq(interp.module_namespace_cache.length(), 1)
   assert_eq(resolve_set.length(), 0)
 }
 

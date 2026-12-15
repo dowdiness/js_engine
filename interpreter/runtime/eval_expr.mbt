@@ -2169,7 +2169,13 @@ fn Interpreter::eval_instanceof_values(
             | ArrayBuffer(_)
             | TypedArray(_)
             | DataView(_)
-            | Generator(_) =>
+            | Generator(_)
+            | StringObject(_)
+            | NumberObject(_)
+            | BooleanObject(_)
+            | SymbolObject(_)
+            | Date(_)
+            | AsyncFromSyncIterator(_) =>
               raise @errors.TypeError(
                 message="Right-hand side of 'instanceof' is not callable",
               )

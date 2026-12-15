@@ -59,7 +59,7 @@ pub fn call_callable_direct(
               | UserFuncExt(_)
               | ArrowFuncExt(_)
               | BoundFunc(_, _, _)
-              | InterpreterCallable(_, _)
+              | InterpreterCallable(_, _, ..)
               | InterpreterCallableWithContext(_, _)
               | ExecutorCallable(_)
               | NonConstructableInterpreterCallable(_, _)

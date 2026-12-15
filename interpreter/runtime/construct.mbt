@@ -253,49 +253,15 @@ fn Interpreter::install_single_public_field(
 ///|
 /// Ensure the per-brand private storage object exists on `target`.
 /// Returns `None` for non-Object values (exotic types that cannot carry private slots).
-fn ensure_brand_storage(target : Value, brand : PrivateBrand) -> ObjectData? {
+fn ensure_brand_storage(
+  target : Value,
+  brand : PrivateBrand,
+) -> Map[String, Value]? {
   let data : ObjectData = match target {
     Object(d) => d
     _ => return None
   }
-  let brand_key : String = brand.0.to_string()
-  let brand_store : Value = match
-    data.bag.get_internal_slot(PrivateBrandStore) {
-    Some(store) => store
-    None => {
-      let store = Object({
-        bag: PropertyBag(),
-        prototype: Null,
-        kind: Ordinary,
-        class_name: "Object",
-        extensible: true,
-      })
-      data.bag.set_internal_slot(PrivateBrandStore, store)
-      store
-    }
-  }
-  let brand_storage : ObjectData = match brand_store {
-    Object(store_data) =>
-      match store_data.bag.properties.get(brand_key) {
-        Some(Object(inner)) => inner
-        _ => {
-          let inner = Object({
-            bag: PropertyBag(),
-            prototype: Null,
-            kind: Ordinary,
-            class_name: "Object",
-            extensible: true,
-          })
-          store_data.bag.properties[brand_key] = inner
-          match inner {
-            Object(d) => d
-            _ => abort("brand storage must be Object")
-          }
-        }
-      }
-    _ => abort("PrivateBrandStore must be an Object")
-  }
-  Some(brand_storage)
+  Some(data.bag.ensure_private_brand(brand.0))
 }
 
 ///|
@@ -343,19 +309,19 @@ fn Interpreter::install_single_private_field(
   brand : PrivateBrand,
 ) -> Unit raise Error {
   let field_value = self.eval_class_field_initializer(target, field)
-  guard ensure_brand_storage(target, brand) is Some(brand_storage) else {
+  guard ensure_brand_storage(target, brand) is Some(brand_fields) else {
     return
   }
   let field_name : String = match field.key {
     String_(s) => s
     _ => self.to_js_string(field.key)
   }
-  if brand_storage.bag.properties.contains(field_name) {
+  if brand_fields.contains(field_name) {
     raise @errors.TypeError(
       message="Cannot initialize #\{field_name} twice on the same object",
     )
   }
-  brand_storage.bag.properties[field_name] = field_value
+  brand_fields[field_name] = field_value
 }
 
 ///|
@@ -373,24 +339,16 @@ fn get_private_field(
         message="Cannot read private member from non-object",
       )
   }
-  let brand_key : String = brand.0.to_string()
-  match data.bag.get_internal_slot(PrivateBrandStore) {
-    Some(Object(store_data)) =>
-      match store_data.bag.properties.get(brand_key) {
-        Some(Object(inner)) =>
-          match inner.bag.properties.get(name) {
-            Some(v) => v
-            None =>
-              raise @errors.TypeError(
-                message="Cannot read private member #\{name} from object",
-              )
-          }
-        _ =>
+  match data.bag.get_private_brand(brand.0) {
+    Some(brand_fields) =>
+      match brand_fields.get(name) {
+        Some(v) => v
+        None =>
           raise @errors.TypeError(
             message="Cannot read private member #\{name} from object",
           )
       }
-    _ =>
+    None =>
       raise @errors.TypeError(
         message="Cannot read private member #\{name} from object",
       )
@@ -411,23 +369,9 @@ fn set_private_field(
     _ =>
       raise @errors.TypeError(message="Cannot set private member on non-object")
   }
-  let brand_key : String = brand.0.to_string()
-  match data.bag.get_internal_slot(PrivateBrandStore) {
-    Some(Object(store_data)) =>
-      match store_data.bag.properties.get(brand_key) {
-        Some(Object(inner)) =>
-          match inner.bag.properties.get(name) {
-            Some(_) => inner.bag.properties[name] = value
-            None =>
-              raise @errors.TypeError(
-                message="Cannot set private member #\{name} on object",
-              )
-          }
-        _ =>
-          raise @errors.TypeError(
-            message="Cannot set private member #\{name} on object",
-          )
-      }
+  match data.bag.get_private_brand(brand.0) {
+    Some(brand_fields) if brand_fields.contains(name) =>
+      brand_fields[name] = value
     _ =>
       raise @errors.TypeError(
         message="Cannot set private member #\{name} on object",
@@ -439,19 +383,9 @@ fn set_private_field(
 /// Check if an object has been branded with the given private brand.
 /// Returns false for non-object values (no TypeError).
 fn has_brand(obj : Value, brand : PrivateBrand) -> Bool {
-  let data : ObjectData? = match obj {
-    Object(d) => Some(d)
-    _ => None
-  }
-  let brand_key : String = brand.0.to_string()
-  match data {
-    Some(data) =>
-      match data.bag.get_internal_slot(PrivateBrandStore) {
-        Some(Object(store_data)) =>
-          store_data.bag.properties.contains(brand_key)
-        _ => false
-      }
-    None => false
+  match obj {
+    Object(data) => data.bag.has_private_brand(brand.0)
+    _ => false
   }
 }
 
@@ -459,22 +393,13 @@ fn has_brand(obj : Value, brand : PrivateBrand) -> Bool {
 /// Check if an object has a specific private field under the given brand.
 /// Returns false for non-object values (no TypeError).
 fn has_private_field(obj : Value, brand : PrivateBrand, name : String) -> Bool {
-  let data : ObjectData? = match obj {
-    Object(d) => Some(d)
-    _ => None
-  }
-  let brand_key : String = brand.0.to_string()
-  match data {
-    Some(data) =>
-      match data.bag.get_internal_slot(PrivateBrandStore) {
-        Some(Object(store_data)) =>
-          match store_data.bag.properties.get(brand_key) {
-            Some(Object(inner)) => inner.bag.properties.contains(name)
-            _ => false
-          }
-        _ => false
+  match obj {
+    Object(data) =>
+      match data.bag.get_private_brand(brand.0) {
+        Some(brand_fields) => brand_fields.contains(name)
+        None => false
       }
-    None => false
+    _ => false
   }
 }
 
@@ -493,7 +418,7 @@ fn make_instance_fields_init(
       bag: PropertyBag(),
       prototype: Null,
       kind: Callable(
-        InterpreterCallable("[[InitInstanceFields]]", fn(
+        InterpreterCallable("[[InitInstanceFields]]", source_text=None, fn(
           interp,
           this_arg,
           _,
@@ -1399,7 +1324,7 @@ fn Interpreter::construct_value_impl(
       }
     Callable(NativeCallable(_, func)) => Native(func)
     Callable(NativeCallableWithContext(_, func)) => NativeWithCtx(func)
-    Callable(InterpreterCallable(name, func)) =>
+    Callable(InterpreterCallable(name, func, ..)) =>
       if !interpreter_callable_is_constructor(obj_data) {
         raise @errors.TypeError(
           message=format_loc_context(name + " is not a constructor", loc),

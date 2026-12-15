@@ -59,6 +59,7 @@ pub(all) struct Interpreter {
   realm_state : RealmState // Per-realm mutable engine state owner
   // ES Modules support
   module_registry : Map[String, Map[String, Value]] // module specifier -> exports namespace
+  module_namespace_cache : Array[(Map[String, Value], Value)] // exports map identity -> cached namespace object
   mut module_exports : Map[String, Value] // current module's exports being built
   mut module_export_bindings : Array[(String, String)] // deferred: (export_name, local_binding_name)
   // Generator runtime state
@@ -107,6 +108,7 @@ pub fn Interpreter::new(
     annex_b,
     realm_state,
     module_registry: Map([]),
+    module_namespace_cache: [],
     module_exports: Map([]),
     module_export_bindings: [],
     stdlib_hooks,

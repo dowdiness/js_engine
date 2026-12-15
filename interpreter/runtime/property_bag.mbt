@@ -8,7 +8,7 @@ fn PropertyBag::ensure_aux(self : PropertyBag) -> PropertyBagAux {
       let aux : PropertyBagAux = {
         symbol_properties: None,
         symbol_descriptors: None,
-        internal_slots: None,
+        private_brands: None,
         host_slots: None,
       }
       self.aux = Some(aux)
@@ -25,7 +25,6 @@ pub fn make_property_bag(
   descriptors~ : Map[String, PropDescriptor] = Map([]),
   symbol_properties? : Map[Int32, Value],
   symbol_descriptors? : Map[Int32, PropDescriptor],
-  internal_slots? : Map[InternalSlotKey, Value],
 ) -> PropertyBag {
   let sp = match symbol_properties {
     Some(m) if !m.is_empty() => Some(m)
@@ -35,17 +34,13 @@ pub fn make_property_bag(
     Some(m) if !m.is_empty() => Some(m)
     _ => None
   }
-  let is_ = match internal_slots {
-    Some(m) if !m.is_empty() => Some(m)
-    _ => None
-  }
-  let aux : PropertyBagAux? = match (sp, sd, is_) {
-    (None, None, None) => None
+  let aux : PropertyBagAux? = match (sp, sd) {
+    (None, None) => None
     _ =>
       Some({
         symbol_properties: sp,
         symbol_descriptors: sd,
-        internal_slots: is_,
+        private_brands: None,
         host_slots: None,
       })
   }
@@ -208,67 +203,63 @@ pub fn PropertyBag::symbol_descriptor_count(self : PropertyBag) -> Int32 {
 }
 
 ///|
-pub fn PropertyBag::get_internal_slot(
+pub fn PropertyBag::get_private_brand(
   self : PropertyBag,
-  key : InternalSlotKey,
-) -> Value? {
+  brand_id : Int32,
+) -> Map[String, Value]? {
   match self.aux {
-    Some({ internal_slots: Some(m), .. }) => m.get(key)
+    Some({ private_brands: Some(brands), .. }) => brands.get(brand_id)
     _ => None
   }
 }
 
 ///|
-pub fn PropertyBag::has_internal_slot(
+pub fn PropertyBag::has_private_brand(
   self : PropertyBag,
-  key : InternalSlotKey,
+  brand_id : Int32,
 ) -> Bool {
   match self.aux {
-    Some({ internal_slots: Some(m), .. }) => m.contains(key)
+    Some({ private_brands: Some(brands), .. }) => brands.contains(brand_id)
     _ => false
   }
 }
 
 ///|
-pub fn PropertyBag::set_internal_slot(
+pub fn PropertyBag::ensure_private_brand(
   self : PropertyBag,
-  key : InternalSlotKey,
-  value : Value,
-) -> Unit {
+  brand_id : Int32,
+) -> Map[String, Value] {
   let aux = self.ensure_aux()
-  let m = match aux.internal_slots {
+  let brands = match aux.private_brands {
     Some(m) => m
     None => {
-      let m : Map[InternalSlotKey, Value] = Map([])
-      aux.internal_slots = Some(m)
+      let m : Map[Int32, Map[String, Value]] = Map([])
+      aux.private_brands = Some(m)
       m
     }
   }
-  m[key] = value
-}
-
-///|
-pub fn PropertyBag::delete_internal_slot(
-  self : PropertyBag,
-  key : InternalSlotKey,
-) -> Unit {
-  if self.aux is Some({ internal_slots: Some(m), .. }) {
-    m.remove(key)
+  match brands.get(brand_id) {
+    Some(fields) => fields
+    None => {
+      let fields : Map[String, Value] = Map([])
+      brands[brand_id] = fields
+      fields
+    }
   }
 }
 
 ///|
-pub fn PropertyBag::has_any_internal_slots(self : PropertyBag) -> Bool {
+pub fn PropertyBag::has_any_private_brands(self : PropertyBag) -> Bool {
   match self.aux {
-    Some({ internal_slots: Some(m), .. }) => !m.is_empty()
+    Some({ private_brands: Some(m), .. }) => !m.is_empty()
     _ => false
   }
 }
 
 ///|
-pub fn PropertyBag::internal_slot_count(self : PropertyBag) -> Int32 {
+pub fn PropertyBag::private_brand_count(self : PropertyBag) -> Int32 {
   match self.aux {
-    Some({ internal_slots: Some(m), .. }) => m.length()
+    Some({ private_brands: Some(m), .. }) => m.length()
     _ => 0
   }
 }
@@ -302,7 +293,7 @@ pub fn PropertyBag::has_no_aux_entries(self : PropertyBag) -> Bool {
         Some(m) => m.is_empty()
         None => true
       }) &&
-      (match aux.internal_slots {
+      (match aux.private_brands {
         Some(m) => m.is_empty()
         None => true
       }) &&

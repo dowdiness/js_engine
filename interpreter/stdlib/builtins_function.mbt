@@ -88,11 +88,8 @@ fn callable_source_text(data : @runtime.ObjectData) -> String? {
     Callable(UserFuncExt(func_data) | ArrowFuncExt(func_data)) =>
       func_data.source_text
     Callable(ClassConstructor({ source_text, .. })) => source_text
-    Callable(InterpreterCallable(_, _) | InterpreterCallableWithContext(_, _)) =>
-      match data.bag.get_internal_slot(@runtime.SourceText) {
-        Some(String_(text)) => Some(text)
-        _ => None
-      }
+    Callable(InterpreterCallable(_, _, source_text~)) => source_text
+    Callable(InterpreterCallableWithContext(_, _)) => None
     Callable(ExecutorCallable(executable)) => executable.source_text()
     _ => None
   }
@@ -161,7 +158,7 @@ fn setup_function_builtins(
                 Callable(MethodCallable(name, _)) =>
                   Value::String_(prefix + name + "() { [native code] }")
                 Callable(
-                  InterpreterCallable(name, _)
+                  InterpreterCallable(name, _, ..)
                   | InterpreterCallableWithContext(name, _),
                 ) => Value::String_(prefix + name + "() { [native code] }")
                 Callable(ExecutorCallable(executable)) =>

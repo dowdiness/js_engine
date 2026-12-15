@@ -13,86 +13,13 @@ fn to_object(
         message="Cannot convert undefined or null to object",
       )
     Object(_) | Array(_) | Map(_) | Set(_) | Promise(_) | Proxy(_) => val
-    Value::String_(s) => {
-      let string_proto = realm.get_string_proto()
-      let props : Map[String, Value] = Map([])
-      props["length"] = Value::Number(s.length().to_double())
-      let descs : Map[String, PropDescriptor] = Map([])
-      descs["length"] = {
-        writable: false,
-        enumerable: false,
-        configurable: false,
-        getter: None,
-        setter: None,
-        is_accessor: false,
-      }
-      for i, ch in s.iter2() {
-        interp.observe_execution_step()
-        let buf = StringBuilder()
-        buf.write_char(ch)
-        props[i.to_string()] = Value::String_(buf.to_string())
-        descs[i.to_string()] = {
-          writable: false,
-          enumerable: true,
-          configurable: false,
-          getter: None,
-          setter: None,
-          is_accessor: false,
+    _ => {
+      if val is Value::String_(s) {
+        for _ in 0..<s.length() {
+          interp.observe_execution_step()
         }
       }
-      Value::Object({
-        bag: @runtime.make_property_bag(
-          properties=props,
-          descriptors=descs,
-          internal_slots=Map::from_array([
-            (@runtime.StringData, Value::String_(s)),
-          ]),
-        ),
-        prototype: string_proto,
-        kind: Ordinary,
-        class_name: "String",
-        extensible: true,
-      })
-    }
-    Value::Number(n) => {
-      let number_proto = realm.get_number_proto()
-      Value::Object({
-        bag: @runtime.make_property_bag(
-          internal_slots=Map::from_array([
-            (@runtime.NumberData, Value::Number(n)),
-          ]),
-        ),
-        prototype: number_proto,
-        kind: Ordinary,
-        class_name: "Number",
-        extensible: true,
-      })
-    }
-    Value::Bool(b) => {
-      let boolean_proto = realm.get_boolean_proto()
-      Value::Object({
-        bag: @runtime.make_property_bag(
-          internal_slots=Map::from_array([
-            (@runtime.BooleanData, Value::Bool(b)),
-          ]),
-        ),
-        prototype: boolean_proto,
-        kind: Ordinary,
-        class_name: "Boolean",
-        extensible: true,
-      })
-    }
-    Symbol(_) => {
-      let symbol_proto = realm.get_symbol_proto()
-      Value::Object({
-        bag: @runtime.make_property_bag(
-          internal_slots=Map::from_array([(@runtime.SymbolData, val)]),
-        ),
-        prototype: symbol_proto,
-        kind: Ordinary,
-        class_name: "Symbol",
-        extensible: true,
-      })
+      @runtime.box_primitive_to_object(val, realm)
     }
   }
 }

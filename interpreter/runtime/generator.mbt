@@ -518,11 +518,6 @@ fn Interpreter::make_generator_function(
   fn_props["prototype"] = func_prototype
   fn_props["name"] = String_(func_name)
   fn_props["length"] = Number(params.length().to_double())
-  let internal_slots : Map[InternalSlotKey, Value] = Map([])
-  match source_text {
-    Some(text) => internal_slots[SourceText] = String_(text)
-    None => ()
-  }
   let nf_desc : PropDescriptor = {
     writable: false,
     enumerable: false,
@@ -551,25 +546,25 @@ fn Interpreter::make_generator_function(
   }
   let gen_func = stamp_function_realm(
     Object({
-      bag: make_property_bag(
-        properties=fn_props,
-        descriptors={
-          "name": nf_desc,
-          "length": nf_desc,
-          "prototype": {
-            writable: true,
-            enumerable: false,
-            configurable: false,
-            getter: None,
-            setter: None,
-            is_accessor: false,
-          },
+      bag: make_property_bag(properties=fn_props, descriptors={
+        "name": nf_desc,
+        "length": nf_desc,
+        "prototype": {
+          writable: true,
+          enumerable: false,
+          configurable: false,
+          getter: None,
+          setter: None,
+          is_accessor: false,
         },
-        internal_slots~,
-      ),
+      }),
       prototype: gen_func_proto,
       kind: Callable(
-        InterpreterCallable(func_name, fn(ip, this_val, args) raise {
+        InterpreterCallable(func_name, source_text~, fn(
+          ip,
+          this_val,
+          args,
+        ) raise {
           create_generator_instance(
             ip,
             this_val,
@@ -638,11 +633,6 @@ fn Interpreter::make_generator_function_ext(
   fn_props["prototype"] = func_prototype
   fn_props["name"] = String_(func_name)
   fn_props["length"] = Number(expected_arg_count.to_double())
-  let internal_slots : Map[InternalSlotKey, Value] = Map([])
-  match source_text {
-    Some(text) => internal_slots[SourceText] = String_(text)
-    None => ()
-  }
   let nf_desc : PropDescriptor = {
     writable: false,
     enumerable: false,
@@ -671,25 +661,25 @@ fn Interpreter::make_generator_function_ext(
   }
   let gen_func = stamp_function_realm(
     Object({
-      bag: make_property_bag(
-        properties=fn_props,
-        descriptors={
-          "name": nf_desc,
-          "length": nf_desc,
-          "prototype": {
-            writable: true,
-            enumerable: false,
-            configurable: false,
-            getter: None,
-            setter: None,
-            is_accessor: false,
-          },
+      bag: make_property_bag(properties=fn_props, descriptors={
+        "name": nf_desc,
+        "length": nf_desc,
+        "prototype": {
+          writable: true,
+          enumerable: false,
+          configurable: false,
+          getter: None,
+          setter: None,
+          is_accessor: false,
         },
-        internal_slots~,
-      ),
+      }),
       prototype: gen_func_proto,
       kind: Callable(
-        InterpreterCallable(func_name, fn(ip, this_val, args) raise {
+        InterpreterCallable(func_name, source_text~, fn(
+          ip,
+          this_val,
+          args,
+        ) raise {
           create_generator_instance(
             ip,
             this_val,

@@ -731,20 +731,12 @@ fn async_from_sync_next(
   args : Array[Value],
 ) -> Value {
   reject_on_error(ip, fn() -> Value raise Error {
-    let data = match this_val {
-      Object(d) => d
+    let { sync_iterator, sync_next_method: sync_next, } = match this_val {
+      Object({ kind: AsyncFromSyncIterator(record), .. }) => record
       _ =>
         raise @errors.TypeError(
           message="%AsyncFromSyncIteratorPrototype%.next called on incompatible receiver",
         )
-    }
-    let sync_iterator = match get_sync_iterator(data) {
-      Some(v) => v
-      None => raise @errors.TypeError(message="SyncIterator slot missing")
-    }
-    let sync_next = match get_sync_next_method(data) {
-      Some(v) => v
-      None => raise @errors.TypeError(message="SyncNextMethod slot missing")
     }
     let loc = @token.Loc::default()
     let next_args = if args.length() > 0 { [args[0]] } else { [] }
@@ -765,16 +757,13 @@ fn async_from_sync_return(
 ) -> Value {
   let arg = if args.length() > 0 { args[0] } else { Undefined }
   reject_on_error(ip, fn() -> Value raise Error {
-    let data = match this_val {
-      Object(d) => d
+    let sync_iterator = match this_val {
+      Object({ kind: AsyncFromSyncIterator({ sync_iterator, .. }), .. }) =>
+        sync_iterator
       _ =>
         raise @errors.TypeError(
           message="%AsyncFromSyncIteratorPrototype%.return called on incompatible receiver",
         )
-    }
-    let sync_iterator = match get_sync_iterator(data) {
-      Some(v) => v
-      None => raise @errors.TypeError(message="SyncIterator slot missing")
     }
     let loc = @token.Loc::default()
     let return_method = ip.get_property(sync_iterator, "return", loc)
@@ -810,16 +799,13 @@ fn async_from_sync_throw(
 ) -> Value {
   let arg = if args.length() > 0 { args[0] } else { Undefined }
   reject_on_error(ip, fn() -> Value raise Error {
-    let data = match this_val {
-      Object(d) => d
+    let sync_iterator = match this_val {
+      Object({ kind: AsyncFromSyncIterator({ sync_iterator, .. }), .. }) =>
+        sync_iterator
       _ =>
         raise @errors.TypeError(
           message="%AsyncFromSyncIteratorPrototype%.throw called on incompatible receiver",
         )
-    }
-    let sync_iterator = match get_sync_iterator(data) {
-      Some(v) => v
-      None => raise @errors.TypeError(message="SyncIterator slot missing")
     }
     let loc = @token.Loc::default()
     let throw_method = ip.get_property(sync_iterator, "throw", loc)
@@ -954,18 +940,14 @@ fn create_async_from_sync_iterator(
     setter: None,
     is_accessor: false,
   }
-  let internal_slots : Map[InternalSlotKey, Value] = Map([])
-  internal_slots[SyncIterator] = sync_iterator
-  internal_slots[SyncNextMethod] = sync_next_method
   let async_from_sync_proto = interp.realm_state.get_async_from_sync_iterator_proto()
   Object({
     bag: make_property_bag(
       symbol_properties=async_sym_props,
       symbol_descriptors=async_sym_descs,
-      internal_slots~,
     ),
     prototype: async_from_sync_proto,
-    kind: Ordinary,
+    kind: AsyncFromSyncIterator({ sync_iterator, sync_next_method, }),
     class_name: "Async-from-Sync Iterator",
     extensible: true,
   })

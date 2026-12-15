@@ -683,11 +683,7 @@ fn parse_int_from_chars(
 /// Get the internal [[DateValue]] from a Date object, or raise TypeError
 fn get_date_value(this_val : Value) -> Double raise Error {
   match this_val {
-    Object(data) =>
-      match data.bag.get_internal_slot(@runtime.DateValue) {
-        Some(Value::Number(v)) => v
-        _ => raise @errors.TypeError(message="this is not a Date object")
-      }
+    Object({ kind: Date(d), .. }) => d.value
     _ => raise @errors.TypeError(message="this is not a Date object")
   }
 }
@@ -696,12 +692,7 @@ fn get_date_value(this_val : Value) -> Double raise Error {
 /// Set the internal [[DateValue]] on a Date object
 fn set_date_value(this_val : Value, v : Double) -> Unit raise Error {
   match this_val {
-    Object(data) =>
-      if data.class_name == "Date" {
-        data.bag.set_internal_slot(@runtime.DateValue, Value::Number(v))
-      } else {
-        raise @errors.TypeError(message="this is not a Date object")
-      }
+    Object({ kind: Date(d), .. }) => d.value = v
     _ => raise @errors.TypeError(message="this is not a Date object")
   }
 }
@@ -710,11 +701,9 @@ fn set_date_value(this_val : Value, v : Double) -> Unit raise Error {
 /// Create a Date object with the given time value
 fn make_date_object(t : Double, date_proto : Value) -> Value {
   Value::Object({
-    bag: @runtime.make_property_bag(
-      internal_slots=Map::from_array([(@runtime.DateValue, Value::Number(t))]),
-    ),
+    bag: @runtime.make_property_bag(),
     prototype: date_proto,
-    kind: Ordinary,
+    kind: Date({ value: t, }),
     class_name: "Date",
     extensible: true,
   })
