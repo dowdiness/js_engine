@@ -63,7 +63,6 @@ Key entry points:
 - [docs/README.md](docs/README.md) — docs index, audience-separated
 - [docs/development.md](docs/development.md) — maintainer workflow
 - [docs/ROADMAP.md](docs/ROADMAP.md) — test262 pass rate, failure breakdown, next phase targets
-- [docs/agent-todo.md](docs/agent-todo.md) — small AI-friendly tasks
 - [docs/GLOSSARY.md](docs/GLOSSARY.md) — terminology
 
 Docs rules:

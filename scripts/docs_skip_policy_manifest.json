@@ -10,7 +10,6 @@
     "class-static-methods-private"
   ],
   "active_intent_docs": [
-    "docs/agent-todo.md",
     "docs/ROADMAP.md",
     "docs/TEST262.md",
     "docs/supported-features.md"

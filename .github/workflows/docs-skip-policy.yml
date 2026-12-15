@@ -4,7 +4,6 @@ on:
   push:
     branches: [main]
     paths:
-      - 'docs/agent-todo.md'
       - 'docs/ROADMAP.md'
       - 'docs/TEST262.md'
       - 'docs/supported-features.md'
@@ -16,7 +15,6 @@ on:
   pull_request:
     branches: [main]
     paths:
-      - 'docs/agent-todo.md'
       - 'docs/ROADMAP.md'
       - 'docs/TEST262.md'
       - 'docs/supported-features.md'
