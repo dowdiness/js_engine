@@ -155,13 +155,9 @@ negative IDs. Reserve IDs in code comments before adding new hidden slots:
 | ID range | Purpose | Location |
 |---|---|---|
 | `-1..-2` | Array exotic length/prototype override slots | `interpreter/runtime/value.mbt` |
-| `-3..-5` | Array iterator next-index, iterated-object, kind | `interpreter/runtime/iterators.mbt` |
 | `-101` | Packed function metadata (realm prototypes, source identity) | `interpreter/runtime/factories.mbt` |
 | `-111` | Final realm-stamp traversal marker | `interpreter/stdlib/builtins.mbt` |
-| `-112` | Realm-owned `%ArrayProto_values%` intrinsic cache | `interpreter/runtime/iterators.mbt` |
 | `-120..-122` | RegExp original source/flags and constructor slots | `interpreter/stdlib/builtins_regex.mbt` |
-| `-123..-128` | RegExp String Iterator internal slots | `interpreter/stdlib/builtins_regex.mbt` |
-| `-130..-132` | Map/Set iterator internal slots | `interpreter/stdlib/builtins_map_set.mbt` |
 
 ## Release Workflow
 

@@ -284,47 +284,6 @@ pub(all) enum SetIterationKind {
 }
 
 ///|
-/// ECMA-262 Array Iterator internal slots (ECMA-262 §23.1.5.1).
-pub(all) struct ArrayIteratorData {
-  mut iterated : Value?
-  mut next_index : Int64
-  kind : CollectionIterationKind
-}
-
-///|
-/// ECMA-262 String Iterator internal slots (ECMA-262 §22.1.5.1).
-pub(all) struct StringIteratorData {
-  mut iterated : String?
-  mut next_index : Int32
-}
-
-///|
-/// ECMA-262 Map Iterator internal slots (ECMA-262 §24.1.5.1).
-pub(all) struct MapIteratorData {
-  mut iterated : MapData?
-  mut next_index : Int32
-  kind : CollectionIterationKind
-}
-
-///|
-/// ECMA-262 Set Iterator internal slots (ECMA-262 §24.2.5.1).
-pub(all) struct SetIteratorData {
-  mut iterated : SetData?
-  mut next_index : Int32
-  kind : SetIterationKind
-}
-
-///|
-/// ECMA-262 RegExp String Iterator internal slots (ECMA-262 §22.2.9.1).
-pub(all) struct RegExpStringIteratorData {
-  regexp : Value
-  input : String
-  global : Bool
-  full_unicode : Bool
-  mut done : Bool
-}
-
-///|
 /// Semantic kind of an `ObjectData` instance, unifying mutually exclusive
 /// ECMA-262 internal-slot payloads into a single algebraic data type so
 /// illegal combinations are unrepresentable and backing stores are directly
@@ -354,16 +313,34 @@ pub(all) enum ObjectKind {
   Date(DateData)
   /// Async-from-Sync Iterator carrying [[SyncIteratorRecord]].
   AsyncFromSyncIterator(AsyncFromSyncIteratorData)
-  /// Array Iterator carrying [[IteratedArrayLike]], [[ArrayLikeNextIndex]], and [[ArrayLikeIterationKind]].
-  ArrayIterator(ArrayIteratorData)
-  /// String Iterator carrying [[IteratedString]] and [[StringIteratorNextIndex]].
-  StringIterator(StringIteratorData)
-  /// Map Iterator carrying [[IteratedMap]], [[MapNextIndex]], and [[MapIterationKind]].
-  MapIterator(MapIteratorData)
-  /// Set Iterator carrying [[IteratedSet]], [[SetNextIndex]], and [[SetIterationKind]].
-  SetIterator(SetIteratorData)
-  /// RegExp String Iterator carrying [[IteratingRegExp]], [[IteratedString]], flags, and [[Done]].
-  RegExpStringIterator(RegExpStringIteratorData)
+  /// Array Iterator carrying [[IteratedArrayLike]], [[ArrayLikeNextIndex]], and [[ArrayLikeIterationKind]] (ECMA-262 §23.1.5.1).
+  ArrayIterator(
+    mut iterated~ : Value?,
+    mut next_index~ : Int64,
+    kind~ : CollectionIterationKind,
+  )
+  /// String Iterator carrying [[IteratedString]] and [[StringIteratorNextIndex]] (ECMA-262 §22.1.5.1).
+  StringIterator(mut iterated~ : String?, mut next_index~ : Int32)
+  /// Map Iterator carrying [[IteratedMap]], [[MapNextIndex]], and [[MapIterationKind]] (ECMA-262 §24.1.5.1).
+  MapIterator(
+    mut iterated~ : MapData?,
+    mut next_index~ : Int32,
+    kind~ : CollectionIterationKind,
+  )
+  /// Set Iterator carrying [[IteratedSet]], [[SetNextIndex]], and [[SetIterationKind]] (ECMA-262 §24.2.5.1).
+  SetIterator(
+    mut iterated~ : SetData?,
+    mut next_index~ : Int32,
+    kind~ : SetIterationKind,
+  )
+  /// RegExp String Iterator carrying [[IteratingRegExp]], [[IteratedString]], flags, and [[Done]] (ECMA-262 §22.2.9.1).
+  RegExpStringIterator(
+    regexp~ : Value,
+    input~ : String,
+    global~ : Bool,
+    full_unicode~ : Bool,
+    mut done~ : Bool,
+  )
 }
 
 ///|

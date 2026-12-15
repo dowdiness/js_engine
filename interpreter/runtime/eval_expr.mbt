@@ -2176,11 +2176,11 @@ fn Interpreter::eval_instanceof_values(
             | SymbolObject(_)
             | Date(_)
             | AsyncFromSyncIterator(_)
-            | ArrayIterator(_)
-            | StringIterator(_)
-            | MapIterator(_)
-            | SetIterator(_)
-            | RegExpStringIterator(_) =>
+            | ArrayIterator(..)
+            | StringIterator(..)
+            | MapIterator(..)
+            | SetIterator(..)
+            | RegExpStringIterator(..) =>
               raise @errors.TypeError(
                 message="Right-hand side of 'instanceof' is not callable",
               )

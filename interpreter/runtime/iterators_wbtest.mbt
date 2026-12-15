@@ -280,3 +280,117 @@ test "array iterators read live length" {
     call_array_iterator_next_for_test(interp, shrinking_iter),
   )
 }
+
+///|
+fn iter_result_parts(result : Value) -> (Value, Bool) raise Error {
+  guard result is Object(data) else { fail("expected iterator result object") }
+  let value = match data.bag.properties.get("value") {
+    Some(v) => v
+    None => fail("missing iterator result value")
+  }
+  let done = match data.bag.properties.get("done") {
+    Some(Bool(b)) => b
+    _ => fail("missing iterator result done flag")
+  }
+  (value, done)
+}
+
+///|
+test "string iterator preserves valid surrogate pairs and lone surrogates" {
+  let realm = RealmState::new()
+  // "A" + U+1F600 (surrogate pair) + lone high 0xD800 + "x" + lone low 0xDC00 + trailing lone high 0xD83D
+  let s = "A😀" +
+    String::from_array([(0xD800).unsafe_to_char()]) +
+    "x" +
+    String::from_array([(0xDC00).unsafe_to_char()]) +
+    String::from_array([(0xD83D).unsafe_to_char()])
+  let iter = realm.make_string_iterator_value(s)
+
+  // Newly constructed iterator allocates no PropertyBagAux / symbol maps.
+  guard iter is Object(iter_data) else { fail("expected Object") }
+  assert_true(iter_data.bag.symbol_properties_opt() is None)
+
+  let (v1, d1) = iter_result_parts(string_iterator_next(iter))
+  assert_eq(d1, false)
+  guard v1 is String_("A") else { fail("expected 'A'") }
+
+  let (v2, d2) = iter_result_parts(string_iterator_next(iter))
+  assert_eq(d2, false)
+  guard v2 is String_("😀") else { fail("expected '😀'") }
+
+  let (v3, d3) = iter_result_parts(string_iterator_next(iter))
+  assert_eq(d3, false)
+  guard v3 is String_(lone_hi) else { fail("expected lone high surrogate") }
+  assert_eq(lone_hi.length(), 1)
+  assert_eq(lone_hi[0], 0xD800)
+
+  let (v4, d4) = iter_result_parts(string_iterator_next(iter))
+  assert_eq(d4, false)
+  guard v4 is String_("x") else { fail("expected 'x'") }
+
+  let (v5, d5) = iter_result_parts(string_iterator_next(iter))
+  assert_eq(d5, false)
+  guard v5 is String_(lone_lo) else { fail("expected lone low surrogate") }
+  assert_eq(lone_lo.length(), 1)
+  assert_eq(lone_lo[0], 0xDC00)
+
+  let (v6, d6) = iter_result_parts(string_iterator_next(iter))
+  assert_eq(d6, false)
+  guard v6 is String_(trail_hi) else {
+    fail("expected trailing high surrogate")
+  }
+  assert_eq(trail_hi.length(), 1)
+  assert_eq(trail_hi[0], 0xD83D)
+
+  // Exhaustion clears [[IteratedString]] and stays done on subsequent calls.
+  let (v7, d7) = iter_result_parts(string_iterator_next(iter))
+  assert_eq(d7, true)
+  guard v7 is Undefined else { fail("expected Undefined") }
+  guard iter_data.kind is StringIterator(iterated=None, ..) else {
+    fail("expected iterated cleared to None")
+  }
+  let (v8, d8) = iter_result_parts(string_iterator_next(iter))
+  assert_eq(d8, true)
+  guard v8 is Undefined else { fail("expected Undefined on repeat next") }
+}
+
+///|
+test "iterator next rejects cross-receiver and prototype calls without aux allocation" {
+  let interp = Interpreter::new()
+  let realm = interp.realm_state
+  let arr_iter = realm.make_array_values_iterator_value(
+    make_array([Number(1.0)]),
+  )
+  let str_iter = realm.make_string_iterator_value("z")
+
+  // Array iterator also starts with no PropertyBagAux allocated.
+  guard arr_iter is Object(arr_iter_data) else { fail("expected Object") }
+  assert_true(arr_iter_data.bag.symbol_properties_opt() is None)
+
+  // Cross-receiver and prototype brand checks must throw TypeError.
+  let str_on_arr : Result[Value, Error] = Ok(string_iterator_next(arr_iter)) catch {
+    err => Err(err)
+  }
+  assert_true(str_on_arr is Err(@errors.TypeError(_)))
+
+  let str_on_proto : Result[Value, Error] = Ok(
+    string_iterator_next(realm.get_string_iterator_proto()),
+  ) catch {
+    err => Err(err)
+  }
+  assert_true(str_on_proto is Err(@errors.TypeError(_)))
+
+  let arr_on_str : Result[Value, Error] = Ok(
+    array_iterator_next(interp, str_iter),
+  ) catch {
+    err => Err(err)
+  }
+  assert_true(arr_on_str is Err(@errors.TypeError(_)))
+
+  let arr_on_proto : Result[Value, Error] = Ok(
+    array_iterator_next(interp, realm.get_array_iterator_proto()),
+  ) catch {
+    err => Err(err)
+  }
+  assert_true(arr_on_proto is Err(@errors.TypeError(_)))
+}

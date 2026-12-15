@@ -339,6 +339,8 @@ pub fn make_arraybuffer_object(Int32, Value) -> Value?
 
 pub fn make_bound_func(Value, Value, Array[Value], prototype~ : Value, name~ : String, length~ : Double, realm_state? : RealmState?) -> Value
 
+pub fn make_builtin_iterator(prototype~ : Value, kind~ : ObjectKind, class_name~ : String) -> Value
+
 pub fn make_canonical_proxy_constructor(RealmState) -> Value
 
 pub fn[T : ExecutorCode] make_classified_executor_arrow_function(Array[String], Environment, Bool, T, Array[@ast.Stmt], rest_param? : String?) -> Value
@@ -591,12 +593,6 @@ pub(all) struct ArrayData {
   mut length_writable : Bool
   holes : Map[Int32, Unit]
   mut extensible : Bool
-}
-
-pub(all) struct ArrayIteratorData {
-  mut iterated : Value?
-  mut next_index : Int64
-  kind : CollectionIterationKind
 }
 
 pub(all) struct AsyncFromSyncIteratorData {
@@ -1222,12 +1218,6 @@ pub(all) struct MapData {
 }
 pub fn MapData::MapData(Array[(Value, Value)], prototype? : Value?) -> Self
 
-pub(all) struct MapIteratorData {
-  mut iterated : MapData?
-  mut next_index : Int32
-  kind : CollectionIterationKind
-}
-
 pub(all) struct Microtask {
   callback : Value
   args : Array[Value]
@@ -1270,11 +1260,11 @@ pub(all) enum ObjectKind {
   SymbolObject(SymbolData)
   Date(DateData)
   AsyncFromSyncIterator(AsyncFromSyncIteratorData)
-  ArrayIterator(ArrayIteratorData)
-  StringIterator(StringIteratorData)
-  MapIterator(MapIteratorData)
-  SetIterator(SetIteratorData)
-  RegExpStringIterator(RegExpStringIteratorData)
+  ArrayIterator(mut iterated~ : Value?, mut next_index~ : Int64, kind~ : CollectionIterationKind)
+  StringIterator(mut iterated~ : String?, mut next_index~ : Int32)
+  MapIterator(mut iterated~ : MapData?, mut next_index~ : Int32, kind~ : CollectionIterationKind)
+  SetIterator(mut iterated~ : SetData?, mut next_index~ : Int32, kind~ : SetIterationKind)
+  RegExpStringIterator(regexp~ : Value, input~ : String, global~ : Bool, full_unicode~ : Bool, mut done~ : Bool)
 }
 
 pub(all) struct PartialDescriptor {
@@ -1448,14 +1438,6 @@ pub fn RealmState::register_constructor_prototype(Self, String, Value) -> Unit
 pub fn RealmState::set_array_proto_values_intrinsic(Self, Value) -> Unit
 pub fn RealmState::set_intrinsic_prototype(Self, IntrinsicPrototype, Value) -> Unit
 
-pub(all) struct RegExpStringIteratorData {
-  regexp : Value
-  input : String
-  global : Bool
-  full_unicode : Bool
-  mut done : Bool
-}
-
 #derive(Eq)
 pub(all) enum RejectionOperation {
   Reject
@@ -1517,12 +1499,6 @@ pub(all) enum SetIterationKind {
   Entries
 }
 
-pub(all) struct SetIteratorData {
-  mut iterated : SetData?
-  mut next_index : Int32
-  kind : SetIterationKind
-}
-
 pub(all) enum Signal {
   Normal(Value)
   ReturnSignal(Value)
@@ -1553,11 +1529,6 @@ pub(all) struct StdlibHooks {
   typedarray_set_index : (ObjectData, Int32, Double) -> Unit
   typedarray_is_valid_index : (ObjectData, Int32) -> Bool
   create_realm : () -> Interpreter
-}
-
-pub(all) struct StringIteratorData {
-  mut iterated : String?
-  mut next_index : Int32
 }
 
 pub(all) struct SymbolData {
