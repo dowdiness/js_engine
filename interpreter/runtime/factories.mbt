@@ -136,26 +136,20 @@ pub fn make_func(data : FuncData) -> Value {
     None => ""
   }
   let func_length = data.params.length().to_double()
-  let nf_desc : PropDescriptor = {
-    writable: false,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  let nf_desc : PropDescriptor = Data(
+    writable=false,
+    enumerable=false,
+    configurable=true,
+  )
   let func_props : Map[String, Value] = Map([])
   let func_descs : Map[String, PropDescriptor] = Map([])
   if !data.is_method {
     func_props["prototype"] = proto
-    func_descs["prototype"] = {
-      writable: true,
-      enumerable: false,
-      configurable: false,
-      getter: None,
-      setter: None,
-      is_accessor: false,
-    }
+    func_descs["prototype"] = Data(
+      writable=true,
+      enumerable=false,
+      configurable=false,
+    )
   }
   func_props["length"] = Number(func_length)
   func_props["name"] = String_(func_name)
@@ -181,14 +175,11 @@ pub fn make_func(data : FuncData) -> Value {
     match proto {
       Object(proto_data) => {
         proto_data.bag.properties["constructor"] = func_obj
-        proto_data.bag.descriptors["constructor"] = {
-          writable: true,
-          enumerable: false,
-          configurable: true,
-          getter: None,
-          setter: None,
-          is_accessor: false,
-        }
+        proto_data.bag.descriptors["constructor"] = Data(
+          writable=true,
+          enumerable=false,
+          configurable=true,
+        )
       }
       _ => ()
     }
@@ -231,26 +222,20 @@ pub fn make_func_ext(data : FuncDataExt) -> Value {
     None => ""
   }
   let func_length = expected_argument_count_ext(data.params)
-  let nf_desc : PropDescriptor = {
-    writable: false,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  let nf_desc : PropDescriptor = Data(
+    writable=false,
+    enumerable=false,
+    configurable=true,
+  )
   let func_props : Map[String, Value] = Map([])
   let func_descs : Map[String, PropDescriptor] = Map([])
   if !data.is_method {
     func_props["prototype"] = proto
-    func_descs["prototype"] = {
-      writable: true,
-      enumerable: false,
-      configurable: false,
-      getter: None,
-      setter: None,
-      is_accessor: false,
-    }
+    func_descs["prototype"] = Data(
+      writable=true,
+      enumerable=false,
+      configurable=false,
+    )
   }
   func_props["length"] = Number(func_length.to_double())
   func_props["name"] = String_(func_name)
@@ -276,14 +261,11 @@ pub fn make_func_ext(data : FuncDataExt) -> Value {
     match proto {
       Object(proto_data) => {
         proto_data.bag.properties["constructor"] = func_obj
-        proto_data.bag.descriptors["constructor"] = {
-          writable: true,
-          enumerable: false,
-          configurable: true,
-          getter: None,
-          setter: None,
-          is_accessor: false,
-        }
+        proto_data.bag.descriptors["constructor"] = Data(
+          writable=true,
+          enumerable=false,
+          configurable=true,
+        )
       }
       _ => ()
     }
@@ -515,14 +497,11 @@ fn build_func_object(
   let function_proto = get_func_proto(realm_state~)
   let realm_protos = function_realm_protos_from_state(realm_state~)
   let source_identity = source_identity_from_state(realm_state~)
-  let nf_desc : PropDescriptor = {
-    writable: false,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  let nf_desc : PropDescriptor = Data(
+    writable=false,
+    enumerable=false,
+    configurable=true,
+  )
   Object({
     bag: make_property_bag(
       properties={ "length": Number(length.to_double()), "name": String_(name) },
@@ -554,14 +533,11 @@ pub fn make_bound_func(
   length~ : Double,
   realm_state~ : RealmState? = None,
 ) -> Value {
-  let nf_desc : PropDescriptor = {
-    writable: false,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  let nf_desc : PropDescriptor = Data(
+    writable=false,
+    enumerable=false,
+    configurable=true,
+  )
   stamp_function_realm_impl(
     Object({
       bag: make_property_bag(
@@ -735,14 +711,7 @@ fn function_realm_symbol_props(
 
 ///|
 fn function_realm_symbol_desc() -> PropDescriptor {
-  {
-    writable: false,
-    enumerable: false,
-    configurable: false,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  Data(writable=false, enumerable=false, configurable=false)
 }
 
 ///|

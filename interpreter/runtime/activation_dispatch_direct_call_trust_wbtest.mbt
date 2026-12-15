@@ -92,10 +92,15 @@ test "direct numeric recursion trust rejects noncanonical global representations
     "function f(n){if(n===0)return 0;return 1+f(n-1);}", "f",
   )
   guard descriptor_interp.global_this is Object(descriptor_global) &&
-    descriptor_global.bag.descriptors.get("f") is Some(descriptor) else {
+    descriptor_global.bag.descriptors.get("f")
+    is Some(Data(writable~, enumerable~, ..)) else {
     fail("expected the canonical global function descriptor")
   }
-  descriptor.configurable = true
+  descriptor_global.bag.descriptors["f"] = Data(
+    writable~,
+    enumerable~,
+    configurable=true,
+  )
   inspect(
     descriptor_interp.preflight_direct_numeric_recursion_call(
       descriptor_callee,
@@ -226,10 +231,14 @@ test "direct numeric recursion trust revalidates canonical global descriptors" {
   )
   guard configurable_interp.global_this is Object(configurable_global) &&
     configurable_global.bag.descriptors.get("f")
-    is Some(configurable_descriptor) else {
+    is Some(Data(writable~, enumerable~, ..)) else {
     fail("expected the sealed global function descriptor")
   }
-  configurable_descriptor.configurable = true
+  configurable_global.bag.descriptors["f"] = Data(
+    writable~,
+    enumerable~,
+    configurable=true,
+  )
   let configurable_result = try {
     let _ = configurable_registry.require_named(configurable_interp, "f")
     "accepted"
@@ -247,8 +256,12 @@ test "direct numeric recursion trust revalidates canonical global descriptors" {
     accessor_global.bag.descriptors.get("f") is Some(accessor_descriptor) else {
     fail("expected the sealed global function descriptor")
   }
-  accessor_descriptor.is_accessor = true
-  accessor_descriptor.getter = Some(accessor_callee)
+  accessor_global.bag.descriptors["f"] = Accessor(
+    getter=Some(accessor_callee),
+    setter=None,
+    enumerable=accessor_descriptor.is_enumerable(),
+    configurable=accessor_descriptor.is_configurable(),
+  )
   let accessor_result = try {
     let _ = accessor_registry.require_callee(accessor_interp, accessor_callee)
     "accepted"

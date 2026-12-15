@@ -377,11 +377,8 @@ pub fn setup_dataview_builtins(
   // Getters: buffer, byteLength, byteOffset
   for getter_name in ["buffer", "byteLength", "byteOffset"] {
     dv_proto_props[getter_name] = Undefined
-    dv_proto_descs[getter_name] = {
-      writable: false,
-      enumerable: false,
-      configurable: true,
-      getter: Some(
+    dv_proto_descs[getter_name] = Accessor(
+      getter=Some(
         @runtime.make_method_func(name="get \{getter_name}", length=0, fn(
           this_val,
           _args,
@@ -406,9 +403,10 @@ pub fn setup_dataview_builtins(
           }
         }),
       ),
-      setter: None,
-      is_accessor: true,
-    }
+      setter=None,
+      enumerable=false,
+      configurable=true,
+    )
   }
 
   // getInt8(byteOffset)
@@ -798,14 +796,11 @@ pub fn setup_dataview_builtins(
   )
 
   // Non-enumerable descriptors for all DataView prototype methods
-  let method_desc : PropDescriptor = {
-    writable: true,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  let method_desc : PropDescriptor = Data(
+    writable=true,
+    enumerable=false,
+    configurable=true,
+  )
   dv_proto_descs["getInt8"] = method_desc
   dv_proto_descs["getUint8"] = method_desc
   dv_proto_descs["getInt16"] = method_desc
@@ -831,14 +826,11 @@ pub fn setup_dataview_builtins(
   let dv_proto_sym_props : Map[Int32, Value] = Map([])
   dv_proto_sym_props[tostringtag_sym.id] = Value::String_("DataView")
   let dv_proto_sym_descs : Map[Int32, PropDescriptor] = Map([])
-  dv_proto_sym_descs[tostringtag_sym.id] = {
-    writable: false,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  dv_proto_sym_descs[tostringtag_sym.id] = Data(
+    writable=false,
+    enumerable=false,
+    configurable=true,
+  )
 
   let dv_proto : Value = Value::Object({
     bag: @runtime.make_property_bag(
@@ -854,27 +846,21 @@ pub fn setup_dataview_builtins(
   })
 
   // DataView constructor
-  let nf_desc : PropDescriptor = {
-    writable: false,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  let nf_desc : PropDescriptor = Data(
+    writable=false,
+    enumerable=false,
+    configurable=true,
+  )
   let dv_ctor_props : Map[String, Value] = Map([])
   dv_ctor_props["prototype"] = dv_proto
   dv_ctor_props["name"] = Value::String_("DataView")
   dv_ctor_props["length"] = Value::Number(1.0)
   let dv_ctor_descs : Map[String, PropDescriptor] = Map([])
-  dv_ctor_descs["prototype"] = {
-    writable: false,
-    enumerable: false,
-    configurable: false,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  dv_ctor_descs["prototype"] = Data(
+    writable=false,
+    enumerable=false,
+    configurable=false,
+  )
   dv_ctor_descs["name"] = nf_desc
   dv_ctor_descs["length"] = nf_desc
 

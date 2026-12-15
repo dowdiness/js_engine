@@ -13,14 +13,11 @@ fn make_error_value_with_env(
   msg : String,
   env : Environment?,
 ) -> Value {
-  let err_desc : PropDescriptor = {
-    writable: true,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  let err_desc : PropDescriptor = Data(
+    writable=true,
+    enumerable=false,
+    configurable=true,
+  )
   let err_props : Map[String, Value] = Map([])
   err_props["message"] = String_(msg)
   err_props["stack"] = String_(name + ": " + msg)
@@ -89,14 +86,11 @@ fn make_aggregate_error_value(
   errors : Array[Error],
   env : Environment?,
 ) -> Value {
-  let err_desc : PropDescriptor = {
-    writable: true,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  let err_desc : PropDescriptor = Data(
+    writable=true,
+    enumerable=false,
+    configurable=true,
+  )
   let err_props : Map[String, Value] = Map([])
   err_props["message"] = String_(msg)
   err_props["stack"] = String_("AggregateError: " + msg)

@@ -145,16 +145,7 @@ test "managed CopyDataProperties skips null undefined and non-enumerable values"
     Null,
     Ordinary,
     "Object",
-    {
-      "hidden": {
-        writable: true,
-        enumerable: false,
-        configurable: true,
-        getter: None,
-        setter: None,
-        is_accessor: false,
-      },
-    },
+    { "hidden": Data(writable=true, enumerable=false, configurable=true) },
     true,
   )
   run_executor_copy_data_properties_for_wb(interp, target, source)
@@ -329,11 +320,8 @@ test "managed Proxy ownKeys reads array-like length and indices through Get" {
     Ordinary,
     "Object",
     {
-      "length": {
-        writable: false,
-        enumerable: false,
-        configurable: true,
-        getter: Some(
+      "length": Accessor(
+        getter=Some(
           make_method_func(
             name="length getter",
             realm_state=Some(interp.realm_state),
@@ -343,14 +331,12 @@ test "managed Proxy ownKeys reads array-like length and indices through Get" {
             },
           ),
         ),
-        setter: None,
-        is_accessor: true,
-      },
-      "0": {
-        writable: false,
-        enumerable: true,
-        configurable: true,
-        getter: Some(
+        setter=None,
+        enumerable=false,
+        configurable=true,
+      ),
+      "0": Accessor(
+        getter=Some(
           make_method_func(
             name="index getter",
             realm_state=Some(interp.realm_state),
@@ -360,9 +346,10 @@ test "managed Proxy ownKeys reads array-like length and indices through Get" {
             },
           ),
         ),
-        setter: None,
-        is_accessor: true,
-      },
+        setter=None,
+        enumerable=true,
+        configurable=true,
+      ),
     },
     true,
   )
@@ -477,16 +464,7 @@ test "managed CopyDataProperties enforces non-configurable Proxy ownKeys invaria
     Null,
     Ordinary,
     "Object",
-    {
-      "a": {
-        writable: false,
-        enumerable: true,
-        configurable: false,
-        getter: None,
-        setter: None,
-        is_accessor: false,
-      },
-    },
+    { "a": Data(writable=false, enumerable=true, configurable=false) },
     true,
   )
   let own_keys = make_native_func(name="ownKeys", _args => make_array([]))
@@ -527,11 +505,13 @@ test "managed CopyDataProperties keeps one key snapshot across source mutation" 
           data.bag.properties.remove("b")
           data.bag.properties["d"] = Number(4.0)
           match data.bag.descriptors.get("c") {
-            Some(descriptor) => {
-              let changed = descriptor
-              changed.enumerable = false
-              data.bag.descriptors["c"] = changed
-            }
+            Some(Data(writable~, configurable~, ..)) =>
+              data.bag.descriptors["c"] = Data(
+                writable~,
+                enumerable=false,
+                configurable~,
+              )
+            Some(Accessor(..)) => ()
             None => ()
           }
         }
@@ -546,22 +526,13 @@ test "managed CopyDataProperties keeps one key snapshot across source mutation" 
     Ordinary,
     "Object",
     {
-      "a": {
-        writable: false,
-        enumerable: true,
-        configurable: true,
-        getter: Some(getter),
-        setter: None,
-        is_accessor: true,
-      },
-      "c": {
-        writable: true,
-        enumerable: true,
-        configurable: true,
-        getter: None,
-        setter: None,
-        is_accessor: false,
-      },
+      "a": Accessor(
+        getter=Some(getter),
+        setter=None,
+        enumerable=true,
+        configurable=true,
+      ),
+      "c": Data(writable=true, enumerable=true, configurable=true),
     },
     true,
   )
@@ -595,14 +566,12 @@ test "managed CopyDataProperties creates data properties for proto-named and sym
     Ordinary,
     "Object",
     {
-      "__proto__": {
-        writable: false,
-        enumerable: true,
-        configurable: true,
-        getter: None,
-        setter: Some(inherited_setter),
-        is_accessor: true,
-      },
+      "__proto__": Accessor(
+        getter=None,
+        setter=Some(inherited_setter),
+        enumerable=true,
+        configurable=true,
+      ),
     },
     true,
   )
@@ -642,7 +611,7 @@ test "managed CopyDataProperties creates data properties for proto-named and sym
     content="2",
   )
   match interp.get_own_property(target, String_("__proto__")) {
-    Some((descriptor, _)) => assert_true(!descriptor.is_accessor)
+    Some((descriptor, _)) => assert_true(descriptor is Data(..))
     None => fail("proto-named source key must become an own data property")
   }
 }
@@ -711,14 +680,12 @@ test "managed CopyDataProperties preserves abrupt trap-result Get failure" {
     Ordinary,
     "Object",
     {
-      "length": {
-        writable: false,
-        enumerable: false,
-        configurable: true,
-        getter: Some(length_getter),
-        setter: None,
-        is_accessor: true,
-      },
+      "length": Accessor(
+        getter=Some(length_getter),
+        setter=None,
+        enumerable=false,
+        configurable=true,
+      ),
     },
     true,
   )
@@ -774,11 +741,8 @@ test "managed CopyDataProperties preserves abrupt trap-result index Get failure"
     Ordinary,
     "Object",
     {
-      "length": {
-        writable: false,
-        enumerable: false,
-        configurable: true,
-        getter: Some(
+      "length": Accessor(
+        getter=Some(
           make_method_func(
             name="ownKeys length",
             realm_state=Some(interp.realm_state),
@@ -788,17 +752,16 @@ test "managed CopyDataProperties preserves abrupt trap-result index Get failure"
             },
           ),
         ),
-        setter: None,
-        is_accessor: true,
-      },
-      "0": {
-        writable: false,
-        enumerable: false,
-        configurable: true,
-        getter: Some(index_getter),
-        setter: None,
-        is_accessor: true,
-      },
+        setter=None,
+        enumerable=false,
+        configurable=true,
+      ),
+      "0": Accessor(
+        getter=Some(index_getter),
+        setter=None,
+        enumerable=false,
+        configurable=true,
+      ),
     },
     true,
   )
@@ -933,14 +896,12 @@ test "managed CopyDataProperties retains a after descriptor getter failure on b"
         Ordinary,
         "Object",
         {
-          "enumerable": {
-            writable: false,
-            enumerable: false,
-            configurable: true,
-            getter: Some(enumerable_getter),
-            setter: None,
-            is_accessor: true,
-          },
+          "enumerable": Accessor(
+            getter=Some(enumerable_getter),
+            setter=None,
+            enumerable=false,
+            configurable=true,
+          ),
         },
         true,
       )

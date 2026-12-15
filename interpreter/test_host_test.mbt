@@ -32,14 +32,11 @@ fn install_test_global(
   match interp.global_this {
     Object(data) => {
       data.bag.properties[name] = value
-      data.bag.descriptors[name] = {
-        writable: true,
-        enumerable: false,
-        configurable: true,
-        getter: None,
-        setter: None,
-        is_accessor: false,
-      }
+      data.bag.descriptors[name] = Data(
+        writable=true,
+        enumerable=false,
+        configurable=true,
+      )
     }
     _ => ()
   }

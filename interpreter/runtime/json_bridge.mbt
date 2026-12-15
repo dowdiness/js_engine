@@ -153,11 +153,11 @@ fn json_bridge_value_to_json(
       for entry in data.bag.properties.iter() {
         let (key, property) = entry
         match data.bag.descriptors.get(key) {
-          Some(descriptor) if descriptor.is_accessor =>
+          Some(Accessor(..)) =>
             raise JsonBridgeFailure(
               "accessor properties are not accepted as JSON data: " + key,
             )
-          Some(descriptor) if !descriptor.enumerable =>
+          Some(descriptor) if !descriptor.is_enumerable() =>
             raise JsonBridgeFailure(
               "non-enumerable properties are not accepted as JSON data: " + key,
             )

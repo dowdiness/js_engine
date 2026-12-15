@@ -99,7 +99,7 @@ fn Interpreter::copy_object_rest_properties(
     }
     self.observe_execution_step()
     match self.get_own_property(value, key) {
-      Some((desc, _)) if desc.enumerable => {
+      Some((desc, _)) if desc.is_enumerable() => {
         self.observe_execution_step()
         let property_value = self.get_computed_property(value, key, loc)
         match key {

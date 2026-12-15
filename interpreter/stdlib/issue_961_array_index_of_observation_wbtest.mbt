@@ -83,14 +83,12 @@ test "Array.indexOf observes before indexed getter work" {
     true,
   )
   let bag = @runtime.PropertyBag::PropertyBag()
-  bag.descriptors["0"] = {
-    writable: false,
-    enumerable: true,
-    configurable: true,
-    getter: Some(getter),
-    setter: None,
-    is_accessor: true,
-  }
+  bag.descriptors["0"] = Accessor(
+    getter=Some(getter),
+    setter=None,
+    enumerable=true,
+    configurable=true,
+  )
   let array = Value::Array({
     elements: [Undefined, Undefined],
     bag,
@@ -131,14 +129,12 @@ test "Array.indexOf observation interrupts before indexed property work" {
     true,
   )
   let bag = @runtime.PropertyBag::PropertyBag()
-  bag.descriptors["0"] = {
-    writable: false,
-    enumerable: true,
-    configurable: true,
-    getter: Some(getter),
-    setter: None,
-    is_accessor: true,
-  }
+  bag.descriptors["0"] = Accessor(
+    getter=Some(getter),
+    setter=None,
+    enumerable=true,
+    configurable=true,
+  )
   let array = Value::Array({
     elements: [Undefined],
     bag,

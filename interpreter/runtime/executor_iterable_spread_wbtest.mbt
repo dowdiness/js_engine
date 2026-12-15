@@ -179,22 +179,18 @@ test "managed iterable spread preserves receivers and protocol order" {
           },
         )
         let descriptors : Map[String, PropDescriptor] = {
-          "done": {
-            writable: false,
-            enumerable: true,
-            configurable: true,
-            getter: Some(done_getter),
-            setter: None,
-            is_accessor: true,
-          },
-          "value": {
-            writable: false,
-            enumerable: true,
-            configurable: true,
-            getter: Some(value_getter),
-            setter: None,
-            is_accessor: true,
-          },
+          "done": Accessor(
+            getter=Some(done_getter),
+            setter=None,
+            enumerable=true,
+            configurable=true,
+          ),
+          "value": Accessor(
+            getter=Some(value_getter),
+            setter=None,
+            enumerable=true,
+            configurable=true,
+          ),
         }
         make_object(Map([]), Null, Ordinary, "Object", descriptors, true)
       }
@@ -367,22 +363,18 @@ test "default symbol lookup shadows getterless accessors" {
     realm_state=Some(interp.realm_state),
     fn(_this_value, _args) { Undefined },
   )
-  let setter_only = {
-    writable: false,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: Some(setter),
-    is_accessor: true,
-  }
-  let getter_undefined = {
-    writable: false,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: true,
-  }
+  let setter_only = Accessor(
+    getter=None,
+    setter=Some(setter),
+    enumerable=false,
+    configurable=true,
+  )
+  let getter_undefined = Accessor(
+    getter=None,
+    setter=None,
+    enumerable=false,
+    configurable=true,
+  )
   let object_setter = make_object(
     Map([]),
     proto,
@@ -482,14 +474,12 @@ test "bare Map and Set fallback cannot bypass getterless own iterators" {
     realm_state=Some(interp.realm_state),
     fn(_this_value, _args) { Undefined },
   )
-  let setter_only = {
-    writable: false,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: Some(setter),
-    is_accessor: true,
-  }
+  let setter_only = Accessor(
+    getter=None,
+    setter=Some(setter),
+    enumerable=false,
+    configurable=true,
+  )
   let map = Map(MapData([]))
   let set = Set(SetData([]))
   match map {
@@ -693,14 +683,12 @@ test "Map and Set spread fallback respects observable overrides" {
     realm_state=Some(interp.realm_state),
     fn(_this_value, _args) { Undefined },
   )
-  let setter_only = {
-    writable: false,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: Some(setter),
-    is_accessor: true,
-  }
+  let setter_only = Accessor(
+    getter=None,
+    setter=Some(setter),
+    enumerable=false,
+    configurable=true,
+  )
   let map_own = Map(MapData([]))
   match map_own {
     Map(data) => data.bag.set_symbol_descriptor(iterator_sym.id, setter_only)
@@ -724,14 +712,15 @@ test "Map and Set spread fallback respects observable overrides" {
   let set_proto = make_plain_object()
   match set_proto {
     Object(data) =>
-      data.bag.set_symbol_descriptor(iterator_sym.id, {
-        writable: false,
-        enumerable: false,
-        configurable: true,
-        getter: Some(getter),
-        setter: None,
-        is_accessor: true,
-      })
+      data.bag.set_symbol_descriptor(
+        iterator_sym.id,
+        Accessor(
+          getter=Some(getter),
+          setter=None,
+          enumerable=false,
+          configurable=true,
+        ),
+      )
     _ => fail("Set prototype fixture must be an object")
   }
   let set_inherited = Set(SetData([], prototype=Some(set_proto)))
@@ -793,14 +782,15 @@ test "tree-walker spread deep Array accessor shadows higher iterator" {
         realm_state=Some(interp.realm_state),
         fn(_this_value, _args) { Undefined },
       )
-      data.bag.set_symbol_descriptor(iterator_sym.id, {
-        writable: false,
-        enumerable: false,
-        configurable: true,
-        getter: None,
-        setter: Some(setter),
-        is_accessor: true,
-      })
+      data.bag.set_symbol_descriptor(
+        iterator_sym.id,
+        Accessor(
+          getter=None,
+          setter=Some(setter),
+          enumerable=false,
+          configurable=true,
+        ),
+      )
     }
     _ => fail("deep prototype fixture must be an object")
   }
@@ -844,14 +834,10 @@ test "tree-walker spread deep Array getterless iterator is absent" {
   match deep {
     Object(data) => {
       data.prototype = higher
-      data.bag.set_symbol_descriptor(iterator_sym.id, {
-        writable: false,
-        enumerable: false,
-        configurable: true,
-        getter: None,
-        setter: None,
-        is_accessor: true,
-      })
+      data.bag.set_symbol_descriptor(
+        iterator_sym.id,
+        Accessor(getter=None, setter=None, enumerable=false, configurable=true),
+      )
     }
     _ => fail("deep prototype fixture must be an object")
   }
@@ -914,14 +900,15 @@ test "tree-walker spread deep Array getter keeps receiver and returned iterator"
           iterator_method
         },
       )
-      data.bag.set_symbol_descriptor(iterator_sym.id, {
-        writable: false,
-        enumerable: false,
-        configurable: true,
-        getter: Some(getter),
-        setter: None,
-        is_accessor: true,
-      })
+      data.bag.set_symbol_descriptor(
+        iterator_sym.id,
+        Accessor(
+          getter=Some(getter),
+          setter=None,
+          enumerable=false,
+          configurable=true,
+        ),
+      )
     }
     _ => fail("deep prototype fixture must be an object")
   }
@@ -968,14 +955,15 @@ test "tree-walker spread Promise setter-only iterator shadows inherited callable
         realm_state=Some(interp.realm_state),
         fn(_this_value, _args) { Undefined },
       )
-      data.bag.set_symbol_descriptor(iterator_sym.id, {
-        writable: false,
-        enumerable: false,
-        configurable: true,
-        getter: None,
-        setter: Some(setter),
-        is_accessor: true,
-      })
+      data.bag.set_symbol_descriptor(
+        iterator_sym.id,
+        Accessor(
+          getter=None,
+          setter=Some(setter),
+          enumerable=false,
+          configurable=true,
+        ),
+      )
     }
     _ => fail("Promise fixture must be a Promise")
   }

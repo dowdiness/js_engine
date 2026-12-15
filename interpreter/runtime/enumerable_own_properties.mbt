@@ -17,7 +17,7 @@
 /// descriptor is recorded (the ordinary-object convention for data properties
 /// created without an explicit descriptor).
 fn bag_key_enumerable(bag : PropertyBag, key : String) -> Bool {
-  bag.descriptors.get(key).map(d => d.enumerable).unwrap_or(true)
+  bag.descriptors.get(key).map(d => d.is_enumerable()).unwrap_or(true)
 }
 
 ///|
@@ -39,7 +39,7 @@ fn proxy_enumerable_own_string_keys(
         guard key is Value::String_(s) else { continue }
         interp.observe_execution_step()
         match interp.get_own_property(obj, key) {
-          Some((desc, _)) if desc.enumerable => result.push(s)
+          Some((desc, _)) if desc.is_enumerable() => result.push(s)
           _ => ()
         }
       }
@@ -71,7 +71,7 @@ pub fn object_keys(interp : Interpreter, obj : Value) -> Value raise Error {
       for k in module_namespace_own_string_keys_observed(interp, data) {
         interp.observe_execution_step()
         let enumerable = match interp.get_own_property(obj, String_(k)) {
-          Some((desc, _)) => desc.enumerable
+          Some((desc, _)) => desc.is_enumerable()
           None => false
         }
         if enumerable {
@@ -169,7 +169,7 @@ pub fn object_values(interp : Interpreter, obj : Value) -> Value raise Error {
       for k in module_namespace_own_string_keys_observed(interp, data) {
         interp.observe_execution_step()
         match interp.get_own_property(obj, String_(k)) {
-          Some((desc, value)) if desc.enumerable => vals.push(value)
+          Some((desc, value)) if desc.is_enumerable() => vals.push(value)
           _ => ()
         }
       }
@@ -249,7 +249,7 @@ pub fn object_entries(interp : Interpreter, obj : Value) -> Value raise Error {
       for k in module_namespace_own_string_keys_observed(interp, data) {
         interp.observe_execution_step()
         match interp.get_own_property(obj, String_(k)) {
-          Some((desc, value)) if desc.enumerable =>
+          Some((desc, value)) if desc.is_enumerable() =>
             entries.push(make_array([Value::String_(k), value]))
           _ => ()
         }

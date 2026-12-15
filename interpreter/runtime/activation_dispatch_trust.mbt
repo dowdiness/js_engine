@@ -131,14 +131,8 @@ fn numeric_recursion_global_property_is_canonical(
   global_object : ObjectData,
   name : String,
 ) -> Bool {
-  match ordinary_get_own_string_desc(global_object.bag, name) {
-    Some(desc) =>
-      !desc.is_accessor &&
-      desc.writable &&
-      desc.enumerable &&
-      !desc.configurable
-    None => false
-  }
+  ordinary_get_own_string_desc(global_object.bag, name)
+  is Some(Data(writable=true, enumerable=true, configurable=false))
 }
 
 ///|

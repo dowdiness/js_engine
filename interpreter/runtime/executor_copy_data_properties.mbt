@@ -203,7 +203,7 @@ fn ExecutorOwnPropertyKeysOperation::consume_target_descriptor(
   }
   interp.observe_execution_step()
   match descriptor {
-    Some(info) if !info.descriptor.configurable =>
+    Some(info) if !info.descriptor.is_configurable() =>
       self.target_nonconfigurable_keys.push(key)
     _ => self.target_configurable_keys.push(key)
   }
@@ -735,7 +735,7 @@ fn ExecutorCopyDataPropertiesFrame::consume_get_own(
 ) -> ExecutorActivationStep raise Error {
   self.current_key = Some(self.keys[self.index])
   match descriptor {
-    Some(info) if info.descriptor.enumerable => {
+    Some(info) if info.descriptor.is_enumerable() => {
       interp.observe_execution_step()
       self.phase = ExecutorCopyDataPropertiesAwaitGet
       executor_copy_key_get(

@@ -356,14 +356,11 @@ fn setup_reflect_builtins(
   reflect_descs["set"] = method_desc
   reflect_descs["setPrototypeOf"] = method_desc
   let reflect_sym_descs : Map[Int32, PropDescriptor] = Map([])
-  reflect_sym_descs[tostringtag_sym.id] = {
-    writable: false,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  reflect_sym_descs[tostringtag_sym.id] = Data(
+    writable=false,
+    enumerable=false,
+    configurable=true,
+  )
   let reflect_obj : Value = Value::Object({
     bag: @runtime.make_property_bag(
       properties=reflect_props,

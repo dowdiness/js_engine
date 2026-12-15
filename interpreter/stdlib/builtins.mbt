@@ -86,14 +86,16 @@ fn stamp_realm_functions_in_bag(
     }
   }
   bag.descriptors.each((_, descriptor) => {
-    stamp_accessor(descriptor.getter)
-    stamp_accessor(descriptor.setter)
+    if descriptor is Accessor(getter~, setter~, ..) {
+      stamp_accessor(getter)
+      stamp_accessor(setter)
+    }
   })
   if bag.symbol_descriptors_opt() is Some(symbol_descriptors) {
     symbol_descriptors.each((key, descriptor) => {
-      if key >= 0 {
-        stamp_accessor(descriptor.getter)
-        stamp_accessor(descriptor.setter)
+      if key >= 0 && descriptor is Accessor(getter~, setter~, ..) {
+        stamp_accessor(getter)
+        stamp_accessor(setter)
       }
     })
   }
@@ -257,14 +259,11 @@ fn setup_builtins_with_realm_state_active(
   env.def_builtin("Infinity", Value::Number(1.0 / 0.0))
   env.def_builtin("undefined", Undefined)
 
-  let nf_desc : PropDescriptor = {
-    writable: false,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  let nf_desc : PropDescriptor = Data(
+    writable=false,
+    enumerable=false,
+    configurable=true,
+  )
   // eval(x) — NonConstructableCallable so that new eval() throws TypeError.
   // Direct eval is handled at the call-site in eval_call.
   // Indirect eval (0,eval)("code") is intercepted in call_value where the
@@ -568,14 +567,7 @@ fn setup_builtins_with_realm_state_active(
     bag: @runtime.make_property_bag(
       properties={ "length": Value::Number(0.0) },
       descriptors={
-        "length": {
-          writable: false,
-          enumerable: false,
-          configurable: false,
-          getter: None,
-          setter: None,
-          is_accessor: false,
-        },
+        "length": Data(writable=false, enumerable=false, configurable=false),
       },
     ),
     prototype: @runtime.get_obj_proto(realm_state=Some(realm_state)),
@@ -670,14 +662,7 @@ fn setup_builtins_with_realm_state_active(
       descriptors={
         "name": nf_desc,
         "length": nf_desc,
-        "prototype": {
-          writable: false,
-          enumerable: false,
-          configurable: false,
-          getter: None,
-          setter: None,
-          is_accessor: false,
-        },
+        "prototype": Data(writable=false, enumerable=false, configurable=false),
         "fromCharCode": @runtime.builtin_method_desc(),
         "fromCodePoint": @runtime.builtin_method_desc(),
         "raw": @runtime.builtin_method_desc(),
@@ -722,23 +707,17 @@ fn setup_builtins_with_realm_state_active(
             props[i.to_string()] = Value::String_(str[i:i + 1].to_owned())
           }
           let descs : Map[String, PropDescriptor] = Map([])
-          descs["length"] = {
-            writable: false,
-            enumerable: false,
-            configurable: false,
-            getter: None,
-            setter: None,
-            is_accessor: false,
-          }
+          descs["length"] = Data(
+            writable=false,
+            enumerable=false,
+            configurable=false,
+          )
           for i = 0; i < str.length(); i = i + 1 {
-            descs[i.to_string()] = {
-              writable: false,
-              enumerable: true,
-              configurable: false,
-              getter: None,
-              setter: None,
-              is_accessor: false,
-            }
+            descs[i.to_string()] = Data(
+              writable=false,
+              enumerable=true,
+              configurable=false,
+            )
           }
           Value::Object({
             bag: @runtime.make_property_bag(properties=props, descriptors=descs),
@@ -830,14 +809,7 @@ fn setup_builtins_with_realm_state_active(
       descriptors={
         "name": nf_desc,
         "length": nf_desc,
-        "prototype": {
-          writable: false,
-          enumerable: false,
-          configurable: false,
-          getter: None,
-          setter: None,
-          is_accessor: false,
-        },
+        "prototype": Data(writable=false, enumerable=false, configurable=false),
       },
     ),
     prototype: Null,

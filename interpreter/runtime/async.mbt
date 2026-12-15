@@ -21,14 +21,11 @@ fn Interpreter::make_async_function(
     Some(n) => n
     None => ""
   }
-  let nf_desc : PropDescriptor = {
-    writable: false,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  let nf_desc : PropDescriptor = Data(
+    writable=false,
+    enumerable=false,
+    configurable=true,
+  )
   let async_proto = get_function_prototype(self)
   let effective_closure : Environment = if has_name_binding {
     match name {
@@ -124,14 +121,11 @@ fn Interpreter::make_async_function_ext(
     Some(n) => n
     None => ""
   }
-  let nf_desc : PropDescriptor = {
-    writable: false,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  let nf_desc : PropDescriptor = Data(
+    writable=false,
+    enumerable=false,
+    configurable=true,
+  )
   let async_proto = get_function_prototype(self)
   let func_length = expected_argument_count_ext(params)
   let effective_closure : Environment = if has_name_binding {
@@ -434,14 +428,11 @@ fn make_async_gen_function_inner(
   fn_props["prototype"] = func_prototype
   fn_props["name"] = String_(func_name)
   fn_props["length"] = Number(func_length.to_double())
-  let nf_desc : PropDescriptor = {
-    writable: false,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  let nf_desc : PropDescriptor = Data(
+    writable=false,
+    enumerable=false,
+    configurable=true,
+  )
   let effective_closure : Environment = if has_name_binding {
     match name {
       Some(n) => {
@@ -466,14 +457,7 @@ fn make_async_gen_function_inner(
       bag: make_property_bag(properties=fn_props, descriptors={
         "name": nf_desc,
         "length": nf_desc,
-        "prototype": {
-          writable: true,
-          enumerable: false,
-          configurable: false,
-          getter: None,
-          setter: None,
-          is_accessor: false,
-        },
+        "prototype": Data(writable=true, enumerable=false, configurable=false),
       }),
       prototype: gen_func_proto,
       kind: Callable(
@@ -792,14 +776,11 @@ pub fn setup_async_function_constructor(
   let af_sym_descs : Map[Int32, PropDescriptor] = Map([])
   let tostringtag_sym = well_known_symbols.to_string_tag
   af_sym_props[tostringtag_sym.id] = String_("AsyncFunction")
-  af_sym_descs[tostringtag_sym.id] = {
-    writable: false,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  af_sym_descs[tostringtag_sym.id] = Data(
+    writable=false,
+    enumerable=false,
+    configurable=true,
+  )
   let async_func_proto : Value = Object({
     bag: make_property_bag(
       symbol_properties=af_sym_props,
@@ -879,14 +860,11 @@ pub fn setup_async_function_constructor(
   match async_func_proto {
     Object(data) => {
       data.bag.properties["constructor"] = async_func_ctor
-      data.bag.descriptors["constructor"] = {
-        writable: false,
-        enumerable: false,
-        configurable: true,
-        getter: None,
-        setter: None,
-        is_accessor: false,
-      }
+      data.bag.descriptors["constructor"] = Data(
+        writable=false,
+        enumerable=false,
+        configurable=true,
+      )
     }
     _ => ()
   }
@@ -894,14 +872,11 @@ pub fn setup_async_function_constructor(
   match async_func_ctor {
     Object(data) => {
       data.bag.properties["prototype"] = async_func_proto
-      data.bag.descriptors["prototype"] = {
-        writable: false,
-        enumerable: false,
-        configurable: false,
-        getter: None,
-        setter: None,
-        is_accessor: false,
-      }
+      data.bag.descriptors["prototype"] = Data(
+        writable=false,
+        enumerable=false,
+        configurable=false,
+      )
     }
     _ => ()
   }
@@ -941,30 +916,21 @@ pub fn setup_async_generator_function_constructor(
 ) -> Unit {
   let to_string_tag_sym = well_known_symbols.to_string_tag
   let func_proto = realm_state.get_func_proto()
-  let non_enum : PropDescriptor = {
-    writable: true,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
-  let non_enum_non_writable : PropDescriptor = {
-    writable: false,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
-  let frozen : PropDescriptor = {
-    writable: false,
-    enumerable: false,
-    configurable: false,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  let non_enum : PropDescriptor = Data(
+    writable=true,
+    enumerable=false,
+    configurable=true,
+  )
+  let non_enum_non_writable : PropDescriptor = Data(
+    writable=false,
+    enumerable=false,
+    configurable=true,
+  )
+  let frozen : PropDescriptor = Data(
+    writable=false,
+    enumerable=false,
+    configurable=false,
+  )
 
   // Build %AsyncGeneratorFunction%.prototype first so it can be used as the
   // constructor value in %AsyncGeneratorPrototype%'s property map, ensuring

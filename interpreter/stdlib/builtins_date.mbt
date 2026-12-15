@@ -750,14 +750,11 @@ pub fn setup_date_builtins(
   well_known_symbols : @runtime.WellKnownSymbols,
   realm_state : @runtime.RealmState,
 ) -> Unit {
-  let nf_desc : PropDescriptor = {
-    writable: false,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  let nf_desc : PropDescriptor = Data(
+    writable=false,
+    enumerable=false,
+    configurable=true,
+  )
   let date_proto_props : Map[String, Value] = Map([])
 
   // Date.prototype.getTime()
@@ -1584,14 +1581,11 @@ pub fn setup_date_builtins(
   )
 
   // Create descriptor map for Date.prototype methods (non-enumerable, writable, configurable)
-  let method_desc : PropDescriptor = {
-    writable: true,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  let method_desc : PropDescriptor = Data(
+    writable=true,
+    enumerable=false,
+    configurable=true,
+  )
   let date_proto_descs : Map[String, PropDescriptor] = Map([])
   date_proto_descs["getTime"] = method_desc
   date_proto_descs["getFullYear"] = method_desc
@@ -1657,14 +1651,10 @@ pub fn setup_date_builtins(
     Object(data) => {
       let to_prim_sym = well_known_symbols.to_primitive
       data.bag.set_symbol(to_prim_sym.id, to_primitive_method)
-      data.bag.set_symbol_descriptor(to_prim_sym.id, {
-        writable: false,
-        enumerable: false,
-        configurable: true,
-        getter: None,
-        setter: None,
-        is_accessor: false,
-      })
+      data.bag.set_symbol_descriptor(
+        to_prim_sym.id,
+        Data(writable=false, enumerable=false, configurable=true),
+      )
     }
     _ => ()
   }
@@ -1732,38 +1722,10 @@ pub fn setup_date_builtins(
       bag: @runtime.make_property_bag(properties=date_props, descriptors={
         "name": nf_desc,
         "length": nf_desc,
-        "prototype": {
-          writable: false,
-          enumerable: false,
-          configurable: false,
-          getter: None,
-          setter: None,
-          is_accessor: false,
-        },
-        "parse": {
-          writable: true,
-          enumerable: false,
-          configurable: true,
-          getter: None,
-          setter: None,
-          is_accessor: false,
-        },
-        "UTC": {
-          writable: true,
-          enumerable: false,
-          configurable: true,
-          getter: None,
-          setter: None,
-          is_accessor: false,
-        },
-        "now": {
-          writable: true,
-          enumerable: false,
-          configurable: true,
-          getter: None,
-          setter: None,
-          is_accessor: false,
-        },
+        "prototype": Data(writable=false, enumerable=false, configurable=false),
+        "parse": Data(writable=true, enumerable=false, configurable=true),
+        "UTC": Data(writable=true, enumerable=false, configurable=true),
+        "now": Data(writable=true, enumerable=false, configurable=true),
       }),
       prototype: Null,
       kind: Callable(

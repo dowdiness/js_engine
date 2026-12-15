@@ -234,14 +234,11 @@ pub fn setup_promise(
   env : Environment,
   realm_state : @runtime.RealmState,
 ) -> Unit {
-  let nf_desc : PropDescriptor = {
-    writable: false,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  let nf_desc : PropDescriptor = Data(
+    writable=false,
+    enumerable=false,
+    configurable=true,
+  )
   // Promise prototype with then, catch, finally
   let promise_proto_props : Map[String, Value] = Map([])
 
@@ -1033,14 +1030,7 @@ pub fn setup_promise(
     bag: @runtime.make_property_bag(properties=promise_ctor_props, descriptors={
       "length": nf_desc,
       "name": nf_desc,
-      "prototype": {
-        writable: false,
-        enumerable: false,
-        configurable: false,
-        getter: None,
-        setter: None,
-        is_accessor: false,
-      },
+      "prototype": Data(writable=false, enumerable=false, configurable=false),
       "resolve": @runtime.builtin_method_desc(),
       "reject": @runtime.builtin_method_desc(),
       "all": @runtime.builtin_method_desc(),
@@ -1143,14 +1133,15 @@ pub fn setup_promise(
           match promise_ctor {
             Object(ctor_data) => {
               ctor_data.bag.set_symbol(species_sym.id, Undefined)
-              ctor_data.bag.set_symbol_descriptor(species_sym.id, {
-                writable: false,
-                enumerable: false,
-                configurable: true,
-                getter: Some(species_getter),
-                setter: None,
-                is_accessor: true,
-              })
+              ctor_data.bag.set_symbol_descriptor(
+                species_sym.id,
+                Accessor(
+                  getter=Some(species_getter),
+                  setter=None,
+                  enumerable=false,
+                  configurable=true,
+                ),
+              )
             }
             _ => ()
           }

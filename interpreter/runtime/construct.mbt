@@ -85,14 +85,11 @@ fn Interpreter::install_single_public_field(
   this_arg : Value,
   field : ClassFieldInit,
 ) -> Unit raise Error {
-  let field_desc : PropDescriptor = {
-    writable: true,
-    enumerable: true,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  let field_desc : PropDescriptor = Data(
+    writable=true,
+    enumerable=true,
+    configurable=true,
+  )
   let field_value = self.eval_class_field_initializer(this_arg, field)
   match this_arg {
     Object(data) =>
@@ -108,7 +105,7 @@ fn Interpreter::install_single_public_field(
           }
           match data.bag.get_symbol_descriptor(sym.id) {
             Some(d) =>
-              if !d.configurable {
+              if !d.is_configurable() {
                 raise @errors.TypeError(
                   message="Cannot redefine non-configurable class field",
                 )
@@ -126,7 +123,7 @@ fn Interpreter::install_single_public_field(
           }
           match data.bag.descriptors.get(key_str) {
             Some(d) =>
-              if !d.configurable {
+              if !d.is_configurable() {
                 raise @errors.TypeError(
                   message="Cannot redefine non-configurable class field",
                 )
@@ -145,7 +142,7 @@ fn Interpreter::install_single_public_field(
           }
           match data.bag.descriptors.get(key_str) {
             Some(d) =>
-              if !d.configurable {
+              if !d.is_configurable() {
                 raise @errors.TypeError(
                   message="Cannot redefine non-configurable class field",
                 )
@@ -615,77 +612,61 @@ fn make_arguments_object(
           realm_state=Some(realm_state),
         )
         new_args_props[key] = Undefined // accessor sentinel
-        new_args_descs[key] = {
-          writable: false,
-          enumerable: true,
-          configurable: true,
-          getter: Some(getter_fn),
-          setter: Some(setter_fn),
-          is_accessor: true,
-        }
+        new_args_descs[key] = Accessor(
+          getter=Some(getter_fn),
+          setter=Some(setter_fn),
+          enumerable=true,
+          configurable=true,
+        )
       }
       // Duplicate earlier occurrence: plain data property, not live-mapped
       _ => {
         new_args_props[key] = args[i]
-        new_args_descs[key] = {
-          writable: true,
-          enumerable: true,
-          configurable: true,
-          getter: None,
-          setter: None,
-          is_accessor: false,
-        }
+        new_args_descs[key] = Data(
+          writable=true,
+          enumerable=true,
+          configurable=true,
+        )
       }
     }
   }
   for i = map_count; i < args.length(); i = i + 1 {
     let key = i.to_string()
     new_args_props[key] = args[i]
-    new_args_descs[key] = {
-      writable: true,
-      enumerable: true,
-      configurable: true,
-      getter: None,
-      setter: None,
-      is_accessor: false,
-    }
+    new_args_descs[key] = Data(
+      writable=true,
+      enumerable=true,
+      configurable=true,
+    )
   }
   new_args_props["length"] = Number(args.length().to_double())
-  new_args_descs["length"] = {
-    writable: true,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  new_args_descs["length"] = Data(
+    writable=true,
+    enumerable=false,
+    configurable=true,
+  )
   // §10.4.4.7 CreateMappedArgumentsObject: sloppy + simple params → writable callee
   // §10.4.4.6 CreateUnmappedArgumentsObject: strict OR non-simple params → ThrowTypeError
   // Discriminant: mapped_env is Some(_) iff we have a live-mapped (simple-params) env.
   if !strict && mapped_env is Some(_) {
     new_args_props["callee"] = ctor
-    new_args_descs["callee"] = {
-      writable: true,
-      enumerable: false,
-      configurable: true,
-      getter: None,
-      setter: None,
-      is_accessor: false,
-    }
+    new_args_descs["callee"] = Data(
+      writable=true,
+      enumerable=false,
+      configurable=true,
+    )
   } else {
     // Strict mode OR non-simple params: install %ThrowTypeError% accessor for callee (§10.4.4.6 step 9)
     // Note: caller is NOT an own property of arguments objects — only callee is poisoned here.
     match throw_type_error {
       Some(tte) => {
         new_args_props["callee"] = Undefined // accessor sentinel
-        new_args_descs["callee"] = {
-          writable: false,
-          enumerable: false,
-          configurable: false,
-          getter: Some(tte),
-          setter: Some(tte),
-          is_accessor: true,
-        }
+        new_args_descs["callee"] = Accessor(
+          getter=Some(tte),
+          setter=Some(tte),
+          enumerable=false,
+          configurable=false,
+        )
       }
       None => ()
     }
@@ -696,14 +677,11 @@ fn make_arguments_object(
   let new_args_sym_props : Map[Int32, Value] = Map([])
   let new_args_sym_descs : Map[Int32, PropDescriptor] = Map([])
   new_args_sym_props[iter_sym.id] = arguments_iterator_value(realm_state)
-  new_args_sym_descs[iter_sym.id] = {
-    writable: true,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  new_args_sym_descs[iter_sym.id] = Data(
+    writable=true,
+    enumerable=false,
+    configurable=true,
+  )
   let arguments_object = Object({
     bag: make_property_bag(
       properties=new_args_props,

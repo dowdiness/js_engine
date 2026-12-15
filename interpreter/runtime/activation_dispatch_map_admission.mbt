@@ -970,12 +970,7 @@ fn ArrayMapRecursionPreflight::ArrayMapRecursionPreflight(
 
 ///|
 fn array_map_method_descriptor_is_canonical(desc : PropDescriptor) -> Bool {
-  !desc.is_accessor &&
-  desc.writable &&
-  !desc.enumerable &&
-  desc.configurable &&
-  desc.getter is None &&
-  desc.setter is None
+  desc is Data(writable=true, enumerable=false, configurable=true)
 }
 
 ///|
@@ -1038,35 +1033,38 @@ fn array_map_species_getter_is_canonical(getter : Value) -> Bool {
 fn array_map_species_data_descriptor_is_canonical(
   desc : PropDescriptor,
 ) -> Bool {
-  !desc.is_accessor &&
-  desc.writable &&
-  !desc.enumerable &&
-  desc.configurable &&
-  desc.getter is None &&
-  desc.setter is None
+  desc is Data(writable=true, enumerable=false, configurable=true)
 }
 
 ///|
 fn array_map_species_accessor_descriptor_is_canonical(
   desc : PropDescriptor,
 ) -> Bool {
-  desc.is_accessor &&
-  !desc.writable &&
-  !desc.enumerable &&
-  desc.configurable &&
-  desc.setter is None &&
-  desc.getter is Some(_)
+  desc
+  is Accessor(getter=Some(_), setter=None, enumerable=false, configurable=true)
 }
 
 ///|
 fn array_map_descriptor_shape(desc : PropDescriptor) -> ArrayMapDescriptorShape {
-  {
-    writable: desc.writable,
-    enumerable: desc.enumerable,
-    configurable: desc.configurable,
-    is_accessor: desc.is_accessor,
-    has_getter: desc.getter is Some(_),
-    has_setter: desc.setter is Some(_),
+  match desc {
+    Data(writable~, enumerable~, configurable~) =>
+      {
+        writable,
+        enumerable,
+        configurable,
+        is_accessor: false,
+        has_getter: false,
+        has_setter: false,
+      }
+    Accessor(getter~, setter~, enumerable~, configurable~) =>
+      {
+        writable: false,
+        enumerable,
+        configurable,
+        is_accessor: true,
+        has_getter: getter is Some(_),
+        has_setter: setter is Some(_),
+      }
   }
 }
 
@@ -1101,26 +1099,22 @@ fn array_map_species_snapshot(
           ctor_data.bag.get_symbol(species_sym.id),
           ctor_data.bag.get_symbol_descriptor(species_sym.id),
         ) {
-        (Some(species_value), Some(species_descriptor)) if species_value
-          is Undefined &&
-          array_map_species_accessor_descriptor_is_canonical(species_descriptor) =>
-          match species_descriptor.getter {
-            Some(species_getter) if array_map_species_getter_is_canonical(
-                species_getter,
-              ) =>
-              Some({
-                receiver_constructor,
-                receiver_constructor_descriptor: array_map_descriptor_shape(
-                  receiver_constructor_descriptor,
-                ),
-                species_value,
-                species_getter,
-                species_descriptor: array_map_descriptor_shape(
-                  species_descriptor,
-                ),
-              })
-            _ => None
-          }
+        (
+          Some(Undefined as species_value),
+          Some(Accessor(getter=Some(species_getter), ..) as species_descriptor),
+        ) if array_map_species_accessor_descriptor_is_canonical(
+            species_descriptor,
+          ) &&
+          array_map_species_getter_is_canonical(species_getter) =>
+          Some({
+            receiver_constructor,
+            receiver_constructor_descriptor: array_map_descriptor_shape(
+              receiver_constructor_descriptor,
+            ),
+            species_value,
+            species_getter,
+            species_descriptor: array_map_descriptor_shape(species_descriptor),
+          })
         _ => None
       }
     _ => None

@@ -830,7 +830,7 @@ fn executor_dense_array_own_data_set(
     return false
   }
   match data.bag.descriptors.get(property_name) {
-    Some(descriptor) if descriptor.is_accessor || !descriptor.writable => false
+    Some(Accessor(..) | Data(writable=false, ..)) => false
     _ => {
       data.elements[index] = value
       true
@@ -2733,8 +2733,7 @@ fn direct_executor_constructor_with_data_prototype(
       match object_data.kind {
         Callable(ExecutorCallable(executable)) if executable.constructable =>
           match object_data.bag.descriptors.get("prototype") {
-            Some(descriptor) if !descriptor.is_accessor &&
-              object_data.bag.properties.contains("prototype") =>
+            Some(Data(..)) if object_data.bag.properties.contains("prototype") =>
               Some(executable)
             _ => None
           }
@@ -2757,16 +2756,15 @@ fn direct_executor_property_getter(
       !data.bag.has_any_private_brands() &&
       !data.bag.has_any_host_slots() =>
       match data.bag.descriptors.get(property_name) {
-        Some(descriptor) if descriptor.is_accessor =>
-          match descriptor.getter {
-            Some(getter) =>
-              match getter {
-                Object({ kind: Callable(ExecutorCallable(executable)), .. }) =>
-                  Some((getter, executable))
-                _ => None
-              }
-            None => None
-          }
+        Some(
+          Accessor(
+            getter=Some(
+              Object({ kind: Callable(ExecutorCallable(executable)), .. }) as getter,
+            ),
+            ..
+          ),
+        ) => Some((getter, executable))
+        Some(Accessor(..)) => None
         _ => None
       }
     _ => None
@@ -2789,16 +2787,15 @@ fn direct_executor_property_getter_in_plain_chain(
         !data.bag.has_any_private_brands() &&
         !data.bag.has_any_host_slots() =>
         match data.bag.descriptors.get(property_name) {
-          Some(descriptor) if descriptor.is_accessor =>
-            match descriptor.getter {
-              Some(getter) =>
-                match getter {
-                  Object({ kind: Callable(ExecutorCallable(executable)), .. }) =>
-                    break Some((getter, executable))
-                  _ => break None
-                }
-              None => break None
-            }
+          Some(
+            Accessor(
+              getter=Some(
+                Object({ kind: Callable(ExecutorCallable(executable)), .. }) as getter,
+              ),
+              ..
+            ),
+          ) => break Some((getter, executable))
+          Some(Accessor(..)) => break None
           Some(_) => break None
           None =>
             if data.bag.properties.contains(property_name) {
@@ -2827,16 +2824,15 @@ fn direct_executor_property_setter(
         !data.bag.has_any_private_brands() &&
         !data.bag.has_any_host_slots() =>
         match data.bag.descriptors.get(property_name) {
-          Some(descriptor) if descriptor.is_accessor =>
-            match descriptor.setter {
-              Some(setter) =>
-                match setter {
-                  Object({ kind: Callable(ExecutorCallable(executable)), .. }) =>
-                    break Some((setter, executable))
-                  _ => break None
-                }
-              None => break None
-            }
+          Some(
+            Accessor(
+              setter=Some(
+                Object({ kind: Callable(ExecutorCallable(executable)), .. }) as setter,
+              ),
+              ..
+            ),
+          ) => break Some((setter, executable))
+          Some(Accessor(..)) => break None
           Some(_) => break None
           None =>
             if data.bag.properties.contains(property_name) {
@@ -2862,16 +2858,15 @@ fn direct_executor_symbol_property_setter_in_plain_chain(
         !data.bag.has_any_private_brands() &&
         !data.bag.has_any_host_slots() =>
         match data.bag.get_symbol_descriptor(symbol_id) {
-          Some(descriptor) if descriptor.is_accessor =>
-            match descriptor.setter {
-              Some(setter) =>
-                match setter {
-                  Object({ kind: Callable(ExecutorCallable(executable)), .. }) =>
-                    break Some((setter, executable))
-                  _ => break None
-                }
-              None => break None
-            }
+          Some(
+            Accessor(
+              setter=Some(
+                Object({ kind: Callable(ExecutorCallable(executable)), .. }) as setter,
+              ),
+              ..
+            ),
+          ) => break Some((setter, executable))
+          Some(Accessor(..)) => break None
           Some(_) => break None
           None =>
             if data.bag.has_symbol(symbol_id) {
@@ -2899,16 +2894,15 @@ fn direct_executor_symbol_property_getter_in_plain_chain(
         !data.bag.has_any_private_brands() &&
         !data.bag.has_any_host_slots() =>
         match data.bag.get_symbol_descriptor(symbol_id) {
-          Some(descriptor) if descriptor.is_accessor =>
-            match descriptor.getter {
-              Some(getter) =>
-                match getter {
-                  Object({ kind: Callable(ExecutorCallable(executable)), .. }) =>
-                    break Some((getter, executable))
-                  _ => break None
-                }
-              None => break None
-            }
+          Some(
+            Accessor(
+              getter=Some(
+                Object({ kind: Callable(ExecutorCallable(executable)), .. }) as getter,
+              ),
+              ..
+            ),
+          ) => break Some((getter, executable))
+          Some(Accessor(..)) => break None
           Some(_) => break None
           None =>
             if data.bag.has_symbol(symbol_id) {
@@ -4081,28 +4075,22 @@ fn make_executor_callable_with_capability(
     match function {
       Object(function_data) => {
         function_data.bag.properties["prototype"] = prototype
-        function_data.bag.descriptors["prototype"] = {
-          writable: true,
-          enumerable: false,
-          configurable: false,
-          getter: None,
-          setter: None,
-          is_accessor: false,
-        }
+        function_data.bag.descriptors["prototype"] = Data(
+          writable=true,
+          enumerable=false,
+          configurable=false,
+        )
       }
       _ => ()
     }
     match prototype {
       Object(prototype_data) => {
         prototype_data.bag.properties["constructor"] = function
-        prototype_data.bag.descriptors["constructor"] = {
-          writable: true,
-          enumerable: false,
-          configurable: true,
-          getter: None,
-          setter: None,
-          is_accessor: false,
-        }
+        prototype_data.bag.descriptors["constructor"] = Data(
+          writable=true,
+          enumerable=false,
+          configurable=true,
+        )
       }
       _ => ()
     }

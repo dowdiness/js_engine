@@ -701,14 +701,12 @@ fn make_direct_property_getter_target(
   host_slot? : (Int32, Value),
 ) -> Value {
   let bag = PropertyBag::PropertyBag()
-  bag.descriptors["x"] = {
-    writable: false,
-    enumerable: true,
-    configurable: true,
-    getter: Some(getter),
-    setter: None,
-    is_accessor: true,
-  }
+  bag.descriptors["x"] = Accessor(
+    getter=Some(getter),
+    setter=None,
+    enumerable=true,
+    configurable=true,
+  )
   match private_brand {
     Some((brand_id, name, value)) =>
       bag.ensure_private_brand(brand_id)[name] = value
@@ -729,14 +727,12 @@ fn make_direct_property_setter_target(
   host_slot? : (Int32, Value),
 ) -> Value {
   let bag = PropertyBag::PropertyBag()
-  bag.descriptors["x"] = {
-    writable: false,
-    enumerable: true,
-    configurable: true,
-    getter: None,
-    setter: Some(setter),
-    is_accessor: true,
-  }
+  bag.descriptors["x"] = Accessor(
+    getter=None,
+    setter=Some(setter),
+    enumerable=true,
+    configurable=true,
+  )
   match private_brand {
     Some((brand_id, name, value)) =>
       bag.ensure_private_brand(brand_id)[name] = value
@@ -840,14 +836,15 @@ fn make_coercing_addition_object_for_wb(
       }
       match symbol_getter {
         Some(getter) =>
-          data.bag.set_symbol_descriptor(to_primitive_id, {
-            writable: false,
-            enumerable: true,
-            configurable: true,
-            getter: Some(getter),
-            setter: None,
-            is_accessor: true,
-          })
+          data.bag.set_symbol_descriptor(
+            to_primitive_id,
+            Accessor(
+              getter=Some(getter),
+              setter=None,
+              enumerable=true,
+              configurable=true,
+            ),
+          )
         None => ()
       }
       match value_of {
@@ -856,14 +853,12 @@ fn make_coercing_addition_object_for_wb(
       }
       match value_of_getter {
         Some(getter) =>
-          data.bag.descriptors["valueOf"] = {
-            writable: false,
-            enumerable: true,
-            configurable: true,
-            getter: Some(getter),
-            setter: None,
-            is_accessor: true,
-          }
+          data.bag.descriptors["valueOf"] = Accessor(
+            getter=Some(getter),
+            setter=None,
+            enumerable=true,
+            configurable=true,
+          )
         None => ()
       }
       match to_string {
@@ -872,14 +867,12 @@ fn make_coercing_addition_object_for_wb(
       }
       match to_string_getter {
         Some(getter) =>
-          data.bag.descriptors["toString"] = {
-            writable: false,
-            enumerable: true,
-            configurable: true,
-            getter: Some(getter),
-            setter: None,
-            is_accessor: true,
-          }
+          data.bag.descriptors["toString"] = Accessor(
+            getter=Some(getter),
+            setter=None,
+            enumerable=true,
+            configurable=true,
+          )
         None => ()
       }
     }
@@ -3128,14 +3121,12 @@ test "tree admission rejects a static accessor member without preflight effects"
   })
   match interp.global.get("accessorHolder") {
     Object(data) =>
-      data.bag.descriptors["outer"] = {
-        writable: false,
-        enumerable: true,
-        configurable: true,
-        getter: Some(getter),
-        setter: None,
-        is_accessor: true,
-      }
+      data.bag.descriptors["outer"] = Accessor(
+        getter=Some(getter),
+        setter=None,
+        enumerable=true,
+        configurable=true,
+      )
     _ => fail("accessor holder fixture must be an object")
   }
   let root = ExecutorActivationCallFrame(

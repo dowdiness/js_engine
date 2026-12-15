@@ -34,10 +34,9 @@ priv enum ArrayIndexHit {
 fn array_index_lookup_result(data : ArrayData, i : Int32) -> ArrayIndexHit {
   let key = i.to_string()
   match data.bag.descriptors.get(key) {
-    Some(desc) =>
-      if desc.is_accessor {
-        OwnAccessor(desc.getter)
-      } else if i >= 0 && i < data.elements.length() {
+    Some(Accessor(getter~, ..)) => OwnAccessor(getter)
+    Some(Data(..)) =>
+      if i >= 0 && i < data.elements.length() {
         Present(data.elements[i])
       } else {
         match data.bag.properties.get(key) {
@@ -89,14 +88,11 @@ fn array_index_lookup_result64(
   }
   let key = index.to_string()
   match data.bag.descriptors.get(key) {
-    Some(desc) =>
-      if desc.is_accessor {
-        OwnAccessor(desc.getter)
-      } else {
-        match data.bag.properties.get(key) {
-          Some(v) => Present(v)
-          None => OutOfRange
-        }
+    Some(Accessor(getter~, ..)) => OwnAccessor(getter)
+    Some(Data(..)) =>
+      match data.bag.properties.get(key) {
+        Some(v) => Present(v)
+        None => OutOfRange
       }
     None =>
       match data.bag.properties.get(key) {
@@ -173,20 +169,15 @@ pub fn to_array_like_length(val : Value) -> Int64 raise {
         None =>
           // Check if length is defined as an accessor (getter)
           match data.bag.descriptors.get("length") {
-            Some(desc) =>
-              match desc.getter {
-                Some(Object(getter_data)) =>
-                  match getter_data.kind {
-                    Callable(NativeCallable(_, f)) => Some(f([]))
-                    Callable(NativeCallableWithContext(_, f)) =>
-                      Some(f(Call, []))
-                    Callable(NonConstructableCallable(_, f)) => Some(f([]))
-                    Callable(MethodCallable(_, f)) => Some(f(Object(data), []))
-                    _ => None
-                  }
+            Some(Accessor(getter=Some(Object(getter_data)), ..)) =>
+              match getter_data.kind {
+                Callable(NativeCallable(_, f)) => Some(f([]))
+                Callable(NativeCallableWithContext(_, f)) => Some(f(Call, []))
+                Callable(NonConstructableCallable(_, f)) => Some(f([]))
+                Callable(MethodCallable(_, f)) => Some(f(Object(data), []))
                 _ => None
               }
-            None => None
+            _ => None
           }
       }
       to_length_from_value(length_val)
@@ -257,31 +248,24 @@ pub fn get_array_like_element(val : Value, index : Int64) -> Value {
     Object(data) => {
       // Check for accessor descriptor (getter) on own property first
       let getter_result : Value? = match data.bag.descriptors.get(key) {
-        Some(desc) =>
-          match desc.getter {
-            Some(Object(getter_data)) =>
-              match getter_data.kind {
-                Callable(NativeCallable(_, f)) =>
-                  Some(f([])) catch {
-                    _ => None
-                  }
-                Callable(NativeCallableWithContext(_, f)) =>
-                  Some(f(Call, [])) catch {
-                    _ => None
-                  }
-                Callable(NonConstructableCallable(_, f)) =>
-                  Some(f([])) catch {
-                    _ => None
-                  }
-                Callable(MethodCallable(_, f)) =>
-                  Some(f(Object(data), [])) catch {
-                    _ => None
-                  }
+        Some(Accessor(getter=Some(Object(getter_data)), ..)) =>
+          match getter_data.kind {
+            Callable(NativeCallable(_, f)) => Some(f([])) catch { _ => None }
+            Callable(NativeCallableWithContext(_, f)) =>
+              Some(f(Call, [])) catch {
+                _ => None
+              }
+            Callable(NonConstructableCallable(_, f)) =>
+              Some(f([])) catch {
+                _ => None
+              }
+            Callable(MethodCallable(_, f)) =>
+              Some(f(Object(data), [])) catch {
                 _ => None
               }
             _ => None
           }
-        None => None
+        _ => None
       }
       match getter_result {
         Some(v) => v
@@ -415,9 +399,8 @@ pub fn has_array_like_element(
         return true
       }
       // Check for accessor descriptor
-      match data.bag.descriptors.get(key) {
-        Some(desc) if desc.is_accessor => return true
-        _ => ()
+      if data.bag.descriptors.get(key) is Some(Accessor(..)) {
+        return true
       }
       // Walk prototype chain
       let mut current = data.prototype
@@ -427,9 +410,8 @@ pub fn has_array_like_element(
             if proto_data.bag.properties.contains(key) {
               return true
             }
-            match proto_data.bag.descriptors.get(key) {
-              Some(desc) if desc.is_accessor => return true
-              _ => ()
+            if proto_data.bag.descriptors.get(key) is Some(Accessor(..)) {
+              return true
             }
             current = proto_data.prototype
           }
@@ -517,7 +499,7 @@ fn cleanup_sparse_array_indices_above_length(
     let idx64 = entry.0
     let key = entry.1
     match arr.bag.descriptors.get(key) {
-      Some(desc) if !desc.configurable => return Some(idx64 + 1L)
+      Some(desc) if !desc.is_configurable() => return Some(idx64 + 1L)
       _ => ()
     }
     let _ = arr.bag.properties.remove(key)

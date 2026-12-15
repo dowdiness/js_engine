@@ -2,50 +2,22 @@
 /// Standard descriptor metadata for built-in prototype methods installed as
 /// ordinary data properties.
 pub fn builtin_method_desc() -> PropDescriptor {
-  {
-    writable: true,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  Data(writable=true, enumerable=false, configurable=true)
 }
 
 ///|
 fn builtin_accessor_desc(getter : Value?, setter : Value?) -> PropDescriptor {
-  {
-    writable: false,
-    enumerable: false,
-    configurable: true,
-    getter,
-    setter,
-    is_accessor: true,
-  }
+  Accessor(getter~, setter~, enumerable=false, configurable=true)
 }
 
 ///|
 fn builtin_non_writable_desc() -> PropDescriptor {
-  {
-    writable: false,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  Data(writable=false, enumerable=false, configurable=true)
 }
 
 ///|
 fn builtin_frozen_data_desc() -> PropDescriptor {
-  {
-    writable: false,
-    enumerable: false,
-    configurable: false,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  Data(writable=false, enumerable=false, configurable=false)
 }
 
 ///|

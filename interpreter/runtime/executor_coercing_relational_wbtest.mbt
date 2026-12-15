@@ -570,14 +570,12 @@ test "coercing less-than-or-equal propagates conversion hook errors" {
     Object(data) =>
       data.bag.set_symbol_descriptor(
         interp.realm_state.well_known_symbols.to_primitive.id,
-        {
-          writable: false,
-          enumerable: false,
-          configurable: true,
-          getter: Some(getter),
-          setter: None,
-          is_accessor: true,
-        },
+        Accessor(
+          getter=Some(getter),
+          setter=None,
+          enumerable=false,
+          configurable=true,
+        ),
       )
     _ => fail("expected getter object")
   }
@@ -668,14 +666,12 @@ test "coercing less-than-or-equal propagates ordinary fallback errors" {
   )
   match getter_object {
     Object(data) =>
-      data.bag.descriptors["toString"] = {
-        writable: false,
-        enumerable: false,
-        configurable: true,
-        getter: Some(to_string_getter),
-        setter: None,
-        is_accessor: true,
-      }
+      data.bag.descriptors["toString"] = Accessor(
+        getter=Some(to_string_getter),
+        setter=None,
+        enumerable=false,
+        configurable=true,
+      )
     _ => fail("expected toString getter object")
   }
   match

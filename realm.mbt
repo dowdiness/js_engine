@@ -337,14 +337,7 @@ pub fn Realm::module_namespace(
   let descs : Map[String, @runtime.PropDescriptor] = Map([])
   for k, v in exports {
     props[k] = v
-    descs[k] = {
-      writable: false,
-      enumerable: true,
-      configurable: false,
-      getter: None,
-      setter: None,
-      is_accessor: false,
-    }
+    descs[k] = Data(writable=false, enumerable=true, configurable=false)
   }
   let raw = @runtime.make_object(
     props,
@@ -448,14 +441,11 @@ pub fn[T : IntoValue] Realm::define_global(
           )
       }
       data.bag.properties[name] = js_val.raw
-      data.bag.descriptors[name] = {
-        writable: false,
-        enumerable: true,
-        configurable: false,
-        getter: None,
-        setter: None,
-        is_accessor: false,
-      }
+      data.bag.descriptors[name] = Data(
+        writable=false,
+        enumerable=true,
+        configurable=false,
+      )
     }
     _ =>
       raise GlobalConflict(
@@ -503,14 +493,11 @@ pub fn Realm::define_function(
   match self.interp.global_this {
     @runtime.Object(data) => {
       data.bag.properties[name] = func_val.raw
-      data.bag.descriptors[name] = {
-        writable: true,
-        enumerable: false,
-        configurable: true,
-        getter: None,
-        setter: None,
-        is_accessor: false,
-      }
+      data.bag.descriptors[name] = Data(
+        writable=true,
+        enumerable=false,
+        configurable=true,
+      )
     }
     _ => ()
   }

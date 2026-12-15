@@ -192,14 +192,7 @@ fn typedarray_data_desc(
   writable~ : Bool,
   configurable~ : Bool,
 ) -> PropDescriptor {
-  {
-    writable,
-    enumerable: false,
-    configurable,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  Data(writable~, enumerable=false, configurable~)
 }
 
 ///|
@@ -673,11 +666,8 @@ pub fn setup_typedarray_builtins(
   // --- Prototype getters ---
   for getter_name in ["length", "byteLength", "byteOffset"] {
     ta_proto_props[getter_name] = Undefined
-    ta_proto_descs[getter_name] = {
-      writable: false,
-      enumerable: false,
-      configurable: true,
-      getter: Some(
+    ta_proto_descs[getter_name] = Accessor(
+      getter=Some(
         @runtime.make_method_func(name="get \{getter_name}", length=0, fn(
           this_val,
           _args,
@@ -690,18 +680,16 @@ pub fn setup_typedarray_builtins(
           typedarray_get_view_slot(ta, getter_name)
         }),
       ),
-      setter: None,
-      is_accessor: true,
-    }
+      setter=None,
+      enumerable=false,
+      configurable=true,
+    )
   }
 
   // buffer getter
   ta_proto_props["buffer"] = Undefined
-  ta_proto_descs["buffer"] = {
-    writable: false,
-    enumerable: false,
-    configurable: true,
-    getter: Some(
+  ta_proto_descs["buffer"] = Accessor(
+    getter=Some(
       @runtime.make_method_func(name="get buffer", length=0, fn(
         this_val,
         _args,
@@ -714,9 +702,10 @@ pub fn setup_typedarray_builtins(
         ta.viewed_buffer
       }),
     ),
-    setter: None,
-    is_accessor: true,
-  }
+    setter=None,
+    enumerable=false,
+    configurable=true,
+  )
 
   // --- Prototype methods ---
 
@@ -2079,14 +2068,11 @@ pub fn setup_typedarray_builtins(
   )
 
   // Mark all prototype methods as non-enumerable (per spec)
-  let method_desc : PropDescriptor = {
-    writable: true,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  let method_desc : PropDescriptor = Data(
+    writable=true,
+    enumerable=false,
+    configurable=true,
+  )
   ta_proto_descs["set"] = method_desc
   ta_proto_descs["subarray"] = method_desc
   ta_proto_descs["slice"] = method_desc
@@ -2125,19 +2111,13 @@ pub fn setup_typedarray_builtins(
   // Symbol.toStringTag getter - returns the constructor name dynamically
   ta_proto_sym_props[tostringtag_sym.id] = Undefined // placeholder
   let ta_proto_sym_descs : Map[Int32, PropDescriptor] = Map([])
-  ta_proto_sym_descs[iterator_sym.id] = {
-    writable: true,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
-  ta_proto_sym_descs[tostringtag_sym.id] = {
-    writable: false,
-    enumerable: false,
-    configurable: true,
-    getter: Some(
+  ta_proto_sym_descs[iterator_sym.id] = Data(
+    writable=true,
+    enumerable=false,
+    configurable=true,
+  )
+  ta_proto_sym_descs[tostringtag_sym.id] = Accessor(
+    getter=Some(
       @runtime.make_method_func(name="get [Symbol.toStringTag]", length=0, fn(
         this_val,
         _args,
@@ -2148,9 +2128,10 @@ pub fn setup_typedarray_builtins(
         }
       }),
     ),
-    setter: None,
-    is_accessor: true,
-  }
+    setter=None,
+    enumerable=false,
+    configurable=true,
+  )
 
   let ta_proto : Value = Value::Object({
     bag: @runtime.make_property_bag(
@@ -2301,30 +2282,21 @@ pub fn setup_typedarray_builtins(
   })
 
   let ta_ctor_descs : Map[String, PropDescriptor] = Map([])
-  ta_ctor_descs["prototype"] = {
-    writable: false,
-    enumerable: false,
-    configurable: false,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
-  ta_ctor_descs["name"] = {
-    writable: false,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
-  ta_ctor_descs["length"] = {
-    writable: false,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  ta_ctor_descs["prototype"] = Data(
+    writable=false,
+    enumerable=false,
+    configurable=false,
+  )
+  ta_ctor_descs["name"] = Data(
+    writable=false,
+    enumerable=false,
+    configurable=true,
+  )
+  ta_ctor_descs["length"] = Data(
+    writable=false,
+    enumerable=false,
+    configurable=true,
+  )
   ta_ctor_descs["from"] = method_desc
   ta_ctor_descs["of"] = method_desc
   let ta_ctor : Value = Value::Object({
@@ -2392,14 +2364,11 @@ pub fn setup_typedarray_builtins(
     let per_proto_props : Map[String, Value] = Map([])
     per_proto_props["BYTES_PER_ELEMENT"] = Value::Number(bpe.to_double())
     let per_proto_descs : Map[String, PropDescriptor] = Map([])
-    per_proto_descs["BYTES_PER_ELEMENT"] = {
-      writable: false,
-      enumerable: false,
-      configurable: false,
-      getter: None,
-      setter: None,
-      is_accessor: false,
-    }
+    per_proto_descs["BYTES_PER_ELEMENT"] = Data(
+      writable=false,
+      enumerable=false,
+      configurable=false,
+    )
 
     let per_proto : Value = Value::Object({
       bag: @runtime.make_property_bag(
@@ -2420,38 +2389,26 @@ pub fn setup_typedarray_builtins(
     ctor_props["length"] = Value::Number(3.0) // TypedArray constructors have length 3
 
     let ctor_descs : Map[String, PropDescriptor] = Map([])
-    ctor_descs["prototype"] = {
-      writable: false,
-      enumerable: false,
-      configurable: false,
-      getter: None,
-      setter: None,
-      is_accessor: false,
-    }
-    ctor_descs["BYTES_PER_ELEMENT"] = {
-      writable: false,
-      enumerable: false,
-      configurable: false,
-      getter: None,
-      setter: None,
-      is_accessor: false,
-    }
-    ctor_descs["name"] = {
-      writable: false,
-      enumerable: false,
-      configurable: true,
-      getter: None,
-      setter: None,
-      is_accessor: false,
-    }
-    ctor_descs["length"] = {
-      writable: false,
-      enumerable: false,
-      configurable: true,
-      getter: None,
-      setter: None,
-      is_accessor: false,
-    }
+    ctor_descs["prototype"] = Data(
+      writable=false,
+      enumerable=false,
+      configurable=false,
+    )
+    ctor_descs["BYTES_PER_ELEMENT"] = Data(
+      writable=false,
+      enumerable=false,
+      configurable=false,
+    )
+    ctor_descs["name"] = Data(
+      writable=false,
+      enumerable=false,
+      configurable=true,
+    )
+    ctor_descs["length"] = Data(
+      writable=false,
+      enumerable=false,
+      configurable=true,
+    )
 
     let ctor : Value = Value::Object({
       bag: @runtime.make_property_bag(

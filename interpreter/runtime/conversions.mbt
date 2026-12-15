@@ -177,19 +177,13 @@ fn invoke_accessor_getter(
   effective : Interpreter?,
 ) -> Value? raise Error {
   match bag.descriptors.get(name) {
-    Some(desc) =>
-      match desc.getter {
-        Some(getter_fn) =>
-          match effective {
-            Some(_) =>
-              Some(
-                call_callable_direct(getter_fn, obj_val, [], interp=effective),
-              )
-            None => Some(Undefined)
-          }
-        None => None
+    Some(Accessor(getter=Some(getter_fn), ..)) =>
+      match effective {
+        Some(_) =>
+          Some(call_callable_direct(getter_fn, obj_val, [], interp=effective))
+        None => Some(Undefined)
       }
-    None => None
+    _ => None
   }
 }
 
@@ -270,15 +264,12 @@ pub fn lookup_symbol_property_chain(
 ) -> Value? raise Error {
   // Check own symbol descriptors for getter first
   match data.bag.get_symbol_descriptor(sym_id) {
-    Some(desc) =>
-      match desc.getter {
-        Some(getter_fn) => {
-          let result = call_callable_direct(getter_fn, obj_val, [], interp~)
-          return Some(result)
-        }
-        None => ()
-      }
-    None => ()
+    Some(Accessor(getter=Some(getter_fn), ..)) => {
+      let result = call_callable_direct(getter_fn, obj_val, [], interp~)
+      return Some(result)
+    }
+    Some(Accessor(getter=None, ..)) => return Some(Undefined)
+    Some(Data(..)) | None => ()
   }
   // Check own symbol properties
   match data.bag.get_symbol(sym_id) {
@@ -292,20 +283,12 @@ pub fn lookup_symbol_property_chain(
       Object(proto_data) => {
         // Check symbol descriptors for getter
         match proto_data.bag.get_symbol_descriptor(sym_id) {
-          Some(desc) =>
-            match desc.getter {
-              Some(getter_fn) => {
-                let result = call_callable_direct(
-                  getter_fn,
-                  obj_val,
-                  [],
-                  interp~,
-                )
-                return Some(result)
-              }
-              None => ()
-            }
-          None => ()
+          Some(Accessor(getter=Some(getter_fn), ..)) => {
+            let result = call_callable_direct(getter_fn, obj_val, [], interp~)
+            return Some(result)
+          }
+          Some(Accessor(getter=None, ..)) => return Some(Undefined)
+          Some(Data(..)) | None => ()
         }
         match proto_data.bag.get_symbol(sym_id) {
           Some(v) => return Some(v)

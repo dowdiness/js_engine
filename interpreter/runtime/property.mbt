@@ -22,16 +22,10 @@ fn Interpreter::get_property_key_with_receiver_result(
       Found(proxy_get_key(self, proxy_data, prop_key, receiver))
     Object(_) | Array(_) | Map(_) | Set(_) | Promise(_) =>
       match self.get_own_property(target, prop_key) {
-        Some((desc, own_value)) =>
-          match desc.getter {
-            Some(getter) => Found(self.call_value(getter, receiver, [], loc))
-            None =>
-              if desc.is_accessor || desc.setter is Some(_) {
-                Found(Undefined)
-              } else {
-                Found(own_value)
-              }
-          }
+        Some((Accessor(getter=Some(getter), ..), _)) =>
+          Found(self.call_value(getter, receiver, [], loc))
+        Some((Accessor(getter=None, ..), _)) => Found(Undefined)
+        Some((Data(..), own_value)) => Found(own_value)
         None => {
           let proto = match target {
             Object(data) => data.prototype
@@ -185,9 +179,8 @@ fn Interpreter::with_active_property_access_value(
 // Keep descriptor classification outside the common empty-descriptor path.
 fn PropertyBag::can_read_data_slot(self : PropertyBag, prop : String) -> Bool {
   match self.descriptors.get(prop) {
-    None => true
-    Some({ is_accessor: false, getter: None, .. }) => true
-    _ => false
+    None | Some(Data(..)) => true
+    Some(Accessor(..)) => false
   }
 }
 
@@ -252,12 +245,10 @@ fn Interpreter::get_property_impl(
         } else {
           // Check named properties (e.g., index, input on exec results)
           match data.bag.descriptors.get(prop) {
-            Some(desc) =>
-              match desc.getter {
-                Some(getter) => return self.call_value(getter, obj, [], loc)
-                None => if desc.setter is Some(_) { return Undefined }
-              }
-            None => ()
+            Some(Accessor(getter=Some(getter), ..)) =>
+              return self.call_value(getter, obj, [], loc)
+            Some(Accessor(getter=None, ..)) => return Undefined
+            Some(Data(..)) | None => ()
           }
           match get_array_named_prop(data, prop) {
             Some(v) => v
@@ -306,12 +297,10 @@ fn Interpreter::get_property_impl(
     Map(data) => {
       // Check expando properties first (instance fields from subclasses)
       match data.bag.descriptors.get(prop) {
-        Some(desc) =>
-          match desc.getter {
-            Some(getter) => return self.call_value(getter, obj, [], loc)
-            None => ()
-          }
-        None => ()
+        Some(Accessor(getter=Some(getter), ..)) =>
+          return self.call_value(getter, obj, [], loc)
+        Some(Accessor(getter=None, ..)) => return Undefined
+        Some(Data(..)) | None => ()
       }
       match data.bag.properties.get(prop) {
         Some(v) => return v
@@ -325,12 +314,10 @@ fn Interpreter::get_property_impl(
     Set(data) => {
       // Check expando properties first (instance fields from subclasses)
       match data.bag.descriptors.get(prop) {
-        Some(desc) =>
-          match desc.getter {
-            Some(getter) => return self.call_value(getter, obj, [], loc)
-            None => ()
-          }
-        None => ()
+        Some(Accessor(getter=Some(getter), ..)) =>
+          return self.call_value(getter, obj, [], loc)
+        Some(Accessor(getter=None, ..)) => return Undefined
+        Some(Data(..)) | None => ()
       }
       match data.bag.properties.get(prop) {
         Some(v) => return v
@@ -344,12 +331,10 @@ fn Interpreter::get_property_impl(
     Promise(data) => {
       // Check user-defined properties first, then prototype methods.
       match data.bag.descriptors.get(prop) {
-        Some(desc) =>
-          match desc.getter {
-            Some(getter) => return self.call_value(getter, obj, [], loc)
-            None => ()
-          }
-        None => ()
+        Some(Accessor(getter=Some(getter), ..)) =>
+          return self.call_value(getter, obj, [], loc)
+        Some(Accessor(getter=None, ..)) => return Undefined
+        Some(Data(..)) | None => ()
       }
       match data.bag.properties.get(prop) {
         Some(v) => return v
@@ -427,12 +412,10 @@ fn Interpreter::get_property_of_object(
 ) -> Value raise Error {
   // Check for accessor descriptor (getter) on own property
   match data.bag.descriptors.get(prop) {
-    Some(desc) =>
-      match desc.getter {
-        Some(getter) => return self.call_value(getter, obj, [], loc)
-        None => ()
-      }
-    None => ()
+    Some(Accessor(getter=Some(getter), ..)) =>
+      return self.call_value(getter, obj, [], loc)
+    Some(Accessor(getter=None, ..)) => return Undefined
+    Some(Data(..)) | None => ()
   }
   match data.bag.properties.get(prop) {
     Some(v) => v
@@ -445,12 +428,10 @@ fn Interpreter::get_property_of_object(
           Object(proto_data) => {
             // Check for accessor descriptor (getter) on prototype property
             match proto_data.bag.descriptors.get(prop) {
-              Some(desc) =>
-                match desc.getter {
-                  Some(getter) => return self.call_value(getter, obj, [], loc)
-                  None => ()
-                }
-              None => ()
+              Some(Accessor(getter=Some(getter), ..)) =>
+                return self.call_value(getter, obj, [], loc)
+              Some(Accessor(getter=None, ..)) => return Undefined
+              Some(Data(..)) | None => ()
             }
             match proto_data.bag.properties.get(prop) {
               Some(v) => return v
@@ -705,17 +686,10 @@ fn lookup_builtin_proto(
         match current {
           Object(pdata) => {
             match pdata.bag.descriptors.get(prop) {
-              Some(desc) =>
-                match desc.getter {
-                  Some(getter) =>
-                    return interp.call_value(getter, receiver, [], loc)
-                  None =>
-                    match pdata.bag.properties.get(prop) {
-                      Some(v) => return v
-                      None => ()
-                    }
-                }
-              None =>
+              Some(Accessor(getter=Some(getter), ..)) =>
+                return interp.call_value(getter, receiver, [], loc)
+              Some(Accessor(getter=None, ..)) => return Undefined
+              Some(Data(..)) | None =>
                 match pdata.bag.properties.get(prop) {
                   Some(v) => return v
                   None => ()
@@ -765,15 +739,10 @@ fn Interpreter::get_computed_property_impl(
         Object(data) => {
           // Check for symbol accessor descriptor (getter)
           match data.bag.get_symbol_descriptor(sym.id) {
-            Some(desc) =>
-              match desc.getter {
-                Some(getter) => return self.call_value(getter, obj, [], loc)
-                None =>
-                  if desc.is_accessor || desc.setter is Some(_) {
-                    return Undefined
-                  }
-              }
-            None => ()
+            Some(Accessor(getter=Some(getter), ..)) =>
+              return self.call_value(getter, obj, [], loc)
+            Some(Accessor(getter=None, ..)) => return Undefined
+            Some(Data(..)) | None => ()
           }
           // Look up symbol property
           match data.bag.get_symbol(sym.id) {
@@ -786,16 +755,10 @@ fn Interpreter::get_computed_property_impl(
                   Object(proto_data) => {
                     // Check for accessor on prototype
                     match proto_data.bag.get_symbol_descriptor(sym.id) {
-                      Some(desc) =>
-                        match desc.getter {
-                          Some(getter) =>
-                            return self.call_value(getter, obj, [], loc)
-                          None =>
-                            if desc.is_accessor || desc.setter is Some(_) {
-                              return Undefined
-                            }
-                        }
-                      None => ()
+                      Some(Accessor(getter=Some(getter), ..)) =>
+                        return self.call_value(getter, obj, [], loc)
+                      Some(Accessor(getter=None, ..)) => return Undefined
+                      Some(Data(..)) | None => ()
                     }
                     match proto_data.bag.get_symbol(sym.id) {
                       Some(v) => return v
@@ -862,15 +825,10 @@ fn Interpreter::get_computed_property_impl(
         Array(arr) => {
           // Check for accessor descriptor (getter) on own symbol property.
           match arr.bag.get_symbol_descriptor(sym.id) {
-            Some(desc) =>
-              match desc.getter {
-                Some(getter) => return self.call_value(getter, obj, [], loc)
-                None =>
-                  if desc.is_accessor || desc.setter is Some(_) {
-                    return Undefined
-                  }
-              }
-            None => ()
+            Some(Accessor(getter=Some(getter), ..)) =>
+              return self.call_value(getter, obj, [], loc)
+            Some(Accessor(getter=None, ..)) => return Undefined
+            Some(Data(..)) | None => ()
           }
           // Check array's own symbol property bag.
           match get_array_symbol_prop(arr, sym.id) {
@@ -884,15 +842,10 @@ fn Interpreter::get_computed_property_impl(
             Object(proto_data) => {
               // Check symbol descriptors for getters
               match proto_data.bag.get_symbol_descriptor(sym.id) {
-                Some(desc) =>
-                  match desc.getter {
-                    Some(getter) => return self.call_value(getter, obj, [], loc)
-                    None =>
-                      if desc.is_accessor || desc.setter is Some(_) {
-                        return Undefined
-                      }
-                  }
-                None => ()
+                Some(Accessor(getter=Some(getter), ..)) =>
+                  return self.call_value(getter, obj, [], loc)
+                Some(Accessor(getter=None, ..)) => return Undefined
+                Some(Data(..)) | None => ()
               }
               // Check symbol properties
               match proto_data.bag.get_symbol(sym.id) {
@@ -905,13 +858,10 @@ fn Interpreter::get_computed_property_impl(
                 match current {
                   Object(ancestor) => {
                     match ancestor.bag.get_symbol_descriptor(sym.id) {
-                      Some(desc) =>
-                        match desc.getter {
-                          Some(getter) =>
-                            return self.call_value(getter, obj, [], loc)
-                          None => ()
-                        }
-                      None => ()
+                      Some(Accessor(getter=Some(getter), ..)) =>
+                        return self.call_value(getter, obj, [], loc)
+                      Some(Accessor(getter=None, ..)) => return Undefined
+                      Some(Data(..)) | None => ()
                     }
                     match ancestor.bag.get_symbol(sym.id) {
                       Some(v) => return v
@@ -969,12 +919,10 @@ fn Interpreter::get_computed_property_impl(
           // Preserve Map's existing non-iterator symbol behavior: expandos
           // are local and unrecognized inherited symbols remain absent.
           match map_data.bag.get_symbol_descriptor(sym.id) {
-            Some(desc) =>
-              match desc.getter {
-                Some(getter) => return self.call_value(getter, obj, [], loc)
-                None => ()
-              }
-            None => ()
+            Some(Accessor(getter=Some(getter), ..)) =>
+              return self.call_value(getter, obj, [], loc)
+            Some(Accessor(getter=None, ..)) => return Undefined
+            Some(Data(..)) | None => ()
           }
           match map_data.bag.get_symbol(sym.id) {
             Some(v) => return v
@@ -1016,12 +964,10 @@ fn Interpreter::get_computed_property_impl(
           }
           // Preserve Set's existing non-iterator symbol behavior.
           match set_data.bag.get_symbol_descriptor(sym.id) {
-            Some(desc) =>
-              match desc.getter {
-                Some(getter) => return self.call_value(getter, obj, [], loc)
-                None => ()
-              }
-            None => ()
+            Some(Accessor(getter=Some(getter), ..)) =>
+              return self.call_value(getter, obj, [], loc)
+            Some(Accessor(getter=None, ..)) => return Undefined
+            Some(Data(..)) | None => ()
           }
           match set_data.bag.get_symbol(sym.id) {
             Some(v) => return v
@@ -1037,12 +983,10 @@ fn Interpreter::get_computed_property_impl(
           // Check expando symbol descriptors first (instance fields from subclasses,
           // accessor-type symbol properties)
           match data.bag.get_symbol_descriptor(sym.id) {
-            Some(desc) =>
-              match desc.getter {
-                Some(getter) => return self.call_value(getter, obj, [], loc)
-                None => ()
-              }
-            None => ()
+            Some(Accessor(getter=Some(getter), ..)) =>
+              return self.call_value(getter, obj, [], loc)
+            Some(Accessor(getter=None, ..)) => return Undefined
+            Some(Data(..)) | None => ()
           }
           match data.bag.get_symbol(sym.id) {
             Some(v) => return v
@@ -1059,12 +1003,10 @@ fn Interpreter::get_computed_property_impl(
           match proto {
             Object(proto_data) => {
               match proto_data.bag.get_symbol_descriptor(sym.id) {
-                Some(desc) =>
-                  match desc.getter {
-                    Some(getter) => return self.call_value(getter, obj, [], loc)
-                    None => ()
-                  }
-                None => ()
+                Some(Accessor(getter=Some(getter), ..)) =>
+                  return self.call_value(getter, obj, [], loc)
+                Some(Accessor(getter=None, ..)) => return Undefined
+                Some(Data(..)) | None => ()
               }
               match proto_data.bag.get_symbol(sym.id) {
                 Some(v) => return v
@@ -1110,12 +1052,10 @@ fn Interpreter::get_computed_property_impl(
       let prop = to_js_string(key, interp=Some(self))
       // Check for accessor descriptor (getter) on own property
       match data.bag.descriptors.get(prop) {
-        Some(desc) =>
-          match desc.getter {
-            Some(getter) => return self.call_value(getter, obj, [], loc)
-            None => ()
-          }
-        None => ()
+        Some(Accessor(getter=Some(getter), ..)) =>
+          return self.call_value(getter, obj, [], loc)
+        Some(Accessor(getter=None, ..)) => return Undefined
+        Some(Data(..)) | None => ()
       }
       match data.bag.properties.get(prop) {
         Some(v) => v
@@ -1127,13 +1067,10 @@ fn Interpreter::get_computed_property_impl(
               Object(proto_data) => {
                 // Check for accessor descriptor on prototype
                 match proto_data.bag.descriptors.get(prop) {
-                  Some(desc) =>
-                    match desc.getter {
-                      Some(getter) =>
-                        return self.call_value(getter, obj, [], loc)
-                      None => ()
-                    }
-                  None => ()
+                  Some(Accessor(getter=Some(getter), ..)) =>
+                    return self.call_value(getter, obj, [], loc)
+                  Some(Accessor(getter=None, ..)) => return Undefined
+                  Some(Data(..)) | None => ()
                 }
                 match proto_data.bag.properties.get(prop) {
                   Some(v) => return v
@@ -1363,12 +1300,10 @@ fn Interpreter::get_computed_property_impl(
             // and non-indexed numeric keys are resolved per spec.
             let key_str = to_js_string(Number(n))
             match data.bag.descriptors.get(key_str) {
-              Some(desc) =>
-                match desc.getter {
-                  Some(getter) => return self.call_value(getter, obj, [], loc)
-                  None => if desc.setter is Some(_) { return Undefined }
-                }
-              None => ()
+              Some(Accessor(getter=Some(getter), ..)) =>
+                return self.call_value(getter, obj, [], loc)
+              Some(Accessor(getter=None, ..)) => return Undefined
+              Some(Data(..)) | None => ()
             }
             match get_array_named_prop(data, key_str) {
               Some(v) => v
@@ -1409,12 +1344,10 @@ fn Interpreter::get_computed_property_impl(
           } else {
             // Non-index string key: own descriptor → method dispatch → prototype.
             match data.bag.descriptors.get(s) {
-              Some(desc) =>
-                match desc.getter {
-                  Some(getter) => return self.call_value(getter, obj, [], loc)
-                  None => if desc.setter is Some(_) { return Undefined }
-                }
-              None => ()
+              Some(Accessor(getter=Some(getter), ..)) =>
+                return self.call_value(getter, obj, [], loc)
+              Some(Accessor(getter=None, ..)) => return Undefined
+              Some(Data(..)) | None => ()
             }
             // Check bag-backed named properties, then prototype chain / methods.
             match get_array_named_prop(data, s) {
@@ -1473,12 +1406,10 @@ fn Interpreter::get_computed_property_impl(
           }
           // Non-numeric string: do named-property lookup with descriptor check.
           match data.bag.descriptors.get(key_str) {
-            Some(desc) =>
-              match desc.getter {
-                Some(getter) => return self.call_value(getter, obj, [], loc)
-                None => if desc.setter is Some(_) { return Undefined }
-              }
-            None => ()
+            Some(Accessor(getter=Some(getter), ..)) =>
+              return self.call_value(getter, obj, [], loc)
+            Some(Accessor(getter=None, ..)) => return Undefined
+            Some(Data(..)) | None => ()
           }
           match get_array_named_prop(data, key_str) {
             Some(v) => v

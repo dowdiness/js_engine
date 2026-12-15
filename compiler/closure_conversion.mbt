@@ -1369,26 +1369,20 @@ fn make_compiled_func(
     Some(n) => n
     None => ""
   }
-  let nf_desc : PropDescriptor = {
-    writable: false,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  let nf_desc : PropDescriptor = Data(
+    writable=false,
+    enumerable=false,
+    configurable=true,
+  )
   let func_props : Map[String, Value] = Map([])
   let func_descs : Map[String, PropDescriptor] = Map([])
   if constructable {
     func_props["prototype"] = proto
-    func_descs["prototype"] = {
-      writable: true,
-      enumerable: false,
-      configurable: false,
-      getter: None,
-      setter: None,
-      is_accessor: false,
-    }
+    func_descs["prototype"] = Data(
+      writable=true,
+      enumerable=false,
+      configurable=false,
+    )
   }
   func_props["length"] = Value::Number(params.length().to_double())
   func_props["name"] = Value::String_(func_name)
@@ -1458,14 +1452,11 @@ fn make_compiled_func(
     match proto {
       Value::Object(proto_data) => {
         proto_data.bag.properties["constructor"] = func_obj
-        proto_data.bag.descriptors["constructor"] = {
-          writable: true,
-          enumerable: false,
-          configurable: true,
-          getter: None,
-          setter: None,
-          is_accessor: false,
-        }
+        proto_data.bag.descriptors["constructor"] = Data(
+          writable=true,
+          enumerable=false,
+          configurable=true,
+        )
       }
       _ => ()
     }
@@ -1874,14 +1865,7 @@ fn make_arrow_func_ext(data : FuncDataExt, length : Int32) -> Value {
 
 ///|
 fn non_writable_function_descriptor() -> PropDescriptor {
-  {
-    writable: false,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  Data(writable=false, enumerable=false, configurable=true)
 }
 
 ///|

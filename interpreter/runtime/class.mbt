@@ -246,14 +246,11 @@ fn Interpreter::create_class(
   // Create the constructor's intrinsic own properties before evaluating class
   // elements. Static elements may then redefine the configurable `name`
   // property while preserving the spec-mandated insertion order.
-  let non_enum_configurable : PropDescriptor = {
-    writable: false,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  let non_enum_configurable : PropDescriptor = Data(
+    writable=false,
+    enumerable=false,
+    configurable=true,
+  )
   let static_props : Map[String, Value] = Map([])
   static_props["length"] = Undefined
   static_props["name"] = String_(name)
@@ -261,14 +258,11 @@ fn Interpreter::create_class(
   let static_descriptors : Map[String, PropDescriptor] = Map([])
   static_descriptors["length"] = non_enum_configurable
   static_descriptors["name"] = non_enum_configurable
-  static_descriptors["prototype"] = {
-    writable: false,
-    enumerable: false,
-    configurable: false,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  static_descriptors["prototype"] = Data(
+    writable=false,
+    enumerable=false,
+    configurable=false,
+  )
   // Track constructor method
   let mut ctor_fn : (Array[@ast.Param], String?, Array[@ast.Stmt])? = None
   let mut ctor_materializer = self.capture_deferred_function_materializer()
@@ -576,17 +570,18 @@ fn Interpreter::create_class(
                 }
                 target_bag.set_symbol(sym.id, Undefined)
                 let existing = target_bag.get_symbol_descriptor(sym.id)
-                target_bag.set_symbol_descriptor(sym.id, {
-                  writable: false,
-                  enumerable: false,
-                  configurable: true,
-                  getter: Some(method_val),
-                  setter: match existing {
-                    Some(d) => d.setter
-                    None => None
-                  },
-                  is_accessor: true,
-                })
+                target_bag.set_symbol_descriptor(
+                  sym.id,
+                  Accessor(
+                    getter=Some(method_val),
+                    setter=match existing {
+                      Some(Accessor(setter~, ..)) => setter
+                      _ => None
+                    },
+                    enumerable=false,
+                    configurable=true,
+                  ),
+                )
               }
               _ => {
                 let (props, descs) = if m.is_static {
@@ -596,17 +591,15 @@ fn Interpreter::create_class(
                 }
                 props[method_key_str] = Undefined
                 let existing = descs.get(method_key_str)
-                descs[method_key_str] = {
-                  writable: false,
-                  enumerable: false,
-                  configurable: true,
-                  getter: Some(method_val),
-                  setter: match existing {
-                    Some(d) => d.setter
-                    None => None
+                descs[method_key_str] = Accessor(
+                  getter=Some(method_val),
+                  setter=match existing {
+                    Some(Accessor(setter~, ..)) => setter
+                    _ => None
                   },
-                  is_accessor: true,
-                }
+                  enumerable=false,
+                  configurable=true,
+                )
               }
             }
           Set =>
@@ -620,17 +613,18 @@ fn Interpreter::create_class(
                 }
                 target_bag.set_symbol(sym.id, Undefined)
                 let existing = target_bag.get_symbol_descriptor(sym.id)
-                target_bag.set_symbol_descriptor(sym.id, {
-                  writable: false,
-                  enumerable: false,
-                  configurable: true,
-                  getter: match existing {
-                    Some(d) => d.getter
-                    None => None
-                  },
-                  setter: Some(method_val),
-                  is_accessor: true,
-                })
+                target_bag.set_symbol_descriptor(
+                  sym.id,
+                  Accessor(
+                    getter=match existing {
+                      Some(Accessor(getter~, ..)) => getter
+                      _ => None
+                    },
+                    setter=Some(method_val),
+                    enumerable=false,
+                    configurable=true,
+                  ),
+                )
               }
               _ => {
                 let (props, descs) = if m.is_static {
@@ -640,29 +634,24 @@ fn Interpreter::create_class(
                 }
                 props[method_key_str] = Undefined
                 let existing = descs.get(method_key_str)
-                descs[method_key_str] = {
-                  writable: false,
-                  enumerable: false,
-                  configurable: true,
-                  getter: match existing {
-                    Some(d) => d.getter
-                    None => None
+                descs[method_key_str] = Accessor(
+                  getter=match existing {
+                    Some(Accessor(getter~, ..)) => getter
+                    _ => None
                   },
-                  setter: Some(method_val),
-                  is_accessor: true,
-                }
+                  setter=Some(method_val),
+                  enumerable=false,
+                  configurable=true,
+                )
               }
             }
           _ => {
             // Regular method or Init
-            let method_descriptor : PropDescriptor = {
-              writable: true,
-              enumerable: false,
-              configurable: true,
-              getter: None,
-              setter: None,
-              is_accessor: false,
-            }
+            let method_descriptor : PropDescriptor = Data(
+              writable=true,
+              enumerable=false,
+              configurable=true,
+            )
             // Store method in appropriate map based on key type (string vs symbol)
             match key_val {
               Symbol(sym) => {
@@ -696,14 +685,11 @@ fn Interpreter::create_class(
     match proto {
       Object(proto_data) => {
         proto_data.bag.properties["constructor"] = class_obj
-        proto_data.bag.descriptors["constructor"] = {
-          writable: true,
-          enumerable: false,
-          configurable: true,
-          getter: None,
-          setter: None,
-          is_accessor: false,
-        }
+        proto_data.bag.descriptors["constructor"] = Data(
+          writable=true,
+          enumerable=false,
+          configurable=true,
+        )
       }
       _ => ()
     }
@@ -716,14 +702,11 @@ fn Interpreter::create_class(
       class_data.bag.descriptors["length"] = non_enum_configurable
       // Add prototype - non-writable, non-enumerable, non-configurable
       class_data.bag.properties["prototype"] = proto
-      class_data.bag.descriptors["prototype"] = {
-        writable: false,
-        enumerable: false,
-        configurable: false,
-        getter: None,
-        setter: None,
-        is_accessor: false,
-      }
+      class_data.bag.descriptors["prototype"] = Data(
+        writable=false,
+        enumerable=false,
+        configurable=false,
+      )
     }
     _ => ()
   }
@@ -770,7 +753,7 @@ fn Interpreter::create_class(
                 }
                 match class_data.bag.get_symbol_descriptor(sym.id) {
                   Some(d) =>
-                    if !d.configurable {
+                    if !d.is_configurable() {
                       raise @errors.TypeError(
                         message="Cannot redefine non-configurable static class field",
                       )
@@ -778,14 +761,10 @@ fn Interpreter::create_class(
                   None => ()
                 }
                 class_data.bag.set_symbol(sym.id, value)
-                class_data.bag.set_symbol_descriptor(sym.id, {
-                  writable: true,
-                  enumerable: true,
-                  configurable: true,
-                  getter: None,
-                  setter: None,
-                  is_accessor: false,
-                })
+                class_data.bag.set_symbol_descriptor(
+                  sym.id,
+                  Data(writable=true, enumerable=true, configurable=true),
+                )
               }
               _ => {
                 if !class_data.bag.properties.contains(key_str) &&
@@ -796,7 +775,7 @@ fn Interpreter::create_class(
                 }
                 match class_data.bag.descriptors.get(key_str) {
                   Some(d) =>
-                    if !d.configurable {
+                    if !d.is_configurable() {
                       raise @errors.TypeError(
                         message="Cannot redefine non-configurable static class field",
                       )
@@ -804,14 +783,11 @@ fn Interpreter::create_class(
                   None => ()
                 }
                 class_data.bag.properties[key_str] = value
-                class_data.bag.descriptors[key_str] = {
-                  writable: true,
-                  enumerable: true,
-                  configurable: true,
-                  getter: None,
-                  setter: None,
-                  is_accessor: false,
-                }
+                class_data.bag.descriptors[key_str] = Data(
+                  writable=true,
+                  enumerable=true,
+                  configurable=true,
+                )
               }
             }
           _ => ()

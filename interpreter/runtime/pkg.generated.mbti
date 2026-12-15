@@ -1309,14 +1309,12 @@ pub fn PromiseData::get_prototype(Self, RealmState) -> Value
 pub fn PromiseData::property_bag(Self) -> PropertyBag
 pub fn PromiseData::set_prototype(Self, Value) -> Unit
 
-pub(all) struct PropDescriptor {
-  mut writable : Bool
-  mut enumerable : Bool
-  mut configurable : Bool
-  mut getter : Value?
-  mut setter : Value?
-  mut is_accessor : Bool
+pub(all) enum PropDescriptor {
+  Data(writable~ : Bool, enumerable~ : Bool, configurable~ : Bool)
+  Accessor(getter~ : Value?, setter~ : Value?, enumerable~ : Bool, configurable~ : Bool)
 }
+pub fn PropDescriptor::is_configurable(Self) -> Bool
+pub fn PropDescriptor::is_enumerable(Self) -> Bool
 
 pub(all) struct PropertyBag {
   properties : Map[String, Value]

@@ -58,14 +58,10 @@ fn setup_iterator_protocol(
           let values_fn = make_array_values_iterator_method(realm_state)
           realm_state.set_array_proto_values_intrinsic(values_fn)
           proto_data.bag.set_symbol(iterator_sym.id, values_fn)
-          proto_data.bag.set_symbol_descriptor(iterator_sym.id, {
-            writable: true,
-            enumerable: false,
-            configurable: true,
-            getter: None,
-            setter: None,
-            is_accessor: false,
-          })
+          proto_data.bag.set_symbol_descriptor(
+            iterator_sym.id,
+            Data(writable=true, enumerable=false, configurable=true),
+          )
           proto_data.bag.properties["values"] = values_fn
 
           proto_data.bag.properties["keys"] = make_array_keys_iterator_method(
@@ -113,14 +109,10 @@ fn setup_iterator_protocol(
                   extensible: true,
                 }),
               )
-              proto_data.bag.set_symbol_descriptor(unscopables_sym2.id, {
-                writable: false,
-                enumerable: false,
-                configurable: true,
-                getter: None,
-                setter: None,
-                is_accessor: false,
-              })
+              proto_data.bag.set_symbol_descriptor(
+                unscopables_sym2.id,
+                Data(writable=false, enumerable=false, configurable=true),
+              )
             }
             None => ()
           }
@@ -143,14 +135,11 @@ fn setup_iterator_protocol(
         },
       )
       proto_data.bag.set_symbol(iterator_sym.id, iter_method)
-      let iter_method_desc : PropDescriptor = {
-        writable: true,
-        enumerable: false,
-        configurable: true,
-        getter: None,
-        setter: None,
-        is_accessor: false,
-      }
+      let iter_method_desc : PropDescriptor = Data(
+        writable=true,
+        enumerable=false,
+        configurable=true,
+      )
       proto_data.bag.set_symbol_descriptor(iterator_sym.id, iter_method_desc)
     }
     _ => ()

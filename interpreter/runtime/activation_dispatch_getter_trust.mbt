@@ -207,15 +207,15 @@ fn getter_recursion_descriptor_matches(
   descriptor : PropDescriptor,
   getter : Value,
 ) -> Bool {
-  !descriptor.writable &&
-  descriptor.enumerable &&
-  descriptor.configurable &&
-  descriptor.is_accessor &&
-  descriptor.setter is None &&
-  (match descriptor.getter {
-    Some(actual) => getter_recursion_getter_identity_matches(getter, actual)
-    None => false
-  })
+  match descriptor {
+    Accessor(
+      getter=Some(actual),
+      setter=None,
+      enumerable=true,
+      configurable=true,
+    ) => getter_recursion_getter_identity_matches(getter, actual)
+    _ => false
+  }
 }
 
 ///|
@@ -380,8 +380,7 @@ fn getter_recursion_trusted_function(
     holder_data.bag.properties.get(preflight.plan.property_name)
     is Some(Undefined) &&
     holder_data.bag.descriptors.get(preflight.plan.property_name)
-    is Some(descriptor) &&
-    descriptor.getter is Some(getter) else {
+    is Some(Accessor(getter=Some(getter), ..) as descriptor) else {
     invalid_activation_dispatch_shell(
       "getter recursion root did not create its exact accessor holder",
     )

@@ -711,11 +711,13 @@ test "array map admission rejects prior constructor and species drift" {
   match interp.realm_state.get_array_proto() {
     Object(proto_data) =>
       match proto_data.bag.descriptors.get("constructor") {
-        Some(desc) =>
-          proto_data.bag.descriptors["constructor"] = {
-            ..desc,
-            configurable: false,
-          }
+        Some(Data(writable~, enumerable~, ..)) =>
+          proto_data.bag.descriptors["constructor"] = Data(
+            writable~,
+            enumerable~,
+            configurable=false,
+          )
+        Some(Accessor(..)) => fail("expected Data constructor descriptor")
         None => fail("expected the canonical constructor descriptor")
       }
     _ => fail("expected the canonical Array prototype object")
@@ -745,11 +747,12 @@ test "array map admission rejects prior constructor and species drift" {
         Object(ctor_data) => {
           let species_sym = species_interp.realm_state.well_known_symbols.species
           match ctor_data.bag.get_symbol_descriptor(species_sym.id) {
-            Some(desc) =>
-              ctor_data.bag.set_symbol_descriptor(species_sym.id, {
-                ..desc,
-                configurable: false,
-              })
+            Some(Accessor(getter~, setter~, enumerable~, ..)) =>
+              ctor_data.bag.set_symbol_descriptor(
+                species_sym.id,
+                Accessor(getter~, setter~, enumerable~, configurable=false),
+              )
+            Some(Data(..)) => fail("expected Accessor species descriptor")
             None => fail("expected the canonical species descriptor")
           }
         }
@@ -855,13 +858,12 @@ test "array map accessor drift invokes getter on renewed exact run" {
     Object(proto_data) =>
       match proto_data.bag.descriptors.get("map") {
         Some(desc) =>
-          proto_data.bag.descriptors["map"] = {
-            ..desc,
-            writable: false,
-            getter: Some(map_getter),
-            setter: None,
-            is_accessor: true,
-          }
+          proto_data.bag.descriptors["map"] = Accessor(
+            getter=Some(map_getter),
+            setter=None,
+            enumerable=desc.is_enumerable(),
+            configurable=desc.is_configurable(),
+          )
         None => fail("expected the canonical map descriptor")
       }
     _ => fail("expected the canonical Array prototype object")
@@ -901,13 +903,12 @@ test "array map direct accessor drift preserves guest abrupt identity" {
             realm_state=Some(interp.realm_state),
             fn(_this_val, _args) raise { raise JsException(marker) },
           )
-          proto_data.bag.descriptors["map"] = {
-            ..original_desc,
-            writable: false,
-            getter: Some(map_getter),
-            setter: None,
-            is_accessor: true,
-          }
+          proto_data.bag.descriptors["map"] = Accessor(
+            getter=Some(map_getter),
+            setter=None,
+            enumerable=original_desc.is_enumerable(),
+            configurable=original_desc.is_configurable(),
+          )
           let thrown = try {
             ignore(interp.run(stmts))
             fail("expected the drifted direct map getter to throw")

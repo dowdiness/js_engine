@@ -128,14 +128,11 @@ fn target_get_own_descriptor(
   // For §10.5.5 / §10.5.6 invariants we must report such keys as
   // existing with the default data-descriptor shape (w/e/c all true)
   // per §10.1.5.1 OrdinaryGetOwnProperty.
-  let default_data : PropDescriptor = {
-    writable: true,
-    enumerable: true,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  let default_data : PropDescriptor = Data(
+    writable=true,
+    enumerable=true,
+    configurable=true,
+  )
   match target {
     Object(data) =>
       if data.class_name == "Module" {
@@ -196,14 +193,13 @@ fn target_get_own_descriptor(
       }
     Array(arr) => {
       if key == "length" {
-        return Some({
-          writable: arr.length_writable,
-          enumerable: false,
-          configurable: false,
-          getter: None,
-          setter: None,
-          is_accessor: false,
-        })
+        return Some(
+          Data(
+            writable=arr.length_writable,
+            enumerable=false,
+            configurable=false,
+          ),
+        )
       }
       // Indexed element?
       let idx = @string.parse_int(key) catch { _ => -1 }
@@ -251,7 +247,7 @@ fn target_get_own_value(
             }
           None =>
             match data.bag.descriptors.get(key) {
-              Some({ getter: Some(getter), .. }) =>
+              Some(Accessor(getter=Some(getter), ..)) =>
                 call_callable_direct(getter, Object(data), [])
               _ => Undefined
             }
@@ -339,23 +335,19 @@ fn validate_proxy_get_trap_result(
       target,
       property_key,
     ) {
-    Some((desc, target_value)) =>
-      if !desc.configurable {
-        if !desc.is_accessor &&
-          !desc.writable &&
-          !same_value(result, target_value) {
-          raise @errors.TypeError(
-            message="'get' on proxy: trap did not return the actual value of a read-only non-configurable target property",
-          )
-        }
-        if desc.is_accessor &&
-          desc.getter is None &&
-          !same_value(result, Undefined) {
-          raise @errors.TypeError(
-            message="'get' on proxy: trap returned a value for a non-configurable target accessor without a getter",
-          )
-        }
+    Some((Data(writable=false, configurable=false, ..), target_value)) =>
+      if !same_value(result, target_value) {
+        raise @errors.TypeError(
+          message="'get' on proxy: trap did not return the actual value of a read-only non-configurable target property",
+        )
       }
+    Some((Accessor(getter=None, configurable=false, ..), _)) =>
+      if !same_value(result, Undefined) {
+        raise @errors.TypeError(
+          message="'get' on proxy: trap returned a value for a non-configurable target accessor without a getter",
+        )
+      }
+    Some(_) => ()
     None => ()
   }
 }
@@ -504,7 +496,7 @@ pub fn proxy_has_property_key(
         match target_desc {
           None => return false
           Some((desc, _)) => {
-            if !desc.configurable {
+            if !desc.is_configurable() {
               raise @errors.TypeError(
                 message="'has' on proxy: trap returned falsish for property '\{key_display}' which exists in the proxy target as non-configurable",
               )
@@ -573,7 +565,7 @@ fn proxy_delete_property_key(
         match target_desc {
           None => return true
           Some((desc, _)) => {
-            if !desc.configurable {
+            if !desc.is_configurable() {
               raise @errors.TypeError(
                 message="'deleteProperty' on proxy: trap returned truish for property '\{key_display}' which is non-configurable in the proxy target",
               )
@@ -664,22 +656,17 @@ fn check_proxy_set_trap_invariants_with_interp(
     None => (None, Undefined)
   }
   match desc_opt {
-    Some(desc) =>
-      if !desc.configurable {
-        if !desc.is_accessor && !desc.writable {
-          if !same_value(value, target_value) {
-            raise @errors.TypeError(
-              message="'set' on proxy: trap returned truish for property '\{key_display}' which exists in the proxy target as a non-configurable and non-writable data property with a different value",
-            )
-          }
-        }
-        if desc.is_accessor && desc.setter is None {
-          raise @errors.TypeError(
-            message="'set' on proxy: trap returned truish for property '\{key_display}' which exists in the proxy target as a non-configurable accessor property without a setter",
-          )
-        }
+    Some(Data(writable=false, configurable=false, ..)) =>
+      if !same_value(value, target_value) {
+        raise @errors.TypeError(
+          message="'set' on proxy: trap returned truish for property '\{key_display}' which exists in the proxy target as a non-configurable and non-writable data property with a different value",
+        )
       }
-    None => ()
+    Some(Accessor(setter=None, configurable=false, ..)) =>
+      raise @errors.TypeError(
+        message="'set' on proxy: trap returned truish for property '\{key_display}' which exists in the proxy target as a non-configurable accessor property without a setter",
+      )
+    _ => ()
   }
 }
 
@@ -820,7 +807,7 @@ pub fn proxy_own_property_keys(
     let target_descriptor = interp.get_own_property(target, key)
     interp.observe_execution_step()
     let non_configurable = match target_descriptor {
-      Some((desc, _)) => !desc.configurable
+      Some((desc, _)) => !desc.is_configurable()
       None => false
     }
     if non_configurable {
@@ -1040,13 +1027,19 @@ fn trap_result_to_descriptor(
       message="Invalid property descriptor. Cannot both specify accessors and a value or writable attribute",
     )
   }
-  let descriptor : PropDescriptor = {
-    writable: writable.unwrap_or(false),
-    enumerable: enumerable.unwrap_or(false),
-    configurable: configurable.unwrap_or(false),
-    getter,
-    setter,
-    is_accessor,
+  let descriptor : PropDescriptor = if is_accessor {
+    Accessor(
+      getter~,
+      setter~,
+      enumerable=enumerable.unwrap_or(false),
+      configurable=configurable.unwrap_or(false),
+    )
+  } else {
+    Data(
+      writable=writable.unwrap_or(false),
+      enumerable=enumerable.unwrap_or(false),
+      configurable=configurable.unwrap_or(false),
+    )
   }
   let completed_value = if is_accessor {
     Undefined
@@ -1122,7 +1115,7 @@ pub fn proxy_get_own_property(
           None => return None
           Some(desc) => {
             // Step 10.b: target desc must be configurable.
-            if !desc.configurable {
+            if !desc.is_configurable() {
               raise @errors.TypeError(
                 message="'getOwnPropertyDescriptor' on proxy: trap returned undefined for property which exists as non-configurable on the proxy target",
               )
@@ -1154,7 +1147,7 @@ pub fn proxy_get_own_property(
               message="'getOwnPropertyDescriptor' on proxy: trap reported non-existent property on a non-extensible target",
             )
           }
-          if !trap_desc.configurable {
+          if !trap_desc.is_configurable() {
             raise @errors.TypeError(
               message="'getOwnPropertyDescriptor' on proxy: trap reported non-configurable for a key that does not exist on the proxy target",
             )
@@ -1162,83 +1155,82 @@ pub fn proxy_get_own_property(
         }
         Some(existing) => {
           // Step 17.a: cannot report non-configurable when target is configurable.
-          if trap_desc.configurable != existing.configurable {
+          if trap_desc.is_configurable() != existing.is_configurable() {
             raise @errors.TypeError(
               message="'getOwnPropertyDescriptor' on proxy: trap reported a different configurable value for a property on the proxy target",
             )
           }
           // §10.5.5 step 17.a (bis): enumerable must match when target is
           // non-configurable. Missing from the prior invariant set.
-          if !existing.configurable &&
-            trap_desc.enumerable != existing.enumerable {
+          if !existing.is_configurable() &&
+            trap_desc.is_enumerable() != existing.is_enumerable() {
             raise @errors.TypeError(
               message="'getOwnPropertyDescriptor' on proxy: trap reported different enumerable for non-configurable property on proxy target",
             )
           }
-          // Step 17.b: cannot report non-configurable + non-writable unless target matches.
-          let trap_is_data = !trap_desc.is_accessor
-          let existing_is_data = !existing.is_accessor
-          if trap_is_data &&
-            existing_is_data &&
-            !trap_desc.configurable &&
-            trap_desc.writable &&
-            !existing.writable {
-            raise @errors.TypeError(
-              message="'getOwnPropertyDescriptor' on proxy: trap reported non-configurable and writable for property which is non-writable on the proxy target",
-            )
-          }
-          if trap_is_data &&
-            existing_is_data &&
-            !trap_desc.configurable &&
-            !trap_desc.writable &&
-            existing.writable {
-            raise @errors.TypeError(
-              message="'getOwnPropertyDescriptor' on proxy: trap reported non-configurable and non-writable for property which is writable on the proxy target",
-            )
-          }
-          // §10.5.5 step 17.b SameValue extension: when target is frozen
-          // (nc+nw data) the trap's reported value must equal target's.
-          // Compare only when both sides are data and target is nc+nw.
-          if trap_is_data &&
-            existing_is_data &&
-            !existing.configurable &&
-            !existing.writable {
-            let cur_val = match target_entry {
-              Some((_, value)) => value
-              None => Undefined
+          // §10.5.5 step 17: validate data/accessor invariance on non-configurable targets.
+          match (existing, trap_desc) {
+            (
+              Data(
+                writable=existing_writable,
+                configurable=existing_configurable,
+                ..
+              ),
+              Data(writable=trap_writable, configurable=trap_configurable, ..),
+            ) => {
+              if !trap_configurable && trap_writable && !existing_writable {
+                raise @errors.TypeError(
+                  message="'getOwnPropertyDescriptor' on proxy: trap reported non-configurable and writable for property which is non-writable on the proxy target",
+                )
+              }
+              if !trap_configurable && !trap_writable && existing_writable {
+                raise @errors.TypeError(
+                  message="'getOwnPropertyDescriptor' on proxy: trap reported non-configurable and non-writable for property which is writable on the proxy target",
+                )
+              }
+              if !existing_configurable && !existing_writable {
+                let cur_val = match target_entry {
+                  Some((_, value)) => value
+                  None => Undefined
+                }
+                if !same_value(trap_value, cur_val) {
+                  raise @errors.TypeError(
+                    message="'getOwnPropertyDescriptor' on proxy: trap reported different value for non-configurable non-writable data property on proxy target",
+                  )
+                }
+              }
             }
-            if !same_value(trap_value, cur_val) {
+            (
+              Accessor(
+                getter=existing_getter,
+                setter=existing_setter,
+                configurable=false,
+                ..
+              ),
+              Accessor(getter=trap_getter, setter=trap_setter, ..),
+            ) => {
+              let g_ok = match (existing_getter, trap_getter) {
+                (None, None) => true
+                (Some(a), Some(b)) => strict_equal(a, b)
+                _ => false
+              }
+              let s_ok = match (existing_setter, trap_setter) {
+                (None, None) => true
+                (Some(a), Some(b)) => strict_equal(a, b)
+                _ => false
+              }
+              if !g_ok || !s_ok {
+                raise @errors.TypeError(
+                  message="'getOwnPropertyDescriptor' on proxy: trap reported mismatched accessor for non-configurable accessor on proxy target",
+                )
+              }
+            }
+            (Data(configurable=false, ..), Accessor(..))
+            | (Accessor(configurable=false, ..), Data(..)) =>
               raise @errors.TypeError(
-                message="'getOwnPropertyDescriptor' on proxy: trap reported different value for non-configurable non-writable data property on proxy target",
+                message="'getOwnPropertyDescriptor' on proxy: trap reported descriptor kind (data/accessor) mismatch for non-configurable property on proxy target",
               )
-            }
-          }
-          // §10.5.5 step 17.a (descriptor-kind invariance for non-configurable):
-          // a non-configurable property's descriptor kind (data vs accessor)
-          // must not change. Reject data→accessor AND accessor→data
-          // reports on a non-configurable target.
-          if !existing.configurable && existing_is_data != trap_is_data {
-            raise @errors.TypeError(
-              message="'getOwnPropertyDescriptor' on proxy: trap reported descriptor kind (data/accessor) mismatch for non-configurable property on proxy target",
-            )
-          }
-          // Accessor identity for existing non-configurable accessor.
-          if !existing.configurable && !existing_is_data && !trap_is_data {
-            let g_ok = match (existing.getter, trap_desc.getter) {
-              (None, None) => true
-              (Some(a), Some(b)) => strict_equal(a, b)
-              _ => false
-            }
-            let s_ok = match (existing.setter, trap_desc.setter) {
-              (None, None) => true
-              (Some(a), Some(b)) => strict_equal(a, b)
-              _ => false
-            }
-            if !g_ok || !s_ok {
-              raise @errors.TypeError(
-                message="'getOwnPropertyDescriptor' on proxy: trap reported mismatched accessor for non-configurable accessor on proxy target",
-              )
-            }
+            _ => ()
           }
         }
       }
@@ -1317,18 +1309,10 @@ pub fn proxy_define_property(
         // per §10.1.5.1 OrdinaryGetOwnProperty step 3.
         let current : PropDescriptor = match target_desc {
           Some(d) => d
-          None =>
-            {
-              writable: true,
-              enumerable: true,
-              configurable: true,
-              getter: None,
-              setter: None,
-              is_accessor: false,
-            }
+          None => Data(writable=true, enumerable=true, configurable=true)
         }
         // Step 18.b: if incoming is non-configurable, existing must also be.
-        if partial.configurable is Some(false) && current.configurable {
+        if partial.configurable is Some(false) && current.is_configurable() {
           raise @errors.TypeError(
             message="'defineProperty' on proxy: trap returned truish for defining non-configurable property on proxy target where property is configurable",
           )
@@ -1338,8 +1322,7 @@ pub fn proxy_define_property(
         // (Spec requires target's writable to remain true if the trap succeeds
         //  but didn't report non-writable; conversely, a lying non-writable
         //  over a non-configurable writable target is invariant-busting.)
-        let current_is_data = current.getter is None && current.setter is None
-        if !current.configurable && current_is_data && current.writable {
+        if current is Data(writable=true, configurable=false, ..) {
           if partial.writable is Some(false) {
             raise @errors.TypeError(
               message="'defineProperty' on proxy: trap returned truish for non-writable redefinition of a non-configurable writable data property on proxy target",
@@ -1347,7 +1330,7 @@ pub fn proxy_define_property(
           }
         }
         // Step 18.c full compatibility when existing is non-configurable.
-        if !current.configurable {
+        if !current.is_configurable() {
           let cur_val = match target_entry {
             Some((_, value)) => value
             None => Undefined

@@ -126,9 +126,7 @@ fn constructor_recursion_own_prototype(
     Object({ kind: Callable(UserFunc(_)), bag, .. }) =>
       match
         (bag.properties.get("prototype"), bag.descriptors.get("prototype")) {
-        (Some(value), Some(descriptor)) if !descriptor.is_accessor &&
-          descriptor.getter is None &&
-          descriptor.setter is None => Some((value, descriptor))
+        (Some(value), Some(Data(..) as descriptor)) => Some((value, descriptor))
         _ => None
       }
     _ => None
@@ -181,9 +179,7 @@ fn constructor_recursion_function_matches(
     return false
   }
   guard constructor_recursion_value_identity(trusted.prototype, prototype) &&
-    !descriptor.is_accessor &&
-    descriptor.getter is None &&
-    descriptor.setter is None else {
+    descriptor is Data(..) else {
     return false
   }
   function_source_identity(candidate) == trusted.expected_source_identity &&

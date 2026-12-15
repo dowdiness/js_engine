@@ -137,14 +137,11 @@ test "global declaration diagnostics interpolate the rejected function name" {
   match interp.global_this {
     Object(data) => {
       data.bag.properties["blocked"] = Undefined
-      data.bag.descriptors["blocked"] = {
-        writable: false,
-        enumerable: false,
-        configurable: false,
-        getter: None,
-        setter: None,
-        is_accessor: false,
-      }
+      data.bag.descriptors["blocked"] = Data(
+        writable=false,
+        enumerable=false,
+        configurable=false,
+      )
     }
     _ => fail("expected global object")
   }

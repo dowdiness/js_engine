@@ -79,7 +79,7 @@ fn collect_define_properties_pairs_from_keys(
     interp.observe_execution_step()
     match interp.get_own_property(obj, key) {
       Some((own_desc, _)) =>
-        if own_desc.enumerable {
+        if own_desc.is_enumerable() {
           interp.observe_execution_step()
           let desc_val = match key {
             Symbol(_) => interp.get_computed_property(obj, key, loc)

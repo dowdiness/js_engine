@@ -55,7 +55,7 @@ fn getter_activation_test_fixture_for(
   }
   guard holder is Object(holder_data) &&
     holder_data.bag.descriptors.get(plan.property_name) is Some(descriptor) &&
-    descriptor.getter is Some(getter) else {
+    descriptor is Accessor(getter=Some(getter), ..) else {
     fail("expected the sealed getter and receiver")
   }
   let shell = PrimitiveProgramDispatchShell(

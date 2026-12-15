@@ -65,14 +65,11 @@ fn setup_number_builtins(
   env : Environment,
   realm_state : @runtime.RealmState,
 ) -> Unit {
-  let nf_desc : PropDescriptor = {
-    writable: false,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  let nf_desc : PropDescriptor = Data(
+    writable=false,
+    enumerable=false,
+    configurable=true,
+  )
   let number_proto_props : Map[String, Value] = Map([])
   number_proto_props["toFixed"] = @runtime.make_interp_method_func(
     realm_state=Some(realm_state),
@@ -507,14 +504,11 @@ fn setup_number_builtins(
   number_props["name"] = Value::String_("Number")
   number_props["length"] = Value::Number(1.0)
   // Non-writable, non-enumerable, non-configurable descriptors for constants
-  let const_desc : PropDescriptor = {
-    writable: false,
-    enumerable: false,
-    configurable: false,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  let const_desc : PropDescriptor = Data(
+    writable=false,
+    enumerable=false,
+    configurable=false,
+  )
   let number_descs : Map[String, PropDescriptor] = Map([])
   number_descs["name"] = nf_desc
   number_descs["length"] = nf_desc
@@ -526,14 +520,11 @@ fn setup_number_builtins(
   number_descs["POSITIVE_INFINITY"] = const_desc
   number_descs["NEGATIVE_INFINITY"] = const_desc
   number_descs["NaN"] = const_desc
-  number_descs["prototype"] = {
-    writable: false,
-    enumerable: false,
-    configurable: false,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  number_descs["prototype"] = Data(
+    writable=false,
+    enumerable=false,
+    configurable=false,
+  )
   let num_method_desc = @runtime.builtin_method_desc()
   number_descs["isNaN"] = num_method_desc
   number_descs["isFinite"] = num_method_desc

@@ -144,21 +144,18 @@ pub fn Interpreter::new(
       "Reflect", "ArrayBuffer", "DataView", "Int8Array", "Uint8Array", "Uint8ClampedArray",
       "Int16Array", "Uint16Array", "Int32Array", "Uint32Array", "Float32Array", "Float64Array",
     ]
-    let builtin_desc : PropDescriptor = {
-      writable: true,
-      enumerable: false,
-      configurable: true,
-      getter: None,
-      setter: None,
-      is_accessor: false,
-    }
+    let builtin_desc : PropDescriptor = Data(
+      writable=true,
+      enumerable=false,
+      configurable=true,
+    )
     match global_this {
       Object(data) =>
         for name in global_func_names {
           match global.bindings.get(name) {
             Some(binding) => {
               data.bag.properties[name] = binding.value
-              data.bag.descriptors[name] = { ..builtin_desc, }
+              data.bag.descriptors[name] = builtin_desc
             }
             None => ()
           }
@@ -173,17 +170,14 @@ pub fn Interpreter::new(
         data.bag.properties["NaN"] = Number(0.0 / 0.0)
         data.bag.properties["Infinity"] = Number(1.0 / 0.0)
         // All three are { writable: false, enumerable: false, configurable: false }
-        let frozen_desc : PropDescriptor = {
-          writable: false,
-          enumerable: false,
-          configurable: false,
-          getter: None,
-          setter: None,
-          is_accessor: false,
-        }
-        data.bag.descriptors["undefined"] = { ..frozen_desc, }
-        data.bag.descriptors["NaN"] = { ..frozen_desc, }
-        data.bag.descriptors["Infinity"] = { ..frozen_desc, }
+        let frozen_desc : PropDescriptor = Data(
+          writable=false,
+          enumerable=false,
+          configurable=false,
+        )
+        data.bag.descriptors["undefined"] = frozen_desc
+        data.bag.descriptors["NaN"] = frozen_desc
+        data.bag.descriptors["Infinity"] = frozen_desc
       }
       _ => ()
     }
@@ -590,19 +584,16 @@ fn Interpreter::mirror_to_global(
       // Only set descriptor if not already set (preserve existing non-configurable)
       match data.bag.descriptors.get(name) {
         Some(existing) =>
-          if existing.configurable {
+          if existing.is_configurable() {
             // Update value via property, descriptor stays
             ()
           }
         None =>
-          data.bag.descriptors[name] = {
-            writable: true,
-            enumerable: true,
-            configurable,
-            getter: None,
-            setter: None,
-            is_accessor: false,
-          }
+          data.bag.descriptors[name] = Data(
+            writable=true,
+            enumerable=true,
+            configurable~,
+          )
       }
     }
     _ => ()

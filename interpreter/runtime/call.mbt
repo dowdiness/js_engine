@@ -921,8 +921,8 @@ fn Interpreter::dense_array_apply_shape(
 
 ///|
 fn mapped_arguments_accessor(desc : PropDescriptor) -> Bool {
-  guard desc.is_accessor else { return false }
-  match (desc.getter, desc.setter) {
+  guard desc is Accessor(getter~, setter~, ..) else { return false }
+  match (getter, setter) {
     (
       Some(
         Object({ kind: Callable(NativeCallable("[[MappedArgGetter]]", _)), .. }),
@@ -937,11 +937,14 @@ fn mapped_arguments_accessor(desc : PropDescriptor) -> Bool {
 
 ///|
 fn mapped_arguments_value(desc : PropDescriptor) -> Value raise Error {
-  match desc.getter {
-    Some(
-      Object(
-        { kind: Callable(NativeCallable("[[MappedArgGetter]]", getter)), .. },
+  match desc {
+    Accessor(
+      getter=Some(
+        Object(
+          { kind: Callable(NativeCallable("[[MappedArgGetter]]", getter)), .. },
+        ),
       ),
+      ..
     ) => getter([])
     _ => Undefined
   }
@@ -969,7 +972,7 @@ fn Interpreter::exact_arguments_apply_shape(
     Some(desc) => desc
     _ => return None
   }
-  guard !desc.is_accessor &&
+  guard desc is Data(..) &&
     n >= 0.0 &&
     n == n.floor() &&
     n <= JS_MAX_SAFE_INTEGER_DOUBLE else {
@@ -983,8 +986,7 @@ fn Interpreter::exact_arguments_apply_shape(
     self.observe_execution_step()
     let key = i.to_string()
     match (data.bag.descriptors.get(key), data.bag.properties.get(key)) {
-      (Some(desc), Some(value)) if !desc.is_accessor =>
-        result.push(Direct(value))
+      (Some(Data(..)), Some(value)) => result.push(Direct(value))
       (Some(desc), Some(_)) if mapped_arguments_accessor(desc) =>
         result.push(Mapped(desc))
       _ => return None
@@ -1213,28 +1215,18 @@ pub fn box_primitive_to_object(
         "length": Number(utf16_units.length().to_double()),
       }
       let descriptors : Map[String, PropDescriptor] = {
-        "length": {
-          writable: false,
-          enumerable: false,
-          configurable: false,
-          getter: None,
-          setter: None,
-          is_accessor: false,
-        },
+        "length": Data(writable=false, enumerable=false, configurable=false),
       }
       for i = 0; i < utf16_units.length(); i = i + 1 {
         let key = i.to_string()
         properties[key] = String_(
           String::make(1, utf16_units[i].unsafe_to_char()),
         )
-        descriptors[key] = {
-          writable: false,
-          enumerable: true,
-          configurable: false,
-          getter: None,
-          setter: None,
-          is_accessor: false,
-        }
+        descriptors[key] = Data(
+          writable=false,
+          enumerable=true,
+          configurable=false,
+        )
       }
       Object({
         bag: make_property_bag(properties~, descriptors~),

@@ -71,14 +71,11 @@ pub fn setup_object_builtins(
   realm_state : @runtime.RealmState,
 ) -> Unit {
   let well_known_symbols = realm_state.well_known_symbols
-  let nf_desc : PropDescriptor = {
-    writable: false,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  let nf_desc : PropDescriptor = Data(
+    writable=false,
+    enumerable=false,
+    configurable=true,
+  )
   // Object.keys, Object.values, Object.entries, Object.create, Object.assign,
   // Object.getPrototypeOf, Object.getOwnPropertyNames
   let obj_proto_props : Map[String, Value] = Map([])
@@ -212,7 +209,7 @@ pub fn setup_object_builtins(
           match this_val {
             Object(data) =>
               match data.bag.get_symbol_descriptor(sym.id) {
-                Some(d) => return Bool(d.enumerable)
+                Some(d) => return Bool(d.is_enumerable())
                 None =>
                   if data.bag.has_symbol(sym.id) {
                     return Value::Bool(true)
@@ -222,7 +219,7 @@ pub fn setup_object_builtins(
               }
             Value::Array(data) =>
               match data.bag.get_symbol_descriptor(sym.id) {
-                Some(d) => return Bool(d.enumerable)
+                Some(d) => return Bool(d.is_enumerable())
                 None =>
                   if data.bag.has_symbol(sym.id) {
                     return Value::Bool(true)
@@ -239,12 +236,12 @@ pub fn setup_object_builtins(
         Object(data) =>
           if data.class_name == "Module" {
             match interp.get_own_property(this_val, prop_key) {
-              Some((desc, _)) => Bool(desc.enumerable)
+              Some((desc, _)) => Bool(desc.is_enumerable())
               None => Value::Bool(false)
             }
           } else if data.bag.properties.contains(key) {
             match data.bag.descriptors.get(key) {
-              Some(d) => Bool(d.enumerable)
+              Some(d) => Bool(d.is_enumerable())
               None => Value::Bool(true)
             }
           } else {
@@ -260,12 +257,12 @@ pub fn setup_object_builtins(
               idx < data.elements.length() &&
               !data.holes.contains(idx) {
               match data.bag.descriptors.get(key) {
-                Some(d) => Bool(d.enumerable)
+                Some(d) => Bool(d.is_enumerable())
                 None => Bool(true)
               }
             } else {
               match data.bag.descriptors.get(key) {
-                Some(d) => Bool(d.enumerable)
+                Some(d) => Bool(d.is_enumerable())
                 None => Bool(data.bag.properties.contains(key))
               }
             }
@@ -363,7 +360,7 @@ pub fn setup_object_builtins(
           // Check if property exists and is non-configurable
           match data.bag.descriptors.get(prop) {
             Some(d) =>
-              if !d.configurable {
+              if !d.is_configurable() {
                 raise @errors.TypeError(
                   message="Cannot redefine property: \{prop}",
                 )
@@ -376,17 +373,15 @@ pub fn setup_object_builtins(
             )
           }
           let existing_setter : Value? = match data.bag.descriptors.get(prop) {
-            Some(d) => d.setter
-            None => None
+            Some(Accessor(setter~, ..)) => setter
+            Some(Data(..)) | None => None
           }
-          data.bag.descriptors[prop] = {
-            writable: false,
-            enumerable: true,
-            configurable: true,
-            getter: Some(getter),
-            setter: existing_setter,
-            is_accessor: true,
-          }
+          data.bag.descriptors[prop] = Accessor(
+            getter=Some(getter),
+            setter=existing_setter,
+            enumerable=true,
+            configurable=true,
+          )
           data.bag.properties[prop] = Undefined
         }
         _ => ()
@@ -412,7 +407,7 @@ pub fn setup_object_builtins(
         Object(data) => {
           match data.bag.descriptors.get(prop) {
             Some(d) =>
-              if !d.configurable {
+              if !d.is_configurable() {
                 raise @errors.TypeError(
                   message="Cannot redefine property: \{prop}",
                 )
@@ -425,17 +420,15 @@ pub fn setup_object_builtins(
             )
           }
           let existing_getter : Value? = match data.bag.descriptors.get(prop) {
-            Some(d) => d.getter
-            None => None
+            Some(Accessor(getter~, ..)) => getter
+            Some(Data(..)) | None => None
           }
-          data.bag.descriptors[prop] = {
-            writable: false,
-            enumerable: true,
-            configurable: true,
-            getter: existing_getter,
-            setter: Some(setter),
-            is_accessor: true,
-          }
+          data.bag.descriptors[prop] = Accessor(
+            getter=existing_getter,
+            setter=Some(setter),
+            enumerable=true,
+            configurable=true,
+          )
           data.bag.properties[prop] = Undefined
         }
         _ => ()
@@ -457,12 +450,9 @@ pub fn setup_object_builtins(
         match current {
           Object(data) => {
             match data.bag.descriptors.get(prop) {
-              Some(desc) =>
-                // Own property found — return getter or undefined (spec step b.ii)
-                return match desc.getter {
-                  Some(getter) => getter
-                  None => Undefined
-                }
+              // Own property found — return getter or undefined (spec step b.ii)
+              Some(Accessor(getter=Some(getter), ..)) => return getter
+              Some(Accessor(getter=None, ..) | Data(..)) => return Undefined
               None =>
                 // Data property in properties map — stops the chain (spec step b.ii)
                 if data.bag.properties.contains(prop) {
@@ -491,12 +481,9 @@ pub fn setup_object_builtins(
         match current {
           Object(data) => {
             match data.bag.descriptors.get(prop) {
-              Some(desc) =>
-                // Own property found — return setter or undefined (spec step b.ii)
-                return match desc.setter {
-                  Some(setter) => setter
-                  None => Undefined
-                }
+              // Own property found — return setter or undefined (spec step b.ii)
+              Some(Accessor(setter=Some(setter), ..)) => return setter
+              Some(Accessor(setter=None, ..) | Data(..)) => return Undefined
               None =>
                 // Data property in properties map — stops the chain (spec step b.ii)
                 if data.bag.properties.contains(prop) {
@@ -593,14 +580,12 @@ pub fn setup_object_builtins(
   obj_proto_descs["__defineSetter__"] = obj_method_desc
   obj_proto_descs["__lookupGetter__"] = obj_method_desc
   obj_proto_descs["__lookupSetter__"] = obj_method_desc
-  obj_proto_descs["__proto__"] = {
-    writable: false,
-    enumerable: false,
-    configurable: true,
-    getter: Some(proto_getter),
-    setter: Some(proto_setter),
-    is_accessor: true,
-  }
+  obj_proto_descs["__proto__"] = Accessor(
+    getter=Some(proto_getter),
+    setter=Some(proto_setter),
+    enumerable=false,
+    configurable=true,
+  )
   let obj_proto : Value = Value::Object({
     bag: @runtime.make_property_bag(
       properties=obj_proto_props,
@@ -709,7 +694,7 @@ pub fn setup_object_builtins(
                   for key in keys {
                     interp.observe_execution_step()
                     match interp.get_own_property(source, key) {
-                      Some((desc, _)) if desc.enumerable => {
+                      Some((desc, _)) if desc.is_enumerable() => {
                         interp.observe_execution_step()
                         let property_value = match key {
                           String_(prop) =>
@@ -881,14 +866,11 @@ pub fn setup_object_builtins(
         descriptors={
           "name": nf_desc,
           "length": nf_desc,
-          "prototype": {
-            writable: false,
-            enumerable: false,
-            configurable: false,
-            getter: None,
-            setter: None,
-            is_accessor: false,
-          },
+          "prototype": Data(
+            writable=false,
+            enumerable=false,
+            configurable=false,
+          ),
           "keys": obj_method_desc,
           "values": obj_method_desc,
           "entries": obj_method_desc,

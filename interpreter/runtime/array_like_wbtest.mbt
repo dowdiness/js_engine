@@ -56,14 +56,12 @@ test "lookup: out-of-range index returns OutOfRange" {
 test "lookup: own accessor with getter returns OwnAccessor(Some)" {
   let bag = PropertyBag::PropertyBag()
   let getter_value : Value = Undefined
-  let desc : PropDescriptor = {
-    writable: false,
-    enumerable: true,
-    configurable: true,
-    getter: Some(getter_value),
-    setter: None,
-    is_accessor: true,
-  }
+  let desc : PropDescriptor = Accessor(
+    getter=Some(getter_value),
+    setter=None,
+    enumerable=true,
+    configurable=true,
+  )
   bag.descriptors["0"] = desc
   let data : ArrayData = {
     elements: [Number(10.0)],
@@ -122,14 +120,12 @@ test "cleanup_holes_above_length: new_len at exactly Int max keeps boundary" {
 test "lookup: own write-only accessor returns OwnAccessor(None)" {
   let bag = PropertyBag::PropertyBag()
   let setter_value : Value = Undefined
-  let desc : PropDescriptor = {
-    writable: false,
-    enumerable: true,
-    configurable: true,
-    getter: None,
-    setter: Some(setter_value),
-    is_accessor: true,
-  }
+  let desc : PropDescriptor = Accessor(
+    getter=None,
+    setter=Some(setter_value),
+    enumerable=true,
+    configurable=true,
+  )
   bag.descriptors["0"] = desc
   let data : ArrayData = {
     elements: [Number(10.0)],

@@ -446,22 +446,16 @@ fn setup_math_builtins(
 
   // Set up descriptors for Math properties
   let math_descs : Map[String, PropDescriptor] = Map([])
-  let const_desc : PropDescriptor = {
-    writable: false,
-    enumerable: false,
-    configurable: false,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
-  let method_desc : PropDescriptor = {
-    writable: true,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  let const_desc : PropDescriptor = Data(
+    writable=false,
+    enumerable=false,
+    configurable=false,
+  )
+  let method_desc : PropDescriptor = Data(
+    writable=true,
+    enumerable=false,
+    configurable=true,
+  )
   // Constants are non-writable, non-enumerable, non-configurable
   let math_constants = [
     "PI", "E", "LN2", "LN10", "LOG2E", "LOG10E", "SQRT2", "SQRT1_2",
@@ -484,14 +478,11 @@ fn setup_math_builtins(
   let tostringtag_sym = well_known_symbols.to_string_tag
   math_symbol_props[tostringtag_sym.id] = Value::String_("Math")
   let math_symbol_descs : Map[Int32, PropDescriptor] = Map([])
-  math_symbol_descs[tostringtag_sym.id] = {
-    writable: false,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  math_symbol_descs[tostringtag_sym.id] = Data(
+    writable=false,
+    enumerable=false,
+    configurable=true,
+  )
   env.def_builtin(
     "Math",
     Value::Object({

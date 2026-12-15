@@ -539,14 +539,11 @@ test "receiver recursion trust rejects receiver descriptor and value drift" {
   guard registry.trusted.receiver is Object(receiver_data) else {
     fail("expected the sealed receiver object")
   }
-  receiver_data.bag.descriptors[registry.plan.marker_name] = {
-    writable: false,
-    enumerable: true,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  receiver_data.bag.descriptors[registry.plan.marker_name] = Data(
+    writable=false,
+    enumerable=true,
+    configurable=true,
+  )
   inspect(
     receiver_recursion_rejection(() => ignore(registry.require_receiver(interp))),
     content="rejected",
@@ -800,14 +797,11 @@ test "mutual receiver recursion trust rejects descriptor and value drift" {
   guard descriptor_registry.receiver is Object(descriptor_receiver) else {
     fail("expected the sealed receiver object")
   }
-  descriptor_receiver.bag.descriptors[descriptor_registry.plan.marker_name] = {
-    writable: false,
-    enumerable: true,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  descriptor_receiver.bag.descriptors[descriptor_registry.plan.marker_name] = Data(
+    writable=false,
+    enumerable=true,
+    configurable=true,
+  )
   inspect(
     receiver_recursion_rejection(() => {
       ignore(descriptor_registry.require_receiver(descriptor_interp))

@@ -3,32 +3,23 @@ fn setup_symbol_builtins(
   env : Environment,
   realm_state : @runtime.RealmState,
 ) -> Unit {
-  let nf_desc : PropDescriptor = {
-    writable: false,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  let nf_desc : PropDescriptor = Data(
+    writable=false,
+    enumerable=false,
+    configurable=true,
+  )
   // Descriptor for well-known symbol properties: { writable: false, enumerable: false, configurable: false }
-  let wks_desc : PropDescriptor = {
-    writable: false,
-    enumerable: false,
-    configurable: false,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  let wks_desc : PropDescriptor = Data(
+    writable=false,
+    enumerable=false,
+    configurable=false,
+  )
   // Descriptor for methods: { writable: true, enumerable: false, configurable: true }
-  let method_desc : PropDescriptor = {
-    writable: true,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  let method_desc : PropDescriptor = Data(
+    writable=true,
+    enumerable=false,
+    configurable=true,
+  )
   // Well-known symbols are allocated from the SymbolState passed to public
   // setup, so standalone setup_builtins reserves the same IDs Symbol() uses.
   let symbols = realm_state.symbols
@@ -104,14 +95,12 @@ fn setup_symbol_builtins(
   )
   // Set a placeholder in properties so hasOwnProperty returns true
   symbol_proto_props["description"] = Undefined
-  symbol_proto_descs["description"] = {
-    writable: false,
-    enumerable: false,
-    configurable: true,
-    getter: Some(description_getter),
-    setter: None,
-    is_accessor: true,
-  }
+  symbol_proto_descs["description"] = Accessor(
+    getter=Some(description_getter),
+    setter=None,
+    enumerable=false,
+    configurable=true,
+  )
 
   // Symbol.prototype[@@toPrimitive](hint)
   let symbol_proto_sym_props : Map[Int32, Value] = Map([])
@@ -131,10 +120,11 @@ fn setup_symbol_builtins(
     },
   )
   symbol_proto_sym_props[to_primitive_sym.id] = toprimitive_method
-  symbol_proto_sym_descs[to_primitive_sym.id] = {
-    ..wks_desc,
-    configurable: true,
-  }
+  symbol_proto_sym_descs[to_primitive_sym.id] = Data(
+    writable=false,
+    enumerable=false,
+    configurable=true,
+  )
 
   // Symbol.prototype[@@toStringTag] = "Symbol"
   symbol_proto_sym_props[to_string_tag_sym.id] = Value::String_("Symbol")
@@ -157,42 +147,39 @@ fn setup_symbol_builtins(
   let symbol_props : Map[String, Value] = Map([])
   let symbol_descs : Map[String, PropDescriptor] = Map([])
   symbol_props["prototype"] = symbol_proto
-  symbol_descs["prototype"] = {
-    writable: false,
-    enumerable: false,
-    configurable: false,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  symbol_descs["prototype"] = Data(
+    writable=false,
+    enumerable=false,
+    configurable=false,
+  )
 
   // Well-known symbols as static properties (all { writable: false, enumerable: false, configurable: false })
   symbol_props["iterator"] = Symbol(iterator_sym)
-  symbol_descs["iterator"] = { ..wks_desc, }
+  symbol_descs["iterator"] = wks_desc
   symbol_props["toPrimitive"] = Symbol(to_primitive_sym)
-  symbol_descs["toPrimitive"] = { ..wks_desc, }
+  symbol_descs["toPrimitive"] = wks_desc
   symbol_props["toStringTag"] = Symbol(to_string_tag_sym)
-  symbol_descs["toStringTag"] = { ..wks_desc, }
+  symbol_descs["toStringTag"] = wks_desc
   symbol_props["hasInstance"] = Symbol(has_instance_sym)
-  symbol_descs["hasInstance"] = { ..wks_desc, }
+  symbol_descs["hasInstance"] = wks_desc
   symbol_props["isConcatSpreadable"] = Symbol(is_concat_spreadable_sym)
-  symbol_descs["isConcatSpreadable"] = { ..wks_desc, }
+  symbol_descs["isConcatSpreadable"] = wks_desc
   symbol_props["species"] = Symbol(species_sym)
-  symbol_descs["species"] = { ..wks_desc, }
+  symbol_descs["species"] = wks_desc
   symbol_props["match"] = Symbol(match_sym)
-  symbol_descs["match"] = { ..wks_desc, }
+  symbol_descs["match"] = wks_desc
   symbol_props["matchAll"] = Symbol(match_all_sym)
-  symbol_descs["matchAll"] = { ..wks_desc, }
+  symbol_descs["matchAll"] = wks_desc
   symbol_props["replace"] = Symbol(replace_sym)
-  symbol_descs["replace"] = { ..wks_desc, }
+  symbol_descs["replace"] = wks_desc
   symbol_props["search"] = Symbol(search_sym)
-  symbol_descs["search"] = { ..wks_desc, }
+  symbol_descs["search"] = wks_desc
   symbol_props["split"] = Symbol(split_sym)
-  symbol_descs["split"] = { ..wks_desc, }
+  symbol_descs["split"] = wks_desc
   symbol_props["unscopables"] = Symbol(unscopables_sym)
-  symbol_descs["unscopables"] = { ..wks_desc, }
+  symbol_descs["unscopables"] = wks_desc
   symbol_props["asyncIterator"] = Symbol(async_iterator_sym)
-  symbol_descs["asyncIterator"] = { ..wks_desc, }
+  symbol_descs["asyncIterator"] = wks_desc
 
   // Symbol.for(key) - returns symbol from global registry
   // Spec: 1. Let stringKey be ? ToString(key).  (throws TypeError for symbols)

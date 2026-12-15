@@ -112,27 +112,22 @@ fn Interpreter::create_module_namespace_object(
   let ns_descs : Map[String, PropDescriptor] = Map([])
   module_exports.each(fn(k, _v) {
     ns_props[k] = Undefined
-    ns_descs[k] = {
-      writable: false,
-      enumerable: true,
-      configurable: false,
-      getter: Some(make_module_namespace_getter(module_exports, k)),
-      setter: None,
-      is_accessor: true,
-    }
+    ns_descs[k] = Accessor(
+      getter=Some(make_module_namespace_getter(module_exports, k)),
+      setter=None,
+      enumerable=true,
+      configurable=false,
+    )
   })
   let symbol_props : Map[Int32, Value] = Map([])
   let symbol_descs : Map[Int32, PropDescriptor] = Map([])
   let tag_sym = self.realm_state.well_known_symbols.to_string_tag
   symbol_props[tag_sym.id] = String_("Module")
-  symbol_descs[tag_sym.id] = {
-    writable: false,
-    enumerable: false,
-    configurable: false,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  symbol_descs[tag_sym.id] = Data(
+    writable=false,
+    enumerable=false,
+    configurable=false,
+  )
   let ns_obj : Value = Object({
     bag: make_property_bag(
       properties=ns_props,
@@ -151,14 +146,7 @@ fn Interpreter::create_module_namespace_object(
 
 ///|
 fn module_namespace_export_descriptor() -> PropDescriptor {
-  {
-    writable: true,
-    enumerable: true,
-    configurable: false,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  Data(writable=true, enumerable=true, configurable=false)
 }
 
 ///|

@@ -969,26 +969,12 @@ fn dispatch_shell_test_ordinary_object(
 
 ///|
 fn dispatch_shell_test_accessor_descriptor(getter : Value) -> PropDescriptor {
-  {
-    writable: false,
-    enumerable: true,
-    configurable: true,
-    getter: Some(getter),
-    setter: None,
-    is_accessor: true,
-  }
+  Accessor(getter=Some(getter), setter=None, enumerable=true, configurable=true)
 }
 
 ///|
 fn dispatch_shell_test_data_descriptor() -> PropDescriptor {
-  {
-    writable: true,
-    enumerable: true,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  Data(writable=true, enumerable=true, configurable=true)
 }
 
 ///|
@@ -1135,14 +1121,12 @@ test "ordinary getterless accessor shadows a conflicting data slot" {
   let interp = Interpreter::new()
   dispatch_shell_test_install_realm_sentinel(interp, 18)
   let setter = make_native_func(name="x setter", _args => Undefined)
-  let descriptor : PropDescriptor = {
-    writable: false,
-    enumerable: true,
-    configurable: true,
-    getter: None,
-    setter: Some(setter),
-    is_accessor: true,
-  }
+  let descriptor : PropDescriptor = Accessor(
+    getter=None,
+    setter=Some(setter),
+    enumerable=true,
+    configurable=true,
+  )
   let receiver = dispatch_shell_test_ordinary_object(
     Null,
     Some(descriptor),

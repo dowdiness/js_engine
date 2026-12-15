@@ -156,7 +156,7 @@ fn ExecutorDeleteHasPropertyOperation::consume_target_descriptor(
   match descriptor {
     None => self.complete_result(false)
     Some(info) => {
-      guard info.descriptor.configurable else {
+      guard info.descriptor.is_configurable() else {
         raise @errors.TypeError(
           message="'has' on proxy: trap returned false for a non-configurable property on the proxy target",
         )
@@ -475,21 +475,19 @@ fn ExecutorDeleteDescriptorParseOperation::finish_descriptor(
       message="Invalid property descriptor. Cannot both specify accessors and a value or writable attribute",
     )
   }
-  let descriptor : PropDescriptor = {
-    writable: self.writable.unwrap_or(false),
-    enumerable: self.enumerable.unwrap_or(false),
-    configurable: self.configurable.unwrap_or(false),
-    getter: if self.has_getter {
-      self.getter
-    } else {
-      None
-    },
-    setter: if self.has_setter {
-      self.setter
-    } else {
-      None
-    },
-    is_accessor,
+  let descriptor : PropDescriptor = if is_accessor {
+    Accessor(
+      getter=if self.has_getter { self.getter } else { None },
+      setter=if self.has_setter { self.setter } else { None },
+      enumerable=self.enumerable.unwrap_or(false),
+      configurable=self.configurable.unwrap_or(false),
+    )
+  } else {
+    Data(
+      writable=self.writable.unwrap_or(false),
+      enumerable=self.enumerable.unwrap_or(false),
+      configurable=self.configurable.unwrap_or(false),
+    )
   }
   let info = {
     descriptor,
@@ -687,62 +685,74 @@ fn executor_delete_validate_descriptor(
 ) -> Unit raise Error {
   let existing_desc = existing.descriptor
   let reported_desc = reported.descriptor
-  guard existing_desc.configurable == reported_desc.configurable else {
+  guard existing_desc.is_configurable() == reported_desc.is_configurable() else {
     raise @errors.TypeError(
       message="'getOwnPropertyDescriptor' on proxy: trap reported a different configurable value for a property on the proxy target",
     )
   }
-  guard existing_desc.configurable ||
-    existing_desc.enumerable == reported_desc.enumerable else {
+  guard existing_desc.is_configurable() ||
+    existing_desc.is_enumerable() == reported_desc.is_enumerable() else {
     raise @errors.TypeError(
       message="'getOwnPropertyDescriptor' on proxy: trap reported different enumerable for non-configurable property on proxy target",
     )
   }
-  let existing_is_data = !existing_desc.is_accessor
-  let reported_is_data = !reported_desc.is_accessor
-  if !existing_desc.configurable && existing_is_data != reported_is_data {
-    raise @errors.TypeError(
-      message="'getOwnPropertyDescriptor' on proxy: trap reported descriptor kind (data/accessor) mismatch for non-configurable property on proxy target",
-    )
-  }
-  if !existing_desc.configurable && existing_is_data && reported_is_data {
-    if reported_desc.writable && !existing_desc.writable {
+  match (existing_desc, reported_desc) {
+    (Data(configurable=false, ..), Accessor(..))
+    | (Accessor(configurable=false, ..), Data(..)) =>
       raise @errors.TypeError(
-        message="'getOwnPropertyDescriptor' on proxy: trap reported non-configurable and writable for property which is non-writable on the proxy target",
+        message="'getOwnPropertyDescriptor' on proxy: trap reported descriptor kind (data/accessor) mismatch for non-configurable property on proxy target",
       )
+    (
+      Data(writable=existing_writable, configurable=false, ..),
+      Data(writable=reported_writable, ..),
+    ) => {
+      if reported_writable && !existing_writable {
+        raise @errors.TypeError(
+          message="'getOwnPropertyDescriptor' on proxy: trap reported non-configurable and writable for property which is non-writable on the proxy target",
+        )
+      }
+      if !reported_writable && existing_writable {
+        raise @errors.TypeError(
+          message="'getOwnPropertyDescriptor' on proxy: trap reported non-configurable and non-writable for property which is writable on the proxy target",
+        )
+      }
+      if !existing_writable && !same_value(reported.value, existing.value) {
+        raise @errors.TypeError(
+          message="'getOwnPropertyDescriptor' on proxy: trap reported different value for non-configurable non-writable data property on proxy target",
+        )
+      }
     }
-    if reported_desc.writable == false && existing_desc.writable {
-      raise @errors.TypeError(
-        message="'getOwnPropertyDescriptor' on proxy: trap reported non-configurable and non-writable for property which is writable on the proxy target",
-      )
+    (
+      Accessor(
+        getter=existing_getter,
+        setter=existing_setter,
+        configurable=false,
+        ..
+      ),
+      Accessor(getter=reported_getter, setter=reported_setter, ..),
+    ) => {
+      let getter_ok = match (existing_getter, reported_getter) {
+        (None, None) => true
+        (Some(a), Some(b)) => strict_equal(a, b)
+        _ => false
+      }
+      guard getter_ok else {
+        raise @errors.TypeError(
+          message="'getOwnPropertyDescriptor' on proxy: trap reported mismatched getter for non-configurable accessor on proxy target",
+        )
+      }
+      let setter_ok = match (existing_setter, reported_setter) {
+        (None, None) => true
+        (Some(a), Some(b)) => strict_equal(a, b)
+        _ => false
+      }
+      guard setter_ok else {
+        raise @errors.TypeError(
+          message="'getOwnPropertyDescriptor' on proxy: trap reported mismatched setter for non-configurable accessor on proxy target",
+        )
+      }
     }
-    if !existing_desc.writable && !same_value(reported.value, existing.value) {
-      raise @errors.TypeError(
-        message="'getOwnPropertyDescriptor' on proxy: trap reported different value for non-configurable non-writable data property on proxy target",
-      )
-    }
-  }
-  if !existing_desc.configurable && !existing_is_data && !reported_is_data {
-    let getter_ok = match (existing_desc.getter, reported_desc.getter) {
-      (None, None) => true
-      (Some(a), Some(b)) => strict_equal(a, b)
-      _ => false
-    }
-    guard getter_ok else {
-      raise @errors.TypeError(
-        message="'getOwnPropertyDescriptor' on proxy: trap reported mismatched getter for non-configurable accessor on proxy target",
-      )
-    }
-    let setter_ok = match (existing_desc.setter, reported_desc.setter) {
-      (None, None) => true
-      (Some(a), Some(b)) => strict_equal(a, b)
-      _ => false
-    }
-    guard setter_ok else {
-      raise @errors.TypeError(
-        message="'getOwnPropertyDescriptor' on proxy: trap reported mismatched setter for non-configurable accessor on proxy target",
-      )
-    }
+    _ => ()
   }
 }
 
@@ -850,7 +860,7 @@ fn ExecutorDeleteGetOwnOperation::consume_descriptor(
             // is valid forwarding. No extensibility check is required here.
             ignore(self.contexts.pop())
           Some(existing) => {
-            guard existing.descriptor.configurable else {
+            guard existing.descriptor.is_configurable() else {
               raise @errors.TypeError(
                 message="'getOwnPropertyDescriptor' on proxy: trap returned an undefined descriptor for a non-configurable property on the proxy target",
               )
@@ -894,7 +904,7 @@ fn ExecutorDeleteGetOwnOperation::finish_reported_descriptor(
           message="'getOwnPropertyDescriptor' on proxy: trap reported a property on a non-extensible target",
         )
       }
-      guard reported.descriptor.configurable else {
+      guard reported.descriptor.is_configurable() else {
         raise @errors.TypeError(
           message="'getOwnPropertyDescriptor' on proxy: trap reported non-configurable for a key that does not exist on the proxy target",
         )
@@ -1353,7 +1363,7 @@ fn ExecutorPropertyDeleteFrame::finish_target_descriptor(
   match descriptor {
     None => self.complete_result(true)
     Some(info) => {
-      guard info.descriptor.configurable else {
+      guard info.descriptor.is_configurable() else {
         raise @errors.TypeError(
           message="'deleteProperty' on proxy: trap returned true for a non-configurable property on the proxy target",
         )

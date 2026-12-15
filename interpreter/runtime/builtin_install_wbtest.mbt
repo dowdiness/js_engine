@@ -112,7 +112,7 @@ test "install_realm_pinned_builtin_constructor aligns cache and ctor prototype" 
     proto,
   )
   let desc = pinned_ctor_prototype_descriptor(installed_ctor)
-  if desc.writable || desc.enumerable || desc.configurable {
+  if !(desc is Data(writable=false, enumerable=false, configurable=false)) {
     fail("constructor .prototype must use frozen data descriptor")
   }
 }
@@ -205,14 +205,7 @@ test "pinned install is isolated per env and cache ref" {
 
 ///|
 fn non_configurable_prototype_desc() -> PropDescriptor {
-  {
-    writable: false,
-    enumerable: false,
-    configurable: false,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  Data(writable=false, enumerable=false, configurable=false)
 }
 
 ///|
