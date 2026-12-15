@@ -1223,11 +1223,11 @@ fn object_data_function_realm_protos(data : ObjectData) -> FunctionRealmProtos {
     | SymbolObject(_)
     | Date(_)
     | AsyncFromSyncIterator(_)
-    | ArrayIterator(_)
-    | StringIterator(_)
-    | MapIterator(_)
-    | SetIterator(_)
-    | RegExpStringIterator(_) => empty_function_realm_protos()
+    | ArrayIterator(..)
+    | StringIterator(..)
+    | MapIterator(..)
+    | SetIterator(..)
+    | RegExpStringIterator(..) => empty_function_realm_protos()
     Callable(_) =>
       match data.bag.get_symbol(FUNCTION_REALM_PROTOS_PACKED_SYMBOL_ID) {
         Some(Array(arr_data)) => {

@@ -3802,25 +3802,27 @@ fn regexp_string_iterator_next(
   interp : Interpreter,
   this_val : Value,
 ) -> Value raise Error {
-  guard this_val is Object({ kind: RegExpStringIterator(iter), .. }) else {
+  guard this_val
+    is Object(
+      {
+        kind: RegExpStringIterator(regexp~, input~, global~, full_unicode~, ..) as iter,
+        ..
+      },
+    ) else {
     return regexp_string_iterator_slot_type_error()
   }
   if iter.done {
     return @runtime.create_iter_result(Undefined, true)
   }
   let loc = @token.Loc::default()
-  let match_value = regexp_exec_for_symbol_method(
-    interp,
-    iter.regexp,
-    iter.input,
-  )
+  let match_value = regexp_exec_for_symbol_method(interp, regexp, input)
   match match_value {
     Null => {
       iter.done = true
       @runtime.create_iter_result(Undefined, true)
     }
     _ => {
-      if !iter.global {
+      if !global {
         iter.done = true
         return @runtime.create_iter_result(match_value, false)
       }
@@ -3829,16 +3831,14 @@ fn regexp_string_iterator_next(
       )
       if match_str == "" {
         let this_index = regexp_to_length(
-          interp.get_property(iter.regexp, "lastIndex", loc),
+          interp.get_property(regexp, "lastIndex", loc),
           interp,
         )
         let next_index = regexp_advance_string_index(
-          iter.input,
-          this_index,
-          iter.full_unicode,
+          input, this_index, full_unicode,
         )
         let _ = interp.set_property(
-          iter.regexp,
+          regexp,
           "lastIndex",
           Value::Number(next_index),
           loc,
@@ -3858,19 +3858,17 @@ fn regexp_create_string_iterator(
   global : Bool,
   full_unicode : Bool,
 ) -> Value {
-  Value::Object({
-    bag: @runtime.make_property_bag(),
-    prototype: get_regexp_string_iterator_proto(realm_state),
-    kind: RegExpStringIterator({
-      regexp,
-      input,
-      global,
-      full_unicode,
-      done: false,
-    }),
-    class_name: "RegExp String Iterator",
-    extensible: true,
-  })
+  @runtime.make_builtin_iterator(
+    prototype=get_regexp_string_iterator_proto(realm_state),
+    kind=RegExpStringIterator(
+      regexp~,
+      input~,
+      global~,
+      full_unicode~,
+      done=false,
+    ),
+    class_name="RegExp String Iterator",
+  )
 }
 
 ///|

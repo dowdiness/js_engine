@@ -22,7 +22,7 @@ fn map_iterator_next(
   _interp : @runtime.Interpreter,
   this_val : Value,
 ) -> Value raise Error {
-  guard this_val is Object({ kind: MapIterator(iter), .. }) else {
+  guard this_val is Object({ kind: MapIterator(kind~, ..) as iter, .. }) else {
     return keyed_collection_iterator_type_error(MAP_ITERATOR_NAME)
   }
   guard iter.iterated is Some(map_data) else {
@@ -35,7 +35,7 @@ fn map_iterator_next(
   }
   let (key, value) = map_data.entries[current]
   iter.next_index = current + 1
-  let result_value = map_iterator_result_value(iter.kind, key, value)
+  let result_value = map_iterator_result_value(kind, key, value)
   @runtime.create_iter_result(result_value, false)
 }
 
@@ -45,13 +45,11 @@ fn make_map_iterator(
   map_data : MapData,
   kind : @runtime.CollectionIterationKind,
 ) -> Value {
-  Value::Object({
-    bag: @runtime.make_property_bag(),
-    prototype: get_map_iterator_proto(realm_state),
-    kind: MapIterator({ iterated: Some(map_data), next_index: 0, kind, }),
-    class_name: MAP_ITERATOR_NAME,
-    extensible: true,
-  })
+  @runtime.make_builtin_iterator(
+    prototype=get_map_iterator_proto(realm_state),
+    kind=MapIterator(iterated=Some(map_data), next_index=0, kind~),
+    class_name=MAP_ITERATOR_NAME,
+  )
 }
 
 ///|

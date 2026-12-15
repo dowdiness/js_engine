@@ -1027,7 +1027,7 @@ fn set_iterator_next(
   interp : @runtime.Interpreter,
   this_val : Value,
 ) -> Value raise Error {
-  guard this_val is Object({ kind: SetIterator(iter), .. }) else {
+  guard this_val is Object({ kind: SetIterator(kind~, ..) as iter, .. }) else {
     return keyed_collection_iterator_type_error(SET_ITERATOR_NAME)
   }
   // §23.2.5.2.1 step 7: [[IteratedSet]] undefined → already done
@@ -1042,7 +1042,7 @@ fn set_iterator_next(
     Some(idx) => {
       let value = set_data.values[idx]
       iter.next_index = idx + 1
-      let result_value = match iter.kind {
+      let result_value = match kind {
         Entries => @runtime.make_array([value, value])
         Values => value
       }
@@ -1089,13 +1089,11 @@ fn make_set_iterator(
   if set_data.tombstones is None {
     set_data.tombstones = Some(Default::default())
   }
-  Value::Object({
-    bag: @runtime.make_property_bag(),
-    prototype: get_set_iterator_proto(realm_state),
-    kind: SetIterator({ iterated: Some(set_data), next_index: 0, kind, }),
-    class_name: SET_ITERATOR_NAME,
-    extensible: true,
-  })
+  @runtime.make_builtin_iterator(
+    prototype=get_set_iterator_proto(realm_state),
+    kind=SetIterator(iterated=Some(set_data), next_index=0, kind~),
+    class_name=SET_ITERATOR_NAME,
+  )
 }
 
 ///|
