@@ -9,6 +9,77 @@ For changes before this file existed, see `git log`.
 
 ## [Unreleased]
 
+## [0.10.1] — 2026-12-15
+
+This release delivers major ES2022 class private-element and ECMA-262 async
+generator conformance fixes, graduates all 146 remaining `for-await-of`
+path skips, unifies internal runtime object/descriptor representations, and
+refreshes pre-release documentation.
+
+### Conformance
+
+test262 (each file run in both strict and non-strict modes,
+reported separately — summing would double-count files):
+
+- **Passed / Executed**: 98.7% strict (34,451 / 34,918),
+  97.9% non-strict (36,371 / 37,161).
+- **Passed / Discovered**: 76.6% strict (34,451 / 44,986),
+  76.3% non-strict (36,371 / 47,692).
+- **Skipped**: 10,064 strict, 10,527 non-strict.
+
+Measured on CI run 49528728922 (tip `0c0b4c6`, 2026-12-15).
+Regression baseline: +100 non-strict / +100 strict vs `test262-baseline.json` (min 36,271 / 34,351).
+
+Compared with v0.10.0's [CI run 49114418850](https://github.com/dowdiness/js_engine/actions/runs/49114418850),
+passing files increased by **2,473 strict** (`31,978 -> 34,451`) and
+**2,491 non-strict** (`33,880 -> 36,371`), while skipped files decreased by
+**137 strict** and **145 non-strict** from graduating all 146 `for-await-of`
+path skips. Both runs use per-mode reporting.
+
+Unit tests: **4,383 / 4,383 passed** (`moon test --deny-warn`, default target).
+
+### Added
+
+- **ES2022 class private elements** — added Unicode escape sequence support in
+  `#IdentifierName` (`lexer/`), private methods and paired private accessors
+  (`get #x` / `set #x`), static private brand installation, source-order
+  public/private instance field initialization, duplicate private brand/field
+  `TypeError` checks, and zero `PrivateBrandStore` allocation on classes
+  without private members (`#1124`).
+
+### Fixed
+
+- **Async generators and `yield*` (ECMA-262 §27.6 / §15.5.5 / §14.10.1)** —
+  implemented `AsyncGeneratorRequest` queueing, `AwaitingReturn`,
+  `AsyncGeneratorUnwrapYieldResumption`, re-entrant `async_generator_drain_queue`
+  guarding, intrinsic `Await` across `await`/`yield`/`yield*`/`return expr`
+  and `for-await-of`, initial `[Undefined]` argument forwarding in async
+  `yield*`, `%Object.prototype%` on `IteratorResult` objects, and dynamic
+  instance prototype resolution after `FunctionDeclarationInstantiation`
+  (`#1126`).
+- **Intrinsic `for-await-of` promise handling** — unified `perform_promise_then`,
+  `promise_resolve_intrinsic`, and `await_intrinsic_promise`, graduating all 146
+  `for-await-of` Test262 path skips (`#1121`).
+- **Test262 runner stability** — retried known `Date` wall-clock boundary flake
+  in `cmd/test262_runner` (`#1123`).
+
+### Changed
+
+- **Runtime internal representations** (for direct `@runtime` / `@stdlib`
+  consumers; the stable root `@js_engine` facade is unchanged) — converted
+  `PropDescriptor` to an immutable `Data` / `Accessor` ADT (`#1129`), retired
+  `InternalSlotKey` and removed `internal_slots.mbt` by promoting `ArrayBuffer`,
+  `TypedArray`, `DataView`, and standard iterators into `ObjectKind` with inline
+  mutable enum fields (`#1120`, `#1125`, `#1127`, `#1128`), lazily allocated
+  `PropertyBag` auxiliary maps via `PropertyBagAux?` (`#1122`), and
+  encapsulated `PromiseData`, `PromiseCapability`, `PrivateEnvironment`, and
+  `GeneratorObject` as opaque/private runtime types (`#1121`, `#1124`, `#1126`).
+- **Documentation & baseline refresh** — rewrote newcomer documentation from
+  scratch, refreshed `README.mbt.md`, `docs/ROADMAP.md`,
+  `docs/supported-features.md`, `docs/GLOSSARY.md`, and `test262-baseline.json`,
+  and removed obsolete doc archives (`docs/agent-todo.md`, `docs/archive/`,
+  `docs/superpowers/`, `plans/`, and closed issue notes) (`#1118`, `#1130`).
+
 ## [0.10.0] — 2026-12-13
 
 This release overhauls the root `@js_engine` package into a pure ECMA-262
