@@ -65,11 +65,22 @@ fn array_iterator_result_value(
 }
 
 ///|
+/// Construct a built-in iterator object with an empty `PropertyBag` and a typed
+/// `ObjectKind` payload, avoiding eager `PropertyBagAux` allocation.
+pub fn make_builtin_iterator(
+  prototype~ : Value,
+  kind~ : ObjectKind,
+  class_name~ : String,
+) -> Value {
+  Object({ bag: PropertyBag(), prototype, kind, class_name, extensible: true, })
+}
+
+///|
 fn array_iterator_next(
   interp : Interpreter,
   this_val : Value,
 ) -> Value raise Error {
-  guard this_val is Object({ kind: ArrayIterator(iter), .. }) else {
+  guard this_val is Object({ kind: ArrayIterator(kind~, ..) as iter, .. }) else {
     return array_iterator_type_error()
   }
   guard iter.iterated is Some(target) else {
@@ -92,7 +103,7 @@ fn array_iterator_next(
     return make_iterator_result_object(Undefined, true)
   }
   iter.next_index = current + 1L
-  let value = array_iterator_result_value(iter.kind, current, target, interp)
+  let value = array_iterator_result_value(kind, current, target, interp)
   make_iterator_result_object(value, false)
 }
 
@@ -217,13 +228,11 @@ fn make_array_iterator_value_with_proto(
   target : Value,
   kind : CollectionIterationKind,
 ) -> Value {
-  Object({
-    bag: PropertyBag(),
-    prototype: arr_iter_proto,
-    kind: ArrayIterator({ iterated: Some(target), next_index: 0L, kind, }),
-    class_name: "Array Iterator",
-    extensible: true,
-  })
+  make_builtin_iterator(
+    prototype=arr_iter_proto,
+    kind=ArrayIterator(iterated=Some(target), next_index=0L, kind~),
+    class_name="Array Iterator",
+  )
 }
 
 ///|
@@ -301,7 +310,7 @@ fn string_iterator_type_error() -> Value raise Error {
 ///|
 // §22.1.5.2.1 %StringIteratorPrototype%.next()
 fn string_iterator_next(this_val : Value) -> Value raise Error {
-  guard this_val is Object({ kind: StringIterator(iter), .. }) else {
+  guard this_val is Object({ kind: StringIterator(..) as iter, .. }) else {
     return string_iterator_type_error()
   }
   // §22.1.5.2.1 step 7: [[IteratedString]] is undefined → already done
@@ -314,16 +323,12 @@ fn string_iterator_next(this_val : Value) -> Value raise Error {
     iter.iterated = None
     return create_iter_result(Undefined, true)
   }
-  let code = s[index].to_int()
-  let next_index = if code >= 0xD800 && code <= 0xDBFF && index + 1 < len {
-    let next_code = s[index + 1].to_int()
-    if next_code >= 0xDC00 && next_code <= 0xDFFF {
+  // WTF-16 code-unit step: consume a valid surrogate pair as 2 units while
+  // preserving unpaired lone surrogates as single units per §22.1.5.2.1.
+  let next_index = match s[index] {
+    0xD800..<=0xDBFF if index + 1 < len && s[index + 1] is (0xDC00..<=0xDFFF) =>
       index + 2
-    } else {
-      index + 1
-    }
-  } else {
-    index + 1
+    _ => index + 1
   }
   iter.next_index = next_index
   create_iter_result(
@@ -360,13 +365,11 @@ fn make_string_iterator_value_with_proto(
   str_iter_proto : Value,
   s : String,
 ) -> Value {
-  Object({
-    bag: PropertyBag(),
-    prototype: str_iter_proto,
-    kind: StringIterator({ iterated: Some(s), next_index: 0, }),
-    class_name: "String Iterator",
-    extensible: true,
-  })
+  make_builtin_iterator(
+    prototype=str_iter_proto,
+    kind=StringIterator(iterated=Some(s), next_index=0),
+    class_name="String Iterator",
+  )
 }
 
 ///|
