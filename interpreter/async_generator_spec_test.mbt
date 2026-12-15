@@ -178,3 +178,26 @@ test "async generator IteratorResult objects inherit from Object.prototype" {
   let output = run_output_async(source)
   json_inspect(output, content=["[true,true]"])
 }
+
+///|
+test "async generator drain queue guards against re-entrant return during completion" {
+  let source =
+    #|async function* g() { return 1; }
+    #|var it = g();
+    #|var second;
+    #|Object.defineProperty(Object.prototype, "then", {
+    #|  configurable: true,
+    #|  get() {
+    #|    delete Object.prototype.then;
+    #|    second = it.return(Promise.resolve(2));
+    #|    return undefined;
+    #|  }
+    #|});
+    #|it.next().then(r1 => {
+    #|  return second.then(r2 => {
+    #|    console.log(JSON.stringify([r1.value, r1.done, r2.value, r2.done]));
+    #|  });
+    #|});
+  let output = run_output_async(source)
+  json_inspect(output, content=["[1,true,2,true]"])
+}

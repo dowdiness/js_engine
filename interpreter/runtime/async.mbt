@@ -620,7 +620,7 @@ fn async_generator_finish(
 
 ///|
 fn async_generator_drain_queue(ip : Interpreter, gen : GeneratorObject) -> Unit {
-  while !gen.async_queue.is_empty() {
+  while gen.state is Completed && !gen.async_queue.is_empty() {
     match gen.async_queue[0].resume_kind {
       Next(_) =>
         async_generator_complete_step(ip, gen, Ok(Undefined), done=true)
