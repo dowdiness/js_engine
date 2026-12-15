@@ -1452,9 +1452,9 @@ fn Interpreter::eval_expr(
     }
     AwaitExpr(argument, _) =>
       // await acts like yield inside the generator that backs the async function
-      self.eval_yield(ctx, Some(argument), false, env)
+      self.eval_yield(ctx, Some(argument), false, env, is_await=true)
     YieldExpr(argument, delegate, _) =>
-      self.eval_yield(ctx, argument, delegate, env)
+      self.eval_yield(ctx, argument, delegate, env, is_await=false)
     ObjectLit(props, obj_loc) => {
       let properties : Map[String, Value] = Map([])
       let symbol_properties : Map[Int32, Value] = Map([])

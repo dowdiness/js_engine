@@ -564,10 +564,6 @@ pub fn with_active_realm_state_unit(RealmState, () -> Unit) -> Unit
 pub fn[T] with_source_identity(RealmState, String?, () -> T raise) -> T raise
 
 // Errors
-pub suberror GeneratorReturnSignal {
-  GeneratorReturnSignal(Value)
-}
-
 pub suberror JsException {
   JsException(Value)
 }
@@ -577,10 +573,6 @@ pub(all) suberror JsonBridgeError {
   JsonBridgeFailure(String)
 }
 pub fn JsonBridgeError::to_repr(Self) -> @debug.Repr
-
-pub suberror YieldSignal {
-  YieldSignal(Value)
-}
 
 // Types and methods
 pub enum ActiveExecutionControl {
@@ -713,12 +705,6 @@ pub(all) struct DataViewData {
   viewed_buffer : Value
   byte_offset : Int32
   byte_length : Int32
-}
-
-pub(all) enum DelegationState {
-  NotDelegating
-  Delegating(Value, Value)
-  ClosingForThrow
 }
 
 pub(all) struct DerivedConstructorState {
@@ -1091,53 +1077,8 @@ pub(all) struct FunctionRealmProtos {
 }
 pub fn FunctionRealmProtos::FunctionRealmProtos(function_proto? : Value?, object_proto? : Value?, string_proto? : Value?, number_proto? : Value?, boolean_proto? : Value?, symbol_proto? : Value?, array_proto? : Value?, map_proto? : Value?, set_proto? : Value?, promise_proto? : Value?, constructor_prototype_registry? : Value?) -> Self
 
-pub(all) enum GenState {
-  SuspendedStart
-  Executing
-  SuspendedYield
-  Completed
-}
-
-pub(all) struct GeneratorObject {
-  mut state : GenState
-  body : Array[@ast.Stmt]
-  strict : Bool
-  params : Array[String]
-  params_ext : Array[@ast.Param]?
-  rest_param : String?
-  closure : Environment
-  is_async : Bool
-  name : String?
-  interpreter : Interpreter
-  args : Array[Value]
-  this_val : Value
-  mut env : Environment?
-  mut pc : Int32
-  mut yield_value : Value
-  mut resuming : Bool
-  mut resume_action : ResumeAction
-  mut try_resume_phase : Int32
-  mut try_resume_yield_base : Int32
-  mut try_resume_error : Value
-  mut try_resume_result : Signal
-  mut try_resume_pending_error : Error?
-  loop_env_stack : Array[Environment]
-  loop_yield_base_stack : Array[Int32]
-  stmt_resume_index_stack : Array[Int32]
-  stmt_resume_env_stack : Array[Environment]
-  stmt_resume_value_stack : Array[Value]
-  mut for_of_iterator : Value
-  mut for_of_next : Value
-  for_of_iterator_stack : Array[Value]
-  for_of_next_stack : Array[Value]
-  for_of_resume_value_stack : Array[Value?]
-  mut for_of_resume : Bool
-  mut for_of_awaiting_next : Bool
-  dstr_iterator_stack : Array[Value]
-  mut delegation : DelegationState
-  mut yield_index : Int32
-  mut resume_at_yield : Int32
-  mut yield_resume_values : Map[Int32, Value]
+pub struct GeneratorObject {
+  // private fields
 }
 
 #derive(Eq, Hash, @debug.Debug)
@@ -1520,18 +1461,6 @@ pub impl Show for RejectionOperation
 
 pub struct ResolvedBindingReference {
   // private fields
-}
-
-pub(all) enum ResumeAction {
-  NextAction
-  ThrowAction(Value)
-  ReturnAction(Value)
-}
-
-pub(all) enum ResumeKind {
-  Next(Value)
-  Throw(Value)
-  Return(Value)
 }
 
 pub(all) struct RuntimeHostHooks {

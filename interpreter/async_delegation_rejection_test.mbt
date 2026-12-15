@@ -113,7 +113,7 @@ test "async delegation rejection can yield from catch before completion" {
 }
 
 ///|
-test "uncaught async delegation rejection releases generator execution state" {
+test "uncaught async delegation rejection completes generator" {
   let (interp, host) = new_test_interpreter()
   let source =
     #|var iterable = {
@@ -126,13 +126,6 @@ test "uncaught async delegation rejection releases generator execution state" {
   let _ = interp.run(@parser.parse(source, goal=@token.Script).stmts)
   interp.drain_jobs()
   json_inspect(host.output, content=["boom"])
-  let owner = match interp.global.get("generator") {
-    Object({ kind: Generator(gen), .. }) => gen
-    _ => fail("expected generator object")
-  }
-  assert_true(owner.state is @runtime.Completed)
-  assert_true(owner.env is None)
-  assert_true(owner.yield_resume_values.is_empty())
   let _ = interp.run(
     @parser.parse(
       "generator.next().then(result => console.log(result.done));",
@@ -402,7 +395,7 @@ test "async delegation no-throw uses intrinsic %Promise% when globalThis.Promise
     #|  );
     #|  resolveClose({ done: true });
     #|  // Without extra wrapping, throwPromise settles in 2 microtask ticks after resolveClose:
-    #|  // tick 1: closePromise reaction runs on_fulfill -> async_generator_step -> rejects throwPromise
+    #|  // tick 1: closePromise reaction runs on_fulfill -> async_generator_drive -> rejects throwPromise
     #|  // tick 2: throwPromise.then rejection handler runs
     #|  OrigPromise.resolve().then(() => {
     #|    trace.push("tick1");
@@ -419,7 +412,7 @@ test "async delegation no-throw uses intrinsic %Promise% when globalThis.Promise
 }
 
 ///|
-test "async delegation no-throw rejects re-entrant calls while .return() is closing" {
+test "async delegation no-throw queues re-entrant calls while .return() is closing" {
   let source =
     #|var trace = [];
     #|var resolveClose;
@@ -433,7 +426,7 @@ test "async delegation no-throw rejects re-entrant calls while .return() is clos
     #|  return() {
     #|    trace.push("return-start");
     #|    gen.next().then(
-    #|      () => trace.push("sync-reentrant-unexpected"),
+    #|      r => trace.push("sync-reentrant:" + r.done),
     #|      e => trace.push("sync-reentrant:" + e.name)
     #|    );
     #|    return new Promise(r => { resolveClose = r; });
@@ -450,7 +443,7 @@ test "async delegation no-throw rejects re-entrant calls while .return() is clos
     #|    e => trace.push("throw-rejected:" + e.name)
     #|  );
     #|  gen.next().then(
-    #|    () => trace.push("async-reentrant-unexpected"),
+    #|    r => trace.push("async-reentrant:" + r.done),
     #|    e => trace.push("async-reentrant:" + e.name)
     #|  );
     #|  return Promise.resolve().then(() => {
@@ -462,6 +455,6 @@ test "async delegation no-throw rejects re-entrant calls while .return() is clos
     #|});
   let output = run_output_async(source)
   json_inspect(output, content=[
-    "[\"delegate-next\",\"return-start\",\"sync-reentrant:TypeError\",\"async-reentrant:TypeError\",\"before-resolve-close\",\"throw-rejected:TypeError\"]",
+    "[\"delegate-next\",\"return-start\",\"before-resolve-close\",\"throw-rejected:TypeError\",\"sync-reentrant:true\",\"async-reentrant:true\"]",
   ])
 }
