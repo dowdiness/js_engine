@@ -1,14 +1,14 @@
 {
   "comment": "Regression baseline \u2014 CI fails if passed count drops below these minimums",
-  "updated": "2026-12-14",
+  "updated": "2026-12-15",
   "test262_commit": "2b2ecead6e82",
   "non-strict": {
-    "passed_min": 33780
+    "passed_min": 36271
   },
   "strict": {
-    "passed_min": 31878
+    "passed_min": 34351
   },
   "combined": {
-    "passed_min": 65758
+    "passed_min": 70722
   }
 }

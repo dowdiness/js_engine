@@ -144,7 +144,7 @@ See [docs/advanced-embedding.md](docs/advanced-embedding.md) for the full cookbo
 
 ## Supported Language
 
-Core ECMAScript (ES5 through ES2025 coverage): `let` / `const` / `var`, arrow functions, closures, classes (including private fields and static blocks), `for` / `while` / `for-in` / `for-of` / `for-await-of`, `try` / `catch` / `finally`, template literals, destructuring, spread / rest, ES Modules, Promises + microtasks, ES6 Proxy (13 traps) + Reflect API (13 methods), TypedArrays (9 types), `ArrayBuffer`, `DataView`, `RegExp` (including lookbehind and named groups), `JSON`, `Map` / `Set` / `WeakMap` / `WeakSet`, generators, async generators, and `Symbol`.
+Core ECMAScript (ES5 through ES2025 coverage): `let` / `const` / `var`, arrow functions, closures, classes (including private fields, methods, accessors, and static blocks), `for` / `while` / `for-in` / `for-of` / `for-await-of`, `try` / `catch` / `finally`, template literals, destructuring, spread / rest, ES Modules, Promises + microtasks, ES6 Proxy (13 traps) + Reflect API (13 methods), TypedArrays (9 types), `ArrayBuffer`, `DataView`, `RegExp` (including lookbehind and named groups), `JSON`, `Map` / `Set` / `WeakMap` / `WeakSet`, generators, async generators, and `Symbol`.
 
 Optional host globals (`console`, `setTimeout` / `setInterval`, `queueMicrotask`) are provided by `dowdiness/js_engine/web_apis`. For the full per-edition breakdown and skipped features, see [docs/supported-features.md](docs/supported-features.md).
 
@@ -152,12 +152,12 @@ Optional host globals (`console`, `setTimeout` / `setInterval`, `queueMicrotask`
 
 <!-- Refresh headline summary from: make test262-report ARGS="--format=table" (full per-edition tables live in docs/supported-features.md via --format=readme) -->
 
-Test262 headline — CI run [49114418850](https://github.com/dowdiness/js_engine/actions/runs/49114418850), tip `37f7170`, 2026-12-13. Each test file is run twice (strict + non-strict); modes are reported separately because summing would double-count files.
+Test262 headline — CI run [49528728922](https://github.com/dowdiness/js_engine/actions/runs/49528728922), tip `0c0b4c6`, 2026-12-15. Each test file is run twice (strict + non-strict); modes are reported separately because summing would double-count files.
 
 | Mode | Discovered | Skipped | Executed | Passed | Failed | Timeouts | Passed / Executed | Passed / Discovered |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| strict | 44,986 | 10,201 | 34,781 | 31,978 | 2,803 | 3 | **91.9%** | 71.1% |
-| non-strict | 47,692 | 10,672 | 37,016 | 33,880 | 3,136 | 3 | **91.5%** | 71.0% |
+| strict | 44,986 | 10,064 | 34,918 | 34,451 | 467 | 3 | **98.7%** | 76.6% |
+| non-strict | 47,692 | 10,527 | 37,161 | 36,371 | 790 | 3 | **97.9%** | 76.3% |
 
 See [docs/supported-features.md](docs/supported-features.md) for the full per-edition breakdown and current skip list.
 

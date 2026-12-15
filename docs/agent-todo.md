@@ -14,12 +14,17 @@ Before starting a task:
 
 ## Conformance tasks
 
-### ES2022 class & private-member edge cases
+### ES2025 Uint8Array Base64 / Hex methods
 
-ES2022 currently has the largest concentration of executed Test262 failures
-(56.3% strict Passed / Executed, ~2,201 failing tests). Run a focused filter
-(such as `make test262-filter FILTER=language/statements/class`) to isolate one
-spec requirement at a time and add targeted unit tests for each fix.
+`Uint8Array.{fromBase64, fromHex}` and `Uint8Array.prototype.{toBase64, toHex, setFromBase64, setFromHex}` account for the largest remaining executed strict Test262 cluster (60 strict / 60 non-strict failures). Implement per the spec and verify with `make test262-filter FILTER=built-ins/Uint8Array`.
+
+### ES2019 remaining gaps
+
+Close the remaining 19 strict / 19 non-strict ES2019 failures (0 skipped): `Object.fromEntries` (11 failures) and well-formed `JSON.stringify` (8 failures).
+
+### Private elements on non-Object exotic receivers
+
+ES2022 is now 99.4% strict Passed / Executed (31 failures remaining). Most remaining private-element failures involve non-`Object` exotic receivers (`Proxy`, `Array`, `Map`, `Set`, `Promise`).
 
 ### Yield delegation
 
