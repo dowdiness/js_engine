@@ -63,8 +63,8 @@ and MoonBit terms for contributors reading the source code.
 | **bytecode VM** | `compiler/` | Default execution path for eligible code: lowers AST to bytecode and executes it on a register/stack VM, falling back to the tree-walking evaluator for unsupported syntax. |
 | **tree-walking evaluator** | `interpreter/runtime/` | Evaluator that traverses AST nodes directly; serves as the fallback path alongside the bytecode VM. |
 | **Interpreter** | — | Internal runtime struct holding a realm's global environment, `globalThis`, `RealmState`, and reference to its `AgentState`. |
-| **Value** (internal) | `@runtime.Value` | Internal sum type representing all JS values: primitives (`Number`, `String_`, `Bool`, `Null`, `Undefined`, `Symbol`) and `Object(ObjectData)`. |
-| **ObjectData** & **ObjectKind** | — | Internal struct for JS objects (`properties`, `symbol_properties`, `prototype`, `descriptors`, `extensible`) paired with an `ObjectKind` ADT distinguishing ordinary objects and exotic variants (arrays, functions, maps, sets, promises, proxies, typed arrays, generators, etc.). |
+| **Value** (internal) | `@runtime.Value` | Internal sum type representing all JS values: primitives (`Number`, `String_`, `Bool`, `Null`, `Undefined`, `Symbol`) and object/exotic variants (`Object`, `Array`, `Map`, `Set`, `Promise`, `Proxy`). |
+| **ObjectData** & **ObjectKind** | — | Internal struct for JS objects (`PropertyBag`, `prototype`, `extensible`, `class_name`) paired with an `ObjectKind` ADT distinguishing `Ordinary` objects and typed variants (`Callable`, `ArrayBuffer`, `TypedArray`, `DataView`, `Generator`, boxed primitives, `Date`, `RegExp`, iterators, etc.). |
 | **Environment** & **ScopeKind** | scope chain | Lexical scope node with typed variable slots, parent pointer, and immutable `ScopeKind` ADT (`Global`, `Function`, `Block`, `Catch`, `With`, `Module`). |
 | **Callable** | — | Sum type of callable implementations (user functions, arrow functions, class constructors, bound functions, native/host functions, etc.). |
 | **Signal** | — | Non-exceptional control-flow value: `Normal`, `ReturnSignal`, `BreakSignal`, `ContinueSignal`. |
@@ -72,7 +72,7 @@ and MoonBit terms for contributors reading the source code.
 | **TDZ** | Temporal Dead Zone | Period between entering a scope and evaluating a `let`/`const`/`class` binding, during which access throws `ReferenceError`. |
 | **strict mode** | `"use strict"` | Mode enabling stricter semantics (e.g., assignment to non-writable properties throws `TypeError`, no `with`). |
 | **direct eval** vs **indirect eval** | `eval()` | Direct `eval(...)` executes in the caller's lexical environment; indirect calls (such as `(0, eval)(...)`) execute in the global environment. |
-| **PropDescriptor** | property descriptor | Struct with `writable`, `enumerable`, `configurable` flags (plus optional getter/setter) controlling property behavior. |
+| **PropDescriptor** | property descriptor | Immutable ADT (`Data` and `Accessor` variants) encoding `writable`, `enumerable`, `configurable`, and optional getter/setter behavior. |
 | **Proxy** & **Reflect** | traps | Meta-programming wrapper intercepting fundamental object operations via handler traps, paired with `Reflect` default operations. |
 | **Symbol** | well-known symbols | Unique primitive key (`SymbolData`) with optional description; includes spec well-known symbols (`Symbol.iterator`, `Symbol.hasInstance`, `Symbol.toStringTag`, `Symbol.species`, etc.). |
 

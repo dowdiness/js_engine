@@ -16,7 +16,6 @@ truth; when a doc and the code disagree, trust the code.
 - [development.md](development.md) — maintainer workflow, toolchain setup, benchmarks, and generated files
 - [GLOSSARY.md](GLOSSARY.md) — domain terminology used across the codebase
 - [ROADMAP.md](ROADMAP.md) — current status, active priorities, and non-goals
-- [agent-todo.md](agent-todo.md) — self-contained tasks for contributors
 - [../AGENTS.md](../AGENTS.md) — MoonBit coding conventions and tooling guide
 
 ## Conformance & Testing
@@ -28,6 +27,5 @@ truth; when a doc and the code disagree, trust the code.
 ## Historical Records
 
 Background design analyses, older architecture notes, and decision records live
-in [decisions/](decisions/), [adr/](adr/), [design/](design/), [research/](research/),
-and [archive/](archive/). They capture past context rather than onboarding
-guidance; start with the sections above for current usage and development.
+in [decisions/](decisions/), [adr/](adr/), [design/](design/), and [research/](research/).
+They capture past context rather than onboarding guidance; start with the sections above for current usage and development.
