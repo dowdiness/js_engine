@@ -54,7 +54,7 @@ See [docs/ROADMAP.md § How to read these rates](docs/ROADMAP.md#how-to-read-the
 
 - Use `json_inspect` for arrays or structured data when JSON/data semantics are what the test should assert.
 - Use `inspect` only when MoonBit `Show` output itself is the behavior being asserted.
-- Deprecated `inspect` snapshot migration work is complete; historical notes are archived in [docs/archive/agent-todo-history.md](docs/archive/agent-todo-history.md#migrate-remaining-deprecated-inspect-snapshots--done-2026-05-14).
+- Deprecated `inspect` snapshot migration work is complete.
 
 ## Documentation
 
@@ -74,7 +74,7 @@ Docs rules:
 - Keep `README.mbt.md` user-facing; put maintainer workflow in `docs/development.md` and agent-only workflow in `AGENTS.md`
 - Do not hand-edit generated or frequently changing Test262 numbers; use `make test262-report`
 - Do not edit `pkg.generated.mbti` files manually; regenerate them with `moon info`
-- Completed/superseded material belongs under `docs/archive/`
+- Delete completed temporary plans and superseded docs rather than keeping an archive directory; git history preserves prior context
 
 ---
 
