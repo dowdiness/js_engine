@@ -219,12 +219,14 @@ fn restore_for_of_loop_env(
 fn save_stmt_resume_frame(
   gen_opt : GeneratorObject?,
   index : Int32,
+  yield_base : Int32,
   env : Environment,
   last : Value,
 ) -> Unit {
   match gen_opt {
     Some(g) => {
       g.stmt_resume_index_stack.push(index)
+      g.stmt_yield_base_stack.push(yield_base)
       g.stmt_resume_env_stack.push(env)
       g.stmt_resume_value_stack.push(last)
     }
@@ -241,6 +243,7 @@ fn restore_stmt_resume_frame(
     Some(g) =>
       if g.resuming && g.stmt_resume_index_stack.length() > 0 {
         let index = g.stmt_resume_index_stack.pop().unwrap()
+        g.yield_index = g.stmt_yield_base_stack.pop().unwrap()
         let saved_env = g.stmt_resume_env_stack.pop().unwrap()
         let last = g.stmt_resume_value_stack.pop().unwrap()
         (index, saved_env, last)
@@ -386,7 +389,7 @@ fn Interpreter::exec_stmt(
         let body_signal = exec_stmt_rethrow_with_handler(
           fn() raise { self.exec_stmt(ctx, body, env) },
           fn(e) {
-            if e is YieldSignal(_) {
+            if e is YieldSignal(_, _) {
               match gen_opt {
                 Some(g) => {
                   g.loop_env_stack.push(env)
@@ -505,7 +508,7 @@ fn Interpreter::exec_stmt(
         let body_signal = exec_stmt_rethrow_with_handler(
           fn() raise { self.exec_stmt(ctx, body, iter_env) },
           fn(e) {
-            if e is YieldSignal(_) {
+            if e is YieldSignal(_, _) {
               // Yield inside for loop body — save for_env for resume
               match gen_opt {
                 Some(g) => {
@@ -600,6 +603,8 @@ fn Interpreter::exec_stmt(
     }
     ReturnStmt(expr, _) => {
       let value : Value = match expr {
+        Some(e) if ctx.current_generator is Some({ kind: AsyncGenerator, .. }) =>
+          self.eval_yield(ctx, Some(e), false, env, is_await=true)
         Some(e) => self.eval_expr(ctx, e, env)
         None => Undefined
       }
@@ -701,7 +706,7 @@ fn Interpreter::exec_stmt(
         let body_signal = exec_stmt_rethrow_with_handler(
           fn() raise { self.exec_stmt(ctx, body, env) },
           fn(e) {
-            if e is YieldSignal(_) {
+            if e is YieldSignal(_, _) {
               match gen_opt {
                 Some(g) => {
                   g.loop_env_stack.push(env)
@@ -904,7 +909,7 @@ fn Interpreter::exec_stmt(
           let body_signal = exec_stmt_rethrow_with_handler(
             fn() raise { self.exec_stmt(ctx, body, actual_body_env) },
             fn(e) {
-              if e is YieldSignal(_) {
+              if e is YieldSignal(_, _) {
                 save_for_of_resume_state(
                   gen_opt, iterator, next_method, actual_body_env, body_yield_base,
                 )
@@ -981,7 +986,7 @@ fn Interpreter::exec_stmt(
         let body_signal = exec_stmt_rethrow_with_handler(
           fn() raise { self.exec_stmt(ctx, body, body_env) },
           fn(e) {
-            if e is YieldSignal(_) {
+            if e is YieldSignal(_, _) {
               // Save for-of state for resume
               save_for_of_resume_state(
                 gen_opt, iterator, next_method, body_env, body_yield_base,
@@ -1193,7 +1198,7 @@ fn Interpreter::exec_stmt(
                   self.bind_pattern(pattern, value, bind_env, bk, ctx~)
                 },
                 fn(e) raise {
-                  if e is YieldSignal(_) {
+                  if e is YieldSignal(_, _) {
                     save_for_of_resume_state(
                       gen_opt,
                       iterator,
@@ -1222,7 +1227,7 @@ fn Interpreter::exec_stmt(
               exec_stmt_rethrow_with_handler(
                 fn() raise { self.assign_pattern(ctx, pattern, value, env) },
                 fn(e) raise {
-                  if e is YieldSignal(_) {
+                  if e is YieldSignal(_, _) {
                     save_for_of_resume_state(
                       gen_opt,
                       iterator,
@@ -1249,7 +1254,7 @@ fn Interpreter::exec_stmt(
         let body_signal = exec_stmt_rethrow_with_handler(
           fn() raise { self.exec_stmt(ctx, body, body_env) },
           fn(e) {
-            if e is YieldSignal(_) {
+            if e is YieldSignal(_, _) {
               save_for_of_resume_state(
                 gen_opt, iterator, next_method, body_env, body_yield_base,
               )
@@ -1404,7 +1409,7 @@ fn Interpreter::exec_stmt(
           exec_stmt_rethrow_with_handler(
             fn() raise { self.assign_to_expr(ctx, lhs_expr, value, env) },
             fn(e) {
-              if e is YieldSignal(_) {
+              if e is YieldSignal(_, _) {
                 save_for_of_resume_state(
                   gen_opt,
                   iterator,
@@ -1426,7 +1431,7 @@ fn Interpreter::exec_stmt(
         let body_signal = exec_stmt_rethrow_with_handler(
           fn() raise { self.exec_stmt(ctx, body, body_env) },
           fn(e) {
-            if e is YieldSignal(_) {
+            if e is YieldSignal(_, _) {
               save_for_of_resume_state(
                 gen_opt, iterator, next_method, body_env, body_yield_base,
               )
@@ -1845,7 +1850,7 @@ fn Interpreter::exec_stmt(
           let body_signal = exec_stmt_rethrow_with_handler(
             fn() raise { self.exec_stmt(ctx, body, actual_body_env) },
             fn(e) {
-              if e is YieldSignal(_) {
+              if e is YieldSignal(_, _) {
                 save_for_of_resume_state(
                   gen_opt, iterator, next_method, actual_body_env, body_yield_base,
                 )
@@ -1902,7 +1907,7 @@ fn Interpreter::exec_stmt(
             }
             None => ()
           }
-          raise YieldSignal(next_promise)
+          raise YieldSignal(Async(Await), next_promise)
         }
         let value = match
           self.async_for_of_next_result_value(yielded_value, loc) {
@@ -2043,7 +2048,7 @@ fn Interpreter::exec_stmt(
               }
               None => ()
             }
-            raise YieldSignal(next_promise)
+            raise YieldSignal(Async(Await), next_promise)
           }
           let v = match
             self.async_for_of_next_result_value(yielded_value, loc) {
@@ -2073,7 +2078,7 @@ fn Interpreter::exec_stmt(
                   self.bind_pattern(pattern, value, bind_env, bk, ctx~)
                 },
                 fn(e) {
-                  if e is YieldSignal(_) {
+                  if e is YieldSignal(_, _) {
                     save_for_of_resume_state(
                       gen_opt,
                       iterator,
@@ -2092,7 +2097,7 @@ fn Interpreter::exec_stmt(
               exec_stmt_rethrow_with_handler(
                 fn() raise { self.assign_pattern(ctx, pattern, value, env) },
                 fn(e) {
-                  if e is YieldSignal(_) {
+                  if e is YieldSignal(_, _) {
                     save_for_of_resume_state(
                       gen_opt,
                       iterator,
@@ -2198,7 +2203,7 @@ fn Interpreter::exec_stmt(
               }
               None => ()
             }
-            raise YieldSignal(next_promise)
+            raise YieldSignal(Async(Await), next_promise)
           }
           let v = match
             self.async_for_of_next_result_value(yielded_value, loc) {
@@ -2215,7 +2220,7 @@ fn Interpreter::exec_stmt(
           exec_stmt_rethrow_with_handler(
             fn() raise { self.assign_to_expr(ctx, lhs_expr, value, env) },
             fn(e) {
-              if e is YieldSignal(_) {
+              if e is YieldSignal(_, _) {
                 save_for_of_resume_state(
                   gen_opt,
                   iterator,
@@ -2430,11 +2435,22 @@ fn Interpreter::exec_stmts(
   let mut last = initial_last
   for i = start; i < stmts.length(); i = i + 1 {
     let stmt = stmts[i]
+    // Earlier statements are skipped on replay, including their yields.
+    let yield_base = match ctx.current_generator {
+      Some(g) => g.yield_index
+      None => 0
+    }
     let signal = exec_stmt_rethrow_with_handler(
       fn() raise { self.exec_stmt(ctx, stmt, exec_env) },
       fn(e) {
-        if e is YieldSignal(_) {
-          save_stmt_resume_frame(ctx.current_generator, i, exec_env, last)
+        if e is YieldSignal(_, _) {
+          save_stmt_resume_frame(
+            ctx.current_generator,
+            i,
+            yield_base,
+            exec_env,
+            last,
+          )
         }
       },
     )
@@ -2547,7 +2563,7 @@ fn Interpreter::exec_try_catch(
     }
     result = self.exec_stmts(ctx, try_body, try_env) catch {
       error => {
-        if error is YieldSignal(_) {
+        if error is YieldSignal(_, _) {
           match gen_opt {
             Some(g) => {
               g.try_resume_phase = 0
@@ -2603,7 +2619,7 @@ fn Interpreter::exec_try_catch(
         self.exec_stmts(ctx, body, catch_env)
       } catch {
         error => {
-          if error is YieldSignal(_) {
+          if error is YieldSignal(_, _) {
             match gen_opt {
               Some(g) => {
                 g.try_resume_phase = 1
@@ -2637,7 +2653,7 @@ fn Interpreter::exec_try_catch(
       hoist_block_tdz(body, finally_env)
       let finally_result = self.exec_stmts(ctx, body, finally_env) catch {
         fe =>
-          if fe is YieldSignal(_) {
+          if fe is YieldSignal(_, _) {
             // Yield inside finally body — save phase and pending state for resume
             match gen_opt {
               Some(g) => {
@@ -2693,7 +2709,7 @@ fn exec_for_body_signal(
   let body_signal = exec_stmt_rethrow_with_handler(
     fn() raise { interp.exec_stmt(ctx, body, body_env) },
     fn(e) {
-      if e is YieldSignal(_) {
+      if e is YieldSignal(_, _) {
         save_for_of_resume_state(
           gen_opt, iterator, next_method, body_env, body_yield_base,
         )

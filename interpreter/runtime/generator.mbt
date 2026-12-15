@@ -1,7 +1,8 @@
 ///|
 /// Generator state machine
-pub(all) enum GenState {
+priv enum GenState {
   SuspendedStart // Created but body not yet started
+  AwaitingReturn
   Executing // Currently running (re-entrancy guard)
   SuspendedYield // Suspended at a yield point
   Completed // Body finished or abruptly completed
@@ -9,7 +10,7 @@ pub(all) enum GenState {
 
 ///|
 /// How the generator was resumed
-pub(all) enum ResumeKind {
+priv enum ResumeKind {
   Next(Value) // .next(v)
   Throw(Value) // .throw(e)
   Return(Value) // .return(v)
@@ -17,7 +18,7 @@ pub(all) enum ResumeKind {
 
 ///|
 /// Resume action for eval_yield to inspect when replaying
-pub(all) enum ResumeAction {
+priv enum ResumeAction {
   NextAction // deliver yield_value normally
   ThrowAction(Value) // inject throw at yield point
   ReturnAction(Value) // inject return at yield point
@@ -25,70 +26,106 @@ pub(all) enum ResumeAction {
 
 ///|
 /// yield* delegation state machine
-pub(all) enum DelegationState {
+priv enum DelegationState {
   NotDelegating
   Delegating(Value, Value) // (iterator, next_method)
-  ClosingForThrow // awaiting async .return() before throwing TypeError
+}
+
+///|
+priv enum GeneratorKind {
+  SyncGenerator
+  AsyncFunction
+  AsyncGenerator
+}
+
+///|
+priv enum AsyncSuspend {
+  Await
+  AsyncYield
+  AsyncReturnAwait
+  AsyncDelegateAwait(from_return~ : Bool)
+  AsyncDelegateCloseForThrow
+}
+
+///|
+priv enum SuspendKind {
+  SyncYield
+  SyncDelegateYield
+  Async(AsyncSuspend)
+}
+
+///|
+priv enum GeneratorStep {
+  Completed(Value)
+  Suspended(SuspendKind, Value)
+}
+
+///|
+priv struct AsyncGeneratorRequest {
+  resume_kind : ResumeKind
+  capability : PromiseCapability
 }
 
 ///|
 /// Generator object stored as internal data on an ObjectData
-pub(all) struct GeneratorObject {
-  mut state : GenState
+pub struct GeneratorObject {
+  priv kind : GeneratorKind
+  priv async_queue : Array[AsyncGeneratorRequest]
+  priv mut state : GenState
   // The interpreter, body, params, closure, etc. needed to execute
-  body : Array[@ast.Stmt]
-  strict : Bool // strict mode flag captured from the defining function
-  params : Array[String] // simple params
-  params_ext : Array[@ast.Param]? // extended params (with defaults)
-  rest_param : String?
-  closure : Environment
-  is_async : Bool
-  name : String?
-  interpreter : Interpreter
-  args : Array[Value] // arguments passed when generator function was called
-  this_val : Value // this value at call time
+  priv body : Array[@ast.Stmt]
+  priv strict : Bool // strict mode flag captured from the defining function
+  priv params : Array[String] // simple params
+  priv params_ext : Array[@ast.Param]? // extended params (with defaults)
+  priv rest_param : String?
+  priv closure : Environment
+  priv name : String?
+  priv interpreter : Interpreter
+  priv args : Array[Value] // arguments passed when generator function was called
+  priv this_val : Value // this value at call time
   // Step engine state
-  mut env : Environment? // execution environment (created on first .next())
-  mut pc : Int32 // program counter: index into body
-  mut yield_value : Value // value to be returned by yield expression on resume
+  priv mut env : Environment? // execution environment (created on first .next())
+  priv mut pc : Int32 // program counter: index into body
+  priv mut yield_value : Value // value to be returned by yield expression on resume
   // Resume replay state
-  mut resuming : Bool // true when replaying a statement to deliver resume value
-  mut resume_action : ResumeAction // what to do when eval_yield is hit during replay
+  priv mut resuming : Bool // true when replaying a statement to deliver resume value
+  priv mut resume_action : ResumeAction // what to do when eval_yield is hit during replay
   // Try/catch/finally resume tracking
   // -1 = no saved phase, 0 = try body, 1 = catch body, 2 = finally body
-  mut try_resume_phase : Int32
-  mut try_resume_yield_base : Int32 // yield index at the start of the resumed try/catch/finally phase
-  mut try_resume_error : Value // saved error value when resuming in catch
-  mut try_resume_result : Signal // saved try/catch result when resuming in finally
-  mut try_resume_pending_error : Error? // saved non-catchable error for finally
+  priv mut try_resume_phase : Int32
+  priv mut try_resume_yield_base : Int32 // yield index at the start of the resumed try/catch/finally phase
+  priv mut try_resume_error : Value // saved error value when resuming in catch
+  priv mut try_resume_result : Signal // saved try/catch result when resuming in finally
+  priv mut try_resume_pending_error : Error? // saved non-catchable error for finally
   // Loop resume tracking — stack of saved loop envs (innermost first, outermost last)
-  loop_env_stack : Array[Environment]
-  loop_yield_base_stack : Array[Int32]
+  priv loop_env_stack : Array[Environment]
+  priv loop_yield_base_stack : Array[Int32]
   // Statement-list resume tracking. Frames are pushed while YieldSignal unwinds,
   // so the outermost frame is restored first and nested frames follow in LIFO order.
-  stmt_resume_index_stack : Array[Int32]
-  stmt_resume_env_stack : Array[Environment]
-  stmt_resume_value_stack : Array[Value]
+  priv stmt_resume_index_stack : Array[Int32]
+  priv stmt_yield_base_stack : Array[Int32]
+  priv stmt_resume_env_stack : Array[Environment]
+  priv stmt_resume_value_stack : Array[Value]
   // For-of resume state
-  mut for_of_iterator : Value // last saved iterator object (compat/debug)
-  mut for_of_next : Value // last saved next method (compat/debug)
-  for_of_iterator_stack : Array[Value]
-  for_of_next_stack : Array[Value]
-  for_of_resume_value_stack : Array[Value?]
-  mut for_of_resume : Bool // true if resuming inside for-of
+  priv mut for_of_iterator : Value // last saved iterator object (compat/debug)
+  priv mut for_of_next : Value // last saved next method (compat/debug)
+  priv for_of_iterator_stack : Array[Value]
+  priv for_of_next_stack : Array[Value]
+  priv for_of_resume_value_stack : Array[Value?]
+  priv mut for_of_resume : Bool // true if resuming inside for-of
   // For-await-of: flag to distinguish next-await from body-yield on resume.
   // The for_of_iterator/next stacks above are shared with sync for-of.
-  mut for_of_awaiting_next : Bool // true if resuming from an awaited next() call
+  priv mut for_of_awaiting_next : Bool // true if resuming from an awaited next() call
   // Inner iterators saved when YieldSignal escapes array destructuring inside for-of.
   // On abrupt resume (ReturnAction/ThrowAction), these are closed directly without
   // re-running assign_pattern (which would call iterator.next() again).
-  dstr_iterator_stack : Array[Value]
+  priv dstr_iterator_stack : Array[Value]
   // yield* delegation state
-  mut delegation : DelegationState
+  priv mut delegation : DelegationState
   // Yield index tracking for nested yields (e.g. yield yield 1)
-  mut yield_index : Int32 // counter incremented each time eval_yield is called
-  mut resume_at_yield : Int32 // index of the yield that was suspended
-  mut yield_resume_values : Map[Int32, Value] // yield_index -> resume value for replay
+  priv mut yield_index : Int32 // counter incremented each time eval_yield is called
+  priv mut resume_at_yield : Int32 // index of the yield that was suspended
+  priv mut yield_resume_values : Map[Int32, Value] // yield_index -> resume value for replay
 }
 
 ///|
@@ -111,6 +148,7 @@ fn complete_generator(gen : GeneratorObject) -> Unit {
   gen.loop_env_stack.clear()
   gen.loop_yield_base_stack.clear()
   gen.stmt_resume_index_stack.clear()
+  gen.stmt_yield_base_stack.clear()
   gen.stmt_resume_env_stack.clear()
   gen.stmt_resume_value_stack.clear()
   gen.yield_resume_values.clear()
@@ -473,14 +511,14 @@ pub fn setup_generator_function_constructor(
 
 ///|
 /// Yield signal — used to suspend generator execution
-pub suberror YieldSignal {
-  YieldSignal(Value) // a yielded value or sync delegated iterator result
+priv suberror YieldSignal {
+  YieldSignal(SuspendKind, Value) // suspension kind + yielded value or raw result
 }
 
 ///|
 /// Generator return signal — used to inject return at yield point
 /// This is NOT JS-catchable, but must trigger finally blocks.
-pub suberror GeneratorReturnSignal {
+priv suberror GeneratorReturnSignal {
   GeneratorReturnSignal(Value)
 }
 
@@ -544,6 +582,7 @@ fn Interpreter::make_generator_function(
   } else {
     closure
   }
+  let self_val : Array[Value] = [Undefined]
   let gen_func = stamp_function_realm(
     Object({
       bag: make_property_bag(properties=fn_props, descriptors={
@@ -576,7 +615,8 @@ fn Interpreter::make_generator_function(
             body,
             strict,
             effective_closure,
-            func_prototype,
+            gen_proto,
+            callee=self_val[0],
             is_method~,
           )
         }),
@@ -586,6 +626,7 @@ fn Interpreter::make_generator_function(
     }),
     realm_state=Some(self.realm_state),
   )
+  self_val[0] = gen_func
   if has_name_binding {
     match name {
       Some(n) =>
@@ -659,6 +700,7 @@ fn Interpreter::make_generator_function_ext(
   } else {
     closure
   }
+  let self_val : Array[Value] = [Undefined]
   let gen_func = stamp_function_realm(
     Object({
       bag: make_property_bag(properties=fn_props, descriptors={
@@ -691,7 +733,8 @@ fn Interpreter::make_generator_function_ext(
             body,
             strict,
             effective_closure,
-            func_prototype,
+            gen_proto,
+            callee=self_val[0],
             is_method~,
           )
         }),
@@ -701,6 +744,7 @@ fn Interpreter::make_generator_function_ext(
     }),
     realm_state=Some(self.realm_state),
   )
+  self_val[0] = gen_func
   if has_name_binding {
     match name {
       Some(n) =>
@@ -727,11 +771,11 @@ fn create_generator_instance(
   body : Array[@ast.Stmt],
   strict : Bool,
   closure : Environment,
-  func_prototype : Value,
+  default_proto : Value,
   is_method~ : Bool = false,
   is_arrow~ : Bool = false,
   callee~ : Value = Undefined,
-  is_async~ : Bool = false,
+  kind~ : GeneratorKind = SyncGenerator,
 ) -> Value raise Error {
   // Generator call activation is observed by call_value_impl.
   // Per spec, FunctionDeclarationInstantiation runs eagerly when generator is called,
@@ -969,7 +1013,24 @@ fn create_generator_instance(
       param_source~,
     )
     hoist_block_tdz(body, body_exec_env)
+    let func_prototype = match kind {
+      AsyncFunction => default_proto
+      SyncGenerator | AsyncGenerator => {
+        let proto = interp.get_property(
+          callee,
+          "prototype",
+          @token.Loc::default(),
+        )
+        if is_object_value(proto) {
+          proto
+        } else {
+          default_proto
+        }
+      }
+    }
     let gen_obj : GeneratorObject = {
+      kind,
+      async_queue: [],
       state: SuspendedStart,
       body,
       strict: gen_strict,
@@ -977,7 +1038,6 @@ fn create_generator_instance(
       params_ext,
       rest_param,
       closure,
-      is_async,
       name,
       interpreter: interp,
       args,
@@ -996,6 +1056,7 @@ fn create_generator_instance(
       loop_env_stack: [],
       loop_yield_base_stack: [],
       stmt_resume_index_stack: [],
+      stmt_yield_base_stack: [],
       stmt_resume_env_stack: [],
       stmt_resume_value_stack: [],
       for_of_iterator: Undefined,
@@ -1010,15 +1071,16 @@ fn create_generator_instance(
       yield_index: 0,
       resume_at_yield: 0,
     }
+    let class_name = match kind {
+      AsyncGenerator => "AsyncGenerator"
+      SyncGenerator => "Generator"
+      AsyncFunction => "Object"
+    }
     Object({
       bag: PropertyBag(),
       prototype: func_prototype,
       kind: Generator(gen_obj),
-      class_name: if is_async {
-        "AsyncGenerator"
-      } else {
-        "Generator"
-      },
+      class_name,
       extensible: true,
     })
   }
@@ -1037,51 +1099,33 @@ fn get_generator_object(this_val : Value) -> GeneratorObject? {
 }
 
 ///|
-/// Resume generator execution
-fn generator_resume(
+/// Internal generator step primitive shared by sync and async drivers.
+fn step_generator_internal(
   interp : Interpreter,
-  this_val : Value,
+  gen : GeneratorObject,
   resume_kind : ResumeKind,
-) -> Value raise Error {
-  let gen = match get_generator_object(this_val) {
-    Some(g) => g
-    None =>
-      raise @errors.TypeError(
-        message="Method next/throw/return called on incompatible receiver",
-      )
-  }
-  let result = match gen.state {
-    Executing => raise @errors.TypeError(message="Generator is already running")
-    Completed =>
-      match resume_kind {
-        Next(_) => create_iter_result(Undefined, true)
-        Return(v) => create_iter_result(v, true)
-        Throw(e) => raise JsException(e)
-      }
+) -> GeneratorStep raise Error {
+  match gen.state {
+    Completed | AwaitingReturn =>
+      abort("step_generator_internal called in invalid state")
     SuspendedStart =>
       match resume_kind {
         Next(_) => {
-          // Start execution of generator body
           gen.state = Executing
           generator_start(interp, gen)
         }
         Throw(e) => {
-          // .throw(e) on SuspendedStart: complete generator and throw
           complete_generator(gen)
           raise JsException(e)
         }
         Return(v) => {
-          // .return(v) on SuspendedStart: complete generator and return done
           complete_generator(gen)
-          create_iter_result(v, true)
+          Completed(v)
         }
       }
-    SuspendedYield =>
+    SuspendedYield | Executing =>
       match gen.delegation {
-        ClosingForThrow =>
-          raise @errors.TypeError(message="Generator is already running")
         Delegating(iterator, next_method) => {
-          // Forward to delegate iterator
           gen.state = Executing
           delegate_resume(interp, gen, resume_kind, iterator, next_method)
         }
@@ -1109,7 +1153,44 @@ fn generator_resume(
           }
       }
   }
-  result
+}
+
+///|
+/// Resume synchronous generator execution (%GeneratorPrototype%.{next,return,throw})
+fn generator_resume(
+  interp : Interpreter,
+  this_val : Value,
+  resume_kind : ResumeKind,
+) -> Value raise Error {
+  let gen = match get_generator_object(this_val) {
+    Some(g) if g.kind is SyncGenerator => g
+    _ =>
+      raise @errors.TypeError(
+        message="Method next/throw/return called on incompatible receiver",
+      )
+  }
+  match gen.state {
+    Executing | AwaitingReturn =>
+      raise @errors.TypeError(message="Generator is already running")
+    Completed =>
+      match resume_kind {
+        Next(_) => create_iter_result(Undefined, true)
+        Return(v) => create_iter_result(v, true)
+        Throw(e) => raise JsException(e)
+      }
+    SuspendedStart | SuspendedYield =>
+      match step_generator_internal(interp, gen, resume_kind) {
+        Completed(v) => create_iter_result(v, true)
+        Suspended(SyncDelegateYield, raw) => {
+          gen.state = SuspendedYield
+          raw
+        }
+        Suspended(_, v) => {
+          gen.state = SuspendedYield
+          create_iter_result(v, false)
+        }
+      }
+  }
 }
 
 ///|
@@ -1117,7 +1198,7 @@ fn generator_resume(
 fn generator_start(
   interp : Interpreter,
   gen : GeneratorObject,
-) -> Value raise Error {
+) -> GeneratorStep raise Error {
   // Environment was already created and parameters bound in create_generator_instance
   let func_env = match gen.env {
     Some(e) => e
@@ -1137,14 +1218,14 @@ fn run_generator_body(
   interp : Interpreter,
   gen : GeneratorObject,
   env : Environment,
-) -> Value raise Error {
+) -> GeneratorStep raise Error {
   // Build per-execution context with this generator as the current generator.
   // Use the stored strict flag rather than re-scanning the body on every resume.
   let gen_ctx : ExecContext = {
     strict: gen.strict,
     current_generator: Some(gen),
   }
-  let result = {
+  let result : GeneratorStep = {
     errdefer complete_generator(gen)
     while gen.pc < gen.body.length() {
       let i = gen.pc
@@ -1160,19 +1241,14 @@ fn run_generator_body(
         gen.yield_index = 0
       }
       let signal = interp.exec_stmt(gen_ctx, stmt, env) catch {
-        YieldSignal(yielded_value) => {
+        YieldSignal(suspend_kind, yielded_value) =>
           // Statement yielded. DON'T advance pc — on resume we'll replay this stmt.
-          gen.state = SuspendedYield
-          if gen.delegation is Delegating(_, _) && !gen.is_async {
-            return yielded_value
-          }
-          return create_iter_result(yielded_value, false)
-        }
+          return Suspended(suspend_kind, yielded_value)
         GeneratorReturnSignal(v) => {
           // .return(v) was injected at yield point and propagated up
           // (possibly through finally blocks). Complete the generator.
           complete_generator(gen)
-          return create_iter_result(v, true)
+          return Completed(v)
         }
         e => raise e
       }
@@ -1182,14 +1258,14 @@ fn run_generator_body(
         Normal(_) => ()
         ReturnSignal(v) => {
           complete_generator(gen)
-          return create_iter_result(v, true)
+          return Completed(v)
         }
         BreakSignal(_, _) | ContinueSignal(_, _) => ()
       }
     }
     // Body completed normally — per spec, generators return undefined if no explicit return
     complete_generator(gen)
-    create_iter_result(Undefined, true)
+    Completed(Undefined)
   }
   result
 }
@@ -1199,7 +1275,7 @@ fn run_generator_body(
 fn generator_continue(
   interp : Interpreter,
   gen : GeneratorObject,
-) -> Value raise Error {
+) -> GeneratorStep raise Error {
   match gen.env {
     Some(env) => {
       // Set resuming flag — the statement will be replayed, and eval_yield
@@ -1209,7 +1285,7 @@ fn generator_continue(
     }
     None => {
       complete_generator(gen)
-      create_iter_result(Undefined, true)
+      Completed(Undefined)
     }
   }
 }
@@ -1230,6 +1306,7 @@ fn Interpreter::eval_yield(
   argument : @ast.Expr?,
   delegate : Bool,
   env : Environment,
+  is_await~ : Bool = false,
 ) -> Value raise Error {
   match ctx.current_generator {
     Some(gen) => {
@@ -1269,7 +1346,7 @@ fn Interpreter::eval_yield(
           None => Undefined
         }
         let loc = @token.Loc::default()
-        if gen.is_async {
+        if gen.kind is AsyncGenerator {
           // Async yield*: try @@asyncIterator first, fall back to wrapping sync @@iterator
           let async_iter_sym = self.realm_state.well_known_symbols.async_iterator
           let async_iter_method = self.get_computed_property(
@@ -1320,20 +1397,24 @@ fn Interpreter::eval_yield(
                 message="Result of the Symbol.asyncIterator method is not an object",
               )
           }
+          guard is_object_value(async_iterator) else {
+            raise @errors.TypeError(message="Async iterator is not an object")
+          }
           let async_next = get_iterator_next(self, async_iterator)
           // Start delegation by calling async .next() — returns a Promise
           let first_result = self.call_value(
             async_next,
             async_iterator,
-            [],
+            [Undefined],
             loc,
           )
-          // Save async iterator delegation state before yielding the Promise for
-          // async_generator_step to await and handle the result.
           gen.delegation = Delegating(async_iterator, async_next)
           gen.resume_at_yield = current_yield_index
           gen.yield_resume_values[current_yield_index] = Undefined
-          raise YieldSignal(first_result)
+          raise YieldSignal(
+            Async(AsyncDelegateAwait(from_return=false)),
+            first_result,
+          )
         } else {
           // Sync yield*: get iterator via Symbol.iterator
           let iterator_sym = self.realm_state.well_known_symbols.iterator
@@ -1394,7 +1475,7 @@ fn Interpreter::eval_yield(
             // identity and delaying any value access while done is false.
             gen.delegation = Delegating(iterator, next_method)
             gen.resume_at_yield = current_yield_index
-            raise YieldSignal(first_result)
+            raise YieldSignal(SyncDelegateYield, first_result)
           }
         }
       } else {
@@ -1406,7 +1487,14 @@ fn Interpreter::eval_yield(
         // Track the value to use when re-running this yield during replay.
         gen.yield_resume_values[current_yield_index] = Undefined
         gen.resume_at_yield = current_yield_index
-        raise YieldSignal(yielded_value)
+        let suspend_kind : SuspendKind = if is_await {
+          Async(Await)
+        } else if gen.kind is AsyncGenerator {
+          Async(AsyncYield)
+        } else {
+          SyncYield
+        }
+        raise YieldSignal(suspend_kind, yielded_value)
       }
     }
     None =>
@@ -1436,7 +1524,7 @@ fn inject_error(
   interp : Interpreter,
   gen : GeneratorObject,
   error : Error,
-) -> Value raise Error {
+) -> GeneratorStep raise Error {
   gen.delegation = NotDelegating
   let v = match error {
     JsException(js_val) => js_val
@@ -1447,11 +1535,6 @@ fn inject_error(
 }
 
 ///|
-
-///|
-/// Resume a delegated yield* — forward the resume to the delegate iterator
-
-///|
 /// Process a sync delegation result: check IsObject and read done.
 /// Complete delegation with Get(value) when done, or return the original
 /// iterator result without reading value when not done.
@@ -1460,7 +1543,7 @@ fn process_delegate_result(
   gen : GeneratorObject,
   result : Value,
   make_resume_action : (Value) -> ResumeAction,
-) -> Value raise Error {
+) -> GeneratorStep raise Error {
   let loc = @token.Loc::default()
   guard is_object_value(result) else {
     raise @errors.TypeError(message="Iterator result is not an object")
@@ -1473,8 +1556,7 @@ fn process_delegate_result(
     gen.resume_action = make_resume_action(value)
     generator_continue(interp, gen)
   } else {
-    gen.state = SuspendedYield
-    result
+    Suspended(SyncDelegateYield, result)
   }
 }
 
@@ -1485,16 +1567,15 @@ fn delegate_resume(
   resume_kind : ResumeKind,
   iterator : Value,
   next_method : Value,
-) -> Value raise Error {
+) -> GeneratorStep raise Error {
   let loc = @token.Loc::default()
   // Forward the resume to the delegate
   match resume_kind {
     Next(v) =>
       try {
         let result = interp.call_value(next_method, iterator, [v], loc)
-        if gen.is_async {
-          gen.state = SuspendedYield
-          create_iter_result(result, false)
+        if gen.kind is AsyncGenerator {
+          Suspended(Async(AsyncDelegateAwait(from_return=false)), result)
         } else {
           process_delegate_result(interp, gen, result, fn(_) { NextAction })
         }
@@ -1507,9 +1588,8 @@ fn delegate_resume(
         match throw_method {
           Some(tm) => {
             let result = interp.call_value(tm, iterator, [e], loc)
-            if gen.is_async {
-              gen.state = SuspendedYield
-              create_iter_result(result, false)
+            if gen.kind is AsyncGenerator {
+              Suspended(Async(AsyncDelegateAwait(from_return=false)), result)
             } else {
               process_delegate_result(interp, gen, result, fn(_) { NextAction })
             }
@@ -1520,16 +1600,8 @@ fn delegate_resume(
             match return_method {
               Some(rm) => {
                 let close_result = interp.call_value(rm, iterator, [], loc)
-                if gen.is_async {
-                  // ES2026 §15.5.5 / §7.4.11 AsyncIteratorClose:
-                  // Await the .return() result before checking IsObject and
-                  // throwing TypeError (or propagating rejection).
-                  let awaited_promise = Promise(
-                    promise_resolve_intrinsic(interp, close_result),
-                  )
-                  gen.delegation = ClosingForThrow
-                  gen.state = SuspendedYield
-                  create_iter_result(awaited_promise, false)
+                if gen.kind is AsyncGenerator {
+                  Suspended(Async(AsyncDelegateCloseForThrow), close_result)
                 } else {
                   guard is_object_value(close_result) else {
                     raise @errors.TypeError(
@@ -1560,9 +1632,8 @@ fn delegate_resume(
         match return_method {
           Some(rm) => {
             let result = interp.call_value(rm, iterator, [v], loc)
-            if gen.is_async {
-              gen.state = SuspendedYield
-              create_iter_result(result, false)
+            if gen.kind is AsyncGenerator {
+              Suspended(Async(AsyncDelegateAwait(from_return=true)), result)
             } else {
               process_delegate_result(interp, gen, result, fn(v) {
                 ReturnAction(v)
@@ -1572,6 +1643,9 @@ fn delegate_resume(
           None => {
             // No .return: propagate return through outer body for finally blocks
             gen.delegation = NotDelegating
+            if gen.kind is AsyncGenerator {
+              return Suspended(Async(AsyncReturnAwait), v)
+            }
             gen.yield_value = v
             gen.resume_action = ReturnAction(v)
             generator_continue(interp, gen)

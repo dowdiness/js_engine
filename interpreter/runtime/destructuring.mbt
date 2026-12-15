@@ -8,7 +8,7 @@ fn[T] with_destructuring_iterator_error_cleanup(
   match result {
     Ok(value) => value
     Err(error) => {
-      if error is YieldSignal(_) {
+      if error is YieldSignal(_, _) {
         on_yield()
       } else {
         on_error()
