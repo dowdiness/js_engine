@@ -177,43 +177,6 @@ pub fn setup_map_set_builtins(
 }
 
 ///|
-priv struct KeyedCollectionIteratorSlots {
-  next_index : Int32
-  target : Int32
-  kind : Int32
-}
-
-///|
-/// Engine-private negative symbol IDs for Map Iterator internal slots.
-/// These IDs are not registered in SymbolState, so JavaScript cannot obtain
-/// or enumerate keys for them via string or symbol property access.
-let map_iterator_slots : KeyedCollectionIteratorSlots = {
-  next_index: -130,
-  target: -131,
-  kind: -132,
-}
-
-///|
-/// Engine-private negative symbol IDs for Set Iterator internal slots.
-let set_iterator_slots : KeyedCollectionIteratorSlots = {
-  next_index: -133,
-  target: -134,
-  kind: -135,
-}
-
-///|
-fn keyed_collection_iterator_internal_slot_descriptor() -> PropDescriptor {
-  {
-    writable: false,
-    enumerable: false,
-    configurable: false,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
-}
-
-///|
 fn keyed_collection_iterator_type_error(
   iterator_name : String,
 ) -> Value raise Error {
@@ -223,102 +186,19 @@ fn keyed_collection_iterator_type_error(
 }
 
 ///|
-/// Read [[NextIndex]], [[IteratedCollection]], and [[IterationKind]] slots.
-fn read_keyed_collection_iterator_state(
-  data : ObjectData,
-  slots : KeyedCollectionIteratorSlots,
-) -> (Int32, Value, Int32)? {
-  match
-    (
-      @runtime.get_keyed_collection_iterator_next_index(data, slots.next_index),
-      @runtime.get_keyed_collection_iterator_target(data, slots.target),
-      @runtime.get_keyed_collection_iterator_kind(data, slots.kind),
-    ) {
-    (Some(Number(index)), Some(target), Some(Number(kind))) =>
-      Some((index.to_int(), target, kind.to_int()))
-    _ => None
-  }
-}
-
-///|
-/// Build a Map/Set iterator instance shell with hidden symbol slots for
-/// [[NextIndex]], [[IteratedCollection]], and [[IterationKind]].
-fn make_keyed_collection_iterator(
-  iterator_proto : Value,
-  iterator_name : String,
-  slots : KeyedCollectionIteratorSlots,
-  target : Value,
-  kind : Int32,
-  before_create~ : () -> Unit = () => (),
-) -> Value {
-  before_create()
-  let iter_sym_props : Map[Int32, Value] = Map([])
-  iter_sym_props[slots.next_index] = Value::Number(0.0)
-  iter_sym_props[slots.target] = target
-  iter_sym_props[slots.kind] = Value::Number(kind.to_double())
-  let iter_sym_descs : Map[Int32, PropDescriptor] = Map([])
-  let slot_desc = keyed_collection_iterator_internal_slot_descriptor()
-  iter_sym_descs[slots.next_index] = slot_desc
-  iter_sym_descs[slots.target] = slot_desc
-  iter_sym_descs[slots.kind] = slot_desc
-  Value::Object({
-    bag: @runtime.make_property_bag(
-      symbol_properties=iter_sym_props,
-      symbol_descriptors=iter_sym_descs,
-    ),
-    prototype: iterator_proto,
-    kind: Ordinary,
-    class_name: iterator_name,
-    extensible: true,
-  })
-}
-
-///|
 /// Build a realm-owned %MapIteratorPrototype% / %SetIteratorPrototype% shell.
 fn build_keyed_collection_iterator_proto(
   realm_state : @runtime.RealmState,
   iterator_name : String,
   next_handler : (@runtime.Interpreter, Value) -> Value raise Error,
 ) -> Value {
-  let well_known_symbols = realm_state.well_known_symbols
-  let tostringtag_sym = well_known_symbols.to_string_tag
-  let proto_sym_props : Map[Int32, Value] = Map([])
-  proto_sym_props[tostringtag_sym.id] = Value::String_(iterator_name)
-  let proto_props : Map[String, Value] = Map([])
-  let proto_sym_descs : Map[Int32, PropDescriptor] = Map([])
-  proto_sym_descs[tostringtag_sym.id] = {
-    writable: false,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
-  proto_props["next"] = @runtime.make_interp_method_func(
-    name="next",
-    length=0,
-    realm_state=Some(realm_state),
-    fn(interp, this_val, _args) raise { next_handler(interp, this_val) },
-  )
-  Value::Object({
-    bag: @runtime.make_property_bag(
-      properties=proto_props,
-      descriptors={
-        "next": {
-          writable: true,
-          enumerable: false,
-          configurable: true,
-          getter: None,
-          setter: None,
-          is_accessor: false,
-        },
-      },
-      symbol_properties=proto_sym_props,
-      symbol_descriptors=proto_sym_descs,
+  realm_state.make_iterator_proto(
+    iterator_name,
+    @runtime.make_interp_method_func(
+      name="next",
+      length=0,
+      realm_state=Some(realm_state),
+      fn(interp, this_val, _args) raise { next_handler(interp, this_val) },
     ),
-    prototype: realm_state.get_iterator_proto(),
-    kind: Ordinary,
-    class_name: iterator_name,
-    extensible: true,
-  })
+  )
 }

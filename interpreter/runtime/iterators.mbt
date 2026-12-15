@@ -1,76 +1,16 @@
 ///|
-// Engine-private negative symbol IDs for Array Iterator internal slots.
-// These IDs are not registered in SymbolState, so JavaScript cannot obtain
-// or enumerate keys for them via string or symbol property access.
-const ARRAY_ITERATOR_NEXT_INDEX_SYMBOL_ID = -3
-
-///|
-const ARRAY_ITERATOR_TARGET_SYMBOL_ID = -4
-
-///|
-const ARRAY_ITERATOR_KIND_SYMBOL_ID = -5
-
-///|
-priv enum ArrayIteratorKind {
-  Keys
-  Values
-  Entries
-}
-
-///|
-// Hidden slot on the realm-owned Array.prototype that preserves the original
-// %ArrayProto_values% intrinsic even if user code later mutates the public
-// `Array.prototype.values` property.
-const ARRAY_PROTO_VALUES_INTRINSIC_SYMBOL_ID = -112
-
-///|
-// Engine-private negative symbol IDs for String Iterator internal slots.
-const STRING_ITERATOR_NEXT_INDEX_SYMBOL_ID = -136
-
-///|
-const STRING_ITERATOR_STRING_SYMBOL_ID = -137
-
-///|
-fn array_iterator_internal_slot_descriptor() -> PropDescriptor {
-  {
-    writable: false,
-    enumerable: false,
-    configurable: false,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
-}
-
-///|
 pub fn RealmState::set_array_proto_values_intrinsic(
   self : RealmState,
   values_fn : Value,
 ) -> Unit {
-  match self.get_array_proto() {
-    Object(proto_data) => {
-      proto_data.bag.set_symbol(
-        ARRAY_PROTO_VALUES_INTRINSIC_SYMBOL_ID,
-        values_fn,
-      )
-      proto_data.bag.set_symbol_descriptor(
-        ARRAY_PROTO_VALUES_INTRINSIC_SYMBOL_ID,
-        array_iterator_internal_slot_descriptor(),
-      )
-    }
-    _ => ()
-  }
+  self.array_proto_values_intrinsic = Some(values_fn)
 }
 
 ///|
 pub fn RealmState::get_array_proto_values_intrinsic(
   self : RealmState,
 ) -> Value? {
-  match self.get_array_proto() {
-    Object(proto_data) =>
-      proto_data.bag.get_symbol(ARRAY_PROTO_VALUES_INTRINSIC_SYMBOL_ID)
-    _ => None
-  }
+  self.array_proto_values_intrinsic
 }
 
 ///|
@@ -100,29 +40,6 @@ fn make_iterator_result_object_with_proto(
 }
 
 ///|
-fn array_iterator_kind_to_slot_value(kind : ArrayIteratorKind) -> Value {
-  match kind {
-    Keys => Number(0.0)
-    Values => Number(1.0)
-    Entries => Number(2.0)
-  }
-}
-
-///|
-fn array_iterator_kind_from_slot_value(value : Value) -> ArrayIteratorKind? {
-  match value {
-    Number(n) =>
-      match n.to_int() {
-        0 => Some(Keys)
-        1 => Some(Values)
-        2 => Some(Entries)
-        _ => None
-      }
-    _ => None
-  }
-}
-
-///|
 fn array_iterator_type_error() -> Value raise Error {
   raise @errors.TypeError(
     message="Array Iterator.prototype.next requires that |this| be an Array Iterator",
@@ -131,7 +48,7 @@ fn array_iterator_type_error() -> Value raise Error {
 
 ///|
 fn array_iterator_result_value(
-  kind : ArrayIteratorKind,
+  kind : CollectionIterationKind,
   current : Int64,
   target : Value,
   interp : Interpreter,
@@ -152,41 +69,31 @@ fn array_iterator_next(
   interp : Interpreter,
   this_val : Value,
 ) -> Value raise Error {
-  match this_val {
-    Object(data) => {
-      guard data.class_name == "Array Iterator" else {
-        return array_iterator_type_error()
-      }
-      let (current, target, kind) = match
-        (
-          data.bag.get_symbol(ARRAY_ITERATOR_NEXT_INDEX_SYMBOL_ID),
-          data.bag.get_symbol(ARRAY_ITERATOR_TARGET_SYMBOL_ID),
-          data.bag.get_symbol(ARRAY_ITERATOR_KIND_SYMBOL_ID),
-        ) {
-        (Some(Number(n)), Some(target), Some(kind_value)) =>
-          match array_iterator_kind_from_slot_value(kind_value) {
-            Some(kind) => (n.to_int64(), target, kind)
-            None => return array_iterator_type_error()
-          }
-        _ => return array_iterator_type_error()
-      }
-      if target is Undefined {
-        return make_iterator_result_object(Undefined, true)
-      }
-      let total = to_array_like_length_interp(target, interp)
-      if current >= total {
-        data.bag.set_symbol(ARRAY_ITERATOR_TARGET_SYMBOL_ID, Undefined)
-        return make_iterator_result_object(Undefined, true)
-      }
-      data.bag.set_symbol(
-        ARRAY_ITERATOR_NEXT_INDEX_SYMBOL_ID,
-        Number((current + 1L).to_double()),
-      )
-      let value = array_iterator_result_value(kind, current, target, interp)
-      make_iterator_result_object(value, false)
-    }
-    _ => array_iterator_type_error()
+  guard this_val is Object({ kind: ArrayIterator(iter), .. }) else {
+    return array_iterator_type_error()
   }
+  guard iter.iterated is Some(target) else {
+    return make_iterator_result_object(Undefined, true)
+  }
+  let current = iter.next_index
+  let total : Int64 = match target {
+    Object({ kind: TypedArray(ta), .. }) => {
+      if ta.buffer.detached {
+        raise @errors.TypeError(
+          message="Cannot iterate over a detached ArrayBuffer",
+        )
+      }
+      ta.array_length.to_int64()
+    }
+    _ => to_array_like_length_interp(target, interp)
+  }
+  if current >= total {
+    iter.iterated = None
+    return make_iterator_result_object(Undefined, true)
+  }
+  iter.next_index = current + 1L
+  let value = array_iterator_result_value(iter.kind, current, target, interp)
+  make_iterator_result_object(value, false)
 }
 
 ///|
@@ -239,33 +146,19 @@ pub fn RealmState::get_iterator_proto(self : RealmState) -> Value {
 }
 
 ///|
-fn make_array_iterator_proto_value(
-  well_known_symbols : WellKnownSymbols,
-  iterator_proto : Value,
-  realm_state : RealmState,
+/// Build a standard realm-owned `%*IteratorPrototype%` inheriting from
+/// `%IteratorPrototype%` with `next` and `[Symbol.toStringTag]`.
+pub fn RealmState::make_iterator_proto(
+  self : RealmState,
+  name : String,
+  next_fn : Value,
 ) -> Value {
-  let tostringtag_sym = well_known_symbols.to_string_tag
-  let proto_sym_props : Map[Int32, Value] = Map([])
-  proto_sym_props[tostringtag_sym.id] = String_("Array Iterator")
-  let proto_props : Map[String, Value] = Map([])
-  let proto_sym_descs : Map[Int32, PropDescriptor] = Map([])
-  proto_sym_descs[tostringtag_sym.id] = {
+  let tostringtag_sym = self.well_known_symbols.to_string_tag
+  let sym_props : Map[Int32, Value] = Map([])
+  sym_props[tostringtag_sym.id] = String_(name)
+  let sym_descs : Map[Int32, PropDescriptor] = Map([])
+  sym_descs[tostringtag_sym.id] = {
     writable: false,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
-  proto_props["next"] = make_interp_method_func(
-    name="next",
-    length=0,
-    realm_state=Some(realm_state),
-    fn(interp, this_val, _args) raise { array_iterator_next(interp, this_val) },
-  )
-  let proto_descs : Map[String, PropDescriptor] = Map([])
-  proto_descs["next"] = {
-    writable: true,
     enumerable: false,
     configurable: true,
     getter: None,
@@ -274,14 +167,23 @@ fn make_array_iterator_proto_value(
   }
   Object({
     bag: make_property_bag(
-      properties=proto_props,
-      descriptors=proto_descs,
-      symbol_properties=proto_sym_props,
-      symbol_descriptors=proto_sym_descs,
+      properties={ "next": next_fn },
+      descriptors={
+        "next": {
+          writable: true,
+          enumerable: false,
+          configurable: true,
+          getter: None,
+          setter: None,
+          is_accessor: false,
+        },
+      },
+      symbol_properties=sym_props,
+      symbol_descriptors=sym_descs,
     ),
-    prototype: iterator_proto,
+    prototype: self.get_iterator_proto(),
     kind: Ordinary,
-    class_name: "Array Iterator",
+    class_name: name,
     extensible: true,
   })
 }
@@ -292,10 +194,15 @@ pub fn RealmState::get_array_iterator_proto(self : RealmState) -> Value {
   match self.runtime_iterator_prototypes.array_iterator_proto {
     Some(proto) => proto
     None => {
-      let proto = make_array_iterator_proto_value(
-        self.well_known_symbols,
-        self.get_iterator_proto(),
-        self,
+      let proto = self.make_iterator_proto(
+        "Array Iterator",
+        make_interp_method_func(name="next", length=0, realm_state=Some(self), fn(
+          interp,
+          this_val,
+          _args,
+        ) raise {
+          array_iterator_next(interp, this_val)
+        }),
       )
       self.runtime_iterator_prototypes.array_iterator_proto = Some(proto)
       proto
@@ -308,27 +215,12 @@ pub fn RealmState::get_array_iterator_proto(self : RealmState) -> Value {
 fn make_array_iterator_value_with_proto(
   arr_iter_proto : Value,
   target : Value,
-  kind : ArrayIteratorKind,
+  kind : CollectionIterationKind,
 ) -> Value {
-  let iter_sym_props : Map[Int32, Value] = Map([])
-  iter_sym_props[ARRAY_ITERATOR_NEXT_INDEX_SYMBOL_ID] = Number(0.0)
-  iter_sym_props[ARRAY_ITERATOR_TARGET_SYMBOL_ID] = target
-  iter_sym_props[ARRAY_ITERATOR_KIND_SYMBOL_ID] = array_iterator_kind_to_slot_value(
-    kind,
-  )
-  let iter_sym_descs : Map[Int32, PropDescriptor] = Map([])
-  let slot_desc = array_iterator_internal_slot_descriptor()
-  iter_sym_descs[ARRAY_ITERATOR_NEXT_INDEX_SYMBOL_ID] = slot_desc
-  iter_sym_descs[ARRAY_ITERATOR_TARGET_SYMBOL_ID] = slot_desc
-  iter_sym_descs[ARRAY_ITERATOR_KIND_SYMBOL_ID] = slot_desc
-
   Object({
-    bag: make_property_bag(
-      symbol_properties=iter_sym_props,
-      symbol_descriptors=iter_sym_descs,
-    ),
+    bag: PropertyBag(),
     prototype: arr_iter_proto,
-    kind: Ordinary,
+    kind: ArrayIterator({ iterated: Some(target), next_index: 0L, kind, }),
     class_name: "Array Iterator",
     extensible: true,
   })
@@ -350,7 +242,7 @@ pub fn RealmState::make_array_iterator_value(
 fn RealmState::make_array_iterator_for_value(
   self : RealmState,
   val : Value,
-  kind : ArrayIteratorKind,
+  kind : CollectionIterationKind,
 ) -> Value raise Error {
   match val {
     Null | Undefined =>
@@ -408,97 +300,36 @@ fn string_iterator_type_error() -> Value raise Error {
 
 ///|
 // §22.1.5.2.1 %StringIteratorPrototype%.next()
-// Reads [[StringIteratorNextIndex]] and [[IteratedString]] from receiver slots.
-// Missing STRING slot → TypeError (catches %StringIteratorPrototype% itself).
 fn string_iterator_next(this_val : Value) -> Value raise Error {
-  guard this_val is Object(data) else { return string_iterator_type_error() }
-  guard data.class_name == "String Iterator" else {
+  guard this_val is Object({ kind: StringIterator(iter), .. }) else {
     return string_iterator_type_error()
   }
-  let index = match data.bag.get_symbol(STRING_ITERATOR_NEXT_INDEX_SYMBOL_ID) {
-    Some(Number(n)) => n.to_int()
-    _ => return string_iterator_type_error()
+  // §22.1.5.2.1 step 7: [[IteratedString]] is undefined → already done
+  guard iter.iterated is Some(s) else {
+    return create_iter_result(Undefined, true)
   }
-  match data.bag.get_symbol(STRING_ITERATOR_STRING_SYMBOL_ID) {
-    None => return string_iterator_type_error()
-    // §22.1.5.2.1 step 7: [[IteratedString]] is undefined → already done
-    Some(Undefined) => return create_iter_result(Undefined, true)
-    Some(String_(s)) => {
-      let len = s.length()
-      guard index < len else {
-        data.bag.set_symbol(STRING_ITERATOR_STRING_SYMBOL_ID, Undefined)
-        return create_iter_result(Undefined, true)
-      }
-      let code = s[index].to_int()
-      let next_index = if code >= 0xD800 && code <= 0xDBFF && index + 1 < len {
-        let next_code = s[index + 1].to_int()
-        if next_code >= 0xDC00 && next_code <= 0xDFFF {
-          index + 2
-        } else {
-          index + 1
-        }
-      } else {
-        index + 1
-      }
-      data.bag.set_symbol(
-        STRING_ITERATOR_NEXT_INDEX_SYMBOL_ID,
-        Value::Number(next_index.to_double()),
-      )
-      create_iter_result(
-        String_(s.unsafe_substring(start=index, end=next_index)),
-        false,
-      )
+  let index = iter.next_index
+  let len = s.length()
+  guard index < len else {
+    iter.iterated = None
+    return create_iter_result(Undefined, true)
+  }
+  let code = s[index].to_int()
+  let next_index = if code >= 0xD800 && code <= 0xDBFF && index + 1 < len {
+    let next_code = s[index + 1].to_int()
+    if next_code >= 0xDC00 && next_code <= 0xDFFF {
+      index + 2
+    } else {
+      index + 1
     }
-    _ => return string_iterator_type_error()
+  } else {
+    index + 1
   }
-}
-
-///|
-fn make_string_iterator_proto_value(
-  well_known_symbols : WellKnownSymbols,
-  iterator_proto : Value,
-  realm_state : RealmState,
-) -> Value {
-  let tostringtag_sym = well_known_symbols.to_string_tag
-  let proto_sym_props : Map[Int32, Value] = Map([])
-  proto_sym_props[tostringtag_sym.id] = String_("String Iterator")
-  let proto_props : Map[String, Value] = Map([])
-  let proto_sym_descs : Map[Int32, PropDescriptor] = Map([])
-  proto_sym_descs[tostringtag_sym.id] = {
-    writable: false,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
-  proto_props["next"] = make_method_func(
-    name="next",
-    length=0,
-    realm_state=Some(realm_state),
-    fn(this_val, _args) raise { string_iterator_next(this_val) },
+  iter.next_index = next_index
+  create_iter_result(
+    String_(s.unsafe_substring(start=index, end=next_index)),
+    false,
   )
-  let str_proto_descs : Map[String, PropDescriptor] = Map([])
-  str_proto_descs["next"] = {
-    writable: true,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
-  Object({
-    bag: make_property_bag(
-      properties=proto_props,
-      descriptors=str_proto_descs,
-      symbol_properties=proto_sym_props,
-      symbol_descriptors=proto_sym_descs,
-    ),
-    prototype: iterator_proto,
-    kind: Ordinary,
-    class_name: "String Iterator",
-    extensible: true,
-  })
 }
 
 ///|
@@ -507,10 +338,14 @@ pub fn RealmState::get_string_iterator_proto(self : RealmState) -> Value {
   match self.runtime_iterator_prototypes.string_iterator_proto {
     Some(proto) => proto
     None => {
-      let proto = make_string_iterator_proto_value(
-        self.well_known_symbols,
-        self.get_iterator_proto(),
-        self,
+      let proto = self.make_iterator_proto(
+        "String Iterator",
+        make_method_func(name="next", length=0, realm_state=Some(self), fn(
+          this_val,
+          _args,
+        ) raise {
+          string_iterator_next(this_val)
+        }),
       )
       self.runtime_iterator_prototypes.string_iterator_proto = Some(proto)
       proto
@@ -520,26 +355,15 @@ pub fn RealmState::get_string_iterator_proto(self : RealmState) -> Value {
 
 ///|
 // §22.1.5.1 CreateStringIterator: stores [[IteratedString]] and
-// [[StringIteratorNextIndex]] as hidden symbol slots; next() lives on the proto.
+// [[StringIteratorNextIndex]] directly in ObjectKind::StringIterator.
 fn make_string_iterator_value_with_proto(
   str_iter_proto : Value,
   s : String,
-  _realm_state : RealmState,
 ) -> Value {
-  let slot_desc = array_iterator_internal_slot_descriptor()
-  let iter_sym_props : Map[Int32, Value] = Map([])
-  iter_sym_props[STRING_ITERATOR_NEXT_INDEX_SYMBOL_ID] = Value::Number(0.0)
-  iter_sym_props[STRING_ITERATOR_STRING_SYMBOL_ID] = Value::String_(s)
-  let iter_sym_descs : Map[Int32, PropDescriptor] = Map([])
-  iter_sym_descs[STRING_ITERATOR_NEXT_INDEX_SYMBOL_ID] = slot_desc
-  iter_sym_descs[STRING_ITERATOR_STRING_SYMBOL_ID] = slot_desc
   Object({
-    bag: make_property_bag(
-      symbol_properties=iter_sym_props,
-      symbol_descriptors=iter_sym_descs,
-    ),
+    bag: PropertyBag(),
     prototype: str_iter_proto,
-    kind: Ordinary,
+    kind: StringIterator({ iterated: Some(s), next_index: 0, }),
     class_name: "String Iterator",
     extensible: true,
   })
@@ -550,11 +374,7 @@ pub fn RealmState::make_string_iterator_value(
   self : RealmState,
   s : String,
 ) -> Value {
-  make_string_iterator_value_with_proto(
-    self.get_string_iterator_proto(),
-    s,
-    self,
-  )
+  make_string_iterator_value_with_proto(self.get_string_iterator_proto(), s)
 }
 
 ///|

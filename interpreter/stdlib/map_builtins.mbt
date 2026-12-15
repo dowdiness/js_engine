@@ -5,28 +5,15 @@
 const MAP_ITERATOR_NAME = "Map Iterator"
 
 ///|
-const MAP_ITERATOR_KIND_KEY = 0
-
-///|
-const MAP_ITERATOR_KIND_VALUE = 1
-
-///|
-const MAP_ITERATOR_KIND_ENTRY = 2
-
-///|
 fn map_iterator_result_value(
-  kind : Int32,
+  kind : @runtime.CollectionIterationKind,
   key : Value,
   value : Value,
-) -> Value raise Error {
-  if kind == MAP_ITERATOR_KIND_KEY {
-    key
-  } else if kind == MAP_ITERATOR_KIND_VALUE {
-    value
-  } else if kind == MAP_ITERATOR_KIND_ENTRY {
-    @runtime.make_array([key, value])
-  } else {
-    keyed_collection_iterator_type_error(MAP_ITERATOR_NAME)
+) -> Value {
+  match kind {
+    Keys => key
+    Values => value
+    Entries => @runtime.make_array([key, value])
   }
 }
 
@@ -35,55 +22,36 @@ fn map_iterator_next(
   _interp : @runtime.Interpreter,
   this_val : Value,
 ) -> Value raise Error {
-  match this_val {
-    Object(data) => {
-      guard data.class_name == MAP_ITERATOR_NAME else {
-        return keyed_collection_iterator_type_error(MAP_ITERATOR_NAME)
-      }
-      let (current, iterated_map, kind) = match
-        read_keyed_collection_iterator_state(data, map_iterator_slots) {
-        Some(state) => state
-        None => return keyed_collection_iterator_type_error(MAP_ITERATOR_NAME)
-      }
-      match iterated_map {
-        Undefined => @runtime.create_iter_result(Undefined, true)
-        Map(map_data) => {
-          guard current < map_data.entries.length() else {
-            @runtime.detach_keyed_collection_iterator_target(
-              data,
-              map_iterator_slots.target,
-            )
-            return @runtime.create_iter_result(Undefined, true)
-          }
-          let (key, value) = map_data.entries[current]
-          @runtime.set_keyed_collection_iterator_next_index(
-            data,
-            map_iterator_slots.next_index,
-            Number((current + 1).to_double()),
-          )
-          let result_value = map_iterator_result_value(kind, key, value)
-          @runtime.create_iter_result(result_value, false)
-        }
-        _ => keyed_collection_iterator_type_error(MAP_ITERATOR_NAME)
-      }
-    }
-    _ => keyed_collection_iterator_type_error(MAP_ITERATOR_NAME)
+  guard this_val is Object({ kind: MapIterator(iter), .. }) else {
+    return keyed_collection_iterator_type_error(MAP_ITERATOR_NAME)
   }
+  guard iter.iterated is Some(map_data) else {
+    return @runtime.create_iter_result(Undefined, true)
+  }
+  let current = iter.next_index
+  guard current < map_data.entries.length() else {
+    iter.iterated = None
+    return @runtime.create_iter_result(Undefined, true)
+  }
+  let (key, value) = map_data.entries[current]
+  iter.next_index = current + 1
+  let result_value = map_iterator_result_value(iter.kind, key, value)
+  @runtime.create_iter_result(result_value, false)
 }
 
 ///|
 fn make_map_iterator(
   realm_state : @runtime.RealmState,
   map_data : MapData,
-  kind : Int32,
+  kind : @runtime.CollectionIterationKind,
 ) -> Value {
-  make_keyed_collection_iterator(
-    get_map_iterator_proto(realm_state),
-    MAP_ITERATOR_NAME,
-    map_iterator_slots,
-    Value::Map(map_data),
-    kind,
-  )
+  Value::Object({
+    bag: @runtime.make_property_bag(),
+    prototype: get_map_iterator_proto(realm_state),
+    kind: MapIterator({ iterated: Some(map_data), next_index: 0, kind, }),
+    class_name: MAP_ITERATOR_NAME,
+    extensible: true,
+  })
 }
 
 ///|
@@ -681,7 +649,7 @@ fn make_map_keys_iterator(
   realm_state : @runtime.RealmState,
   map_data : MapData,
 ) -> Value {
-  make_map_iterator(realm_state, map_data, MAP_ITERATOR_KIND_KEY)
+  make_map_iterator(realm_state, map_data, Keys)
 }
 
 ///|
@@ -690,7 +658,7 @@ fn make_map_values_iterator(
   realm_state : @runtime.RealmState,
   map_data : MapData,
 ) -> Value {
-  make_map_iterator(realm_state, map_data, MAP_ITERATOR_KIND_VALUE)
+  make_map_iterator(realm_state, map_data, Values)
 }
 
 ///|
@@ -699,5 +667,5 @@ fn make_map_entries_iterator(
   realm_state : @runtime.RealmState,
   map_data : MapData,
 ) -> Value {
-  make_map_iterator(realm_state, map_data, MAP_ITERATOR_KIND_ENTRY)
+  make_map_iterator(realm_state, map_data, Entries)
 }

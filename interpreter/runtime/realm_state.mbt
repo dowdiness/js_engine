@@ -74,6 +74,7 @@ pub(all) struct RealmState {
   // capability rather than the mutable property currently exposed to JS.
   priv mut canonical_array_for_each : Value?
   priv mut canonical_array_map : Value?
+  priv mut array_proto_values_intrinsic : Value?
   // Active only while atomically observing source provenance of a failure.
   // None means no observation scope is active.
   mut source_failure_observer : SourceFailureObserver?
@@ -137,6 +138,7 @@ pub fn RealmState::from_symbols(symbols : SymbolState) -> RealmState {
     canonical_proxy_constructor: None,
     canonical_array_for_each: None,
     canonical_array_map: None,
+    array_proto_values_intrinsic: None,
     source_failure_observer: None,
     throw_type_error: None,
     object_prototype: None,
