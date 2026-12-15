@@ -42,14 +42,8 @@ test "make_host_object installs methods with builtin method descriptors" {
     None => fail("method missing")
   }
   match data.bag.descriptors.get("setAttribute") {
-    Some(desc) => {
-      if !(desc.writable && !desc.enumerable && desc.configurable) {
-        fail("method descriptor flags")
-      }
-      if desc.is_accessor {
-        fail("method must be data")
-      }
-    }
+    Some(Data(writable=true, enumerable=false, configurable=true)) => ()
+    Some(_) => fail("method descriptor flags")
     None => fail("method descriptor missing")
   }
 }
@@ -67,28 +61,25 @@ test "make_host_object installs paired and one-sided accessors" {
   })
   let data = host_obj_data(obj)
   match data.bag.descriptors.get("textContent") {
-    Some(desc) => {
-      if !(desc.is_accessor && desc.getter is Some(_) && desc.setter is Some(_)) {
-        fail("textContent accessor")
-      }
-      if !(!desc.enumerable && desc.configurable) {
-        fail("textContent flags")
-      }
-    }
+    Some(
+      Accessor(
+        getter=Some(_),
+        setter=Some(_),
+        enumerable=false,
+        configurable=true,
+      ),
+    ) => ()
+    Some(_) => fail("textContent accessor/flags")
     None => fail("textContent missing")
   }
   match data.bag.descriptors.get("nodeType") {
-    Some(desc) =>
-      if !(desc.is_accessor && desc.getter is Some(_) && desc.setter is None) {
-        fail("nodeType getter-only")
-      }
+    Some(Accessor(getter=Some(_), setter=None, ..)) => ()
+    Some(_) => fail("nodeType getter-only")
     None => fail("nodeType missing")
   }
   match data.bag.descriptors.get("writeOnly") {
-    Some(desc) =>
-      if !(desc.is_accessor && desc.getter is None && desc.setter is Some(_)) {
-        fail("writeOnly setter-only")
-      }
+    Some(Accessor(getter=None, setter=Some(_), ..)) => ()
+    Some(_) => fail("writeOnly setter-only")
     None => fail("writeOnly missing")
   }
 }
@@ -102,17 +93,13 @@ test "make_host_object non_writable and frozen data props" {
   )
   let data = host_obj_data(obj)
   match data.bag.descriptors.get("nw") {
-    Some(desc) =>
-      if !(!desc.writable && !desc.enumerable && desc.configurable) {
-        fail("non_writable flags")
-      }
+    Some(Data(writable=false, enumerable=false, configurable=true)) => ()
+    Some(_) => fail("non_writable flags")
     None => fail("nw missing")
   }
   match data.bag.descriptors.get("fr") {
-    Some(desc) =>
-      if !(!desc.writable && !desc.enumerable && !desc.configurable) {
-        fail("frozen flags")
-      }
+    Some(Data(writable=false, enumerable=false, configurable=false)) => ()
+    Some(_) => fail("frozen flags")
     None => fail("fr missing")
   }
   if !(data.bag.properties.get("nw") is Some(Number(1.0))) {
@@ -165,10 +152,8 @@ test "make_host_object same-key later install step wins" {
     None => fail("x missing")
   }
   match data.bag.descriptors.get("x") {
-    Some(desc) =>
-      if !(desc.writable && !desc.is_accessor) {
-        fail("expected method descriptor after overwrite")
-      }
+    Some(Data(writable=true, ..)) => ()
+    Some(_) => fail("expected method descriptor after overwrite")
     None => fail("x descriptor missing")
   }
   // methods then accessors: accessors win
@@ -177,10 +162,8 @@ test "make_host_object same-key later install step wins" {
   })
   let data2 = host_obj_data(obj2)
   match data2.bag.descriptors.get("y") {
-    Some(desc) =>
-      if !(desc.is_accessor && desc.getter is Some(_)) {
-        fail("accessors should win over methods")
-      }
+    Some(Accessor(getter=Some(_), ..)) => ()
+    Some(_) => fail("accessors should win over methods")
     None => fail("y missing")
   }
 }

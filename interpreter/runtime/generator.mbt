@@ -304,30 +304,21 @@ pub fn setup_generator_function_constructor(
   let func_proto = realm_state.get_func_proto()
   let iter_proto = realm_state.get_iterator_proto()
   let tostringtag_sym = well_known_symbols.to_string_tag
-  let non_enum : PropDescriptor = {
-    writable: true,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
-  let non_enum_non_writable : PropDescriptor = {
-    writable: false,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
-  let frozen : PropDescriptor = {
-    writable: false,
-    enumerable: false,
-    configurable: false,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  let non_enum : PropDescriptor = Data(
+    writable=true,
+    enumerable=false,
+    configurable=true,
+  )
+  let non_enum_non_writable : PropDescriptor = Data(
+    writable=false,
+    enumerable=false,
+    configurable=true,
+  )
+  let frozen : PropDescriptor = Data(
+    writable=false,
+    enumerable=false,
+    configurable=false,
+  )
   // %GeneratorFunction%.prototype — build shell first so it can serve as
   // the constructor value in %GeneratorPrototype%'s property map, ensuring
   // insertion order follows §27.3.3: constructor, prototype (string keys).
@@ -556,14 +547,11 @@ fn Interpreter::make_generator_function(
   fn_props["prototype"] = func_prototype
   fn_props["name"] = String_(func_name)
   fn_props["length"] = Number(params.length().to_double())
-  let nf_desc : PropDescriptor = {
-    writable: false,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  let nf_desc : PropDescriptor = Data(
+    writable=false,
+    enumerable=false,
+    configurable=true,
+  )
   let effective_closure : Environment = if has_name_binding {
     match name {
       Some(n) => {
@@ -588,14 +576,7 @@ fn Interpreter::make_generator_function(
       bag: make_property_bag(properties=fn_props, descriptors={
         "name": nf_desc,
         "length": nf_desc,
-        "prototype": {
-          writable: true,
-          enumerable: false,
-          configurable: false,
-          getter: None,
-          setter: None,
-          is_accessor: false,
-        },
+        "prototype": Data(writable=true, enumerable=false, configurable=false),
       }),
       prototype: gen_func_proto,
       kind: Callable(
@@ -674,14 +655,11 @@ fn Interpreter::make_generator_function_ext(
   fn_props["prototype"] = func_prototype
   fn_props["name"] = String_(func_name)
   fn_props["length"] = Number(expected_arg_count.to_double())
-  let nf_desc : PropDescriptor = {
-    writable: false,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  let nf_desc : PropDescriptor = Data(
+    writable=false,
+    enumerable=false,
+    configurable=true,
+  )
   let effective_closure : Environment = if has_name_binding {
     match name {
       Some(n) => {
@@ -706,14 +684,7 @@ fn Interpreter::make_generator_function_ext(
       bag: make_property_bag(properties=fn_props, descriptors={
         "name": nf_desc,
         "length": nf_desc,
-        "prototype": {
-          writable: true,
-          enumerable: false,
-          configurable: false,
-          getter: None,
-          setter: None,
-          is_accessor: false,
-        },
+        "prototype": Data(writable=true, enumerable=false, configurable=false),
       }),
       prototype: gen_func_proto,
       kind: Callable(

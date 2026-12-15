@@ -158,9 +158,8 @@ fn tree_executor_resolve_call(
         !data.bag.has_any_host_slots() else {
         return None
       }
-      match data.bag.descriptors.get(property_name) {
-        Some(descriptor) if descriptor.is_accessor => return None
-        _ => ()
+      if data.bag.descriptors.get(property_name) is Some(Accessor(..)) {
+        return None
       }
       match data.bag.properties.get(property_name) {
         Some(target) => Some((key, target, receiver))

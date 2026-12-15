@@ -56,14 +56,11 @@ fn setup_array_builtins(
   // Create Array.prototype with all array methods
   let array_proto_props : Map[String, Value] = Map([])
   let array_proto_descs : Map[String, PropDescriptor] = Map([])
-  let method_desc : PropDescriptor = {
-    writable: true,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  let method_desc : PropDescriptor = Data(
+    writable=true,
+    enumerable=false,
+    configurable=true,
+  )
 
   // Non-callback methods (using MethodCallable for this-aware dispatch)
   array_proto_props["push"] = @runtime.make_interp_method_func(
@@ -1185,14 +1182,11 @@ fn setup_array_builtins(
   array_proto_descs["with"] = method_desc
   // Array.prototype.length = 0 (per spec, Array.prototype is an Array with length 0)
   array_proto_props["length"] = Value::Number(0.0)
-  array_proto_descs["length"] = {
-    writable: true,
-    enumerable: false,
-    configurable: false,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  array_proto_descs["length"] = Data(
+    writable=true,
+    enumerable=false,
+    configurable=false,
+  )
   let array_proto : Value = Value::Object({
     bag: @runtime.make_property_bag(
       properties=array_proto_props,
@@ -1376,14 +1370,7 @@ fn setup_array_builtins(
     bag: @runtime.make_property_bag(properties=array_props, descriptors={
       "name": nf_desc,
       "length": nf_desc,
-      "prototype": {
-        writable: false,
-        enumerable: false,
-        configurable: false,
-        getter: None,
-        setter: None,
-        is_accessor: false,
-      },
+      "prototype": Data(writable=false, enumerable=false, configurable=false),
       "isArray": obj_method_desc,
       "from": obj_method_desc,
       "of": obj_method_desc,

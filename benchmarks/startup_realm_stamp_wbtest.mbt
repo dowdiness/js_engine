@@ -8,14 +8,12 @@ test "startup realm stamp initializes public accessors without calling them" {
       })
     })
     let bag = @runtime.PropertyBag()
-    let descriptor : PropDescriptor = {
-      writable: false,
-      enumerable: false,
-      configurable: true,
-      getter: Some(accessors[0]),
-      setter: Some(accessors[1]),
-      is_accessor: true,
-    }
+    let descriptor : PropDescriptor = Accessor(
+      getter=Some(accessors[0]),
+      setter=Some(accessors[1]),
+      enumerable=false,
+      configurable=true,
+    )
     match key {
       "string" => bag.descriptors["accessor"] = descriptor
       "symbol" => bag.set_symbol_descriptor(1, descriptor)

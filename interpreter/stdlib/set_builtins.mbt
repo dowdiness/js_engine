@@ -893,14 +893,12 @@ fn setup_set_builtins(
         )
     }
   })
-  set_proto_descs["size"] = {
-    writable: false,
-    enumerable: false,
-    configurable: true,
-    getter: Some(set_size_getter),
-    setter: None,
-    is_accessor: true,
-  }
+  set_proto_descs["size"] = Accessor(
+    getter=Some(set_size_getter),
+    setter=None,
+    enumerable=false,
+    configurable=true,
+  )
 
   let set_proto : Value = Value::Object({
     bag: @runtime.make_property_bag(

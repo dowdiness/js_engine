@@ -320,14 +320,11 @@ test "issue 933 global and unresolved references preserve current assignment rul
   match interp.global_this {
     Object(data) => {
       data.bag.properties["immutable_value"] = Number(1.0)
-      data.bag.descriptors["immutable_value"] = {
-        writable: false,
-        enumerable: false,
-        configurable: false,
-        getter: None,
-        setter: None,
-        is_accessor: false,
-      }
+      data.bag.descriptors["immutable_value"] = Data(
+        writable=false,
+        enumerable=false,
+        configurable=false,
+      )
     }
     _ => fail("global object must remain available")
   }

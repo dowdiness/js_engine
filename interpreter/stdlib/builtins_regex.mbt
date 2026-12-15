@@ -2764,14 +2764,11 @@ fn make_regex_match_array_with_domain(
       let (name, _) = pair
       if !groups_descs.contains(name) {
         groups_props[name] = regex_match_named_capture(m, name)
-        groups_descs[name] = {
-          writable: true,
-          enumerable: true,
-          configurable: true,
-          getter: None,
-          setter: None,
-          is_accessor: false,
-        }
+        groups_descs[name] = Data(
+          writable=true,
+          enumerable=true,
+          configurable=true,
+        )
       }
     }
     Object({
@@ -2917,14 +2914,7 @@ fn parse_validated_regexp(
 
 ///|
 fn regexp_internal_slot_descriptor() -> PropDescriptor {
-  {
-    writable: false,
-    enumerable: false,
-    configurable: false,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  Data(writable=false, enumerable=false, configurable=false)
 }
 
 ///|
@@ -3409,14 +3399,12 @@ fn make_regexp_source_getter(realm_state : @runtime.RealmState) -> Value {
 
 ///|
 fn regexp_accessor_descriptor(getter : Value) -> PropDescriptor {
-  {
-    writable: false,
-    enumerable: false,
-    configurable: true,
-    getter: Some(getter),
-    setter: None,
-    is_accessor: true,
-  }
+  Accessor(
+    getter=Some(getter),
+    setter=None,
+    enumerable=false,
+    configurable=true,
+  )
 }
 
 ///|
@@ -3465,14 +3453,11 @@ fn make_regexp_object_with_proto(
   // Create descriptor map for the only RegExp instance own property.
   let re_descs : Map[String, PropDescriptor] = Map([])
   // lastIndex per spec: writable but NOT enumerable and NOT configurable
-  re_descs["lastIndex"] = {
-    writable: true,
-    enumerable: false,
-    configurable: false,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  re_descs["lastIndex"] = Data(
+    writable=true,
+    enumerable=false,
+    configurable=false,
+  )
 
   let re_sym_descs : Map[Int32, PropDescriptor] = Map([])
   re_sym_descs[REGEXP_ORIGINAL_SOURCE_SYMBOL_ID] = regexp_internal_slot_descriptor()

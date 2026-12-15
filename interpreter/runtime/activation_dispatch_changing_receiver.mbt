@@ -166,7 +166,7 @@ fn changing_receiver_own_data_property(
       ordinary_get_own_string_desc(data.bag, property),
       data.bag.properties.get(property),
     ) {
-    (Some(desc), Some(value)) if !desc.is_accessor => Some(value)
+    (Some(Data(..)), Some(value)) => Some(value)
     _ => None
   }
 }
@@ -201,7 +201,7 @@ fn changing_receiver_resolves_prototype_data_method(
             ordinary_get_own_string_desc(prototype.bag, property),
             prototype.bag.properties.get(property),
           ) {
-          (Some(desc), Some(value)) if !desc.is_accessor =>
+          (Some(Data(..)), Some(value)) =>
             return changing_receiver_value_identity(expected, value)
           (None, None) => current = prototype.prototype
           _ => return false

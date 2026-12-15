@@ -100,7 +100,7 @@ test "getter recursion trust seals target descriptor getter and receiver identit
   let target = registry.require_target(interp)
   guard target is Object(target_data) &&
     target_data.bag.descriptors.get("x") is Some(descriptor) &&
-    descriptor.getter is Some(getter) else {
+    descriptor is Accessor(getter=Some(getter), ..) else {
     fail("expected the sealed own accessor")
   }
   let admitted = registry.require_getter(interp, getter, target)
@@ -120,7 +120,7 @@ test "getter recursion trust seals direct prototype holder link and receiver" {
   guard target is Object(target_data) &&
     target_data.prototype is Object(holder_data) &&
     holder_data.bag.descriptors.get("x") is Some(descriptor) &&
-    descriptor.getter is Some(getter) else {
+    descriptor is Accessor(getter=Some(getter), ..) else {
     fail("expected the sealed direct prototype accessor")
   }
   let admitted = registry.require_getter(interp, getter, target)
@@ -146,7 +146,7 @@ test "getter recursion trust rejects direct prototype link and descriptor drift"
     target_data.prototype is Object(holder_data) &&
     interp.global.bindings.get("p") is Some(holder_binding) &&
     holder_data.bag.descriptors.get("x") is Some(descriptor) &&
-    descriptor.getter is Some(getter) &&
+    descriptor is Accessor(getter=Some(getter), ..) &&
     getter is Object(getter_data) &&
     getter_data.kind is Callable(UserFunc(data)) &&
     data.closure.scope_kind is MethodHome(_) else {
@@ -162,7 +162,15 @@ test "getter recursion trust rejects direct prototype link and descriptor drift"
   }
   target_data.prototype = holder
 
-  holder_data.bag.descriptors["x"] = { ..descriptor, getter: None, }
+  guard descriptor is Accessor(setter~, enumerable~, configurable~, ..) else {
+    fail("expected accessor descriptor")
+  }
+  holder_data.bag.descriptors["x"] = Accessor(
+    getter=None,
+    setter~,
+    enumerable~,
+    configurable~,
+  )
   let descriptor_result = try {
     let _ = registry.require_target(interp)
     "accepted"
@@ -230,7 +238,15 @@ test "getter recursion trust rejects binding and descriptor drift" {
   }
   object_binding.value = target
 
-  target_data.bag.descriptors["x"] = { ..descriptor, getter: None, }
+  guard descriptor is Accessor(setter~, enumerable~, configurable~, ..) else {
+    fail("expected accessor descriptor")
+  }
+  target_data.bag.descriptors["x"] = Accessor(
+    getter=None,
+    setter~,
+    enumerable~,
+    configurable~,
+  )
   let descriptor_result = try {
     let _ = registry.require_target(interp)
     "accepted"
@@ -255,7 +271,7 @@ test "getter recursion trust rejects post-seal source identity drift" {
   let target = registry.require_target(interp)
   guard target is Object(target_data) &&
     target_data.bag.descriptors.get("x") is Some(descriptor) &&
-    descriptor.getter is Some(getter) &&
+    descriptor is Accessor(getter=Some(getter), ..) &&
     getter is Object(getter_data) &&
     getter_data.bag.get_symbol(FUNCTION_REALM_PROTOS_PACKED_SYMBOL_ID)
     is Some(Array(metadata)) &&

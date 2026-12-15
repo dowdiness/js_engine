@@ -140,14 +140,12 @@ fn own_key_runtime_large_trap_result(
   )
   match result {
     Array(data) =>
-      data.bag.descriptors["0"] = {
-        writable: false,
-        enumerable: true,
-        configurable: true,
-        getter: Some(getter),
-        setter: None,
-        is_accessor: true,
-      }
+      data.bag.descriptors["0"] = Accessor(
+        getter=Some(getter),
+        setter=None,
+        enumerable=true,
+        configurable=true,
+      )
     _ => ()
   }
   result
@@ -301,14 +299,12 @@ fn own_key_runtime_interrupting_source(
     Ordinary,
     "Object",
     {
-      "x": {
-        writable: false,
-        enumerable: true,
-        configurable: true,
-        getter: Some(getter),
-        setter: None,
-        is_accessor: true,
-      },
+      "x": Accessor(
+        getter=Some(getter),
+        setter=None,
+        enumerable=true,
+        configurable=true,
+      ),
     },
     true,
   )
@@ -437,14 +433,12 @@ fn own_key_runtime_interrupting_index_proxy(
   )
   match trap_result {
     Array(data) =>
-      data.bag.descriptors["0"] = {
-        writable: false,
-        enumerable: true,
-        configurable: true,
-        getter: Some(index_getter),
-        setter: None,
-        is_accessor: true,
-      }
+      data.bag.descriptors["0"] = Accessor(
+        getter=Some(index_getter),
+        setter=None,
+        enumerable=true,
+        configurable=true,
+      )
     _ => ()
   }
   let own_keys = make_native_func(

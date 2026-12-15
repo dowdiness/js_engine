@@ -111,10 +111,8 @@ fn Interpreter::numeric_recursion_apply_globals_are_canonical(
     Some(desc) => desc
     None => return false
   }
-  guard !undefined_desc.is_accessor &&
-    !undefined_desc.writable &&
-    !undefined_desc.enumerable &&
-    !undefined_desc.configurable else {
+  guard undefined_desc
+    is Data(writable=false, enumerable=false, configurable=false) else {
     return false
   }
   guard self.realm_state.function_prototype is Some(Object(function_proto)) else {
@@ -125,8 +123,8 @@ fn Interpreter::numeric_recursion_apply_globals_are_canonical(
       function_proto.bag.properties.get("apply"),
       ordinary_get_own_string_desc(function_proto.bag, "apply"),
     ) {
-    (Some(Object(apply_data)), Some(apply_desc)) if !apply_desc.is_accessor &&
-      apply_data.kind is Callable(FuncApplyMethod(Undefined)) => true
+    (Some(Object(apply_data)), Some(Data(..))) if apply_data.kind
+      is Callable(FuncApplyMethod(Undefined)) => true
     _ => false
   }
 }
@@ -157,8 +155,8 @@ fn Interpreter::numeric_recursion_apply_intrinsic_is_canonical(
       function_proto.bag.properties.get("apply"),
       ordinary_get_own_string_desc(function_proto.bag, "apply"),
     ) {
-    (Some(Object(apply_data)), Some(apply_desc)) if !apply_desc.is_accessor &&
-      apply_data.kind is Callable(FuncApplyMethod(Undefined)) => true
+    (Some(Object(apply_data)), Some(Data(..))) if apply_data.kind
+      is Callable(FuncApplyMethod(Undefined)) => true
     _ => false
   }
 }

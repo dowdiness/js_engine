@@ -2385,14 +2385,11 @@ test "Proxy invariant precedes property restore and parent release" {
 
 ///|
 test "Proxy frozen data invariant preserves post-trap error ordering" {
-  let descriptor : PropDescriptor = {
-    writable: false,
-    enumerable: true,
-    configurable: false,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  let descriptor : PropDescriptor = Data(
+    writable=false,
+    enumerable=true,
+    configurable=false,
+  )
   let target = dispatch_shell_test_ordinary_object(
     Null,
     Some(descriptor),
@@ -2408,14 +2405,12 @@ test "Proxy frozen data invariant preserves post-trap error ordering" {
 
 ///|
 test "Proxy getterless accessor invariant preserves post-trap error ordering" {
-  let descriptor : PropDescriptor = {
-    writable: false,
-    enumerable: true,
-    configurable: false,
-    getter: None,
-    setter: None,
-    is_accessor: true,
-  }
+  let descriptor : PropDescriptor = Accessor(
+    getter=None,
+    setter=None,
+    enumerable=true,
+    configurable=false,
+  )
   let target = dispatch_shell_test_ordinary_object(Null, Some(descriptor), None)
   expect_proxy_invariant_error_route(
     1220,

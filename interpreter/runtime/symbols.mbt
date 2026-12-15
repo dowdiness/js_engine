@@ -174,44 +174,41 @@ pub fn get_tostringtag_value(
       Object(obj_data) => {
         // Check for getter descriptor on symbol property
         match obj_data.bag.get_symbol_descriptor(sym.id) {
-          Some(desc) =>
-            match desc.getter {
-              Some(getter_fn) =>
-                // Call the getter with the original object as `this`
-                match getter_fn {
-                  Object(getter_data) =>
-                    match getter_data.kind {
-                      Callable(MethodCallable(_, f)) => {
-                        let result = f(Object(data), [])
-                        match result {
-                          String_(s) => return Some(s)
-                          _ => return None
-                        }
-                      }
-                      Callable(
-                        NativeCallable(_, f)
-                        | NonConstructableCallable(_, f),
-                      ) => {
-                        let result = f([Object(data)])
-                        match result {
-                          String_(s) => return Some(s)
-                          _ => return None
-                        }
-                      }
-                      Callable(NativeCallableWithContext(_, f)) => {
-                        let result = f(Call, [Object(data)])
-                        match result {
-                          String_(s) => return Some(s)
-                          _ => return None
-                        }
-                      }
+          Some(Accessor(getter=Some(getter_fn), ..)) =>
+            // Call the getter with the original object as `this`
+            match getter_fn {
+              Object(getter_data) =>
+                match getter_data.kind {
+                  Callable(MethodCallable(_, f)) => {
+                    let result = f(Object(data), [])
+                    match result {
+                      String_(s) => return Some(s)
                       _ => return None
                     }
+                  }
+                  Callable(
+                    NativeCallable(_, f)
+                    | NonConstructableCallable(_, f),
+                  ) => {
+                    let result = f([Object(data)])
+                    match result {
+                      String_(s) => return Some(s)
+                      _ => return None
+                    }
+                  }
+                  Callable(NativeCallableWithContext(_, f)) => {
+                    let result = f(Call, [Object(data)])
+                    match result {
+                      String_(s) => return Some(s)
+                      _ => return None
+                    }
+                  }
                   _ => return None
                 }
-              None => ()
+              _ => return None
             }
-          None => ()
+          Some(Accessor(getter=None, ..)) => return None
+          Some(Data(..)) | None => ()
         }
         // Check direct symbol property value
         match obj_data.bag.get_symbol(sym.id) {

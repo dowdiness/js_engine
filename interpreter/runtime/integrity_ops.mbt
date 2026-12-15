@@ -17,7 +17,7 @@ fn integrity_descriptor(
   current : PropDescriptor?,
 ) -> PartialDescriptor {
   match (level, current) {
-    (Frozen, Some(desc)) if !desc.is_accessor =>
+    (Frozen, Some(Data(..))) =>
       {
         ..PartialDescriptor::empty(),
         writable: Some(false),
@@ -33,10 +33,10 @@ fn descriptor_has_integrity(
   level : IntegrityLevel,
   desc : PropDescriptor,
 ) -> Bool {
-  guard !desc.configurable else { return false }
-  match level {
-    Frozen => desc.is_accessor || !desc.writable
-    Sealed => true
+  match (level, desc) {
+    (_, Data(configurable=true, ..) | Accessor(configurable=true, ..)) => false
+    (Frozen, Data(writable=true, ..)) => false
+    _ => true
   }
 }
 

@@ -141,15 +141,33 @@ pub(all) struct ClassConstructorData {
 }
 
 ///|
-pub(all) struct PropDescriptor {
-  mut writable : Bool
-  mut enumerable : Bool
-  mut configurable : Bool
-  mut getter : Value? // Accessor descriptor: get function (None if absent or undefined)
-  mut setter : Value? // Accessor descriptor: set function (None if absent or undefined)
-  // True iff this was defined as an accessor (via get/set) even when both
-  // getter and setter are None (i.e., `{ get: undefined }`).
-  mut is_accessor : Bool
+/// ECMA-262 §6.2.6 Property Descriptor stored in `PropertyBag.descriptors` and
+/// `PropertyBagAux.symbol_descriptors`. Splits Data and Accessor descriptors
+/// into distinct algebraic variants so illegal combinations (such as an
+/// accessor with `writable: true` or a data property with a getter/setter)
+/// are unrepresentable at compile time.
+pub(all) enum PropDescriptor {
+  Data(writable~ : Bool, enumerable~ : Bool, configurable~ : Bool)
+  Accessor(
+    getter~ : Value?,
+    setter~ : Value?,
+    enumerable~ : Bool,
+    configurable~ : Bool,
+  )
+}
+
+///|
+pub fn PropDescriptor::is_enumerable(self : PropDescriptor) -> Bool {
+  match self {
+    Data(enumerable~, ..) | Accessor(enumerable~, ..) => enumerable
+  }
+}
+
+///|
+pub fn PropDescriptor::is_configurable(self : PropDescriptor) -> Bool {
+  match self {
+    Data(configurable~, ..) | Accessor(configurable~, ..) => configurable
+  }
 }
 
 ///|
@@ -649,14 +667,7 @@ const ARRAY_PROTOTYPE_OVERRIDE_SYMBOL_ID = -2
 
 ///|
 fn default_data_descriptor() -> PropDescriptor {
-  {
-    writable: true,
-    enumerable: true,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  Data(writable=true, enumerable=true, configurable=true)
 }
 
 ///|
@@ -738,14 +749,14 @@ pub fn set_array_iterator_override(
     Some(v) => arr.bag.set_symbol(iterator_sym.id, v)
     None => arr.bag.delete_symbol(iterator_sym.id)
   }
-  arr.bag.set_symbol_descriptor(iterator_sym.id, {
-    writable: true,
-    enumerable: false,
-    configurable: true,
-    getter,
-    setter: None,
-    is_accessor: getter is Some(_),
-  })
+  arr.bag.set_symbol_descriptor(
+    iterator_sym.id,
+    match getter {
+      Some(_) =>
+        Accessor(getter~, setter=None, enumerable=false, configurable=true)
+      None => Data(writable=true, enumerable=false, configurable=true)
+    },
+  )
 }
 
 ///|
@@ -755,8 +766,8 @@ pub fn get_array_iterator_override(
 ) -> (Value?, Value?) {
   let iterator_sym = well_known_symbols.iterator
   let getter = match arr.bag.get_symbol_descriptor(iterator_sym.id) {
-    Some(desc) => desc.getter
-    None => None
+    Some(Accessor(getter~, ..)) => getter
+    _ => None
   }
   let value = arr.bag.get_symbol(iterator_sym.id)
   (getter, value)

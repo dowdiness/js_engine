@@ -52,13 +52,13 @@ pub fn reflect_get_with_receiver(
     match key {
       Value::Symbol(sym) =>
         match data.bag.get_symbol_descriptor(sym.id) {
-          Some({ getter: Some(getter), .. }) =>
+          Some(Accessor(getter=Some(getter), ..)) =>
             Some(interp.call_value(getter, receiver, [], loc))
           _ => data.bag.get_symbol(sym.id)
         }
       _ =>
         match data.bag.descriptors.get(key_str) {
-          Some({ getter: Some(getter), .. }) =>
+          Some(Accessor(getter=Some(getter), ..)) =>
             Some(interp.call_value(getter, receiver, [], loc))
           _ => data.bag.properties.get(key_str)
         }

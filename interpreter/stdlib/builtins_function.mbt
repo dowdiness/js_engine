@@ -65,14 +65,11 @@ fn wire_constructor_to_prototype(proto : Value, result : Value) -> Unit {
   match proto {
     Object(proto_data) => {
       proto_data.bag.properties["constructor"] = result
-      proto_data.bag.descriptors["constructor"] = {
-        writable: true,
-        enumerable: false,
-        configurable: true,
-        getter: None,
-        setter: None,
-        is_accessor: false,
-      }
+      proto_data.bag.descriptors["constructor"] = Data(
+        writable=true,
+        enumerable=false,
+        configurable=true,
+      )
     }
     _ => ()
   }
@@ -278,22 +275,8 @@ fn setup_function_builtins(
     bag: @runtime.make_property_bag(
       properties={ "length": Value::Number(0.0), "name": Value::String_("") },
       descriptors={
-        "length": {
-          writable: false,
-          enumerable: false,
-          configurable: false,
-          getter: None,
-          setter: None,
-          is_accessor: false,
-        },
-        "name": {
-          writable: false,
-          enumerable: false,
-          configurable: false,
-          getter: None,
-          setter: None,
-          is_accessor: false,
-        },
+        "length": Data(writable=false, enumerable=false, configurable=false),
+        "name": Data(writable=false, enumerable=false, configurable=false),
       },
     ),
     prototype: Null,
@@ -310,22 +293,18 @@ fn setup_function_builtins(
 
   // Install ThrowTypeError accessors on Function.prototype for caller and arguments
   let func_proto_descs : Map[String, PropDescriptor] = Map([])
-  func_proto_descs["caller"] = {
-    writable: false,
-    enumerable: false,
-    configurable: true,
-    getter: Some(throw_type_error),
-    setter: Some(throw_type_error),
-    is_accessor: true,
-  }
-  func_proto_descs["arguments"] = {
-    writable: false,
-    enumerable: false,
-    configurable: true,
-    getter: Some(throw_type_error),
-    setter: Some(throw_type_error),
-    is_accessor: true,
-  }
+  func_proto_descs["caller"] = Accessor(
+    getter=Some(throw_type_error),
+    setter=Some(throw_type_error),
+    enumerable=false,
+    configurable=true,
+  )
+  func_proto_descs["arguments"] = Accessor(
+    getter=Some(throw_type_error),
+    setter=Some(throw_type_error),
+    enumerable=false,
+    configurable=true,
+  )
   let fp_method_desc = @runtime.builtin_method_desc()
   func_proto_descs["toString"] = fp_method_desc
   func_proto_descs["call"] = fp_method_desc
@@ -336,14 +315,11 @@ fn setup_function_builtins(
   // and has name="" and length=0 own properties
   func_proto_props["name"] = Value::String_("")
   func_proto_props["length"] = Value::Number(0.0)
-  let nf_desc : PropDescriptor = {
-    writable: false,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  let nf_desc : PropDescriptor = Data(
+    writable=false,
+    enumerable=false,
+    configurable=true,
+  )
   func_proto_descs["name"] = nf_desc
   func_proto_descs["length"] = nf_desc
   let func_proto : Value = Value::Object({
@@ -371,14 +347,11 @@ fn setup_function_builtins(
   func_ctor_props["prototype"] = func_proto
   func_ctor_props["length"] = Value::Number(1.0)
   func_ctor_props["name"] = Value::String_("Function")
-  let prototype_desc : PropDescriptor = {
-    writable: false,
-    enumerable: false,
-    configurable: false,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  let prototype_desc : PropDescriptor = Data(
+    writable=false,
+    enumerable=false,
+    configurable=false,
+  )
 
   // Create a single Function constructor object.
   // Function(p1, p2, ..., body) parses the body string and creates a real function.
@@ -449,14 +422,11 @@ fn setup_function_builtins(
                 bag: @runtime.make_property_bag(properties=fn_props, descriptors={
                   "length": nf_desc,
                   "name": nf_desc,
-                  "prototype": {
-                    writable: true,
-                    enumerable: false,
-                    configurable: false,
-                    getter: None,
-                    setter: None,
-                    is_accessor: false,
-                  },
+                  "prototype": Data(
+                    writable=true,
+                    enumerable=false,
+                    configurable=false,
+                  ),
                 }),
                 prototype: instance_proto,
                 kind: Callable(
@@ -506,14 +476,11 @@ fn setup_function_builtins(
                 bag: @runtime.make_property_bag(properties=fn_props, descriptors={
                   "length": nf_desc,
                   "name": nf_desc,
-                  "prototype": {
-                    writable: true,
-                    enumerable: false,
-                    configurable: false,
-                    getter: None,
-                    setter: None,
-                    is_accessor: false,
-                  },
+                  "prototype": Data(
+                    writable=true,
+                    enumerable=false,
+                    configurable=false,
+                  ),
                 }),
                 prototype: instance_proto,
                 kind: Callable(

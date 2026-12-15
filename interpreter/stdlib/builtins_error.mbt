@@ -5,14 +5,11 @@ fn register_error_ctor(
   name : String,
   parent_proto : Value,
 ) -> Value {
-  let nf_desc : PropDescriptor = {
-    writable: false,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  let nf_desc : PropDescriptor = Data(
+    writable=false,
+    enumerable=false,
+    configurable=true,
+  )
   let proto_props : Map[String, Value] = Map([])
   proto_props["name"] = Value::String_(name)
   proto_props["message"] = Value::String_("")
@@ -50,14 +47,11 @@ fn register_error_ctor(
       }
     },
   )
-  let proto_desc : PropDescriptor = {
-    writable: true,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  let proto_desc : PropDescriptor = Data(
+    writable=true,
+    enumerable=false,
+    configurable=true,
+  )
   // Error.prototype class_name should be "Object" per spec (not error type name)
   let proto_obj : Value = Value::Object({
     bag: @runtime.make_property_bag(properties=proto_props, descriptors={
@@ -81,14 +75,11 @@ fn register_error_ctor(
       None => Null
     }
   }
-  let proto_nw_desc : PropDescriptor = {
-    writable: false,
-    enumerable: false,
-    configurable: false,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  let proto_nw_desc : PropDescriptor = Data(
+    writable=false,
+    enumerable=false,
+    configurable=false,
+  )
   env.def_builtin(
     name,
     Value::Object({
@@ -135,14 +126,11 @@ fn register_error_ctor(
             err_props["message"] = Value::String_(message)
           }
           err_props["stack"] = Value::String_(name + ": " + message)
-          let err_desc : PropDescriptor = {
-            writable: true,
-            enumerable: false,
-            configurable: true,
-            getter: None,
-            setter: None,
-            is_accessor: false,
-          }
+          let err_desc : PropDescriptor = Data(
+            writable=true,
+            enumerable=false,
+            configurable=true,
+          )
           let err_descs : Map[String, PropDescriptor] = { "stack": err_desc }
           if has_message {
             err_descs["message"] = err_desc
@@ -194,14 +182,11 @@ fn register_aggregate_error_ctor(
   realm_state : @runtime.RealmState,
   parent_proto : Value,
 ) -> Value {
-  let nf_desc : PropDescriptor = {
-    writable: false,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  let nf_desc : PropDescriptor = Data(
+    writable=false,
+    enumerable=false,
+    configurable=true,
+  )
   let name = "AggregateError"
   let proto_props : Map[String, Value] = Map([])
   proto_props["name"] = Value::String_(name)
@@ -239,14 +224,11 @@ fn register_aggregate_error_ctor(
       }
     },
   )
-  let proto_desc : PropDescriptor = {
-    writable: true,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  let proto_desc : PropDescriptor = Data(
+    writable=true,
+    enumerable=false,
+    configurable=true,
+  )
   let proto_obj : Value = Value::Object({
     bag: @runtime.make_property_bag(properties=proto_props, descriptors={
       "name": proto_desc,
@@ -263,14 +245,11 @@ fn register_aggregate_error_ctor(
     Some(binding) => binding.value
     None => Null
   }
-  let proto_nw_desc : PropDescriptor = {
-    writable: false,
-    enumerable: false,
-    configurable: false,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  let proto_nw_desc : PropDescriptor = Data(
+    writable=false,
+    enumerable=false,
+    configurable=false,
+  )
   env.def_builtin(
     name,
     Value::Object({
@@ -330,14 +309,11 @@ fn register_aggregate_error_ctor(
               _ => ()
             }
           }
-          let err_desc : PropDescriptor = {
-            writable: true,
-            enumerable: false,
-            configurable: true,
-            getter: None,
-            setter: None,
-            is_accessor: false,
-          }
+          let err_desc : PropDescriptor = Data(
+            writable=true,
+            enumerable=false,
+            configurable=true,
+          )
           let err_descs : Map[String, PropDescriptor] = {
             "message": err_desc,
             "name": err_desc,

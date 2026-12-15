@@ -42,14 +42,11 @@ pub fn make_canonical_proxy_constructor(realm_state : RealmState) -> Value {
   match realm_state.canonical_proxy_constructor {
     Some(existing) => existing
     None => {
-      let fixed_descriptor : PropDescriptor = {
-        writable: false,
-        enumerable: false,
-        configurable: true,
-        getter: None,
-        setter: None,
-        is_accessor: false,
-      }
+      let fixed_descriptor : PropDescriptor = Data(
+        writable=false,
+        enumerable=false,
+        configurable=true,
+      )
       let proxy_constructor : Value = Object({
         bag: make_property_bag(
           properties={ "name": String_("Proxy"), "length": Number(2.0) },

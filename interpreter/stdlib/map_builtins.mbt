@@ -391,14 +391,12 @@ fn setup_map_builtins(
         )
     }
   })
-  map_proto_descs["size"] = {
-    writable: false,
-    enumerable: false,
-    configurable: true,
-    getter: Some(size_getter),
-    setter: None,
-    is_accessor: true,
-  }
+  map_proto_descs["size"] = Accessor(
+    getter=Some(size_getter),
+    setter=None,
+    enumerable=false,
+    configurable=true,
+  )
 
   let map_proto : Value = Value::Object({
     bag: @runtime.make_property_bag(
@@ -602,14 +600,11 @@ fn setup_map_builtins(
           Value::Map(@runtime.MapData(entries, prototype=Some(map_proto)))
         },
       )
-      ctor_data.bag.descriptors["groupBy"] = {
-        writable: true,
-        enumerable: false,
-        configurable: true,
-        getter: None,
-        setter: None,
-        is_accessor: false,
-      }
+      ctor_data.bag.descriptors["groupBy"] = Data(
+        writable=true,
+        enumerable=false,
+        configurable=true,
+      )
     }
     _ => ()
   }

@@ -70,11 +70,8 @@ pub fn setup_arraybuffer_builtins(
 
   // ArrayBuffer.prototype.byteLength (getter)
   ab_proto_props["byteLength"] = Undefined
-  ab_proto_descs["byteLength"] = {
-    writable: false,
-    enumerable: false,
-    configurable: true,
-    getter: Some(
+  ab_proto_descs["byteLength"] = Accessor(
+    getter=Some(
       @runtime.make_method_func(name="get byteLength", length=0, fn(
         this_val,
         _args,
@@ -91,9 +88,10 @@ pub fn setup_arraybuffer_builtins(
         }
       }),
     ),
-    setter: None,
-    is_accessor: true,
-  }
+    setter=None,
+    enumerable=false,
+    configurable=true,
+  )
 
   // ArrayBuffer.prototype.slice(begin, end)
   ab_proto_props["slice"] = @runtime.make_interp_method_func(
@@ -191,36 +189,27 @@ pub fn setup_arraybuffer_builtins(
     },
   )
 
-  ab_proto_descs["slice"] = {
-    writable: true,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
-  ab_proto_descs["constructor"] = {
-    writable: true,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  ab_proto_descs["slice"] = Data(
+    writable=true,
+    enumerable=false,
+    configurable=true,
+  )
+  ab_proto_descs["constructor"] = Data(
+    writable=true,
+    enumerable=false,
+    configurable=true,
+  )
 
   // Add Symbol.toStringTag
   let tostringtag_sym = well_known_symbols.to_string_tag
   let ab_proto_sym_props : Map[Int32, Value] = Map([])
   ab_proto_sym_props[tostringtag_sym.id] = Value::String_("ArrayBuffer")
   let ab_proto_sym_descs : Map[Int32, PropDescriptor] = Map([])
-  ab_proto_sym_descs[tostringtag_sym.id] = {
-    writable: false,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  ab_proto_sym_descs[tostringtag_sym.id] = Data(
+    writable=false,
+    enumerable=false,
+    configurable=true,
+  )
 
   let ab_proto : Value = Value::Object({
     bag: @runtime.make_property_bag(
@@ -255,33 +244,24 @@ pub fn setup_arraybuffer_builtins(
     }
   })
 
-  let nf_desc : PropDescriptor = {
-    writable: false,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  let nf_desc : PropDescriptor = Data(
+    writable=false,
+    enumerable=false,
+    configurable=true,
+  )
   let ab_ctor_descs : Map[String, PropDescriptor] = Map([])
-  ab_ctor_descs["prototype"] = {
-    writable: false,
-    enumerable: false,
-    configurable: false,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  ab_ctor_descs["prototype"] = Data(
+    writable=false,
+    enumerable=false,
+    configurable=false,
+  )
   ab_ctor_descs["name"] = nf_desc
   ab_ctor_descs["length"] = nf_desc
-  ab_ctor_descs["isView"] = {
-    writable: true,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  ab_ctor_descs["isView"] = Data(
+    writable=true,
+    enumerable=false,
+    configurable=true,
+  )
 
   let ab_ctor : Value = Value::Object({
     bag: @runtime.make_property_bag(

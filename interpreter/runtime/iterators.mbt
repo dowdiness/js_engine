@@ -123,14 +123,11 @@ fn make_iterator_proto_value(
     fn(this_val, _args) { this_val },
   )
   let proto_sym_descs : Map[Int32, PropDescriptor] = Map([])
-  proto_sym_descs[iterator_sym.id] = {
-    writable: true,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  proto_sym_descs[iterator_sym.id] = Data(
+    writable=true,
+    enumerable=false,
+    configurable=true,
+  )
   Object({
     bag: make_property_bag(
       symbol_properties=proto_sym_props,
@@ -168,26 +165,16 @@ pub fn RealmState::make_iterator_proto(
   let sym_props : Map[Int32, Value] = Map([])
   sym_props[tostringtag_sym.id] = String_(name)
   let sym_descs : Map[Int32, PropDescriptor] = Map([])
-  sym_descs[tostringtag_sym.id] = {
-    writable: false,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  sym_descs[tostringtag_sym.id] = Data(
+    writable=false,
+    enumerable=false,
+    configurable=true,
+  )
   Object({
     bag: make_property_bag(
       properties={ "next": next_fn },
       descriptors={
-        "next": {
-          writable: true,
-          enumerable: false,
-          configurable: true,
-          getter: None,
-          setter: None,
-          is_accessor: false,
-        },
+        "next": Data(writable=true, enumerable=false, configurable=true),
       },
       symbol_properties=sym_props,
       symbol_descriptors=sym_descs,
@@ -394,14 +381,11 @@ fn make_async_iterator_proto_value(
     fn(this_val, _args) { this_val },
   )
   let async_iter_sym_descs : Map[Int32, PropDescriptor] = Map([])
-  async_iter_sym_descs[async_iterator_sym.id] = {
-    writable: true,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  async_iter_sym_descs[async_iterator_sym.id] = Data(
+    writable=true,
+    enumerable=false,
+    configurable=true,
+  )
   Object({
     bag: make_property_bag(
       symbol_properties=async_iter_sym_props,
@@ -661,14 +645,11 @@ fn make_async_from_sync_iterator_proto_value(
   let async_iterator_sym = well_known_symbols.async_iterator
   let proto_props : Map[String, Value] = Map([])
   let proto_descs : Map[String, PropDescriptor] = Map([])
-  let method_desc : PropDescriptor = {
-    writable: true,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  let method_desc : PropDescriptor = Data(
+    writable=true,
+    enumerable=false,
+    configurable=true,
+  )
   proto_props["next"] = make_interp_method_func(
     name="next",
     length=1,
@@ -677,7 +658,7 @@ fn make_async_from_sync_iterator_proto_value(
       async_from_sync_next(ip, this_val, args)
     },
   )
-  proto_descs["next"] = { ..method_desc, }
+  proto_descs["next"] = method_desc
   proto_props["return"] = make_interp_method_func(
     name="return",
     length=1,
@@ -686,7 +667,7 @@ fn make_async_from_sync_iterator_proto_value(
       async_from_sync_return(ip, this_val, args)
     },
   )
-  proto_descs["return"] = { ..method_desc, }
+  proto_descs["return"] = method_desc
   proto_props["throw"] = make_interp_method_func(
     name="throw",
     length=1,
@@ -695,7 +676,7 @@ fn make_async_from_sync_iterator_proto_value(
       async_from_sync_throw(ip, this_val, args)
     },
   )
-  proto_descs["throw"] = { ..method_desc, }
+  proto_descs["throw"] = method_desc
   let sym_props : Map[Int32, Value] = Map([])
   let sym_descs : Map[Int32, PropDescriptor] = Map([])
   sym_props[async_iterator_sym.id] = make_method_func(
@@ -704,23 +685,17 @@ fn make_async_from_sync_iterator_proto_value(
     realm_state=Some(realm_state),
     fn(this_val, _args) { this_val },
   )
-  sym_descs[async_iterator_sym.id] = {
-    writable: true,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  sym_descs[async_iterator_sym.id] = Data(
+    writable=true,
+    enumerable=false,
+    configurable=true,
+  )
   sym_props[tostringtag_sym.id] = String_("Async-from-Sync Iterator")
-  sym_descs[tostringtag_sym.id] = {
-    writable: false,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  sym_descs[tostringtag_sym.id] = Data(
+    writable=false,
+    enumerable=false,
+    configurable=true,
+  )
   Object({
     bag: make_property_bag(
       properties=proto_props,
@@ -755,14 +730,11 @@ fn create_async_from_sync_iterator(
     realm_state=Some(interp.realm_state),
     fn(this_val, _args) { this_val },
   )
-  async_sym_descs[async_iter_sym.id] = {
-    writable: true,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  async_sym_descs[async_iter_sym.id] = Data(
+    writable=true,
+    enumerable=false,
+    configurable=true,
+  )
   let async_from_sync_proto = interp.realm_state.get_async_from_sync_iterator_proto()
   Object({
     bag: make_property_bag(

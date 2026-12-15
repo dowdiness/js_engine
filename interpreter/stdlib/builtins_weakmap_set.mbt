@@ -470,14 +470,11 @@ fn setup_weakmap_builtins(
   let wm_proto_sym_props : Map[Int32, Value] = Map([])
   wm_proto_sym_props[tostringtag_sym.id] = Value::String_("WeakMap")
   let wm_proto_sym_descs : Map[Int32, PropDescriptor] = Map([])
-  wm_proto_sym_descs[tostringtag_sym.id] = {
-    writable: false,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  wm_proto_sym_descs[tostringtag_sym.id] = Data(
+    writable=false,
+    enumerable=false,
+    configurable=true,
+  )
   let wm_proto : Value = Value::Object({
     bag: @runtime.make_property_bag(
       properties=wm_proto_props,
@@ -720,14 +717,11 @@ fn setup_weakset_builtins(
   let ws_proto_sym_props : Map[Int32, Value] = Map([])
   ws_proto_sym_props[tostringtag_sym.id] = Value::String_("WeakSet")
   let ws_proto_sym_descs : Map[Int32, PropDescriptor] = Map([])
-  ws_proto_sym_descs[tostringtag_sym.id] = {
-    writable: false,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  ws_proto_sym_descs[tostringtag_sym.id] = Data(
+    writable=false,
+    enumerable=false,
+    configurable=true,
+  )
   let ws_proto : Value = Value::Object({
     bag: @runtime.make_property_bag(
       properties=ws_proto_props,

@@ -180,18 +180,11 @@ test "simple UserFunc preparation reads realm ThrowTypeError directly without ro
   match prepared.env.bindings.get("arguments") {
     Some({ value: Object(arguments_data), .. }) =>
       match arguments_data.bag.descriptors.get("callee") {
-        Some(descriptor) => {
-          match descriptor.getter {
-            Some(getter) =>
-              inspect(physical_equal(getter, throw_type_error), content="true")
-            None => fail("expected the realm ThrowTypeError getter")
-          }
-          match descriptor.setter {
-            Some(setter) =>
-              inspect(physical_equal(setter, throw_type_error), content="true")
-            None => fail("expected the realm ThrowTypeError setter")
-          }
+        Some(Accessor(getter=Some(getter), setter=Some(setter), ..)) => {
+          inspect(physical_equal(getter, throw_type_error), content="true")
+          inspect(physical_equal(setter, throw_type_error), content="true")
         }
+        Some(_) => fail("expected the realm ThrowTypeError accessor")
         None => fail("expected the arguments callee descriptor")
       }
     _ => fail("expected the prepared arguments object")

@@ -468,14 +468,7 @@ pub fn Interpreter::to_object_literal_property_key(
 
 ///|
 fn frozen_template_data_descriptor(enumerable : Bool) -> PropDescriptor {
-  {
-    writable: false,
-    enumerable,
-    configurable: false,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  Data(writable=false, enumerable~, configurable=false)
 }
 
 ///|
@@ -704,28 +697,29 @@ pub fn apply_object_literal_accessor_property(
             data.bag.set_symbol(sym.id, Undefined)
           }
           let existing = data.bag.get_symbol_descriptor(sym.id)
-          data.bag.set_symbol_descriptor(sym.id, {
-            writable: false,
-            enumerable: true,
-            configurable: true,
-            getter: if is_getter {
-              Some(accessor)
-            } else {
-              match existing {
-                Some(desc) => desc.getter
-                None => None
-              }
-            },
-            setter: if is_getter {
-              match existing {
-                Some(desc) => desc.setter
-                None => None
-              }
-            } else {
-              Some(accessor)
-            },
-            is_accessor: true,
-          })
+          data.bag.set_symbol_descriptor(
+            sym.id,
+            Accessor(
+              getter=if is_getter {
+                Some(accessor)
+              } else {
+                match existing {
+                  Some(Accessor(getter~, ..)) => getter
+                  _ => None
+                }
+              },
+              setter=if is_getter {
+                match existing {
+                  Some(Accessor(setter~, ..)) => setter
+                  _ => None
+                }
+              } else {
+                Some(accessor)
+              },
+              enumerable=true,
+              configurable=true,
+            ),
+          )
         }
         _ => {
           let key_str = to_js_string(key)
@@ -739,28 +733,26 @@ pub fn apply_object_literal_accessor_property(
             data.bag.properties[key_str] = Undefined
           }
           let existing = data.bag.descriptors.get(key_str)
-          data.bag.descriptors[key_str] = {
-            writable: false,
-            enumerable: true,
-            configurable: true,
-            getter: if is_getter {
+          data.bag.descriptors[key_str] = Accessor(
+            getter=if is_getter {
               Some(accessor)
             } else {
               match existing {
-                Some(desc) => desc.getter
-                None => None
+                Some(Accessor(getter~, ..)) => getter
+                _ => None
               }
             },
-            setter: if is_getter {
+            setter=if is_getter {
               match existing {
-                Some(desc) => desc.setter
-                None => None
+                Some(Accessor(setter~, ..)) => setter
+                _ => None
               }
             } else {
               Some(accessor)
             },
-            is_accessor: true,
-          }
+            enumerable=true,
+            configurable=true,
+          )
         }
       }
     _ =>
@@ -793,7 +785,7 @@ pub fn Interpreter::copy_object_spread_properties(
   for key in self.own_property_keys(source) {
     self.observe_execution_step()
     match self.get_own_property(source, key) {
-      Some((desc, _)) if desc.enumerable => {
+      Some((desc, _)) if desc.is_enumerable() => {
         self.observe_execution_step()
         let value = self.get_computed_property(source, key, loc)
         self.observe_execution_step()
@@ -2804,7 +2796,7 @@ fn delete_string_property_from_bag(
 ) -> Bool raise Error {
   match bag.descriptors.get(prop) {
     Some(desc) =>
-      if !desc.configurable {
+      if !desc.is_configurable() {
         if strict {
           raise @errors.TypeError(message="Cannot delete property '\{prop}'")
         }
@@ -2825,7 +2817,7 @@ fn delete_symbol_property_from_bag(
 ) -> Bool raise Error {
   match bag.get_symbol_descriptor(sym_id) {
     Some(desc) =>
-      if !desc.configurable {
+      if !desc.is_configurable() {
         if strict {
           raise @errors.TypeError(message="Cannot delete property")
         }
@@ -3022,7 +3014,7 @@ pub fn eval_delete_identifier(
                 match interp.global_this {
                   Object(data) =>
                     match data.bag.descriptors.get(name) {
-                      Some(desc) if desc.configurable => {
+                      Some(desc) if desc.is_configurable() => {
                         let _ = env_delete_binding_ignoring_with(
                           target_env, name,
                         )
@@ -3046,7 +3038,7 @@ pub fn eval_delete_identifier(
             Object(data) =>
               match data.bag.descriptors.get(name) {
                 Some(desc) =>
-                  if !desc.configurable {
+                  if !desc.is_configurable() {
                     Bool(false)
                   } else {
                     let _ = data.bag.properties.remove(name)
@@ -3071,8 +3063,8 @@ fn Interpreter::is_immutable_global(self : Interpreter, name : String) -> Bool {
   match self.global_this {
     Object(data) =>
       match data.bag.descriptors.get(name) {
-        Some(desc) => !desc.writable
-        None => false
+        Some(Data(writable=false, ..) | Accessor(..)) => true
+        Some(Data(writable=true, ..)) | None => false
       }
     _ => false
   }

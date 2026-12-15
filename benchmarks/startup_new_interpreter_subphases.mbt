@@ -135,21 +135,18 @@ fn setup_startup_global_mirroring(core : StartupInterpreterCore) -> Unit {
     "Reflect", "ArrayBuffer", "DataView", "Int8Array", "Uint8Array", "Uint8ClampedArray",
     "Int16Array", "Uint16Array", "Int32Array", "Uint32Array", "Float32Array", "Float64Array",
   ]
-  let builtin_desc : PropDescriptor = {
-    writable: true,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  let builtin_desc : PropDescriptor = Data(
+    writable=true,
+    enumerable=false,
+    configurable=true,
+  )
   match core.global_this {
     Value::Object(data) =>
       for name in global_func_names {
         match core.global.bindings.get(name) {
           Some(binding) => {
             data.bag.properties[name] = binding.value
-            data.bag.descriptors[name] = { ..builtin_desc, }
+            data.bag.descriptors[name] = builtin_desc
           }
           None => ()
         }
@@ -161,17 +158,14 @@ fn setup_startup_global_mirroring(core : StartupInterpreterCore) -> Unit {
       data.bag.properties["undefined"] = Value::Undefined
       data.bag.properties["NaN"] = Value::Number(0.0 / 0.0)
       data.bag.properties["Infinity"] = Value::Number(1.0 / 0.0)
-      let frozen_desc : PropDescriptor = {
-        writable: false,
-        enumerable: false,
-        configurable: false,
-        getter: None,
-        setter: None,
-        is_accessor: false,
-      }
-      data.bag.descriptors["undefined"] = { ..frozen_desc, }
-      data.bag.descriptors["NaN"] = { ..frozen_desc, }
-      data.bag.descriptors["Infinity"] = { ..frozen_desc, }
+      let frozen_desc : PropDescriptor = Data(
+        writable=false,
+        enumerable=false,
+        configurable=false,
+      )
+      data.bag.descriptors["undefined"] = frozen_desc
+      data.bag.descriptors["NaN"] = frozen_desc
+      data.bag.descriptors["Infinity"] = frozen_desc
     }
     _ => ()
   }
@@ -303,14 +297,16 @@ fn startup_stamp_realm_functions_in_bag(
     }
   }
   bag.descriptors.each((_, descriptor) => {
-    stamp_accessor(descriptor.getter)
-    stamp_accessor(descriptor.setter)
+    if descriptor is Accessor(getter~, setter~, ..) {
+      stamp_accessor(getter)
+      stamp_accessor(setter)
+    }
   })
   if bag.symbol_descriptors_opt() is Some(symbol_descriptors) {
     symbol_descriptors.each((key, descriptor) => {
-      if key >= 0 {
-        stamp_accessor(descriptor.getter)
-        stamp_accessor(descriptor.setter)
+      if key >= 0 && descriptor is Accessor(getter~, setter~, ..) {
+        stamp_accessor(getter)
+        stamp_accessor(setter)
       }
     })
   }

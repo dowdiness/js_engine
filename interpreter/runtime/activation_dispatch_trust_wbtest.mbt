@@ -70,14 +70,11 @@ test "numeric recursion trust rejects configurable entry or peer before effects"
     fail("expected the canonical global object")
   }
   global_object.bag.properties["f"] = Number(0.0)
-  global_object.bag.descriptors["f"] = {
-    writable: true,
-    enumerable: true,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  global_object.bag.descriptors["f"] = Data(
+    writable=true,
+    enumerable=true,
+    configurable=true,
+  )
   let (_, plan) = numeric_recursion_trust_test_plan(
     "function f(n){if(n===0)return 0;return 1+f(n-1);}f(256);",
   )
@@ -91,14 +88,11 @@ test "numeric recursion trust rejects configurable entry or peer before effects"
     fail("expected the mutual canonical global object")
   }
   mutual_global.bag.properties["g"] = Number(0.0)
-  mutual_global.bag.descriptors["g"] = {
-    writable: true,
-    enumerable: true,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  mutual_global.bag.descriptors["g"] = Data(
+    writable=true,
+    enumerable=true,
+    configurable=true,
+  )
   let (_, mutual_plan) = numeric_recursion_trust_test_plan(
     "function f(n){if(n===0)return 0;return 1+g(n-1);}" +
     "function g(n){if(n===0)return 0;return 1+f(n-1);}" +
@@ -694,16 +688,22 @@ test "numeric recursion trust revalidates canonical global descriptors on every 
     fail("expected the sealed global function descriptor")
   }
 
-  descriptor.writable = false
+  global_object.bag.descriptors["f"] = Data(
+    writable=false,
+    enumerable=descriptor.is_enumerable(),
+    configurable=descriptor.is_configurable(),
+  )
   let writable_result = try {
     let _ = registry.require_named(interp, "f")
     "accepted"
   } catch {
     InvalidActivationDispatchShell(message) => message
   }
-  descriptor.writable = true
-
-  descriptor.enumerable = false
+  global_object.bag.descriptors["f"] = Data(
+    writable=true,
+    enumerable=false,
+    configurable=descriptor.is_configurable(),
+  )
   let enumerable_result = try {
     let _ = registry.require_callee(interp, callee)
     "accepted"

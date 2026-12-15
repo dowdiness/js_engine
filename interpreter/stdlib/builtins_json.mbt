@@ -6,14 +6,11 @@ fn setup_json_builtins(
 ) -> Unit {
   let json_props : Map[String, Value] = Map([])
   let json_descs : Map[String, PropDescriptor] = Map([])
-  let ne_desc : PropDescriptor = {
-    writable: true,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  let ne_desc : PropDescriptor = Data(
+    writable=true,
+    enumerable=false,
+    configurable=true,
+  )
   json_props["parse"] = @runtime.make_interp_static_func(
     name="parse",
     length=2,
@@ -33,14 +30,7 @@ fn setup_json_builtins(
         let root_props : Map[String, Value] = Map([])
         root_props[""] = result
         let root_descs : Map[String, PropDescriptor] = Map([])
-        root_descs[""] = {
-          writable: true,
-          enumerable: true,
-          configurable: true,
-          getter: None,
-          setter: None,
-          is_accessor: false,
-        }
+        root_descs[""] = Data(writable=true, enumerable=true, configurable=true)
         let root : Value = Value::Object({
           bag: @runtime.make_property_bag(
             properties=root_props,
@@ -161,14 +151,11 @@ fn setup_json_builtins(
   let json_sym_props : Map[Int32, Value] = Map([])
   let json_sym_descs : Map[Int32, PropDescriptor] = Map([])
   json_sym_props[tostringtag_sym.id] = Value::String_("JSON")
-  json_sym_descs[tostringtag_sym.id] = {
-    writable: false,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
+  json_sym_descs[tostringtag_sym.id] = Data(
+    writable=false,
+    enumerable=false,
+    configurable=true,
+  )
   let obj_proto = realm_state.get_obj_proto()
   env.def_builtin(
     "JSON",

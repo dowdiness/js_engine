@@ -2287,7 +2287,7 @@ pub fn collect_for_in_keys(
                 match desc_opt {
                   Some((d, _)) => {
                     seen.insert(s)
-                    if d.enumerable {
+                    if d.is_enumerable() {
                       keys.push(s)
                     }
                   }
@@ -2331,12 +2331,12 @@ pub fn collect_for_in_keys(
             let enumerable = if data.class_name == "Module" {
               interp.observe_execution_step()
               match interp.get_own_property(Object(data), String_(k)) {
-                Some((d, _)) => d.enumerable
+                Some((d, _)) => d.is_enumerable()
                 None => false
               }
             } else {
               match data.bag.descriptors.get(k) {
-                Some(d) => d.enumerable
+                Some(d) => d.is_enumerable()
                 None => true
               }
             }
@@ -2359,7 +2359,7 @@ pub fn collect_for_in_keys(
           let k = i.to_string()
           if !seen.contains(k) {
             let enumerable = match data.bag.descriptors.get(k) {
-              Some(d) => d.enumerable
+              Some(d) => d.is_enumerable()
               None => true
             }
             seen.insert(k)
@@ -2373,7 +2373,7 @@ pub fn collect_for_in_keys(
           interp.observe_execution_step()
           if !seen.contains(k) {
             let enumerable = match data.bag.descriptors.get(k) {
-              Some(d) => d.enumerable
+              Some(d) => d.is_enumerable()
               None => true
             }
             seen.insert(k)

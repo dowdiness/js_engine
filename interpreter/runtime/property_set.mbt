@@ -47,22 +47,19 @@ fn Interpreter::set_array_sparse_index64(
     None => data.elements.length().to_int64()
   }
   match data.bag.descriptors.get(prop) {
-    Some(desc) =>
-      match desc.setter {
-        Some(setter) => {
-          let _ = self.call_value(setter, receiver, [value], loc)
-          return value
-        }
-        None =>
-          if !desc.writable {
-            if strict {
-              raise @errors.TypeError(
-                message="Cannot assign to read only property '\{prop}'",
-              )
-            }
-            return value
-          }
+    Some(Accessor(setter=Some(setter), ..)) => {
+      let _ = self.call_value(setter, receiver, [value], loc)
+      return value
+    }
+    Some(Accessor(setter=None, ..) | Data(writable=false, ..)) => {
+      if strict {
+        raise @errors.TypeError(
+          message="Cannot assign to read only property '\{prop}'",
+        )
       }
+      return value
+    }
+    Some(Data(writable=true, ..)) => ()
     None => ()
   }
   let is_own = data.bag.properties.contains(prop) ||
@@ -204,29 +201,27 @@ pub fn Interpreter::set_property(
       }
       // Check for accessor descriptor (setter)
       match data.bag.descriptors.get(prop) {
-        Some(desc) =>
-          match desc.setter {
-            Some(setter) => {
-              let _ = self.call_value(setter, receiver, [value], loc)
-              return value
-            }
-            None =>
-              if desc.getter is Some(_) {
-                if strict {
-                  raise @errors.TypeError(
-                    message="Cannot set property \{prop} which has only a getter",
-                  )
-                }
-                return value
-              } else if !desc.writable {
-                if strict {
-                  raise @errors.TypeError(
-                    message="Cannot assign to read only property '\{prop}'",
-                  )
-                }
-                return value
-              }
+        Some(Accessor(setter=Some(setter), ..)) => {
+          let _ = self.call_value(setter, receiver, [value], loc)
+          return value
+        }
+        Some(Accessor(setter=None, ..)) => {
+          if strict {
+            raise @errors.TypeError(
+              message="Cannot set property \{prop} which has only a getter",
+            )
           }
+          return value
+        }
+        Some(Data(writable=false, ..)) => {
+          if strict {
+            raise @errors.TypeError(
+              message="Cannot assign to read only property '\{prop}'",
+            )
+          }
+          return value
+        }
+        Some(Data(writable=true, ..)) => ()
         None => {
           // Walk prototype chain for inherited setters. Per ES §10.1.9.2:
           // - Accessor getter-only / non-writable data → blocked.
@@ -258,32 +253,29 @@ pub fn Interpreter::set_property(
                 }
                 let mut stop_at_writable_data = false
                 match proto_data.bag.descriptors.get(prop) {
-                  Some(desc) =>
-                    match desc.setter {
-                      Some(setter) => {
-                        let _ = self.call_value(setter, receiver, [value], loc)
-                        return value
-                      }
-                      None =>
-                        if desc.getter is Some(_) {
-                          if strict {
-                            raise @errors.TypeError(
-                              message="Cannot set property \{prop} which has only a getter",
-                            )
-                          }
-                          return value
-                        } else if !desc.writable {
-                          if strict {
-                            raise @errors.TypeError(
-                              message="Cannot assign to read only property '\{prop}'",
-                            )
-                          }
-                          return value
-                        } else {
-                          // Writable data descriptor → stop walking.
-                          stop_at_writable_data = true
-                        }
+                  Some(Accessor(setter=Some(setter), ..)) => {
+                    let _ = self.call_value(setter, receiver, [value], loc)
+                    return value
+                  }
+                  Some(Accessor(setter=None, ..)) => {
+                    if strict {
+                      raise @errors.TypeError(
+                        message="Cannot set property \{prop} which has only a getter",
+                      )
                     }
+                    return value
+                  }
+                  Some(Data(writable=false, ..)) => {
+                    if strict {
+                      raise @errors.TypeError(
+                        message="Cannot assign to read only property '\{prop}'",
+                      )
+                    }
+                    return value
+                  }
+                  Some(Data(writable=true, ..)) =>
+                    // Writable data descriptor → stop walking.
+                    stop_at_writable_data = true
                   None =>
                     // No explicit descriptor — plain assignments go to
                     // bag.properties and carry an implicit writable data
@@ -383,22 +375,19 @@ pub fn Interpreter::set_property(
             None => data.elements.length().to_int64()
           }
           match data.bag.descriptors.get(prop) {
-            Some(desc) =>
-              match desc.setter {
-                Some(setter) => {
-                  let _ = self.call_value(setter, receiver, [value], loc)
-                  return value
-                }
-                None =>
-                  if !desc.writable {
-                    if strict {
-                      raise @errors.TypeError(
-                        message="Cannot assign to read only property '\{prop}'",
-                      )
-                    }
-                    return value
-                  }
+            Some(Accessor(setter=Some(setter), ..)) => {
+              let _ = self.call_value(setter, receiver, [value], loc)
+              return value
+            }
+            Some(Accessor(setter=None, ..) | Data(writable=false, ..)) => {
+              if strict {
+                raise @errors.TypeError(
+                  message="Cannot assign to read only property '\{prop}'",
+                )
               }
+              return value
+            }
+            Some(Data(writable=true, ..)) => ()
             None => ()
           }
           let is_sparse_own = data.bag.properties.contains(prop) ||
@@ -465,25 +454,22 @@ pub fn Interpreter::set_property(
             None => ()
           }
           match data.bag.descriptors.get(prop) {
-            Some(desc) =>
-              match desc.setter {
-                Some(setter) => {
-                  let _ = self.call_value(setter, receiver, [value], loc)
-                  return value
-                }
-                None =>
-                  if !desc.writable {
-                    if strict {
-                      raise @errors.TypeError(
-                        message="Cannot assign to read only property '\{prop}'",
-                      )
-                    }
-                    return value
-                  } else {
-                    data.bag.properties[prop] = value
-                    return value
-                  }
+            Some(Accessor(setter=Some(setter), ..)) => {
+              let _ = self.call_value(setter, receiver, [value], loc)
+              return value
+            }
+            Some(Accessor(setter=None, ..) | Data(writable=false, ..)) => {
+              if strict {
+                raise @errors.TypeError(
+                  message="Cannot assign to read only property '\{prop}'",
+                )
               }
+              return value
+            }
+            Some(Data(writable=true, ..)) => {
+              data.bag.properties[prop] = value
+              return value
+            }
             None => {
               // Walk Array's prototype chain for an inherited setter/blocker.
               let proto_start = match get_array_prototype_override(data) {
@@ -506,38 +492,29 @@ pub fn Interpreter::set_property(
                 match current {
                   Object(proto_data) =>
                     match proto_data.bag.descriptors.get(prop) {
-                      Some(desc) =>
-                        match desc.setter {
-                          Some(setter) => {
-                            let _ = self.call_value(
-                              setter,
-                              receiver,
-                              [value],
-                              loc,
-                            )
-                            return value
-                          }
-                          None =>
-                            if desc.getter is Some(_) {
-                              if strict {
-                                raise @errors.TypeError(
-                                  message="Cannot set property \{prop} which has only a getter",
-                                )
-                              }
-                              blocked = true
-                              break
-                            } else if !desc.writable {
-                              if strict {
-                                raise @errors.TypeError(
-                                  message="Cannot assign to read only property '\{prop}'",
-                                )
-                              }
-                              blocked = true
-                              break
-                            } else {
-                              break // writable data: land on receiver
-                            }
+                      Some(Accessor(setter=Some(setter), ..)) => {
+                        let _ = self.call_value(setter, receiver, [value], loc)
+                        return value
+                      }
+                      Some(Accessor(setter=None, ..)) => {
+                        if strict {
+                          raise @errors.TypeError(
+                            message="Cannot set property \{prop} which has only a getter",
+                          )
                         }
+                        blocked = true
+                        break
+                      }
+                      Some(Data(writable=false, ..)) => {
+                        if strict {
+                          raise @errors.TypeError(
+                            message="Cannot assign to read only property '\{prop}'",
+                          )
+                        }
+                        blocked = true
+                        break
+                      }
+                      Some(Data(writable=true, ..)) => break // writable data: land on receiver
                       None =>
                         match proto_data.bag.properties.get(prop) {
                           Some(_) => break // writable data: land on receiver
@@ -787,31 +764,27 @@ fn Interpreter::check_inherited_property_value(
   strict : Bool,
 ) -> InheritedSetResult raise Error {
   match self.get_own_property(owner, prop_key) {
-    Some((desc, _)) =>
-      match desc.setter {
-        Some(setter) => {
-          let _ = self.call_value(setter, receiver, [value], loc)
-          Handled(value)
-        }
-        None =>
-          if desc.getter is Some(_) {
-            if strict {
-              raise @errors.TypeError(
-                message=inherited_property_getter_only_message(prop_key),
-              )
-            }
-            Handled(value)
-          } else if !desc.writable {
-            if strict {
-              raise @errors.TypeError(
-                message=inherited_property_readonly_message(prop_key),
-              )
-            }
-            Handled(value)
-          } else {
-            Stop
-          }
+    Some((Accessor(setter=Some(setter), ..), _)) => {
+      let _ = self.call_value(setter, receiver, [value], loc)
+      Handled(value)
+    }
+    Some((Accessor(setter=None, ..), _)) => {
+      if strict {
+        raise @errors.TypeError(
+          message=inherited_property_getter_only_message(prop_key),
+        )
       }
+      Handled(value)
+    }
+    Some((Data(writable=false, ..), _)) => {
+      if strict {
+        raise @errors.TypeError(
+          message=inherited_property_readonly_message(prop_key),
+        )
+      }
+      Handled(value)
+    }
+    Some((Data(writable=true, ..), _)) => Stop
     None => Continue(next_proto)
   }
 }
@@ -846,29 +819,27 @@ fn Interpreter::set_string_on_map_set_expando(
 ) -> Value raise Error {
   let mut should_walk_proto = false
   match bag.descriptors.get(prop) {
-    Some(desc) =>
-      match desc.setter {
-        Some(setter) => {
-          let _ = self.call_value(setter, receiver, [value], loc)
-          return value
-        }
-        None =>
-          if desc.getter is Some(_) {
-            if strict {
-              raise @errors.TypeError(
-                message="Cannot set property \{prop} which has only a getter",
-              )
-            }
-            return value
-          } else if !desc.writable {
-            if strict {
-              raise @errors.TypeError(
-                message="Cannot assign to read only property '\{prop}'",
-              )
-            }
-            return value
-          }
+    Some(Accessor(setter=Some(setter), ..)) => {
+      let _ = self.call_value(setter, receiver, [value], loc)
+      return value
+    }
+    Some(Accessor(setter=None, ..)) => {
+      if strict {
+        raise @errors.TypeError(
+          message="Cannot set property \{prop} which has only a getter",
+        )
       }
+      return value
+    }
+    Some(Data(writable=false, ..)) => {
+      if strict {
+        raise @errors.TypeError(
+          message="Cannot assign to read only property '\{prop}'",
+        )
+      }
+      return value
+    }
+    Some(Data(writable=true, ..)) => ()
     None => if !bag.properties.contains(prop) { should_walk_proto = true }
   }
   if should_walk_proto {
@@ -932,29 +903,25 @@ fn Interpreter::set_symbol_on_map_set_expando(
 ) -> Value raise Error {
   let mut should_walk_proto = false
   match bag.get_symbol_descriptor(sym.id) {
-    Some(desc) =>
-      match desc.setter {
-        Some(setter) => {
-          let _ = self.call_value(setter, receiver, [value], loc)
-          return value
-        }
-        None =>
-          if desc.getter is Some(_) {
-            if strict {
-              raise @errors.TypeError(
-                message="Cannot set property which has only a getter",
-              )
-            }
-            return value
-          } else if !desc.writable {
-            if strict {
-              raise @errors.TypeError(
-                message="Cannot assign to read only property",
-              )
-            }
-            return value
-          }
+    Some(Accessor(setter=Some(setter), ..)) => {
+      let _ = self.call_value(setter, receiver, [value], loc)
+      return value
+    }
+    Some(Accessor(setter=None, ..)) => {
+      if strict {
+        raise @errors.TypeError(
+          message="Cannot set property which has only a getter",
+        )
       }
+      return value
+    }
+    Some(Data(writable=false, ..)) => {
+      if strict {
+        raise @errors.TypeError(message="Cannot assign to read only property")
+      }
+      return value
+    }
+    Some(Data(writable=true, ..)) => ()
     None => if !bag.has_symbol(sym.id) { should_walk_proto = true }
   }
   if should_walk_proto {
@@ -990,9 +957,7 @@ fn Interpreter::set_symbol_on_map_set_expando(
 /// (getter or setter present) or a non-writable data descriptor. Writable
 /// data descriptors do NOT block (the write lands as { [[Value]]: V }).
 fn existing_receiver_desc_blocks(desc : PropDescriptor) -> Bool {
-  desc.getter is Some(_) ||
-  desc.setter is Some(_) ||
-  (desc.getter is None && desc.setter is None && !desc.writable)
+  !(desc is Data(writable=true, ..))
 }
 
 ///|
@@ -1135,39 +1100,36 @@ fn Interpreter::set_missing_array_index_via_proto_chain(
           }
         }
         match proto_data.bag.descriptors.get(prop) {
-          Some(desc) =>
-            match desc.setter {
-              Some(setter) => {
-                let _ = self.call_value(setter, receiver, [value], loc)
-                return Some(value)
-              }
-              None =>
-                if desc.getter is Some(_) {
-                  if strict {
-                    raise @errors.TypeError(
-                      message="Cannot set property \{prop} which has only a getter",
-                    )
-                  }
-                  return Some(value)
-                } else if !desc.writable {
-                  if strict {
-                    raise @errors.TypeError(
-                      message="Cannot assign to read only property '\{prop}'",
-                    )
-                  }
-                  return Some(value)
-                } else {
-                  return Some(
-                    self.define_value_on_receiver(
-                      receiver,
-                      String_(prop),
-                      value,
-                      loc,
-                      strict,
-                    ),
-                  )
-                }
+          Some(Accessor(setter=Some(setter), ..)) => {
+            let _ = self.call_value(setter, receiver, [value], loc)
+            return Some(value)
+          }
+          Some(Accessor(setter=None, ..)) => {
+            if strict {
+              raise @errors.TypeError(
+                message="Cannot set property \{prop} which has only a getter",
+              )
             }
+            return Some(value)
+          }
+          Some(Data(writable=false, ..)) => {
+            if strict {
+              raise @errors.TypeError(
+                message="Cannot assign to read only property '\{prop}'",
+              )
+            }
+            return Some(value)
+          }
+          Some(Data(writable=true, ..)) =>
+            return Some(
+              self.define_value_on_receiver(
+                receiver,
+                String_(prop),
+                value,
+                loc,
+                strict,
+              ),
+            )
           None =>
             if proto_data.bag.properties.contains(prop) {
               return Some(
@@ -1386,29 +1348,27 @@ pub fn Interpreter::set_computed_property(
         Symbol(sym) => {
           // Check symbol property accessor descriptor (setter)
           match data.bag.get_symbol_descriptor(sym.id) {
-            Some(desc) =>
-              match desc.setter {
-                Some(setter) => {
-                  let _ = self.call_value(setter, receiver, [value], loc)
-                  return value
-                }
-                None =>
-                  if desc.getter is Some(_) {
-                    if strict {
-                      raise @errors.TypeError(
-                        message="Cannot set property which has only a getter",
-                      )
-                    }
-                    return value
-                  } else if !desc.writable {
-                    if strict {
-                      raise @errors.TypeError(
-                        message="Cannot assign to read only property",
-                      )
-                    }
-                    return value
-                  }
+            Some(Accessor(setter=Some(setter), ..)) => {
+              let _ = self.call_value(setter, receiver, [value], loc)
+              return value
+            }
+            Some(Accessor(setter=None, ..)) => {
+              if strict {
+                raise @errors.TypeError(
+                  message="Cannot set property which has only a getter",
+                )
               }
+              return value
+            }
+            Some(Data(writable=false, ..)) => {
+              if strict {
+                raise @errors.TypeError(
+                  message="Cannot assign to read only property",
+                )
+              }
+              return value
+            }
+            Some(Data(writable=true, ..)) => ()
             None => {
               // Walk prototype chain for inherited symbol setters. Writable
               // data on a proto (explicit or implicit via symbol_properties)
@@ -1420,36 +1380,28 @@ pub fn Interpreter::set_computed_property(
                   Object(proto_data) => {
                     let mut stop_at_writable_data = false
                     match proto_data.bag.get_symbol_descriptor(sym.id) {
-                      Some(desc) =>
-                        match desc.setter {
-                          Some(setter) => {
-                            let _ = self.call_value(
-                              setter,
-                              receiver,
-                              [value],
-                              loc,
-                            )
-                            return value
-                          }
-                          None =>
-                            if desc.getter is Some(_) {
-                              if strict {
-                                raise @errors.TypeError(
-                                  message="Cannot set property which has only a getter",
-                                )
-                              }
-                              return value
-                            } else if !desc.writable {
-                              if strict {
-                                raise @errors.TypeError(
-                                  message="Cannot assign to read only property",
-                                )
-                              }
-                              return value
-                            } else {
-                              stop_at_writable_data = true
-                            }
+                      Some(Accessor(setter=Some(setter), ..)) => {
+                        let _ = self.call_value(setter, receiver, [value], loc)
+                        return value
+                      }
+                      Some(Accessor(setter=None, ..)) => {
+                        if strict {
+                          raise @errors.TypeError(
+                            message="Cannot set property which has only a getter",
+                          )
                         }
+                        return value
+                      }
+                      Some(Data(writable=false, ..)) => {
+                        if strict {
+                          raise @errors.TypeError(
+                            message="Cannot assign to read only property",
+                          )
+                        }
+                        return value
+                      }
+                      Some(Data(writable=true, ..)) =>
+                        stop_at_writable_data = true
                       None =>
                         if proto_data.bag.has_symbol(sym.id) {
                           stop_at_writable_data = true
@@ -1535,29 +1487,27 @@ pub fn Interpreter::set_computed_property(
           let prop = to_js_string(key, interp=Some(self))
           // Check for accessor descriptor (setter) on string key
           match data.bag.descriptors.get(prop) {
-            Some(desc) =>
-              match desc.setter {
-                Some(setter) => {
-                  let _ = self.call_value(setter, receiver, [value], loc)
-                  return value
-                }
-                None =>
-                  if desc.getter is Some(_) {
-                    if strict {
-                      raise @errors.TypeError(
-                        message="Cannot set property \{prop} which has only a getter",
-                      )
-                    }
-                    return value
-                  } else if !desc.writable {
-                    if strict {
-                      raise @errors.TypeError(
-                        message="Cannot assign to read only property '\{prop}'",
-                      )
-                    }
-                    return value
-                  }
+            Some(Accessor(setter=Some(setter), ..)) => {
+              let _ = self.call_value(setter, receiver, [value], loc)
+              return value
+            }
+            Some(Accessor(setter=None, ..)) => {
+              if strict {
+                raise @errors.TypeError(
+                  message="Cannot set property \{prop} which has only a getter",
+                )
               }
+              return value
+            }
+            Some(Data(writable=false, ..)) => {
+              if strict {
+                raise @errors.TypeError(
+                  message="Cannot assign to read only property '\{prop}'",
+                )
+              }
+              return value
+            }
+            Some(Data(writable=true, ..)) => ()
             None => {
               // Walk prototype chain for inherited setters. Writable data on
               // a proto (explicit or implicit via bag.properties) terminates
@@ -1584,36 +1534,28 @@ pub fn Interpreter::set_computed_property(
                     }
                     let mut stop_at_writable_data = false
                     match proto_data.bag.descriptors.get(prop) {
-                      Some(desc) =>
-                        match desc.setter {
-                          Some(setter) => {
-                            let _ = self.call_value(
-                              setter,
-                              receiver,
-                              [value],
-                              loc,
-                            )
-                            return value
-                          }
-                          None =>
-                            if desc.getter is Some(_) {
-                              if strict {
-                                raise @errors.TypeError(
-                                  message="Cannot set property \{prop} which has only a getter",
-                                )
-                              }
-                              return value
-                            } else if !desc.writable {
-                              if strict {
-                                raise @errors.TypeError(
-                                  message="Cannot assign to read only property '\{prop}'",
-                                )
-                              }
-                              return value
-                            } else {
-                              stop_at_writable_data = true
-                            }
+                      Some(Accessor(setter=Some(setter), ..)) => {
+                        let _ = self.call_value(setter, receiver, [value], loc)
+                        return value
+                      }
+                      Some(Accessor(setter=None, ..)) => {
+                        if strict {
+                          raise @errors.TypeError(
+                            message="Cannot set property \{prop} which has only a getter",
+                          )
                         }
+                        return value
+                      }
+                      Some(Data(writable=false, ..)) => {
+                        if strict {
+                          raise @errors.TypeError(
+                            message="Cannot assign to read only property '\{prop}'",
+                          )
+                        }
+                        return value
+                      }
+                      Some(Data(writable=true, ..)) =>
+                        stop_at_writable_data = true
                       None =>
                         if proto_data.bag.properties.contains(prop) {
                           stop_at_writable_data = true
@@ -1750,22 +1692,19 @@ pub fn Interpreter::set_computed_property(
               None => data.elements.length().to_int64()
             }
             match data.bag.descriptors.get(prop) {
-              Some(desc) =>
-                match desc.setter {
-                  Some(setter) => {
-                    let _ = self.call_value(setter, receiver, [value], loc)
-                    return value
-                  }
-                  None =>
-                    if !desc.writable {
-                      if strict {
-                        raise @errors.TypeError(
-                          message="Cannot assign to read only property '\{prop}'",
-                        )
-                      }
-                      return value
-                    }
+              Some(Accessor(setter=Some(setter), ..)) => {
+                let _ = self.call_value(setter, receiver, [value], loc)
+                return value
+              }
+              Some(Accessor(setter=None, ..) | Data(writable=false, ..)) => {
+                if strict {
+                  raise @errors.TypeError(
+                    message="Cannot assign to read only property '\{prop}'",
+                  )
                 }
+                return value
+              }
+              Some(Data(writable=true, ..)) => ()
               None => ()
             }
             let is_sparse_own = data.bag.properties.contains(prop) ||
@@ -1874,27 +1813,19 @@ pub fn Interpreter::set_computed_property(
                       None => data.elements.length().to_int64()
                     }
                     match data.bag.descriptors.get(prop) {
-                      Some(desc) =>
-                        match desc.setter {
-                          Some(setter) => {
-                            let _ = self.call_value(
-                              setter,
-                              receiver,
-                              [value],
-                              loc,
-                            )
-                            return value
-                          }
-                          None =>
-                            if !desc.writable {
-                              if strict {
-                                raise @errors.TypeError(
-                                  message="Cannot assign to read only property '\{prop}'",
-                                )
-                              }
-                              return value
-                            }
+                      Some(Accessor(setter=Some(setter), ..)) => {
+                        let _ = self.call_value(setter, receiver, [value], loc)
+                        return value
+                      }
+                      Some(Accessor(setter=None, ..) | Data(writable=false, ..)) => {
+                        if strict {
+                          raise @errors.TypeError(
+                            message="Cannot assign to read only property '\{prop}'",
+                          )
                         }
+                        return value
+                      }
+                      Some(Data(writable=true, ..)) => ()
                       None => ()
                     }
                     let is_sparse_own = data.bag.properties.contains(prop) ||
@@ -1962,22 +1893,19 @@ pub fn Interpreter::set_computed_property(
             }
             if !handled {
               match data.bag.descriptors.get(prop) {
-                Some(desc) =>
-                  match desc.setter {
-                    Some(setter) => {
-                      let _ = self.call_value(setter, receiver, [value], loc)
-                      return value
-                    }
-                    None =>
-                      if !desc.writable {
-                        if strict {
-                          raise @errors.TypeError(
-                            message="Cannot assign to read only property '\{prop}'",
-                          )
-                        }
-                        return value
-                      }
+                Some(Accessor(setter=Some(setter), ..)) => {
+                  let _ = self.call_value(setter, receiver, [value], loc)
+                  return value
+                }
+                Some(Accessor(setter=None, ..) | Data(writable=false, ..)) => {
+                  if strict {
+                    raise @errors.TypeError(
+                      message="Cannot assign to read only property '\{prop}'",
+                    )
                   }
+                  return value
+                }
+                Some(Data(writable=true, ..)) => ()
                 None => ()
               }
               if !data.extensible {

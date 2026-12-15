@@ -1027,8 +1027,8 @@ fn check_global_function_declarations(
           let definable = match ordinary_get_own_string_desc(data.bag, name) {
             None => data.extensible
             Some(desc) =>
-              desc.configurable ||
-              (!desc.is_accessor && desc.writable && desc.enumerable)
+              desc.is_configurable() ||
+              desc is Data(writable=true, enumerable=true, ..)
           }
           if !definable {
             raise @errors.TypeError(
