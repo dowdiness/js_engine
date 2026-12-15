@@ -55,23 +55,10 @@ fn setup_symbol_builtins(
     length=0,
     fn(this_val, _args) raise {
       match this_val {
-        Value::Symbol(sym) =>
+        Value::Symbol(sym) | Object({ kind: SymbolObject(sym), .. }) =>
           match sym.description {
             Some(desc) => Value::String_("Symbol(\{desc})")
             None => Value::String_("Symbol()")
-          }
-        Object(data) =>
-          // Support Symbol wrapper objects (e.g. Object(sym).toString())
-          match data.bag.get_internal_slot(@runtime.SymbolData) {
-            Some(Value::Symbol(sym)) =>
-              match sym.description {
-                Some(desc) => Value::String_("Symbol(\{desc})")
-                None => Value::String_("Symbol()")
-              }
-            _ =>
-              raise @errors.TypeError(
-                message="Symbol.prototype.toString requires a Symbol",
-              )
           }
         _ =>
           raise @errors.TypeError(
@@ -87,15 +74,7 @@ fn setup_symbol_builtins(
     fn(this_val, _args) raise {
       match this_val {
         Symbol(_) => this_val
-        Object(data) =>
-          // Support Symbol wrapper objects
-          match data.bag.get_internal_slot(@runtime.SymbolData) {
-            Some(sym) => sym
-            _ =>
-              raise @errors.TypeError(
-                message="Symbol.prototype.valueOf requires a Symbol",
-              )
-          }
+        Object({ kind: SymbolObject(sym), .. }) => Symbol(sym)
         _ =>
           raise @errors.TypeError(
             message="Symbol.prototype.valueOf requires a Symbol",
@@ -111,22 +90,10 @@ fn setup_symbol_builtins(
     length=0,
     fn(this_val, _args) raise {
       match this_val {
-        Value::Symbol(sym) =>
+        Value::Symbol(sym) | Object({ kind: SymbolObject(sym), .. }) =>
           match sym.description {
             Some(desc) => Value::String_(desc)
             None => Undefined
-          }
-        Object(data) =>
-          match data.bag.get_internal_slot(@runtime.SymbolData) {
-            Some(Value::Symbol(sym)) =>
-              match sym.description {
-                Some(desc) => Value::String_(desc)
-                None => Undefined
-              }
-            _ =>
-              raise @errors.TypeError(
-                message="Symbol.prototype.description requires a Symbol",
-              )
           }
         _ =>
           raise @errors.TypeError(
@@ -155,14 +122,7 @@ fn setup_symbol_builtins(
     fn(this_val, _args) raise {
       match this_val {
         Symbol(_) => this_val
-        Object(data) =>
-          match data.bag.get_internal_slot(@runtime.SymbolData) {
-            Some(sym) => sym
-            _ =>
-              raise @errors.TypeError(
-                message="Symbol[Symbol.toPrimitive] requires a Symbol",
-              )
-          }
+        Object({ kind: SymbolObject(sym), .. }) => Symbol(sym)
         _ =>
           raise @errors.TypeError(
             message="Symbol[Symbol.toPrimitive] requires a Symbol",

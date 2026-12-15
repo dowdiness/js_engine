@@ -110,6 +110,7 @@ fn make_startup_interpreter_core() -> StartupInterpreterCore {
     annex_b: false,
     realm_state,
     module_registry: Map([]),
+    module_namespace_cache: [],
     module_exports: Map([]),
     module_export_bindings: [],
     stdlib_hooks: make_startup_stdlib_hooks(),

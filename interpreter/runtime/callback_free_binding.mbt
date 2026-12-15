@@ -9,9 +9,7 @@ priv enum CallbackFreeBindingSnapshot {
 fn callback_free_binding_value_is_unsafe(value : Value) -> Bool {
   match value {
     Object(data) =>
-      data.class_name == MODULE_NAMESPACE_CACHE_CLASS ||
-      data.class_name == "ModuleTDZ" ||
-      data.class_name == "ModuleExportCell"
+      data.class_name == "ModuleTDZ" || data.class_name == "ModuleExportCell"
     _ => false
   }
 }

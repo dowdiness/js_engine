@@ -2130,7 +2130,7 @@ pub fn get_bound_func_name(target : Value) -> String {
         Callable(ClassConstructor({ name: n, .. })) => "bound " + n
         Callable(MethodCallable(n, _)) => "bound " + n
         Callable(
-          InterpreterCallable(n, _)
+          InterpreterCallable(n, _, ..)
           | InterpreterCallableWithContext(n, _),
         ) => "bound " + n
         Callable(ExecutorCallable(executable)) => "bound " + executable.name()
@@ -2183,7 +2183,7 @@ pub fn get_func_length(callable : Callable) -> Int32 {
     FuncCallMethod(_) => 1
     FuncApplyMethod(_) => 2
     MethodCallable(_, _) => 0
-    InterpreterCallable(_, _) => 0
+    InterpreterCallable(_, _, ..) => 0
     InterpreterCallableWithContext(_, _) => 0
     ExecutorCallable(executable) => executable.length()
     NonConstructableInterpreterCallable(_, _) => 0

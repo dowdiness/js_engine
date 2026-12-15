@@ -142,7 +142,7 @@ fn json_bridge_value_to_json(
           "objects with symbol properties are not accepted as JSON data",
         )
       }
-      guard data.bag.internal_slot_count() == 0 &&
+      guard data.bag.private_brand_count() == 0 &&
         data.bag.host_slot_count() == 0 else {
         raise JsonBridgeFailure(
           "objects with internal or host state are not accepted as JSON data",

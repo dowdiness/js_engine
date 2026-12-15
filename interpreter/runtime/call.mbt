@@ -1198,7 +1198,14 @@ pub fn Interpreter::call_value(
 }
 
 ///|
-fn box_primitive_call_this(value : Value, realm_state : RealmState) -> Value {
+
+///|
+/// ECMA-262 §7.1.18 `ToObject` primitive boxing for String, Number, Boolean,
+/// and Symbol values. Non-primitive values are returned unchanged.
+pub fn box_primitive_to_object(
+  value : Value,
+  realm_state : RealmState,
+) -> Value {
   match value {
     String_(s) => {
       let utf16_units = string_to_utf16(s)
@@ -1230,44 +1237,34 @@ fn box_primitive_call_this(value : Value, realm_state : RealmState) -> Value {
         }
       }
       Object({
-        bag: make_property_bag(
-          properties~,
-          descriptors~,
-          internal_slots=Map::from_array([(StringData, String_(s))]),
-        ),
+        bag: make_property_bag(properties~, descriptors~),
         prototype: get_string_proto(realm_state=Some(realm_state)),
-        kind: Ordinary,
+        kind: StringObject(s),
         class_name: "String",
         extensible: true,
       })
     }
     Number(n) =>
       Object({
-        bag: make_property_bag(
-          internal_slots=Map::from_array([(NumberData, Number(n))]),
-        ),
+        bag: PropertyBag(),
         prototype: get_number_proto(realm_state=Some(realm_state)),
-        kind: Ordinary,
+        kind: NumberObject(n),
         class_name: "Number",
         extensible: true,
       })
     Bool(b) =>
       Object({
-        bag: make_property_bag(
-          internal_slots=Map::from_array([(BooleanData, Bool(b))]),
-        ),
+        bag: PropertyBag(),
         prototype: get_boolean_proto(realm_state=Some(realm_state)),
-        kind: Ordinary,
+        kind: BooleanObject(b),
         class_name: "Boolean",
         extensible: true,
       })
     Symbol(sym) =>
       Object({
-        bag: make_property_bag(
-          internal_slots=Map::from_array([(SymbolData, Symbol(sym))]),
-        ),
+        bag: PropertyBag(),
         prototype: get_symbol_proto(realm_state=Some(realm_state)),
-        kind: Ordinary,
+        kind: SymbolObject(sym),
         class_name: "Symbol",
         extensible: true,
       })
@@ -1340,7 +1337,7 @@ fn Interpreter::normalize_sloppy_this(
 ) -> Value {
   match this_val {
     Undefined | Null => self.global_this
-    _ => box_primitive_call_this(this_val, self.realm_state)
+    _ => box_primitive_to_object(this_val, self.realm_state)
   }
 }
 
@@ -1694,7 +1691,7 @@ fn Interpreter::call_value_impl(
         } else {
           func(args)
         }
-      InterpreterCallable(_, func) => func(self, this_val, args)
+      InterpreterCallable(_, func, ..) => func(self, this_val, args)
       InterpreterCallableWithContext(_, func) =>
         func(self, Call, this_val, args)
       NonConstructableInterpreterCallable(_, func) => func(self, args)

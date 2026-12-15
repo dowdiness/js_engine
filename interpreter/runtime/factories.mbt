@@ -1212,8 +1212,22 @@ fn stamp_function_realm_from_state_if_unstamped(
 ///|
 fn object_data_function_realm_protos(data : ObjectData) -> FunctionRealmProtos {
   match data.kind {
-    Ordinary | ArrayBuffer(_) | TypedArray(_) | DataView(_) | Generator(_) =>
-      empty_function_realm_protos()
+    Ordinary
+    | ArrayBuffer(_)
+    | TypedArray(_)
+    | DataView(_)
+    | Generator(_)
+    | StringObject(_)
+    | NumberObject(_)
+    | BooleanObject(_)
+    | SymbolObject(_)
+    | Date(_)
+    | AsyncFromSyncIterator(_)
+    | ArrayIterator(_)
+    | StringIterator(_)
+    | MapIterator(_)
+    | SetIterator(_)
+    | RegExpStringIterator(_) => empty_function_realm_protos()
     Callable(_) =>
       match data.bag.get_symbol(FUNCTION_REALM_PROTOS_PACKED_SYMBOL_ID) {
         Some(Array(arr_data)) => {
@@ -1588,7 +1602,12 @@ pub fn make_interp_method_func(
   realm_state~ : RealmState? = None,
   func : (Interpreter, Value, Array[Value]) -> Value raise Error,
 ) -> Value {
-  build_func_object(name, length, InterpreterCallable(name, func), realm_state~)
+  build_func_object(
+    name,
+    length,
+    InterpreterCallable(name, func, source_text=None),
+    realm_state~,
+  )
 }
 
 ///|

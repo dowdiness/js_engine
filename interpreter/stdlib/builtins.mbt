@@ -577,10 +577,9 @@ fn setup_builtins_with_realm_state_active(
           is_accessor: false,
         },
       },
-      internal_slots=Map::from_array([(@runtime.StringData, Value::String_(""))]),
     ),
     prototype: @runtime.get_obj_proto(realm_state=Some(realm_state)),
-    kind: Ordinary,
+    kind: StringObject(""),
     class_name: "String",
     extensible: true,
   })
@@ -742,15 +741,9 @@ fn setup_builtins_with_realm_state_active(
             }
           }
           Value::Object({
-            bag: @runtime.make_property_bag(
-              properties=props,
-              descriptors=descs,
-              internal_slots=Map::from_array([
-                (@runtime.StringData, Value::String_(str)),
-              ]),
-            ),
+            bag: @runtime.make_property_bag(properties=props, descriptors=descs),
             prototype: instance_proto,
-            kind: Ordinary,
+            kind: StringObject(str),
             class_name: "String",
             extensible: true,
           })
@@ -788,21 +781,8 @@ fn setup_builtins_with_realm_state_active(
     length=0,
     fn(this_val, _args) raise {
       match this_val {
-        Value::Bool(b) => Value::String_(b.to_string())
-        Object(data) =>
-          if data.class_name == "Boolean" {
-            match @runtime.get_boolean_data(data) {
-              Some(Value::Bool(b)) => Value::String_(b.to_string())
-              _ =>
-                raise @errors.TypeError(
-                  message="Boolean.prototype.toString requires a Boolean",
-                )
-            }
-          } else {
-            raise @errors.TypeError(
-              message="Boolean.prototype.toString requires a Boolean",
-            )
-          }
+        Value::Bool(b) | Object({ kind: BooleanObject(b), .. }) =>
+          Value::String_(b.to_string())
         _ =>
           raise @errors.TypeError(
             message="Boolean.prototype.toString requires a Boolean",
@@ -815,21 +795,8 @@ fn setup_builtins_with_realm_state_active(
     length=0,
     fn(this_val, _args) raise {
       match this_val {
-        Value::Bool(b) => Value::Bool(b)
-        Object(data) =>
-          if data.class_name == "Boolean" {
-            match @runtime.get_boolean_data(data) {
-              Some(Value::Bool(b)) => Value::Bool(b)
-              _ =>
-                raise @errors.TypeError(
-                  message="Boolean.prototype.valueOf requires a Boolean",
-                )
-            }
-          } else {
-            raise @errors.TypeError(
-              message="Boolean.prototype.valueOf requires a Boolean",
-            )
-          }
+        Value::Bool(b) | Object({ kind: BooleanObject(b), .. }) =>
+          Value::Bool(b)
         _ =>
           raise @errors.TypeError(
             message="Boolean.prototype.valueOf requires a Boolean",
@@ -845,12 +812,9 @@ fn setup_builtins_with_realm_state_active(
     bag: @runtime.make_property_bag(
       properties=boolean_proto_props,
       descriptors=boolean_proto_descs,
-      internal_slots=Map::from_array([
-        (@runtime.BooleanData, Value::Bool(false)),
-      ]),
     ),
     prototype: @runtime.get_obj_proto(realm_state=Some(realm_state)),
-    kind: Ordinary,
+    kind: BooleanObject(false),
     class_name: "Boolean",
     extensible: true,
   })
@@ -896,13 +860,9 @@ fn setup_builtins_with_realm_state_active(
             intrinsic_name="Boolean",
           )
           Value::Object({
-            bag: @runtime.make_property_bag(
-              internal_slots=Map::from_array([
-                (@runtime.BooleanData, Value::Bool(b)),
-              ]),
-            ),
+            bag: @runtime.make_property_bag(),
             prototype: instance_proto,
-            kind: Ordinary,
+            kind: BooleanObject(b),
             class_name: "Boolean",
             extensible: true,
           })

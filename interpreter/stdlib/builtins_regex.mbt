@@ -2811,26 +2811,6 @@ const REGEXP_INTRINSIC_CONSTRUCTOR_SYMBOL_ID = -122
 const REGEXP_MATCHER_SYMBOL_ID = -129
 
 ///|
-// Engine-private negative symbol IDs for RegExp String Iterator internal slots.
-// See docs/development.md hidden metadata reservation guidance.
-const REGEXP_STRING_ITERATOR_BRAND_SYMBOL_ID = -123
-
-///|
-const REGEXP_STRING_ITERATOR_REGEXP_SYMBOL_ID = -124
-
-///|
-const REGEXP_STRING_ITERATOR_STRING_SYMBOL_ID = -125
-
-///|
-const REGEXP_STRING_ITERATOR_GLOBAL_SYMBOL_ID = -126
-
-///|
-const REGEXP_STRING_ITERATOR_UNICODE_SYMBOL_ID = -127
-
-///|
-const REGEXP_STRING_ITERATOR_DONE_SYMBOL_ID = -128
-
-///|
 fn regexp_original_source_from_data(data : ObjectData) -> String? {
   match data.bag.get_symbol(REGEXP_ORIGINAL_SOURCE_SYMBOL_ID) {
     Some(Value::String_(s)) => Some(s)
@@ -3811,17 +3791,6 @@ fn regexp_exec_for_symbol_method(
 }
 
 ///|
-fn regexp_string_iterator_has_slots(data : ObjectData) -> Bool {
-  guard data.bag.symbol_properties_opt() is Some(slots) else { return false }
-  slots.contains(REGEXP_STRING_ITERATOR_BRAND_SYMBOL_ID) &&
-  slots.contains(REGEXP_STRING_ITERATOR_REGEXP_SYMBOL_ID) &&
-  slots.contains(REGEXP_STRING_ITERATOR_STRING_SYMBOL_ID) &&
-  slots.contains(REGEXP_STRING_ITERATOR_GLOBAL_SYMBOL_ID) &&
-  slots.contains(REGEXP_STRING_ITERATOR_UNICODE_SYMBOL_ID) &&
-  slots.contains(REGEXP_STRING_ITERATOR_DONE_SYMBOL_ID)
-}
-
-///|
 fn regexp_string_iterator_slot_type_error() -> Value raise Error {
   raise @errors.TypeError(
     message="RegExp String Iterator.prototype.next requires that |this| be a RegExp String Iterator",
@@ -3829,55 +3798,30 @@ fn regexp_string_iterator_slot_type_error() -> Value raise Error {
 }
 
 ///|
-fn regexp_string_iterator_set_done(data : ObjectData, done : Bool) -> Unit {
-  data.bag.set_symbol(REGEXP_STRING_ITERATOR_DONE_SYMBOL_ID, Bool(done))
-}
-
-///|
 fn regexp_string_iterator_next(
   interp : Interpreter,
   this_val : Value,
 ) -> Value raise Error {
-  let data = match this_val {
-    Object(data) => data
-    _ => return regexp_string_iterator_slot_type_error()
-  }
-  if !regexp_string_iterator_has_slots(data) {
+  guard this_val is Object({ kind: RegExpStringIterator(iter), .. }) else {
     return regexp_string_iterator_slot_type_error()
   }
-  guard data.bag.symbol_properties_opt() is Some(slots) else {
-    return regexp_string_iterator_slot_type_error()
-  }
-  match slots.get(REGEXP_STRING_ITERATOR_DONE_SYMBOL_ID) {
-    Some(Bool(true)) => return @runtime.create_iter_result(Undefined, true)
-    _ => ()
-  }
-  let regexp = match slots.get(REGEXP_STRING_ITERATOR_REGEXP_SYMBOL_ID) {
-    Some(value) => value
-    None => return regexp_string_iterator_slot_type_error()
-  }
-  let input = match slots.get(REGEXP_STRING_ITERATOR_STRING_SYMBOL_ID) {
-    Some(String_(s)) => s
-    _ => return regexp_string_iterator_slot_type_error()
-  }
-  let global = match slots.get(REGEXP_STRING_ITERATOR_GLOBAL_SYMBOL_ID) {
-    Some(Bool(value)) => value
-    _ => return regexp_string_iterator_slot_type_error()
-  }
-  let full_unicode = match slots.get(REGEXP_STRING_ITERATOR_UNICODE_SYMBOL_ID) {
-    Some(Bool(value)) => value
-    _ => return regexp_string_iterator_slot_type_error()
+  if iter.done {
+    return @runtime.create_iter_result(Undefined, true)
   }
   let loc = @token.Loc::default()
-  let match_value = regexp_exec_for_symbol_method(interp, regexp, input)
+  let match_value = regexp_exec_for_symbol_method(
+    interp,
+    iter.regexp,
+    iter.input,
+  )
   match match_value {
     Null => {
-      regexp_string_iterator_set_done(data, true)
+      iter.done = true
       @runtime.create_iter_result(Undefined, true)
     }
     _ => {
-      if !global {
-        regexp_string_iterator_set_done(data, true)
+      if !iter.global {
+        iter.done = true
         return @runtime.create_iter_result(match_value, false)
       }
       let match_str = interp.to_js_string(
@@ -3885,14 +3829,16 @@ fn regexp_string_iterator_next(
       )
       if match_str == "" {
         let this_index = regexp_to_length(
-          interp.get_property(regexp, "lastIndex", loc),
+          interp.get_property(iter.regexp, "lastIndex", loc),
           interp,
         )
         let next_index = regexp_advance_string_index(
-          input, this_index, full_unicode,
+          iter.input,
+          this_index,
+          iter.full_unicode,
         )
         let _ = interp.set_property(
-          regexp,
+          iter.regexp,
           "lastIndex",
           Value::Number(next_index),
           loc,
@@ -3912,28 +3858,16 @@ fn regexp_create_string_iterator(
   global : Bool,
   full_unicode : Bool,
 ) -> Value {
-  let sym_props : Map[Int32, Value] = Map([])
-  sym_props[REGEXP_STRING_ITERATOR_BRAND_SYMBOL_ID] = Bool(true)
-  sym_props[REGEXP_STRING_ITERATOR_REGEXP_SYMBOL_ID] = regexp
-  sym_props[REGEXP_STRING_ITERATOR_STRING_SYMBOL_ID] = String_(input)
-  sym_props[REGEXP_STRING_ITERATOR_GLOBAL_SYMBOL_ID] = Bool(global)
-  sym_props[REGEXP_STRING_ITERATOR_UNICODE_SYMBOL_ID] = Bool(full_unicode)
-  sym_props[REGEXP_STRING_ITERATOR_DONE_SYMBOL_ID] = Bool(false)
-  let sym_descs : Map[Int32, PropDescriptor] = Map([])
-  let slot_desc = regexp_internal_slot_descriptor()
-  sym_descs[REGEXP_STRING_ITERATOR_BRAND_SYMBOL_ID] = slot_desc
-  sym_descs[REGEXP_STRING_ITERATOR_REGEXP_SYMBOL_ID] = slot_desc
-  sym_descs[REGEXP_STRING_ITERATOR_STRING_SYMBOL_ID] = slot_desc
-  sym_descs[REGEXP_STRING_ITERATOR_GLOBAL_SYMBOL_ID] = slot_desc
-  sym_descs[REGEXP_STRING_ITERATOR_UNICODE_SYMBOL_ID] = slot_desc
-  sym_descs[REGEXP_STRING_ITERATOR_DONE_SYMBOL_ID] = slot_desc
   Value::Object({
-    bag: @runtime.make_property_bag(
-      symbol_properties=sym_props,
-      symbol_descriptors=sym_descs,
-    ),
+    bag: @runtime.make_property_bag(),
     prototype: get_regexp_string_iterator_proto(realm_state),
-    kind: Ordinary,
+    kind: RegExpStringIterator({
+      regexp,
+      input,
+      global,
+      full_unicode,
+      done: false,
+    }),
     class_name: "RegExp String Iterator",
     extensible: true,
   })
@@ -4999,62 +4933,20 @@ fn process_replacement(
 pub fn get_regexp_string_iterator_proto(
   realm_state : @runtime.RealmState,
 ) -> Value {
-  let well_known_symbols = realm_state.well_known_symbols
   match realm_state.runtime_iterator_prototypes.regexp_string_iterator_proto {
     Some(proto) => proto
     None => {
-      let iterator_sym = well_known_symbols.iterator
-      let tostringtag_sym = well_known_symbols.to_string_tag
-      let proto_sym_props : Map[Int32, Value] = Map([])
-      proto_sym_props[tostringtag_sym.id] = Value::String_(
+      let proto = realm_state.make_iterator_proto(
         "RegExp String Iterator",
-      )
-      let proto_props : Map[String, Value] = Map([])
-      let proto_sym_descs : Map[Int32, PropDescriptor] = Map([])
-      proto_sym_descs[tostringtag_sym.id] = {
-        writable: false,
-        enumerable: false,
-        configurable: true,
-        getter: None,
-        setter: None,
-        is_accessor: false,
-      }
-      // Add [Symbol.iterator] that returns the iterator itself
-      proto_sym_props[iterator_sym.id] = @runtime.make_method_func(
-        name="[Symbol.iterator]",
-        length=0,
-        realm_state=Some(realm_state),
-        fn(this_val, _args) { this_val },
-      )
-      proto_props["next"] = @runtime.make_interp_method_func(
-        name="next",
-        length=0,
-        realm_state=Some(realm_state),
-        fn(interp, this_val, _args) raise {
-          regexp_string_iterator_next(interp, this_val)
-        },
-      )
-      let proto_descs : Map[String, PropDescriptor] = Map([])
-      proto_descs["next"] = {
-        writable: true,
-        enumerable: false,
-        configurable: true,
-        getter: None,
-        setter: None,
-        is_accessor: false,
-      }
-      let proto : Value = Value::Object({
-        bag: @runtime.make_property_bag(
-          properties=proto_props,
-          descriptors=proto_descs,
-          symbol_properties=proto_sym_props,
-          symbol_descriptors=proto_sym_descs,
+        @runtime.make_interp_method_func(
+          name="next",
+          length=0,
+          realm_state=Some(realm_state),
+          fn(interp, this_val, _args) raise {
+            regexp_string_iterator_next(interp, this_val)
+          },
         ),
-        prototype: realm_state.get_iterator_proto(),
-        kind: Ordinary,
-        class_name: "RegExp String Iterator",
-        extensible: true,
-      })
+      )
       realm_state.runtime_iterator_prototypes.regexp_string_iterator_proto = Some(
         proto,
       )

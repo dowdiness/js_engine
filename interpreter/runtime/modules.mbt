@@ -13,7 +13,7 @@ fn Interpreter::exec_import(
   // import defaultExport from 'source'
   match default_import {
     Some(name) =>
-      match module_export_map_get_public(module_exports, "default") {
+      match module_exports.get("default") {
         Some(_) =>
           env.def(
             name,
@@ -29,7 +29,7 @@ fn Interpreter::exec_import(
   }
   // import { name1, name2 as alias } from 'source'
   for spec in specifiers {
-    match module_export_map_get_public(module_exports, spec.imported) {
+    match module_exports.get(spec.imported) {
       Some(_) =>
         env.def(
           spec.local_name,
@@ -84,8 +84,7 @@ fn Interpreter::exec_export_named(
       // namespace objects observe live values while a cycle is evaluating.
       let src_exports = self.resolve_module_exports(src, loc)
       for spec in specifiers {
-        let value = match
-          module_export_map_get_public(src_exports, spec.local_name) {
+        let value = match src_exports.get(spec.local_name) {
           Some(v) => v
           None =>
             raise @errors.SyntaxError(
@@ -127,14 +126,8 @@ fn Interpreter::exec_export_all(
           Some(_) => false
           None => true
         }
-        if k != "default" &&
-          !is_private_module_export_entry(k, v) &&
-          should_copy {
-          let export_value = match module_namespace_public_export_value(v) {
-            Some(public_value) => public_value
-            None => v
-          }
-          self.module_exports[k] = export_value
+        if k != "default" && should_copy {
+          self.module_exports[k] = v
         }
       })
   }

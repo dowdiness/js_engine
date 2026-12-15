@@ -69,13 +69,14 @@ test "async from sync return propagates rejection without a second close" {
   let wrapper = @runtime.make_object(
     Map([]),
     proto,
-    Ordinary,
+    AsyncFromSyncIterator({
+      sync_iterator: iterator,
+      sync_next_method: Undefined,
+    }),
     "Object",
     Map([]),
     true,
   )
-  guard wrapper is Value::Object(data) else { fail("expected wrapper") }
-  data.bag.set_internal_slot(SyncIterator, iterator)
   let loc = @token.Loc::default()
   let return_method = interp.get_property(wrapper, "return", loc)
   let promise = interp.call_value(return_method, wrapper, [], loc)

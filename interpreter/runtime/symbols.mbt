@@ -23,7 +23,7 @@ pub fn is_constructor_value(v : Value) -> Bool {
         Callable(NonConstructableInterpreterCallable(_, _)) => false
         Callable(MethodCallable(_, _)) => false
         Callable(
-          InterpreterCallable(_, _)
+          InterpreterCallable(_, _, ..)
           | InterpreterCallableWithContext(_, _),
         ) =>
           // InterpreterCallable is a constructor if it has a prototype property

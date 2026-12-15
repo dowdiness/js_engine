@@ -21,10 +21,10 @@ test "private accessor function names include the prefix and hash" {
 }
 
 ///|
-test "ordinary class without private members skips PrivateBrandStore allocation" {
+test "ordinary class without private members skips private brand allocation" {
   let interp = Interpreter::new()
   let source = "class Plain { x = 1; m() {} } var p = new Plain();"
   ignore(interp.run(@parser.parse(source, goal=@token.Script).stmts))
   guard interp.global.get("p") is Object(data) else { fail("missing instance") }
-  assert_true(data.bag.get_internal_slot(PrivateBrandStore) is None)
+  assert_false(data.bag.has_any_private_brands())
 }

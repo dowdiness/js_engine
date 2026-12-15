@@ -501,7 +501,7 @@ fn ExecutorComputedPropertyGetFrame::ensure_lookup_target(
   match self.lookup_target {
     Some(target) => target
     None => {
-      let target = box_primitive_call_this(
+      let target = box_primitive_to_object(
         self.request.target,
         interp.realm_state,
       )
@@ -2754,7 +2754,7 @@ fn direct_executor_property_getter(
   match target {
     Object(data) if data.class_name == "Object" &&
       data.kind is Ordinary &&
-      !data.bag.has_any_internal_slots() &&
+      !data.bag.has_any_private_brands() &&
       !data.bag.has_any_host_slots() =>
       match data.bag.descriptors.get(property_name) {
         Some(descriptor) if descriptor.is_accessor =>
@@ -2786,7 +2786,7 @@ fn direct_executor_property_getter_in_plain_chain(
     match current {
       Object(data) if data.class_name == "Object" &&
         data.kind is Ordinary &&
-        !data.bag.has_any_internal_slots() &&
+        !data.bag.has_any_private_brands() &&
         !data.bag.has_any_host_slots() =>
         match data.bag.descriptors.get(property_name) {
           Some(descriptor) if descriptor.is_accessor =>
@@ -2824,7 +2824,7 @@ fn direct_executor_property_setter(
     match current {
       Object(data) if data.class_name == "Object" &&
         data.kind is Ordinary &&
-        !data.bag.has_any_internal_slots() &&
+        !data.bag.has_any_private_brands() &&
         !data.bag.has_any_host_slots() =>
         match data.bag.descriptors.get(property_name) {
           Some(descriptor) if descriptor.is_accessor =>
@@ -2859,7 +2859,7 @@ fn direct_executor_symbol_property_setter_in_plain_chain(
     match current {
       Object(data) if data.class_name == "Object" &&
         data.kind is Ordinary &&
-        !data.bag.has_any_internal_slots() &&
+        !data.bag.has_any_private_brands() &&
         !data.bag.has_any_host_slots() =>
         match data.bag.get_symbol_descriptor(symbol_id) {
           Some(descriptor) if descriptor.is_accessor =>
@@ -2896,7 +2896,7 @@ fn direct_executor_symbol_property_getter_in_plain_chain(
     match current {
       Object(data) if data.class_name == "Object" &&
         data.kind is Ordinary &&
-        !data.bag.has_any_internal_slots() &&
+        !data.bag.has_any_private_brands() &&
         !data.bag.has_any_host_slots() =>
         match data.bag.get_symbol_descriptor(symbol_id) {
           Some(descriptor) if descriptor.is_accessor =>
@@ -2935,7 +2935,7 @@ fn direct_executor_proxy_boundary_in_plain_chain(
       Proxy(_) => break Some(current)
       Object(data) if data.class_name == "Object" &&
         data.kind is Ordinary &&
-        !data.bag.has_any_internal_slots() &&
+        !data.bag.has_any_private_brands() &&
         !data.bag.has_any_host_slots() => {
         let has_own = match key {
           ExecutorStringPropertyGetKey(property_name) =>

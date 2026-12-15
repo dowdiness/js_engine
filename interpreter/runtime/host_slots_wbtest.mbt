@@ -66,16 +66,17 @@ test "host slot keys from reserve are distinct" {
 }
 
 ///|
-test "set_host_slot does not touch internal_slots" {
+test "set_host_slot does not touch private_brands" {
   let data = empty_object_data()
-  data.bag.set_internal_slot(StringData, String_("engine"))
+  data.bag.ensure_private_brand(1)["#x"] = String_("engine")
   let key = HostSlotKey::reserve()
   set_host_slot(data, key, Number(7.0))
-  guard data.bag.get_internal_slot(StringData) is Some(String_("engine")) else {
-    fail("engine internal slot must be unchanged")
+  guard data.bag.get_private_brand(1) is Some(fields) &&
+    fields.get("#x") is Some(String_("engine")) else {
+    fail("private brand field must be unchanged")
   }
-  guard data.bag.get_internal_slot(NumberData) is None else {
-    fail("must not invent engine slots")
+  guard !data.bag.has_private_brand(2) else {
+    fail("must not invent private brands")
   }
 }
 

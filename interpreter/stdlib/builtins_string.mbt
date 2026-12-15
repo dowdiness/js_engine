@@ -2158,16 +2158,7 @@ fn this_to_string_impl(
       raise @errors.TypeError(
         message="Cannot convert a Symbol value to a string",
       )
-    Object(data) =>
-      // Check if it's a boxed String wrapper object
-      if data.class_name == "String" {
-        match data.bag.get_internal_slot(@runtime.StringData) {
-          Some(Value::String_(s)) => s
-          _ => @runtime.to_js_string(this_val, interp~)
-        }
-      } else {
-        @runtime.to_js_string(this_val, interp~)
-      }
+    Object({ kind: StringObject(s), .. }) => s
     _ => @runtime.to_js_string(this_val, interp~)
   }
 }
@@ -2247,7 +2238,7 @@ pub fn setup_string_prototype(
                     Callable(NonConstructableCallable(_, f)) => f(args)
                     Callable(NonConstructableInterpreterCallable(_, f)) =>
                       f(interp, args)
-                    Callable(InterpreterCallable(_, f)) =>
+                    Callable(InterpreterCallable(_, f, ..)) =>
                       f(interp, this_val, args)
                     Callable(InterpreterCallableWithContext(_, f)) =>
                       f(interp, Call, this_val, args)

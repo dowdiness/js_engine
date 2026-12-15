@@ -1,109 +1,26 @@
 ///|
-const MODULE_NAMESPACE_OBJECT_KEY = "[[NamespaceObject]]"
-
-///|
-const MODULE_NAMESPACE_CACHE_CLASS = "ModuleNamespaceCache"
-
-///|
-fn make_module_namespace_cache(ns_obj : Value) -> Value {
-  Object({
-    bag: make_property_bag(
-      internal_slots=Map::from_array([(NamespaceObject, ns_obj)]),
-    ),
-    prototype: Null,
-    kind: Ordinary,
-    class_name: MODULE_NAMESPACE_CACHE_CLASS,
-    extensible: false,
-  })
-}
-
-///|
-fn make_module_namespace_cache_with_export(
-  ns_obj : Value,
-  export_value : Value,
-) -> Value {
-  Object({
-    bag: make_property_bag(
-      internal_slots=Map::from_array([
-        (NamespaceObject, ns_obj),
-        (ExportValue, export_value),
-      ]),
-    ),
-    prototype: Null,
-    kind: Ordinary,
-    class_name: MODULE_NAMESPACE_CACHE_CLASS,
-    extensible: false,
-  })
-}
-
-///|
-fn module_namespace_cached_value(value : Value) -> Value? {
-  match value {
-    Object(data) if data.class_name == MODULE_NAMESPACE_CACHE_CLASS =>
-      data.bag.get_internal_slot(NamespaceObject)
-    _ => None
-  }
-}
-
-///|
-fn module_namespace_public_export_value(value : Value) -> Value? {
-  match value {
-    Object(data) if data.class_name == MODULE_NAMESPACE_CACHE_CLASS =>
-      data.bag.get_internal_slot(ExportValue)
-    _ => None
-  }
-}
-
-///|
-fn is_private_module_export_entry(name : String, value : Value) -> Bool {
-  name == MODULE_NAMESPACE_OBJECT_KEY &&
-  module_namespace_cached_value(value) is Some(_) &&
-  module_namespace_public_export_value(value) is None
-}
-
-///|
-fn module_export_map_get_public(
-  exports_map : Map[String, Value],
-  export_name : String,
-) -> Value? {
-  match exports_map.get(export_name) {
-    Some(value) =>
-      match module_namespace_public_export_value(value) {
-        Some(public_value) => Some(public_value)
-        None =>
-          if is_private_module_export_entry(export_name, value) {
-            None
-          } else {
-            Some(value)
-          }
-      }
-    _ => None
-  }
-}
-
-///|
 fn module_export_entry_is_live_cell(value : Value) -> Bool {
-  let public_value = match module_namespace_public_export_value(value) {
-    Some(v) => v
-    None => value
-  }
-  match public_value {
+  match value {
     Object(data) => data.class_name == "ModuleExportCell"
     _ => false
   }
 }
 
 ///|
-/// A private marker for exported bindings that exist during module
+/// A private thunk for exported bindings that exist during module
 /// instantiation but have not been initialized yet. Namespace access resolves
 /// this marker to the ReferenceError required for TDZ exports.
 fn make_module_tdz_marker(export_name : String) -> Value {
   Object({
-    bag: make_property_bag(
-      internal_slots=Map::from_array([(ExportName, String_(export_name))]),
-    ),
+    bag: PropertyBag(),
     prototype: Null,
-    kind: Ordinary,
+    kind: Callable(
+      NonConstructableCallable("tdz \{export_name}", fn(_args) raise {
+        raise @errors.ReferenceError(
+          message="Cannot access '\{export_name}' before initialization",
+        )
+      }),
+    ),
     class_name: "ModuleTDZ",
     extensible: false,
   })
@@ -141,7 +58,7 @@ fn make_module_import_cell(
     prototype: Null,
     kind: Callable(
       NonConstructableCallable("get import \{export_name}", fn(_args) raise {
-        match module_export_map_get_public(module_exports, export_name) {
+        match module_exports.get(export_name) {
           Some(value) => resolve_module_export_value(value)
           None =>
             raise @errors.SyntaxError(
@@ -157,21 +74,9 @@ fn make_module_import_cell(
 
 ///|
 fn resolve_module_export_value(value : Value) -> Value raise Error {
-  match module_namespace_public_export_value(value) {
-    Some(public_value) => return resolve_module_export_value(public_value)
-    None => ()
-  }
   match value {
-    Object(data) if data.class_name == "ModuleTDZ" => {
-      let export_name = match data.bag.get_internal_slot(ExportName) {
-        Some(String_(name)) => name
-        _ => "export"
-      }
-      raise @errors.ReferenceError(
-        message="Cannot access '\{export_name}' before initialization",
-      )
-    }
-    Object(data) if data.class_name == "ModuleExportCell" =>
+    Object(data) if data.class_name == "ModuleExportCell" ||
+      data.class_name == "ModuleTDZ" =>
       match data.kind {
         Callable(NonConstructableCallable(_, get_value)) => get_value([])
         _ => Undefined
@@ -198,20 +103,14 @@ fn Interpreter::create_module_namespace_object(
   self : Interpreter,
   module_exports : Map[String, Value],
 ) -> Value {
-  match module_exports.get(MODULE_NAMESPACE_OBJECT_KEY) {
-    Some(cached) =>
-      match module_namespace_cached_value(cached) {
-        Some(ns_obj) => return ns_obj
-        None => ()
-      }
-    None => ()
+  for entry in self.module_namespace_cache {
+    if physical_equal(entry.0, module_exports) {
+      return entry.1
+    }
   }
   let ns_props : Map[String, Value] = Map([])
   let ns_descs : Map[String, PropDescriptor] = Map([])
-  module_exports.each(fn(k, v) {
-    if is_private_module_export_entry(k, v) {
-      return
-    }
+  module_exports.each(fn(k, _v) {
     ns_props[k] = Undefined
     ns_descs[k] = {
       writable: false,
@@ -246,16 +145,7 @@ fn Interpreter::create_module_namespace_object(
     class_name: "Module",
     extensible: false,
   })
-  match module_exports.get(MODULE_NAMESPACE_OBJECT_KEY) {
-    Some(public_value) =>
-      module_exports[MODULE_NAMESPACE_OBJECT_KEY] = make_module_namespace_cache_with_export(
-        ns_obj, public_value,
-      )
-    None =>
-      module_exports[MODULE_NAMESPACE_OBJECT_KEY] = make_module_namespace_cache(
-        ns_obj,
-      )
-  }
+  self.module_namespace_cache.push((module_exports, ns_obj))
   ns_obj
 }
 
