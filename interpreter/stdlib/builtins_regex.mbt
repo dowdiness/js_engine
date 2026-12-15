@@ -4933,62 +4933,20 @@ fn process_replacement(
 pub fn get_regexp_string_iterator_proto(
   realm_state : @runtime.RealmState,
 ) -> Value {
-  let well_known_symbols = realm_state.well_known_symbols
   match realm_state.runtime_iterator_prototypes.regexp_string_iterator_proto {
     Some(proto) => proto
     None => {
-      let iterator_sym = well_known_symbols.iterator
-      let tostringtag_sym = well_known_symbols.to_string_tag
-      let proto_sym_props : Map[Int32, Value] = Map([])
-      proto_sym_props[tostringtag_sym.id] = Value::String_(
+      let proto = realm_state.make_iterator_proto(
         "RegExp String Iterator",
-      )
-      let proto_props : Map[String, Value] = Map([])
-      let proto_sym_descs : Map[Int32, PropDescriptor] = Map([])
-      proto_sym_descs[tostringtag_sym.id] = {
-        writable: false,
-        enumerable: false,
-        configurable: true,
-        getter: None,
-        setter: None,
-        is_accessor: false,
-      }
-      // Add [Symbol.iterator] that returns the iterator itself
-      proto_sym_props[iterator_sym.id] = @runtime.make_method_func(
-        name="[Symbol.iterator]",
-        length=0,
-        realm_state=Some(realm_state),
-        fn(this_val, _args) { this_val },
-      )
-      proto_props["next"] = @runtime.make_interp_method_func(
-        name="next",
-        length=0,
-        realm_state=Some(realm_state),
-        fn(interp, this_val, _args) raise {
-          regexp_string_iterator_next(interp, this_val)
-        },
-      )
-      let proto_descs : Map[String, PropDescriptor] = Map([])
-      proto_descs["next"] = {
-        writable: true,
-        enumerable: false,
-        configurable: true,
-        getter: None,
-        setter: None,
-        is_accessor: false,
-      }
-      let proto : Value = Value::Object({
-        bag: @runtime.make_property_bag(
-          properties=proto_props,
-          descriptors=proto_descs,
-          symbol_properties=proto_sym_props,
-          symbol_descriptors=proto_sym_descs,
+        @runtime.make_interp_method_func(
+          name="next",
+          length=0,
+          realm_state=Some(realm_state),
+          fn(interp, this_val, _args) raise {
+            regexp_string_iterator_next(interp, this_val)
+          },
         ),
-        prototype: realm_state.get_iterator_proto(),
-        kind: Ordinary,
-        class_name: "RegExp String Iterator",
-        extensible: true,
-      })
+      )
       realm_state.runtime_iterator_prototypes.regexp_string_iterator_proto = Some(
         proto,
       )

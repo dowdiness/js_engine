@@ -1,50 +1,16 @@
 ///|
-// Hidden slot on the realm-owned Array.prototype that preserves the original
-// %ArrayProto_values% intrinsic even if user code later mutates the public
-// `Array.prototype.values` property.
-const ARRAY_PROTO_VALUES_INTRINSIC_SYMBOL_ID = -112
-
-///|
-fn array_iterator_internal_slot_descriptor() -> PropDescriptor {
-  {
-    writable: false,
-    enumerable: false,
-    configurable: false,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
-}
-
-///|
 pub fn RealmState::set_array_proto_values_intrinsic(
   self : RealmState,
   values_fn : Value,
 ) -> Unit {
-  match self.get_array_proto() {
-    Object(proto_data) => {
-      proto_data.bag.set_symbol(
-        ARRAY_PROTO_VALUES_INTRINSIC_SYMBOL_ID,
-        values_fn,
-      )
-      proto_data.bag.set_symbol_descriptor(
-        ARRAY_PROTO_VALUES_INTRINSIC_SYMBOL_ID,
-        array_iterator_internal_slot_descriptor(),
-      )
-    }
-    _ => ()
-  }
+  self.array_proto_values_intrinsic = Some(values_fn)
 }
 
 ///|
 pub fn RealmState::get_array_proto_values_intrinsic(
   self : RealmState,
 ) -> Value? {
-  match self.get_array_proto() {
-    Object(proto_data) =>
-      proto_data.bag.get_symbol(ARRAY_PROTO_VALUES_INTRINSIC_SYMBOL_ID)
-    _ => None
-  }
+  self.array_proto_values_intrinsic
 }
 
 ///|
@@ -110,7 +76,17 @@ fn array_iterator_next(
     return make_iterator_result_object(Undefined, true)
   }
   let current = iter.next_index
-  let total = to_array_like_length_interp(target, interp)
+  let total : Int64 = match target {
+    Object({ kind: TypedArray(ta), .. }) => {
+      if ta.buffer.detached {
+        raise @errors.TypeError(
+          message="Cannot iterate over a detached ArrayBuffer",
+        )
+      }
+      ta.array_length.to_int64()
+    }
+    _ => to_array_like_length_interp(target, interp)
+  }
   if current >= total {
     iter.iterated = None
     return make_iterator_result_object(Undefined, true)
@@ -170,33 +146,19 @@ pub fn RealmState::get_iterator_proto(self : RealmState) -> Value {
 }
 
 ///|
-fn make_array_iterator_proto_value(
-  well_known_symbols : WellKnownSymbols,
-  iterator_proto : Value,
-  realm_state : RealmState,
+/// Build a standard realm-owned `%*IteratorPrototype%` inheriting from
+/// `%IteratorPrototype%` with `next` and `[Symbol.toStringTag]`.
+pub fn RealmState::make_iterator_proto(
+  self : RealmState,
+  name : String,
+  next_fn : Value,
 ) -> Value {
-  let tostringtag_sym = well_known_symbols.to_string_tag
-  let proto_sym_props : Map[Int32, Value] = Map([])
-  proto_sym_props[tostringtag_sym.id] = String_("Array Iterator")
-  let proto_props : Map[String, Value] = Map([])
-  let proto_sym_descs : Map[Int32, PropDescriptor] = Map([])
-  proto_sym_descs[tostringtag_sym.id] = {
+  let tostringtag_sym = self.well_known_symbols.to_string_tag
+  let sym_props : Map[Int32, Value] = Map([])
+  sym_props[tostringtag_sym.id] = String_(name)
+  let sym_descs : Map[Int32, PropDescriptor] = Map([])
+  sym_descs[tostringtag_sym.id] = {
     writable: false,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
-  proto_props["next"] = make_interp_method_func(
-    name="next",
-    length=0,
-    realm_state=Some(realm_state),
-    fn(interp, this_val, _args) raise { array_iterator_next(interp, this_val) },
-  )
-  let proto_descs : Map[String, PropDescriptor] = Map([])
-  proto_descs["next"] = {
-    writable: true,
     enumerable: false,
     configurable: true,
     getter: None,
@@ -205,14 +167,23 @@ fn make_array_iterator_proto_value(
   }
   Object({
     bag: make_property_bag(
-      properties=proto_props,
-      descriptors=proto_descs,
-      symbol_properties=proto_sym_props,
-      symbol_descriptors=proto_sym_descs,
+      properties={ "next": next_fn },
+      descriptors={
+        "next": {
+          writable: true,
+          enumerable: false,
+          configurable: true,
+          getter: None,
+          setter: None,
+          is_accessor: false,
+        },
+      },
+      symbol_properties=sym_props,
+      symbol_descriptors=sym_descs,
     ),
-    prototype: iterator_proto,
+    prototype: self.get_iterator_proto(),
     kind: Ordinary,
-    class_name: "Array Iterator",
+    class_name: name,
     extensible: true,
   })
 }
@@ -223,10 +194,15 @@ pub fn RealmState::get_array_iterator_proto(self : RealmState) -> Value {
   match self.runtime_iterator_prototypes.array_iterator_proto {
     Some(proto) => proto
     None => {
-      let proto = make_array_iterator_proto_value(
-        self.well_known_symbols,
-        self.get_iterator_proto(),
-        self,
+      let proto = self.make_iterator_proto(
+        "Array Iterator",
+        make_interp_method_func(name="next", length=0, realm_state=Some(self), fn(
+          interp,
+          this_val,
+          _args,
+        ) raise {
+          array_iterator_next(interp, this_val)
+        }),
       )
       self.runtime_iterator_prototypes.array_iterator_proto = Some(proto)
       proto
@@ -357,63 +333,19 @@ fn string_iterator_next(this_val : Value) -> Value raise Error {
 }
 
 ///|
-fn make_string_iterator_proto_value(
-  well_known_symbols : WellKnownSymbols,
-  iterator_proto : Value,
-  realm_state : RealmState,
-) -> Value {
-  let tostringtag_sym = well_known_symbols.to_string_tag
-  let proto_sym_props : Map[Int32, Value] = Map([])
-  proto_sym_props[tostringtag_sym.id] = String_("String Iterator")
-  let proto_props : Map[String, Value] = Map([])
-  let proto_sym_descs : Map[Int32, PropDescriptor] = Map([])
-  proto_sym_descs[tostringtag_sym.id] = {
-    writable: false,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
-  proto_props["next"] = make_method_func(
-    name="next",
-    length=0,
-    realm_state=Some(realm_state),
-    fn(this_val, _args) raise { string_iterator_next(this_val) },
-  )
-  let str_proto_descs : Map[String, PropDescriptor] = Map([])
-  str_proto_descs["next"] = {
-    writable: true,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
-  Object({
-    bag: make_property_bag(
-      properties=proto_props,
-      descriptors=str_proto_descs,
-      symbol_properties=proto_sym_props,
-      symbol_descriptors=proto_sym_descs,
-    ),
-    prototype: iterator_proto,
-    kind: Ordinary,
-    class_name: "String Iterator",
-    extensible: true,
-  })
-}
-
-///|
 /// Get or create the realm-owned %StringIteratorPrototype%.
 pub fn RealmState::get_string_iterator_proto(self : RealmState) -> Value {
   match self.runtime_iterator_prototypes.string_iterator_proto {
     Some(proto) => proto
     None => {
-      let proto = make_string_iterator_proto_value(
-        self.well_known_symbols,
-        self.get_iterator_proto(),
-        self,
+      let proto = self.make_iterator_proto(
+        "String Iterator",
+        make_method_func(name="next", length=0, realm_state=Some(self), fn(
+          this_val,
+          _args,
+        ) raise {
+          string_iterator_next(this_val)
+        }),
       )
       self.runtime_iterator_prototypes.string_iterator_proto = Some(proto)
       proto
@@ -427,7 +359,6 @@ pub fn RealmState::get_string_iterator_proto(self : RealmState) -> Value {
 fn make_string_iterator_value_with_proto(
   str_iter_proto : Value,
   s : String,
-  _realm_state : RealmState,
 ) -> Value {
   Object({
     bag: PropertyBag(),
@@ -443,11 +374,7 @@ pub fn RealmState::make_string_iterator_value(
   self : RealmState,
   s : String,
 ) -> Value {
-  make_string_iterator_value_with_proto(
-    self.get_string_iterator_proto(),
-    s,
-    self,
-  )
+  make_string_iterator_value_with_proto(self.get_string_iterator_proto(), s)
 }
 
 ///|

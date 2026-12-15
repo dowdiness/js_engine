@@ -192,45 +192,13 @@ fn build_keyed_collection_iterator_proto(
   iterator_name : String,
   next_handler : (@runtime.Interpreter, Value) -> Value raise Error,
 ) -> Value {
-  let well_known_symbols = realm_state.well_known_symbols
-  let tostringtag_sym = well_known_symbols.to_string_tag
-  let proto_sym_props : Map[Int32, Value] = Map([])
-  proto_sym_props[tostringtag_sym.id] = Value::String_(iterator_name)
-  let proto_props : Map[String, Value] = Map([])
-  let proto_sym_descs : Map[Int32, PropDescriptor] = Map([])
-  proto_sym_descs[tostringtag_sym.id] = {
-    writable: false,
-    enumerable: false,
-    configurable: true,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
-  proto_props["next"] = @runtime.make_interp_method_func(
-    name="next",
-    length=0,
-    realm_state=Some(realm_state),
-    fn(interp, this_val, _args) raise { next_handler(interp, this_val) },
-  )
-  Value::Object({
-    bag: @runtime.make_property_bag(
-      properties=proto_props,
-      descriptors={
-        "next": {
-          writable: true,
-          enumerable: false,
-          configurable: true,
-          getter: None,
-          setter: None,
-          is_accessor: false,
-        },
-      },
-      symbol_properties=proto_sym_props,
-      symbol_descriptors=proto_sym_descs,
+  realm_state.make_iterator_proto(
+    iterator_name,
+    @runtime.make_interp_method_func(
+      name="next",
+      length=0,
+      realm_state=Some(realm_state),
+      fn(interp, this_val, _args) raise { next_handler(interp, this_val) },
     ),
-    prototype: realm_state.get_iterator_proto(),
-    kind: Ordinary,
-    class_name: iterator_name,
-    extensible: true,
-  })
+  )
 }

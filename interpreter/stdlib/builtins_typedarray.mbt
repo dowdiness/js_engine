@@ -588,14 +588,6 @@ pub fn typedarray_set_index(
 }
 
 ///|
-fn typedarray_is_detached(data : ObjectData) -> Bool {
-  match data.kind {
-    TypedArray(ta) => ta.buffer.detached
-    _ => false
-  }
-}
-
-///|
 fn typedarray_get_view_slot(
   ta : @runtime.TypedArrayData,
   prop : String,
@@ -1462,173 +1454,32 @@ pub fn setup_typedarray_builtins(
     }
   })
 
-  // entries() - returns an iterator of [index, value] pairs
+  // entries() - §23.2.3.7 CreateArrayIterator(O, key+value)
   ta_proto_props["entries"] = @runtime.make_method_func(
     name="entries",
     length=0,
     fn(this_val, _args) raise {
-      let (data, _) = validate_typed_array(this_val, "entries")
-      let index_ref : Ref[Int32] = { val: 0, }
-      let next_method = @runtime.make_native_func(name="next", fn(_a) raise {
-        // Re-check detachment and length on each next() call per spec
-        if typedarray_is_detached(data) {
-          raise @errors.TypeError(
-            message="Cannot iterate over a detached ArrayBuffer",
-          )
-        }
-        let len = typedarray_length(data)
-        let idx = index_ref.val
-        if idx < len {
-          let value = typedarray_get_index(data, idx)
-          index_ref.val = idx + 1
-          let pair = @runtime.make_array([Value::Number(idx.to_double()), value])
-          let result_props : Map[String, Value] = Map([])
-          result_props["value"] = pair
-          result_props["done"] = Value::Bool(false)
-          Value::Object({
-            bag: @runtime.make_property_bag(properties=result_props),
-            prototype: Null,
-            kind: Ordinary,
-            class_name: "Object",
-            extensible: true,
-          })
-        } else {
-          let result_props : Map[String, Value] = Map([])
-          result_props["value"] = Undefined
-          result_props["done"] = Value::Bool(true)
-          Value::Object({
-            bag: @runtime.make_property_bag(properties=result_props),
-            prototype: Null,
-            kind: Ordinary,
-            class_name: "Object",
-            extensible: true,
-          })
-        }
-      })
-      let iter_props : Map[String, Value] = Map([])
-      iter_props["next"] = @runtime.stamp_function_realm(
-        next_method,
-        realm_state=Some(realm_state),
-      )
-      Value::Object({
-        bag: @runtime.make_property_bag(properties=iter_props),
-        prototype: realm_state.get_array_iterator_proto(),
-        kind: Ordinary,
-        class_name: "Array Iterator",
-        extensible: true,
-      })
+      ignore(validate_typed_array(this_val, "entries"))
+      realm_state.make_array_entries_iterator_value(this_val)
     },
   )
 
-  // keys() - returns an iterator of indices
+  // keys() - §23.2.3.17 CreateArrayIterator(O, key)
   ta_proto_props["keys"] = @runtime.make_method_func(name="keys", length=0, fn(
     this_val,
     _args,
   ) raise {
-    let (data, _) = validate_typed_array(this_val, "keys")
-    let index_ref : Ref[Int32] = { val: 0, }
-    let next_method = @runtime.make_native_func(name="next", fn(_a) raise {
-      // Re-check detachment and length on each next() call per spec
-      if typedarray_is_detached(data) {
-        raise @errors.TypeError(
-          message="Cannot iterate over a detached ArrayBuffer",
-        )
-      }
-      let len = typedarray_length(data)
-      let idx = index_ref.val
-      if idx < len {
-        index_ref.val = idx + 1
-        let result_props : Map[String, Value] = Map([])
-        result_props["value"] = Value::Number(idx.to_double())
-        result_props["done"] = Value::Bool(false)
-        Value::Object({
-          bag: @runtime.make_property_bag(properties=result_props),
-          prototype: Null,
-          kind: Ordinary,
-          class_name: "Object",
-          extensible: true,
-        })
-      } else {
-        let result_props : Map[String, Value] = Map([])
-        result_props["value"] = Undefined
-        result_props["done"] = Value::Bool(true)
-        Value::Object({
-          bag: @runtime.make_property_bag(properties=result_props),
-          prototype: Null,
-          kind: Ordinary,
-          class_name: "Object",
-          extensible: true,
-        })
-      }
-    })
-    let iter_props : Map[String, Value] = Map([])
-    iter_props["next"] = @runtime.stamp_function_realm(
-      next_method,
-      realm_state=Some(realm_state),
-    )
-    Value::Object({
-      bag: @runtime.make_property_bag(properties=iter_props),
-      prototype: realm_state.get_array_iterator_proto(),
-      kind: Ordinary,
-      class_name: "Array Iterator",
-      extensible: true,
-    })
+    ignore(validate_typed_array(this_val, "keys"))
+    realm_state.make_array_keys_iterator_value(this_val)
   })
 
-  // values() - returns an iterator of values (same as [Symbol.iterator])
+  // values() - §23.2.3.30 CreateArrayIterator(O, value)
   let values_fn = @runtime.make_method_func(name="values", length=0, fn(
     this_val,
     _args,
   ) raise {
-    let (data, _) = validate_typed_array(this_val, "values")
-    let index_ref : Ref[Int32] = { val: 0, }
-    let next_method = @runtime.make_native_func(name="next", fn(_a) raise {
-      // Re-check detachment and length on each next() call per spec
-      if typedarray_is_detached(data) {
-        raise @errors.TypeError(
-          message="Cannot iterate over a detached ArrayBuffer",
-        )
-      }
-      let len = typedarray_length(data)
-      let idx = index_ref.val
-      if idx < len {
-        let value = typedarray_get_index(data, idx)
-        index_ref.val = idx + 1
-        let result_props : Map[String, Value] = Map([])
-        result_props["value"] = value
-        result_props["done"] = Value::Bool(false)
-        Value::Object({
-          bag: @runtime.make_property_bag(properties=result_props),
-          prototype: Null,
-          kind: Ordinary,
-          class_name: "Object",
-          extensible: true,
-        })
-      } else {
-        let result_props : Map[String, Value] = Map([])
-        result_props["value"] = Undefined
-        result_props["done"] = Value::Bool(true)
-        Value::Object({
-          bag: @runtime.make_property_bag(properties=result_props),
-          prototype: Null,
-          kind: Ordinary,
-          class_name: "Object",
-          extensible: true,
-        })
-      }
-    })
-    let iter_props : Map[String, Value] = Map([])
-    iter_props["next"] = @runtime.stamp_function_realm(
-      next_method,
-      realm_state=Some(realm_state),
-    )
-    Value::Object({
-      bag: @runtime.make_property_bag(properties=iter_props),
-      prototype: realm_state.get_array_iterator_proto(),
-      kind: Ordinary,
-      class_name: "Array Iterator",
-      extensible: true,
-    })
+    ignore(validate_typed_array(this_val, "values"))
+    realm_state.make_array_values_iterator_value(this_val)
   })
   ta_proto_props["values"] = values_fn
 
