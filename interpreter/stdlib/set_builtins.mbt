@@ -58,13 +58,6 @@ fn get_set_record(
 const SET_ITERATOR_NAME = "Set Iterator"
 
 ///|
-// Set iterator kind constants (§23.2.5.1 CreateSetIterator).
-const SET_ITERATOR_KIND_VALUES = 0
-
-///|
-const SET_ITERATOR_KIND_ENTRIES = 1
-
-///|
 fn set_data_effective_size(data : SetData) -> Double {
   let ts_count = match data.tombstones {
     None => 0
@@ -1034,56 +1027,36 @@ fn set_iterator_next(
   interp : @runtime.Interpreter,
   this_val : Value,
 ) -> Value raise Error {
-  match this_val {
-    Object(data) => {
-      guard data.class_name == SET_ITERATOR_NAME else {
-        return keyed_collection_iterator_type_error(SET_ITERATOR_NAME)
+  guard this_val is Object({ kind: SetIterator(iter), .. }) else {
+    return keyed_collection_iterator_type_error(SET_ITERATOR_NAME)
+  }
+  // §23.2.5.2.1 step 7: [[IteratedSet]] undefined → already done
+  guard iter.iterated is Some(set_data) else {
+    return @runtime.create_iter_result(Undefined, true)
+  }
+  // tombstone mode was entered at make_set_iterator so that delete/clear
+  // tombstone instead of compacting while this iterator is live.
+  // Skip tombstoned slots (entries deleted during live iteration),
+  // charging before each logical inspection and cursor advance.
+  match observed_set_live_index_from(interp, set_data, iter.next_index) {
+    Some(idx) => {
+      let value = set_data.values[idx]
+      iter.next_index = idx + 1
+      let result_value = match iter.kind {
+        Entries => @runtime.make_array([value, value])
+        Values => value
       }
-      let (current, iterated_set, kind) = match
-        read_keyed_collection_iterator_state(data, set_iterator_slots) {
-        Some(state) => state
-        None => return keyed_collection_iterator_type_error(SET_ITERATOR_NAME)
-      }
-      // §23.2.5.2.1 step 7: [[IteratedSet]] undefined → already done
-      match iterated_set {
-        Undefined => @runtime.create_iter_result(Undefined, true)
-        Set(set_data) =>
-          // tombstone mode was entered at make_set_iterator so that delete/clear
-          // tombstone instead of compacting while this iterator is live.
-          // Skip tombstoned slots (entries deleted during live iteration),
-          // charging before each logical inspection and cursor advance.
-          match observed_set_live_index_from(interp, set_data, current) {
-            Some(idx) => {
-              let value = set_data.values[idx]
-              @runtime.set_keyed_collection_iterator_next_index(
-                data,
-                set_iterator_slots.next_index,
-                Number((idx + 1).to_double()),
-              )
-              let result_value = if kind == SET_ITERATOR_KIND_ENTRIES {
-                @runtime.make_array([value, value])
-              } else {
-                value
-              }
-              @runtime.create_iter_result(result_value, false)
-            }
-            None => {
-              // §23.2.5.2.1 step 12: set [[IteratedSet]] to undefined (done flag).
-              // Do NOT compact here. Multiple live iterators share the same tombstone
-              // set and compacting on one would shift values[] indices, corrupting
-              // any other iterator's stored numeric cursor. Tombstone cleanup is the
-              // responsibility of forEach when it exits tombstone mode.
-              @runtime.detach_keyed_collection_iterator_target(
-                data,
-                set_iterator_slots.target,
-              )
-              @runtime.create_iter_result(Undefined, true)
-            }
-          }
-        _ => keyed_collection_iterator_type_error(SET_ITERATOR_NAME)
-      }
+      @runtime.create_iter_result(result_value, false)
     }
-    _ => keyed_collection_iterator_type_error(SET_ITERATOR_NAME)
+    None => {
+      // §23.2.5.2.1 step 12: set [[IteratedSet]] to undefined (done flag).
+      // Do NOT compact here. Multiple live iterators share the same tombstone
+      // set and compacting on one would shift values[] indices, corrupting
+      // any other iterator's stored numeric cursor. Tombstone cleanup is the
+      // responsibility of forEach when it exits tombstone mode.
+      iter.iterated = None
+      @runtime.create_iter_result(Undefined, true)
+    }
   }
 }
 
@@ -1105,30 +1078,24 @@ fn get_set_iterator_proto(realm_state : @runtime.RealmState) -> Value {
 }
 
 ///|
-/// Create a Set iterator using internal slots (§23.2.5.1 CreateSetIterator).
-/// kind: SET_ITERATOR_KIND_VALUES or SET_ITERATOR_KIND_ENTRIES.
-/// next() lives on %SetIteratorPrototype%; each instance holds [[SetNextIndex]],
-/// [[IteratedSet]], and [[SetIterationKind]] as hidden symbol slots.
+/// Create a Set iterator using ObjectKind::SetIterator (§23.2.5.1 CreateSetIterator).
 /// Entering tombstone mode here (tombstones=Some) ensures that delete/clear
 /// tombstone instead of compacting while any for..of is live.
 fn make_set_iterator(
   realm_state : @runtime.RealmState,
   set_data : SetData,
-  kind : Int32,
+  kind : @runtime.SetIterationKind,
 ) -> Value {
-  make_keyed_collection_iterator(
-    get_set_iterator_proto(realm_state),
-    SET_ITERATOR_NAME,
-    set_iterator_slots,
-    Value::Set(set_data),
-    kind,
-    before_create=fn() {
-      // Enter tombstone mode so delete/clear tombstone (not compact) during for..of.
-      if set_data.tombstones is None {
-        set_data.tombstones = Some(Default::default())
-      }
-    },
-  )
+  if set_data.tombstones is None {
+    set_data.tombstones = Some(Default::default())
+  }
+  Value::Object({
+    bag: @runtime.make_property_bag(),
+    prototype: get_set_iterator_proto(realm_state),
+    kind: SetIterator({ iterated: Some(set_data), next_index: 0, kind, }),
+    class_name: SET_ITERATOR_NAME,
+    extensible: true,
+  })
 }
 
 ///|
@@ -1136,7 +1103,7 @@ fn make_set_values_iterator(
   realm_state : @runtime.RealmState,
   set_data : SetData,
 ) -> Value {
-  make_set_iterator(realm_state, set_data, SET_ITERATOR_KIND_VALUES)
+  make_set_iterator(realm_state, set_data, Values)
 }
 
 ///|
@@ -1144,5 +1111,5 @@ fn make_set_entries_iterator(
   realm_state : @runtime.RealmState,
   set_data : SetData,
 ) -> Value {
-  make_set_iterator(realm_state, set_data, SET_ITERATOR_KIND_ENTRIES)
+  make_set_iterator(realm_state, set_data, Entries)
 }

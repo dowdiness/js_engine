@@ -177,100 +177,12 @@ pub fn setup_map_set_builtins(
 }
 
 ///|
-priv struct KeyedCollectionIteratorSlots {
-  next_index : Int32
-  target : Int32
-  kind : Int32
-}
-
-///|
-/// Engine-private negative symbol IDs for Map Iterator internal slots.
-/// These IDs are not registered in SymbolState, so JavaScript cannot obtain
-/// or enumerate keys for them via string or symbol property access.
-let map_iterator_slots : KeyedCollectionIteratorSlots = {
-  next_index: -130,
-  target: -131,
-  kind: -132,
-}
-
-///|
-/// Engine-private negative symbol IDs for Set Iterator internal slots.
-let set_iterator_slots : KeyedCollectionIteratorSlots = {
-  next_index: -133,
-  target: -134,
-  kind: -135,
-}
-
-///|
-fn keyed_collection_iterator_internal_slot_descriptor() -> PropDescriptor {
-  {
-    writable: false,
-    enumerable: false,
-    configurable: false,
-    getter: None,
-    setter: None,
-    is_accessor: false,
-  }
-}
-
-///|
 fn keyed_collection_iterator_type_error(
   iterator_name : String,
 ) -> Value raise Error {
   raise @errors.TypeError(
     message="\{iterator_name}.prototype.next requires that |this| be a \{iterator_name}",
   )
-}
-
-///|
-/// Read [[NextIndex]], [[IteratedCollection]], and [[IterationKind]] slots.
-fn read_keyed_collection_iterator_state(
-  data : ObjectData,
-  slots : KeyedCollectionIteratorSlots,
-) -> (Int32, Value, Int32)? {
-  match
-    (
-      @runtime.get_keyed_collection_iterator_next_index(data, slots.next_index),
-      @runtime.get_keyed_collection_iterator_target(data, slots.target),
-      @runtime.get_keyed_collection_iterator_kind(data, slots.kind),
-    ) {
-    (Some(Number(index)), Some(target), Some(Number(kind))) =>
-      Some((index.to_int(), target, kind.to_int()))
-    _ => None
-  }
-}
-
-///|
-/// Build a Map/Set iterator instance shell with hidden symbol slots for
-/// [[NextIndex]], [[IteratedCollection]], and [[IterationKind]].
-fn make_keyed_collection_iterator(
-  iterator_proto : Value,
-  iterator_name : String,
-  slots : KeyedCollectionIteratorSlots,
-  target : Value,
-  kind : Int32,
-  before_create~ : () -> Unit = () => (),
-) -> Value {
-  before_create()
-  let iter_sym_props : Map[Int32, Value] = Map([])
-  iter_sym_props[slots.next_index] = Value::Number(0.0)
-  iter_sym_props[slots.target] = target
-  iter_sym_props[slots.kind] = Value::Number(kind.to_double())
-  let iter_sym_descs : Map[Int32, PropDescriptor] = Map([])
-  let slot_desc = keyed_collection_iterator_internal_slot_descriptor()
-  iter_sym_descs[slots.next_index] = slot_desc
-  iter_sym_descs[slots.target] = slot_desc
-  iter_sym_descs[slots.kind] = slot_desc
-  Value::Object({
-    bag: @runtime.make_property_bag(
-      symbol_properties=iter_sym_props,
-      symbol_descriptors=iter_sym_descs,
-    ),
-    prototype: iterator_proto,
-    kind: Ordinary,
-    class_name: iterator_name,
-    extensible: true,
-  })
 }
 
 ///|
