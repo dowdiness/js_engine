@@ -388,7 +388,7 @@ pub(all) struct ArrayData {
 /// Three-state update for an accessor descriptor's `[[Get]]` or `[[Set]]` slot
 /// in a `PartialDescriptor`, distinguishing an omitted attribute (`Absent`)
 /// from an explicit `undefined` (`Clear`) and a callable (`Func`).
-pub(all) enum AccessorUpdate {
+pub enum AccessorUpdate {
   Absent
   Clear
   Func(Value)
@@ -409,7 +409,7 @@ fn AccessorUpdate::apply(self : AccessorUpdate, current : Value?) -> Value? {
 /// inputs. Splits Generic, Data, and Accessor partials into distinct algebraic
 /// variants matching ECMA-262 §6.2.5.4 so illegal hybrid descriptors (combining
 /// `value`/`writable` with `get`/`set`) are unrepresentable at compile time.
-pub(all) enum PartialDescriptor {
+pub enum PartialDescriptor {
   Generic(enumerable~ : Bool?, configurable~ : Bool?)
   Data(
     value~ : Value?,
@@ -426,7 +426,7 @@ pub(all) enum PartialDescriptor {
 }
 
 ///|
-pub fn PartialDescriptor::generic(
+fn PartialDescriptor::generic(
   enumerable? : Bool,
   configurable? : Bool,
 ) -> PartialDescriptor {
@@ -434,23 +434,13 @@ pub fn PartialDescriptor::generic(
 }
 
 ///|
-pub fn PartialDescriptor::data(
+fn PartialDescriptor::data(
   value? : Value,
   writable? : Bool,
   enumerable? : Bool,
   configurable? : Bool,
 ) -> PartialDescriptor {
   Data(value~, writable~, enumerable~, configurable~)
-}
-
-///|
-pub fn PartialDescriptor::accessor(
-  getter~ : AccessorUpdate = Absent,
-  setter~ : AccessorUpdate = Absent,
-  enumerable? : Bool,
-  configurable? : Bool,
-) -> PartialDescriptor {
-  Accessor(getter~, setter~, enumerable~, configurable~)
 }
 
 ///|
@@ -467,7 +457,7 @@ pub fn PartialDescriptor::data_default(v : Value) -> PartialDescriptor {
 }
 
 ///|
-pub fn PartialDescriptor::enumerable(self : PartialDescriptor) -> Bool? {
+fn PartialDescriptor::enumerable(self : PartialDescriptor) -> Bool? {
   match self {
     Generic(enumerable~, ..)
     | Data(enumerable~, ..)
@@ -476,7 +466,7 @@ pub fn PartialDescriptor::enumerable(self : PartialDescriptor) -> Bool? {
 }
 
 ///|
-pub fn PartialDescriptor::configurable(self : PartialDescriptor) -> Bool? {
+fn PartialDescriptor::configurable(self : PartialDescriptor) -> Bool? {
   match self {
     Generic(configurable~, ..)
     | Data(configurable~, ..)

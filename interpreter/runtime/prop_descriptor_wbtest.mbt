@@ -1,4 +1,14 @@
 ///|
+fn partial_accessor(
+  getter~ : AccessorUpdate = Absent,
+  setter~ : AccessorUpdate = Absent,
+  enumerable? : Bool,
+  configurable? : Bool,
+) -> PartialDescriptor {
+  Accessor(getter~, setter~, enumerable~, configurable~)
+}
+
+///|
 test "descriptor merge and completion transitions" {
   let getter_fn = make_method_func(name="get p", fn(_this, _args) { Undefined })
   let setter_fn = make_method_func(name="set p", fn(_this, _args) { Undefined })
@@ -6,7 +16,7 @@ test "descriptor merge and completion transitions" {
   // Data -> Accessor preserves enumerable/configurable
   let to_accessor = merge_partial_into(
     Data(writable=true, enumerable=true, configurable=true),
-    PartialDescriptor::accessor(getter=Func(getter_fn), setter=Func(setter_fn)),
+    partial_accessor(getter=Func(getter_fn), setter=Func(setter_fn)),
   )
   assert_true(
     to_accessor
@@ -21,7 +31,7 @@ test "descriptor merge and completion transitions" {
   // Clear removes getter while Absent preserves setter; Generic preserves variant
   let cleared = merge_partial_into(
     to_accessor,
-    PartialDescriptor::accessor(getter=Clear, enumerable=false),
+    partial_accessor(getter=Clear, enumerable=false),
   )
   assert_true(
     cleared
@@ -44,9 +54,7 @@ test "descriptor merge and completion transitions" {
 
   // New-property completion defaults omitted booleans to false
   assert_true(
-    complete_partial_for_new(
-      PartialDescriptor::accessor(setter=Func(setter_fn)),
-    )
+    complete_partial_for_new(partial_accessor(setter=Func(setter_fn)))
     is Accessor(
       getter=None,
       setter=Some(_),
@@ -95,7 +103,7 @@ test "non-configurable descriptor compatibility" {
   assert_false(
     is_compatible_with_non_configurable(
       ro_data,
-      PartialDescriptor::accessor(getter=Func(getter_fn)),
+      partial_accessor(getter=Func(getter_fn)),
       Number(1.0),
     ),
   )
@@ -110,21 +118,21 @@ test "non-configurable descriptor compatibility" {
   assert_true(
     is_compatible_with_non_configurable(
       acc,
-      PartialDescriptor::accessor(getter=Func(getter_fn), setter=Clear),
+      partial_accessor(getter=Func(getter_fn), setter=Clear),
       Undefined,
     ),
   )
   assert_false(
     is_compatible_with_non_configurable(
       acc,
-      PartialDescriptor::accessor(getter=Clear),
+      partial_accessor(getter=Clear),
       Undefined,
     ),
   )
   assert_false(
     is_compatible_with_non_configurable(
       acc,
-      PartialDescriptor::accessor(getter=Func(other_fn)),
+      partial_accessor(getter=Func(other_fn)),
       Undefined,
     ),
   )
