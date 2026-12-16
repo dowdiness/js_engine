@@ -199,23 +199,15 @@ fn Interpreter::module_namespace_define_own_property(
       if !data.bag.properties.contains(key) {
         return Some(false)
       }
-      match partial.configurable {
-        Some(true) => return Some(false)
-        _ => ()
-      }
-      match partial.enumerable {
-        Some(false) => return Some(false)
-        _ => ()
-      }
-      match partial.writable {
-        Some(false) => return Some(false)
-        _ => ()
-      }
-      if partial.is_accessor() {
+      if partial.configurable() is Some(true) ||
+        partial.enumerable() is Some(false) {
         return Some(false)
       }
-      match partial.value {
-        Some(value) => {
+      match partial {
+        Accessor(..) => Some(false)
+        Generic(..) => Some(true)
+        Data(writable=Some(false), ..) => Some(false)
+        Data(value=Some(value), ..) => {
           let current = self.get_property(
             Object(data),
             key,
@@ -223,7 +215,7 @@ fn Interpreter::module_namespace_define_own_property(
           )
           Some(same_value(current, value))
         }
-        None => Some(true)
+        Data(value=None, ..) => Some(true)
       }
     }
     _ => None

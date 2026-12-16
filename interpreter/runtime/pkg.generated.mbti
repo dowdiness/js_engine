@@ -539,8 +539,6 @@ pub fn validate_function_signature(Bool, String?, Array[String], Array[@ast.Stmt
 
 pub fn validate_function_signature_ext(Bool, String?, Array[@ast.Param], String?, Array[@ast.Stmt]) -> Unit raise
 
-pub fn validate_non_configurable(PropDescriptor, String, Bool, Bool, Bool, Bool?, Bool?, Bool?, Value?, Value?, () -> Value, () -> Value?) -> Unit raise
-
 pub fn verify_executor_activation_capability(Array[String], Array[@ast.Stmt], ExecutorActivationCapabilitySummary?) -> Bool
 
 pub fn with_active_realm_state_unit(RealmState, () -> Unit) -> Unit
@@ -1267,21 +1265,16 @@ pub(all) enum ObjectKind {
   RegExpStringIterator(regexp~ : Value, input~ : String, global~ : Bool, full_unicode~ : Bool, mut done~ : Bool)
 }
 
-pub(all) struct PartialDescriptor {
-  value : Value?
-  writable : Bool?
-  enumerable : Bool?
-  configurable : Bool?
-  getter : Value?
-  setter : Value?
-  has_getter : Bool
-  has_setter : Bool
+pub(all) enum PartialDescriptor {
+  Generic(enumerable~ : Bool?, configurable~ : Bool?)
+  Data(value~ : Value?, writable~ : Bool?, enumerable~ : Bool?, configurable~ : Bool?)
+  Accessor(getter~ : Value??, setter~ : Value??, enumerable~ : Bool?, configurable~ : Bool?)
 }
+pub fn PartialDescriptor::configurable(Self) -> Bool?
 pub fn PartialDescriptor::data_default(Value) -> Self
+pub fn PartialDescriptor::data_value(Self) -> Value?
 pub fn PartialDescriptor::empty() -> Self
-pub fn PartialDescriptor::is_accessor(Self) -> Bool
-pub fn PartialDescriptor::is_data(Self) -> Bool
-pub fn PartialDescriptor::is_generic(Self) -> Bool
+pub fn PartialDescriptor::enumerable(Self) -> Bool?
 pub fn PartialDescriptor::value_only(Value) -> Self
 
 pub struct PreparedExecutorActivation {

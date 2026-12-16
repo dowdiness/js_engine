@@ -386,34 +386,33 @@ pub(all) struct ArrayData {
 
 ///|
 /// Partial property descriptor for VAP (§10.1.6.3 `ValidateAndApplyPropertyDescriptor`)
-/// inputs. Each field is independently absent (`None`) or present (`Some(_)`),
-/// distinct from the stored `PropDescriptor` where every attribute has a
-/// concrete value. `has_getter` / `has_setter` disambiguate "field absent"
-/// from "getter: undefined" since a user can write `{ get: undefined }`.
-pub(all) struct PartialDescriptor {
-  value : Value? // None = absent; Some(v) = present (v may be Undefined)
-  writable : Bool?
-  enumerable : Bool?
-  configurable : Bool?
-  getter : Value? // valid only when has_getter == true
-  setter : Value?
-  has_getter : Bool
-  has_setter : Bool
+/// inputs. Splits Generic, Data, and Accessor partials into distinct algebraic
+/// variants matching ECMA-262 §6.2.5.4 so illegal hybrid descriptors (combining
+/// `value`/`writable` with `get`/`set`) are unrepresentable at compile time.
+/// For `Accessor`, `getter` / `setter` use `Value??`:
+/// - `None`          → field absent from the descriptor
+/// - `Some(None)`    → field explicitly set to `undefined` (`{ get: undefined }`)
+/// - `Some(Some(f))` → field explicitly set to callable `f`
+pub(all) enum PartialDescriptor {
+  Generic(enumerable~ : Bool?, configurable~ : Bool?)
+  Data(
+    value~ : Value?,
+    writable~ : Bool?,
+    enumerable~ : Bool?,
+    configurable~ : Bool?,
+  )
+  Accessor(
+    getter~ : Value??,
+    setter~ : Value??,
+    enumerable~ : Bool?,
+    configurable~ : Bool?,
+  )
 }
 
 ///|
 /// Build a PartialDescriptor representing the "no attributes specified" case.
 pub fn PartialDescriptor::empty() -> PartialDescriptor {
-  {
-    value: None,
-    writable: None,
-    enumerable: None,
-    configurable: None,
-    getter: None,
-    setter: None,
-    has_getter: false,
-    has_setter: false,
-  }
+  Generic(enumerable=None, configurable=None)
 }
 
 ///|
@@ -421,16 +420,12 @@ pub fn PartialDescriptor::empty() -> PartialDescriptor {
 /// — every data attribute explicit with defaults `writable/enumerable/configurable = true`.
 /// Used by the `[[Set]]` landing rule §10.1.9.2 step 3.f.
 pub fn PartialDescriptor::data_default(v : Value) -> PartialDescriptor {
-  {
-    value: Some(v),
-    writable: Some(true),
-    enumerable: Some(true),
-    configurable: Some(true),
-    getter: None,
-    setter: None,
-    has_getter: false,
-    has_setter: false,
-  }
+  Data(
+    value=Some(v),
+    writable=Some(true),
+    enumerable=Some(true),
+    configurable=Some(true),
+  )
 }
 
 ///|
@@ -438,37 +433,33 @@ pub fn PartialDescriptor::data_default(v : Value) -> PartialDescriptor {
 /// landing rule §10.1.9.2 step 3.e (existing writable-data descriptor: call
 /// `[[DefineOwnProperty]]` with just { [[Value]]: V }).
 pub fn PartialDescriptor::value_only(v : Value) -> PartialDescriptor {
-  {
-    value: Some(v),
-    writable: None,
-    enumerable: None,
-    configurable: None,
-    getter: None,
-    setter: None,
-    has_getter: false,
-    has_setter: false,
+  Data(value=Some(v), writable=None, enumerable=None, configurable=None)
+}
+
+///|
+pub fn PartialDescriptor::enumerable(self : PartialDescriptor) -> Bool? {
+  match self {
+    Generic(enumerable~, ..)
+    | Data(enumerable~, ..)
+    | Accessor(enumerable~, ..) => enumerable
   }
 }
 
 ///|
-/// ES §6.2.5.4 `IsAccessorDescriptor`: true iff either getter or setter is
-/// explicitly present on the partial.
-pub fn PartialDescriptor::is_accessor(self : PartialDescriptor) -> Bool {
-  self.has_getter || self.has_setter
+pub fn PartialDescriptor::configurable(self : PartialDescriptor) -> Bool? {
+  match self {
+    Generic(configurable~, ..)
+    | Data(configurable~, ..)
+    | Accessor(configurable~, ..) => configurable
+  }
 }
 
 ///|
-/// ES §6.2.5.4 `IsDataDescriptor`: true iff either value or writable is
-/// explicitly present on the partial.
-pub fn PartialDescriptor::is_data(self : PartialDescriptor) -> Bool {
-  self.value is Some(_) || self.writable is Some(_)
-}
-
-///|
-/// ES §6.2.5.4 `IsGenericDescriptor`: neither data nor accessor — only
-/// enumerable/configurable populated, or nothing at all.
-pub fn PartialDescriptor::is_generic(self : PartialDescriptor) -> Bool {
-  !self.is_data() && !self.is_accessor()
+pub fn PartialDescriptor::data_value(self : PartialDescriptor) -> Value? {
+  match self {
+    Data(value~, ..) => value
+    Generic(..) | Accessor(..) => None
+  }
 }
 
 ///|

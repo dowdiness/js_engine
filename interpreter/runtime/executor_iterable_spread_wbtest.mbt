@@ -363,13 +363,13 @@ test "default symbol lookup shadows getterless accessors" {
     realm_state=Some(interp.realm_state),
     fn(_this_value, _args) { Undefined },
   )
-  let setter_only = Accessor(
+  let setter_only = PropDescriptor::Accessor(
     getter=None,
     setter=Some(setter),
     enumerable=false,
     configurable=true,
   )
-  let getter_undefined = Accessor(
+  let getter_undefined = PropDescriptor::Accessor(
     getter=None,
     setter=None,
     enumerable=false,
@@ -474,7 +474,7 @@ test "bare Map and Set fallback cannot bypass getterless own iterators" {
     realm_state=Some(interp.realm_state),
     fn(_this_value, _args) { Undefined },
   )
-  let setter_only = Accessor(
+  let setter_only = PropDescriptor::Accessor(
     getter=None,
     setter=Some(setter),
     enumerable=false,
@@ -683,7 +683,7 @@ test "Map and Set spread fallback respects observable overrides" {
     realm_state=Some(interp.realm_state),
     fn(_this_value, _args) { Undefined },
   )
-  let setter_only = Accessor(
+  let setter_only = PropDescriptor::Accessor(
     getter=None,
     setter=Some(setter),
     enumerable=false,

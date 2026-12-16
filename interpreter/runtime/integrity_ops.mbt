@@ -18,12 +18,13 @@ fn integrity_descriptor(
 ) -> PartialDescriptor {
   match (level, current) {
     (Frozen, Some(Data(..))) =>
-      {
-        ..PartialDescriptor::empty(),
-        writable: Some(false),
-        configurable: Some(false),
-      }
-    _ => { ..PartialDescriptor::empty(), configurable: Some(false), }
+      Data(
+        value=None,
+        writable=Some(false),
+        enumerable=None,
+        configurable=Some(false),
+      )
+    _ => Generic(enumerable=None, configurable=Some(false))
   }
 }
 

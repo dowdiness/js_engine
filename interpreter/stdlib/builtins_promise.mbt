@@ -61,28 +61,81 @@ fn get_promise_iterator_record(
 }
 
 ///|
-/// Handle abrupt completion in Promise combinators:
-/// - If iteration is not done, attempt IteratorClose (ThrowCompletion path).
-/// - Re-raise typed execution-control failures after cleanup.
-/// - Reject the result capability for ordinary JavaScript abrupt completions.
-fn reject_combinator_abrupt(
+/// Drive a Promise combinator (`all`, `race`, `allSettled`, `any`) over
+/// `iterable`, unifying capability creation, `Promise.resolve` lookup,
+/// `IteratorStepValue` completion tracking, abrupt-completion `IteratorClose`,
+/// and capability rejection in one place.
+/// `active_iterator` is `Some(iter)` only while the iterator is open and
+/// unfinished, replacing the former `(iterator, has_iterator, iterator_done)`
+/// sentinel triple.
+fn run_promise_combinator(
   interp : Interpreter,
-  result_promise : Value,
-  reject : Value,
-  iterator : Value,
-  has_iterator : Bool,
-  iterator_done : Bool,
-  err : Error,
+  ctor : Value,
+  iterable : Value,
   loc : @token.Loc,
+  on_item : (Value, Value, Value, Value) -> Unit raise Error,
+  on_complete~ : (Value, Value) -> Unit raise Error = fn(_, _) { () },
 ) -> Value raise Error {
-  if has_iterator && !iterator_done {
-    interp.iterator_close_throw(iterator, loc)
+  let cap = create_promise_capability_from_constructor(interp, ctor, loc)
+  let result_promise = cap.promise()
+  let resolve = cap.resolve_fn()
+  let reject = cap.reject_fn()
+  let mut active_iterator : Value? = None
+  try {
+    let promise_resolve = get_promise_resolve_method(interp, ctor, loc)
+    let (iterator, next_method) = get_promise_iterator_record(
+      interp, iterable, loc,
+    )
+    active_iterator = Some(iterator)
+    interp.reject_unobserved_native_progress()
+    while true {
+      let next_result = {
+        errdefer {
+          active_iterator = None
+        }
+        interp.call_value(next_method, iterator, [], loc)
+      }
+      let done = match next_result {
+        Object(_) => {
+          let done_value = {
+            errdefer {
+              active_iterator = None
+            }
+            interp.get_property(next_result, "done", loc)
+          }
+          @runtime.is_truthy(done_value)
+        }
+        _ => {
+          active_iterator = None
+          raise @errors.TypeError(message="Iterator result is not an object")
+        }
+      }
+      if done {
+        active_iterator = None
+        break
+      }
+      let next_value = {
+        errdefer {
+          active_iterator = None
+        }
+        interp.get_property(next_result, "value", loc)
+      }
+      on_item(promise_resolve, next_value, resolve, reject)
+    }
+  } catch {
+    e => {
+      if active_iterator is Some(iterator) {
+        interp.iterator_close_throw(iterator, loc)
+      }
+      if @runtime.execution_control_failure_code(e) is Some(_) {
+        raise e
+      }
+      let reason = @runtime.js_error_to_value_with_env(e, Some(interp.global))
+      let _ = interp.call_value(reject, Undefined, [reason], loc)
+      return result_promise
+    }
   }
-  if @runtime.execution_control_failure_code(err) is Some(_) {
-    raise err
-  }
-  let reason = @runtime.js_error_to_value_with_env(err, Some(interp.global))
-  let _ = interp.call_value(reject, Undefined, [reason], loc)
+  on_complete(resolve, reject)
   result_promise
 }
 
@@ -543,70 +596,24 @@ pub fn setup_promise(
   )
 
   // Promise.all(iterable)
-  // NOTE: PerformPromiseAll synchronously consumes the entire input iterator
-  // before any promise settles. Iterator consumption is NOT lazy.
+  // NOTE: PerformPromiseAll synchronously consumes the entire input iterator.
   promise_ctor_props["all"] = @runtime.make_interp_method_func(
     name="all",
     length=1,
     fn(interp, _this, args) raise {
       let iterable = if args.length() > 0 { args[0] } else { Undefined }
       let loc = @token.Loc::default()
-      let cap = create_promise_capability_from_constructor(interp, _this, loc)
-      let result_promise = cap.promise()
-      let resolve = cap.resolve_fn()
-      let reject = cap.reject_fn()
       let results : Array[Value] = []
       let remaining : Ref[Int32] = { val: 1, }
-      let mut iterator : Value = Undefined
-      let mut has_iterator = false
-      let mut iterator_done = false
-
-      try {
-        let promise_resolve = get_promise_resolve_method(interp, _this, loc)
-        let (iter, next_method) = get_promise_iterator_record(
-          interp, iterable, loc,
-        )
-        iterator = iter
-        has_iterator = true
-        interp.reject_unobserved_native_progress()
-        while true {
-          let next_result = {
-            errdefer {
-              iterator_done = true
-            }
-            interp.call_value(next_method, iterator, [], loc)
-          }
-          let done = match next_result {
-            Object(_) => {
-              let done_value = {
-                errdefer {
-                  iterator_done = true
-                }
-                interp.get_property(next_result, "done", loc)
-              }
-              @runtime.is_truthy(done_value)
-            }
-            _ => {
-              iterator_done = true
-              raise @errors.TypeError(
-                message="Iterator result is not an object",
-              )
-            }
-          }
-          if done {
-            iterator_done = true
-            break
-          }
-          let next_value = {
-            errdefer {
-              iterator_done = true
-            }
-            interp.get_property(next_result, "value", loc)
-          }
+      run_promise_combinator(
+        interp,
+        _this,
+        iterable,
+        loc,
+        fn(promise_resolve, next_value, resolve, reject) raise {
           let index = results.length()
           results.push(Undefined)
           remaining.val = remaining.val + 1
-
           let next_promise = call_promise_resolve_method(
             interp, promise_resolve, _this, next_value, loc,
           )
@@ -636,105 +643,43 @@ pub fn setup_promise(
             },
           )
           invoke_then_method(interp, next_promise, resolve_element, reject, loc)
-        }
-      } catch {
-        e =>
-          return reject_combinator_abrupt(
-            interp, result_promise, reject, iterator, has_iterator, iterator_done,
-            e, loc,
-          )
-      }
-      remaining.val = remaining.val - 1
-      if remaining.val == 0 {
-        resolve_combinator_result(
-          interp,
-          resolve,
-          reject,
-          @runtime.make_array(results),
-          loc,
-        )
-      }
-      result_promise
+        },
+        on_complete=fn(resolve, reject) raise {
+          remaining.val = remaining.val - 1
+          if remaining.val == 0 {
+            resolve_combinator_result(
+              interp,
+              resolve,
+              reject,
+              @runtime.make_array(results),
+              loc,
+            )
+          }
+        },
+      )
     },
   )
 
   // Promise.race(iterable)
   // NOTE: PerformPromiseRace synchronously consumes the ENTIRE iterator before
-  // any promise settles. IteratorStepValue failures mark the iterator record
-  // done and do not close it; later PromiseResolve/then failures still close an
-  // unfinished iterator. Settlement alone never short-circuits consumption.
+  // any promise settles. Settlement alone never short-circuits consumption.
   promise_ctor_props["race"] = @runtime.make_interp_method_func(
     name="race",
     length=1,
     fn(interp, _this, args) raise {
       let iterable = if args.length() > 0 { args[0] } else { Undefined }
       let loc = @token.Loc::default()
-      let cap = create_promise_capability_from_constructor(interp, _this, loc)
-      let result_promise = cap.promise()
-      let resolve = cap.resolve_fn()
-      let reject = cap.reject_fn()
-      let mut iterator : Value = Undefined
-      let mut has_iterator = false
-      let mut iterator_done = false
-
-      try {
-        let promise_resolve = get_promise_resolve_method(interp, _this, loc)
-        let (iter, next_method) = get_promise_iterator_record(
-          interp, iterable, loc,
+      run_promise_combinator(interp, _this, iterable, loc, fn(
+        promise_resolve,
+        next_value,
+        resolve,
+        reject,
+      ) raise {
+        let next_promise = call_promise_resolve_method(
+          interp, promise_resolve, _this, next_value, loc,
         )
-        iterator = iter
-        has_iterator = true
-        interp.reject_unobserved_native_progress()
-        // Per PerformPromiseRace, iteration is synchronous and continues until
-        // iterator completion or abrupt completion. We do not stop consuming
-        // the iterator when one already-enqueued promise settles.
-        while true {
-          let next_result = {
-            errdefer {
-              iterator_done = true
-            }
-            interp.call_value(next_method, iterator, [], loc)
-          }
-          let done = match next_result {
-            Object(_) => {
-              let done_value = {
-                errdefer {
-                  iterator_done = true
-                }
-                interp.get_property(next_result, "done", loc)
-              }
-              @runtime.is_truthy(done_value)
-            }
-            _ => {
-              iterator_done = true
-              raise @errors.TypeError(
-                message="Iterator result is not an object",
-              )
-            }
-          }
-          if done {
-            iterator_done = true
-            break
-          }
-          let next_value = {
-            errdefer {
-              iterator_done = true
-            }
-            interp.get_property(next_result, "value", loc)
-          }
-          let next_promise = call_promise_resolve_method(
-            interp, promise_resolve, _this, next_value, loc,
-          )
-          invoke_then_method(interp, next_promise, resolve, reject, loc)
-        }
-      } catch {
-        e =>
-          return reject_combinator_abrupt(
-            interp, result_promise, reject, iterator, has_iterator, iterator_done,
-            e, loc,
-          )
-      }
-      result_promise
+        invoke_then_method(interp, next_promise, resolve, reject, loc)
+      })
     },
   )
 
@@ -747,62 +692,17 @@ pub fn setup_promise(
     fn(interp, _this, args) raise {
       let iterable = if args.length() > 0 { args[0] } else { Undefined }
       let loc = @token.Loc::default()
-      let cap = create_promise_capability_from_constructor(interp, _this, loc)
-      let result_promise = cap.promise()
-      let resolve = cap.resolve_fn()
-      let reject = cap.reject_fn()
       let results : Array[Value] = []
       let remaining : Ref[Int32] = { val: 1, }
-      let mut iterator : Value = Undefined
-      let mut has_iterator = false
-      let mut iterator_done = false
-
-      try {
-        let promise_resolve = get_promise_resolve_method(interp, _this, loc)
-        let (iter, next_method) = get_promise_iterator_record(
-          interp, iterable, loc,
-        )
-        iterator = iter
-        has_iterator = true
-        interp.reject_unobserved_native_progress()
-        while true {
-          let next_result = {
-            errdefer {
-              iterator_done = true
-            }
-            interp.call_value(next_method, iterator, [], loc)
-          }
-          let done = match next_result {
-            Object(_) => {
-              let done_value = {
-                errdefer {
-                  iterator_done = true
-                }
-                interp.get_property(next_result, "done", loc)
-              }
-              @runtime.is_truthy(done_value)
-            }
-            _ => {
-              iterator_done = true
-              raise @errors.TypeError(
-                message="Iterator result is not an object",
-              )
-            }
-          }
-          if done {
-            iterator_done = true
-            break
-          }
-          let next_value = {
-            errdefer {
-              iterator_done = true
-            }
-            interp.get_property(next_result, "value", loc)
-          }
+      run_promise_combinator(
+        interp,
+        _this,
+        iterable,
+        loc,
+        fn(promise_resolve, next_value, resolve, reject) raise {
           let index = results.length()
           results.push(Undefined)
           remaining.val = remaining.val + 1
-
           let next_promise = call_promise_resolve_method(
             interp, promise_resolve, _this, next_value, loc,
           )
@@ -817,11 +717,11 @@ pub fn setup_promise(
               }
               already_called.val = true
               let value = if args2.length() > 0 { args2[0] } else { Undefined }
-              let result_props : Map[String, Value] = Map([])
-              result_props["status"] = Value::String_("fulfilled")
-              result_props["value"] = value
               results[index] = Value::Object({
-                bag: @runtime.make_property_bag(properties=result_props),
+                bag: @runtime.make_property_bag(properties={
+                  "status": Value::String_("fulfilled"),
+                  "value": value,
+                }),
                 prototype: Null,
                 kind: Ordinary,
                 class_name: "Object",
@@ -850,11 +750,11 @@ pub fn setup_promise(
               }
               already_called.val = true
               let reason = if args2.length() > 0 { args2[0] } else { Undefined }
-              let result_props : Map[String, Value] = Map([])
-              result_props["status"] = Value::String_("rejected")
-              result_props["reason"] = reason
               results[index] = Value::Object({
-                bag: @runtime.make_property_bag(properties=result_props),
+                bag: @runtime.make_property_bag(properties={
+                  "status": Value::String_("rejected"),
+                  "reason": reason,
+                }),
                 prototype: Null,
                 kind: Ordinary,
                 class_name: "Object",
@@ -876,25 +776,20 @@ pub fn setup_promise(
           invoke_then_method(
             interp, next_promise, on_fulfilled, on_rejected, loc,
           )
-        }
-      } catch {
-        e =>
-          return reject_combinator_abrupt(
-            interp, result_promise, reject, iterator, has_iterator, iterator_done,
-            e, loc,
-          )
-      }
-      remaining.val = remaining.val - 1
-      if remaining.val == 0 {
-        resolve_combinator_result(
-          interp,
-          resolve,
-          reject,
-          @runtime.make_array(results),
-          loc,
-        )
-      }
-      result_promise
+        },
+        on_complete=fn(resolve, reject) raise {
+          remaining.val = remaining.val - 1
+          if remaining.val == 0 {
+            resolve_combinator_result(
+              interp,
+              resolve,
+              reject,
+              @runtime.make_array(results),
+              loc,
+            )
+          }
+        },
+      )
     },
   )
 
@@ -907,64 +802,17 @@ pub fn setup_promise(
     fn(interp, _this, args) raise {
       let iterable = if args.length() > 0 { args[0] } else { Undefined }
       let loc = @token.Loc::default()
-      let cap = create_promise_capability_from_constructor(interp, _this, loc)
-      let result_promise = cap.promise()
-      let resolve = cap.resolve_fn()
-      let reject = cap.reject_fn()
       let errors : Array[Value] = []
       let remaining : Ref[Int32] = { val: 1, }
-      let mut iterator : Value = Undefined
-      let mut has_iterator = false
-      let mut iterator_done = false
-
-      try {
-        let promise_resolve = get_promise_resolve_method(interp, _this, loc)
-        let (iter, next_method) = get_promise_iterator_record(
-          interp, iterable, loc,
-        )
-        iterator = iter
-        has_iterator = true
-        interp.reject_unobserved_native_progress()
-        // As in the spec algorithm, this loop consumes the iterator
-        // synchronously; resolving early does not short-circuit iteration.
-        while true {
-          let next_result = {
-            errdefer {
-              iterator_done = true
-            }
-            interp.call_value(next_method, iterator, [], loc)
-          }
-          let done = match next_result {
-            Object(_) => {
-              let done_value = {
-                errdefer {
-                  iterator_done = true
-                }
-                interp.get_property(next_result, "done", loc)
-              }
-              @runtime.is_truthy(done_value)
-            }
-            _ => {
-              iterator_done = true
-              raise @errors.TypeError(
-                message="Iterator result is not an object",
-              )
-            }
-          }
-          if done {
-            iterator_done = true
-            break
-          }
-          let next_value = {
-            errdefer {
-              iterator_done = true
-            }
-            interp.get_property(next_result, "value", loc)
-          }
+      run_promise_combinator(
+        interp,
+        _this,
+        iterable,
+        loc,
+        fn(promise_resolve, next_value, resolve, reject) raise {
           let index = errors.length()
           errors.push(Undefined)
           remaining.val = remaining.val + 1
-
           let next_promise = call_promise_resolve_method(
             interp, promise_resolve, _this, next_value, loc,
           )
@@ -1006,22 +854,17 @@ pub fn setup_promise(
           invoke_then_method(
             interp, next_promise, on_fulfilled, on_rejected, loc,
           )
-        }
-      } catch {
-        e =>
-          return reject_combinator_abrupt(
-            interp, result_promise, reject, iterator, has_iterator, iterator_done,
-            e, loc,
-          )
-      }
-      remaining.val = remaining.val - 1
-      if remaining.val == 0 {
-        let agg_error = make_aggregate_error(
-          interp, "All promises were rejected", errors,
-        )
-        let _ = interp.call_value(reject, Undefined, [agg_error], loc)
-      }
-      result_promise
+        },
+        on_complete=fn(_resolve, reject) raise {
+          remaining.val = remaining.val - 1
+          if remaining.val == 0 {
+            let agg_error = make_aggregate_error(
+              interp, "All promises were rejected", errors,
+            )
+            let _ = interp.call_value(reject, Undefined, [agg_error], loc)
+          }
+        },
+      )
     },
   )
 

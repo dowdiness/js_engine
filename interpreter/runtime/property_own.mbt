@@ -60,101 +60,6 @@ fn sort_property_keys_observed(
   [..int_keys, ..str_keys]
 }
 
-///|
-/// Validate non-configurable property constraints per ES spec [[DefineOwnProperty]].
-/// Throws TypeError if the proposed descriptor change violates invariants.
-/// This is the sole authority for descriptor mutation constraints in the runtime.
-pub fn validate_non_configurable(
-  existing : PropDescriptor,
-  prop_display : String,
-  is_accessor : Bool,
-  is_data : Bool,
-  has_value : Bool,
-  new_writable : Bool?,
-  new_enumerable : Bool?,
-  new_configurable : Bool?,
-  new_getter : Value?,
-  new_setter : Value?,
-  get_old_value : () -> Value,
-  get_new_value : () -> Value?,
-) -> Unit raise Error {
-  if existing.is_configurable() {
-    return
-  }
-  let enumerable_ok = match new_enumerable {
-    Some(e) => e == existing.is_enumerable()
-    None => true
-  }
-  let configurable_ok = match new_configurable {
-    Some(c) => c == existing.is_configurable()
-    None => true
-  }
-  match existing {
-    Accessor(getter=existing_getter, setter=existing_setter, ..) => {
-      if is_data {
-        raise @errors.TypeError(
-          message="Cannot redefine non-configurable property: \{prop_display}",
-        )
-      }
-      if is_accessor {
-        let getter_ok = match new_getter {
-          Some(g) =>
-            match existing_getter {
-              Some(eg) => strict_equal(g, eg)
-              None => g is Undefined
-            }
-          None => true
-        }
-        let setter_ok = match new_setter {
-          Some(s) =>
-            match existing_setter {
-              Some(es) => strict_equal(s, es)
-              None => s is Undefined
-            }
-          None => true
-        }
-        if !(enumerable_ok && configurable_ok && getter_ok && setter_ok) {
-          raise @errors.TypeError(
-            message="Cannot redefine non-configurable property: \{prop_display}",
-          )
-        }
-      }
-    }
-    Data(writable=existing_writable, ..) => {
-      if is_accessor {
-        raise @errors.TypeError(
-          message="Cannot redefine non-configurable property: \{prop_display}",
-        )
-      }
-      let writable_ok = match new_writable {
-        Some(w) => if !existing_writable && w { false } else { true }
-        None => true
-      }
-      let value_ok = if !existing_writable && has_value {
-        match get_new_value() {
-          Some(v) => strict_equal(v, get_old_value())
-          None => true
-        }
-      } else {
-        true
-      }
-      if !(writable_ok && enumerable_ok && configurable_ok && value_ok) {
-        raise @errors.TypeError(
-          message="Cannot redefine non-configurable property: \{prop_display}",
-        )
-      }
-    }
-  }
-  // Generic descriptor (no accessor/data fields)
-  if !is_accessor && !is_data {
-    if !(enumerable_ok && configurable_ok) {
-      raise @errors.TypeError(
-        message="Cannot redefine non-configurable property: \{prop_display}",
-      )
-    }
-  }
-}
-
 // ---------------------------------------------------------------------------
 // Stage B.2: ordinary [[GetOwnProperty]] / [[DefineOwnProperty]]
 // ---------------------------------------------------------------------------
@@ -391,123 +296,113 @@ fn is_ordinary_object_like(val : Value) -> Bool {
 /// `partial` proposes a change, decide whether the change is permitted.
 /// Returns `true` if compatible (proceed to apply); `false` if the change
 /// must be rejected (VAP returns false without writing).
+fn normalize_accessor_fn(val : Value?) -> Value? {
+  match val {
+    Some(Undefined) | None => None
+    Some(v) => Some(v)
+  }
+}
+
+///|
+fn accessor_slot_same_value(proposed : Value?, current : Value?) -> Bool {
+  match (normalize_accessor_fn(proposed), current) {
+    (None, None) => true
+    (Some(a), Some(b)) => same_value(a, b)
+    _ => false
+  }
+}
+
+///|
 fn is_compatible_with_non_configurable(
   current : PropDescriptor,
   partial : PartialDescriptor,
   current_value : Value,
 ) -> Bool {
   // §10.1.6.3 step 4.a: cannot change configurable false -> true.
-  match partial.configurable {
-    Some(true) => return false
-    _ => ()
+  if partial.configurable() is Some(true) {
+    return false
   }
   // Step 4.b: cannot change enumerable.
-  match partial.enumerable {
-    Some(e) => if e != current.is_enumerable() { return false }
-    None => ()
+  if partial.enumerable() is Some(e) && e != current.is_enumerable() {
+    return false
   }
-  let partial_is_accessor = partial.is_accessor()
-  let partial_is_data = partial.is_data()
-  match current {
-    Accessor(getter=current_getter, setter=current_setter, ..) => {
-      // Step 4.c: cannot toggle accessor -> data when non-configurable.
-      if partial_is_data {
-        return false
+  match (current, partial) {
+    (_, Generic(..)) => true
+    // Step 4.c: cannot toggle accessor <-> data when non-configurable.
+    (Accessor(..), Data(..)) | (Data(..), Accessor(..)) => false
+    // Step 4.d: non-configurable accessor — getter/setter identity must not change.
+    (
+      Accessor(getter=current_getter, setter=current_setter, ..),
+      Accessor(getter=partial_getter, setter=partial_setter, ..),
+    ) => {
+      let getter_ok = match partial_getter {
+        None => true
+        Some(pg) => accessor_slot_same_value(pg, current_getter)
       }
-      if partial_is_accessor {
-        // Step 4.d: non-configurable accessor — getter/setter identity must
-        // not change (SameValue).
-        if partial.has_getter {
-          let g_matches = match current_getter {
-            Some(cg) => same_value(partial.getter.unwrap_or(Undefined), cg)
-            None => partial.getter is Some(Undefined) || partial.getter is None
-          }
-          if !g_matches {
-            return false
-          }
-        }
-        if partial.has_setter {
-          let s_matches = match current_setter {
-            Some(cs) => same_value(partial.setter.unwrap_or(Undefined), cs)
-            None => partial.setter is Some(Undefined) || partial.setter is None
-          }
-          if !s_matches {
-            return false
-          }
-        }
+      let setter_ok = match partial_setter {
+        None => true
+        Some(ps) => accessor_slot_same_value(ps, current_setter)
       }
+      getter_ok && setter_ok
     }
-    Data(writable=current_writable, ..) => {
-      // Step 4.c: cannot toggle data -> accessor when non-configurable.
-      if partial_is_accessor {
-        return false
-      }
-      // Step 4.e: non-configurable non-writable data — value change must be
-      // SameValue; writable false -> true is forbidden.
+    // Step 4.e: non-configurable non-writable data — value change must be
+    // SameValue; writable false -> true is forbidden.
+    (Data(writable=current_writable, ..), Data(value~, writable~, ..)) => {
       if !current_writable {
-        match partial.writable {
-          Some(true) => return false
-          _ => ()
+        if writable is Some(true) {
+          return false
         }
-        match partial.value {
-          Some(v) => if !same_value(v, current_value) { return false }
-          None => ()
+        if value is Some(v) && !same_value(v, current_value) {
+          return false
         }
       }
+      true
     }
   }
-  true
 }
 
 ///|
 /// Merge a PartialDescriptor into an existing PropDescriptor, returning the
 /// new descriptor. Fields absent from `partial` preserve `current`'s value.
-/// When accessor fields transition between has/hasn't, the storage reflects
-/// the partial's presence.
 fn merge_partial_into(
   current : PropDescriptor,
   partial : PartialDescriptor,
 ) -> PropDescriptor {
-  let enumerable = partial.enumerable.unwrap_or(current.is_enumerable())
-  let configurable = partial.configurable.unwrap_or(current.is_configurable())
-  // §10.1.6.3 step 4.b: if partial introduces accessor fields, result is
-  // Accessor; if it introduces data fields, result is Data; otherwise inherit
-  // the current variant while updating enumerable/configurable.
-  if partial.has_getter || partial.has_setter {
-    let (cur_getter, cur_setter) = match current {
-      Accessor(getter~, setter~, ..) => (getter, setter)
-      Data(..) => (None, None)
-    }
-    let getter = if partial.has_getter {
-      match partial.getter {
-        Some(Undefined) | None => None
-        Some(g) => Some(g)
+  let enumerable = partial.enumerable().unwrap_or(current.is_enumerable())
+  let configurable = partial.configurable().unwrap_or(current.is_configurable())
+  match partial {
+    Accessor(getter=pg, setter=ps, ..) => {
+      let (cur_getter, cur_setter) = match current {
+        Accessor(getter~, setter~, ..) => (getter, setter)
+        Data(..) => (None, None)
       }
-    } else {
-      cur_getter
-    }
-    let setter = if partial.has_setter {
-      match partial.setter {
-        Some(Undefined) | None => None
-        Some(s) => Some(s)
+      let getter = match pg {
+        Some(g) => normalize_accessor_fn(g)
+        None => cur_getter
       }
-    } else {
-      cur_setter
+      let setter = match ps {
+        Some(s) => normalize_accessor_fn(s)
+        None => cur_setter
+      }
+      Accessor(getter~, setter~, enumerable~, configurable~)
     }
-    Accessor(getter~, setter~, enumerable~, configurable~)
-  } else if partial.value is Some(_) || partial.writable is Some(_) {
-    let cur_writable = match current {
-      Data(writable~, ..) => writable
-      Accessor(..) => false
+    Data(writable~, ..) => {
+      let cur_writable = match current {
+        Data(writable~, ..) => writable
+        Accessor(..) => false
+      }
+      Data(
+        writable=writable.unwrap_or(cur_writable),
+        enumerable~,
+        configurable~,
+      )
     }
-    let writable = partial.writable.unwrap_or(cur_writable)
-    Data(writable~, enumerable~, configurable~)
-  } else {
-    match current {
-      Data(writable~, ..) => Data(writable~, enumerable~, configurable~)
-      Accessor(getter~, setter~, ..) =>
-        Accessor(getter~, setter~, enumerable~, configurable~)
-    }
+    Generic(..) =>
+      match current {
+        Data(writable~, ..) => Data(writable~, enumerable~, configurable~)
+        Accessor(getter~, setter~, ..) =>
+          Accessor(getter~, setter~, enumerable~, configurable~)
+      }
   }
 }
 
@@ -517,29 +412,25 @@ fn merge_partial_into(
 /// writable/enumerable/configurable default to `false`; accessor fields
 /// default to `None`.
 fn complete_partial_for_new(partial : PartialDescriptor) -> PropDescriptor {
-  let enumerable = partial.enumerable.unwrap_or(false)
-  let configurable = partial.configurable.unwrap_or(false)
-  if partial.has_getter || partial.has_setter {
-    let getter = if partial.has_getter {
-      match partial.getter {
-        Some(Undefined) | None => None
-        Some(g) => Some(g)
-      }
-    } else {
-      None
-    }
-    let setter = if partial.has_setter {
-      match partial.setter {
-        Some(Undefined) | None => None
-        Some(s) => Some(s)
-      }
-    } else {
-      None
-    }
-    Accessor(getter~, setter~, enumerable~, configurable~)
-  } else {
-    let writable = partial.writable.unwrap_or(false)
-    Data(writable~, enumerable~, configurable~)
+  let enumerable = partial.enumerable().unwrap_or(false)
+  let configurable = partial.configurable().unwrap_or(false)
+  match partial {
+    Accessor(getter~, setter~, ..) =>
+      Accessor(
+        getter=match getter {
+          Some(g) => normalize_accessor_fn(g)
+          None => None
+        },
+        setter=match setter {
+          Some(s) => normalize_accessor_fn(s)
+          None => None
+        },
+        enumerable~,
+        configurable~,
+      )
+    Data(writable~, ..) =>
+      Data(writable=writable.unwrap_or(false), enumerable~, configurable~)
+    Generic(..) => Data(writable=false, enumerable~, configurable~)
   }
 }
 
@@ -600,12 +491,8 @@ pub fn Interpreter::partial_descriptor_from_attrs(
   let mut configurable : Bool? = None
   let mut value : Value? = None
   let mut writable : Bool? = None
-  let mut getter : Value? = None
-  let mut setter : Value? = None
-  let mut has_value = false
-  let mut has_writable = false
-  let mut has_getter = false
-  let mut has_setter = false
+  let mut getter : Value?? = None
+  let mut setter : Value?? = None
   if self.has_property(attrs, "enumerable") {
     enumerable = Some(is_truthy(self.get_property(attrs, "enumerable", loc)))
   }
@@ -615,57 +502,52 @@ pub fn Interpreter::partial_descriptor_from_attrs(
     )
   }
   if self.has_property(attrs, "value") {
-    has_value = true
     value = Some(self.get_property(attrs, "value", loc))
   }
   if self.has_property(attrs, "writable") {
-    has_writable = true
     writable = Some(is_truthy(self.get_property(attrs, "writable", loc)))
   }
   if self.has_property(attrs, "get") {
-    has_getter = true
     let get_val = self.get_property(attrs, "get", loc)
-    match get_val {
-      Undefined => ()
+    getter = match get_val {
+      Undefined => Some(None)
       _ => {
         if !is_callable(get_val) {
           raise @errors.TypeError(
             message="Getter must be a function: \{get_val.to_string()}",
           )
         }
-        getter = Some(get_val)
+        Some(Some(get_val))
       }
     }
   }
   if self.has_property(attrs, "set") {
-    has_setter = true
     let set_val = self.get_property(attrs, "set", loc)
-    match set_val {
-      Undefined => ()
+    setter = match set_val {
+      Undefined => Some(None)
       _ => {
         if !is_callable(set_val) {
           raise @errors.TypeError(
             message="Setter must be a function: \{set_val.to_string()}",
           )
         }
-        setter = Some(set_val)
+        Some(Some(set_val))
       }
     }
   }
-  if (has_value || has_writable) && (has_getter || has_setter) {
+  let is_data = value is Some(_) || writable is Some(_)
+  let is_accessor = getter is Some(_) || setter is Some(_)
+  if is_data && is_accessor {
     raise @errors.TypeError(
       message="Invalid property descriptor. Cannot both specify accessors and a value or writable attribute",
     )
   }
-  {
-    value,
-    writable,
-    enumerable,
-    configurable,
-    getter,
-    setter,
-    has_getter,
-    has_setter,
+  if is_accessor {
+    Accessor(getter~, setter~, enumerable~, configurable~)
+  } else if is_data {
+    Data(value~, writable~, enumerable~, configurable~)
+  } else {
+    Generic(enumerable~, configurable~)
   }
 }
 
@@ -803,29 +685,19 @@ fn Interpreter::typedarray_define_own_property_numeric(
             !(self.stdlib_hooks.typedarray_is_valid_index)(data, idx) {
             return Some(false)
           }
-          if partial.is_accessor() {
+          if partial.configurable() is Some(false) ||
+            partial.enumerable() is Some(false) {
             return Some(false)
           }
-          match partial.configurable {
-            Some(false) => return Some(false)
-            _ => ()
-          }
-          match partial.enumerable {
-            Some(false) => return Some(false)
-            _ => ()
-          }
-          match partial.writable {
-            Some(false) => return Some(false)
-            _ => ()
-          }
-          match partial.value {
-            Some(value) => {
+          match partial {
+            Accessor(..) | Data(writable=Some(false), ..) => Some(false)
+            Generic(..) | Data(value=None, ..) => Some(true)
+            Data(value=Some(value), ..) => {
               let num = self.to_number(value)
               (self.stdlib_hooks.typedarray_set_index)(data, idx, num)
+              Some(true)
             }
-            None => ()
           }
-          Some(true)
         }
         None => None
       }
@@ -876,8 +748,7 @@ pub fn Interpreter::ordinary_define_own_property(
         return false
       }
       let full = complete_partial_for_new(partial)
-      let value_opt = partial.value
-      ordinary_write(val, key, full, value_opt)
+      ordinary_write(val, key, full, partial.data_value())
       true
     }
     Some(current) => {
@@ -889,7 +760,7 @@ pub fn Interpreter::ordinary_define_own_property(
         }
       }
       let final_desc = merge_partial_into(current, partial)
-      ordinary_write(val, key, final_desc, partial.value)
+      ordinary_write(val, key, final_desc, partial.data_value())
       true
     }
   }
@@ -945,7 +816,7 @@ pub fn Interpreter::array_define_own_property(
       match existing {
         None => {
           let full = complete_partial_for_new(partial)
-          apply_descriptor_to_bag(arr.bag, key, full, partial.value)
+          apply_descriptor_to_bag(arr.bag, key, full, partial.data_value())
           true
         }
         Some(current) => {
@@ -959,7 +830,12 @@ pub fn Interpreter::array_define_own_property(
             }
           }
           let final_desc = merge_partial_into(current, partial)
-          apply_descriptor_to_bag(arr.bag, key, final_desc, partial.value)
+          apply_descriptor_to_bag(
+            arr.bag,
+            key,
+            final_desc,
+            partial.data_value(),
+          )
           true
         }
       }
@@ -1031,7 +907,7 @@ pub fn Interpreter::array_define_own_property(
               }
               None =>
                 if had_index {
-                  let current = Data(
+                  let current = PropDescriptor::Data(
                     writable=true,
                     enumerable=true,
                     configurable=true,
@@ -1042,13 +918,10 @@ pub fn Interpreter::array_define_own_property(
                 }
             }
             arr.holes.remove(idx)
-            if partial.is_accessor() {
-              arr.elements[idx] = Undefined
-            } else {
-              match partial.value {
-                Some(v) => arr.elements[idx] = v
-                None => ()
-              }
+            match partial {
+              Accessor(..) => arr.elements[idx] = Undefined
+              Data(value=Some(v), ..) => arr.elements[idx] = v
+              Generic(..) | Data(value=None, ..) => ()
             }
             let new_len = idx64 + 1L
             if existing_override is Some(_) && new_len > logical_len {
@@ -1062,7 +935,12 @@ pub fn Interpreter::array_define_own_property(
                   return false
                 }
                 let full = complete_partial_for_new(partial)
-                apply_descriptor_to_bag(arr.bag, key, full, partial.value)
+                apply_descriptor_to_bag(
+                  arr.bag,
+                  key,
+                  full,
+                  partial.data_value(),
+                )
               }
               Some(current) => {
                 if !current.is_configurable() {
@@ -1077,7 +955,12 @@ pub fn Interpreter::array_define_own_property(
                   }
                 }
                 let final_desc = merge_partial_into(current, partial)
-                apply_descriptor_to_bag(arr.bag, key, final_desc, partial.value)
+                apply_descriptor_to_bag(
+                  arr.bag,
+                  key,
+                  final_desc,
+                  partial.data_value(),
+                )
               }
             }
             let new_len = idx64 + 1L
@@ -1097,7 +980,7 @@ pub fn Interpreter::array_define_own_property(
             return false
           }
           let full = complete_partial_for_new(partial)
-          apply_descriptor_to_bag(arr.bag, key, full, partial.value)
+          apply_descriptor_to_bag(arr.bag, key, full, partial.data_value())
           true
         }
         Some(current) => {
@@ -1111,7 +994,12 @@ pub fn Interpreter::array_define_own_property(
             }
           }
           let final_desc = merge_partial_into(current, partial)
-          apply_descriptor_to_bag(arr.bag, key, final_desc, partial.value)
+          apply_descriptor_to_bag(
+            arr.bag,
+            key,
+            final_desc,
+            partial.data_value(),
+          )
           true
         }
       }
@@ -1128,39 +1016,27 @@ pub fn Interpreter::array_set_length(
   partial : PartialDescriptor,
 ) -> Bool raise Error {
   let _ = self
-  // §15.4.5.1 step 3.a.i: length is always a non-configurable data property.
-  // Trying to make it an accessor → TypeError.
-  if partial.is_accessor() {
+  // §15.4.5.1 step 3.a.i: length is always a non-configurable, non-enumerable
+  // data property — reject accessors or any attempt to flip configurable/enumerable.
+  if partial is Accessor(..) ||
+    partial.configurable() is Some(true) ||
+    partial.enumerable() is Some(true) {
     return false
   }
-  // length is always non-configurable and non-enumerable — reject any
-  // attempt to flip those attributes regardless of whether value is present.
-  if partial.configurable is Some(true) {
-    return false
-  }
-  if partial.enumerable is Some(true) {
-    return false
+  let partial_writable = match partial {
+    Data(writable~, ..) => writable
+    Generic(..) | Accessor(..) => None
   }
   // Step 1-2: if Desc.[[Value]] absent, just adjust attributes.
-  let new_len_value = match partial.value {
+  let new_len_value = match partial.data_value() {
     Some(v) => v
     None => {
-      // No value change — only length_writable / other attrs. Validate:
-      // can't flip non-configurable (length is always non-configurable).
-      if partial.configurable is Some(true) {
-        return false
-      }
-      match partial.enumerable {
-        Some(true) => return false
-        _ => ()
-      }
       // writable false->true is forbidden once frozen.
-      if !arr.length_writable && partial.writable is Some(true) {
+      if !arr.length_writable && partial_writable is Some(true) {
         return false
       }
-      match partial.writable {
-        Some(false) => arr.length_writable = false
-        _ => ()
+      if partial_writable is Some(false) {
+        arr.length_writable = false
       }
       return true
     }
@@ -1205,16 +1081,14 @@ pub fn Interpreter::array_set_length(
     } else {
       clear_array_length_override(arr)
     }
-    match partial.writable {
-      Some(false) => arr.length_writable = false
-      _ => ()
+    if partial_writable is Some(false) {
+      arr.length_writable = false
     }
     return true
   }
   if new_len64 == cur_len64 {
-    match partial.writable {
-      Some(false) => arr.length_writable = false
-      _ => ()
+    if partial_writable is Some(false) {
+      arr.length_writable = false
     }
     return true
   }
@@ -1223,7 +1097,7 @@ pub fn Interpreter::array_set_length(
     return false
   }
   // Step 8-9: defer writable:false until after truncation; remember intent.
-  let lock_after = partial.writable is Some(false)
+  let lock_after = partial_writable is Some(false)
   match cleanup_sparse_array_indices_above_length(arr, new_len64) {
     Some(blocked_len) => {
       set_array_length_override(arr, blocked_len)

@@ -921,27 +921,30 @@ fn partial_desc_to_value(
   realm_state : RealmState,
 ) -> Value {
   let props : Map[String, Value] = Map([])
-  match partial.value {
-    Some(v) => props["value"] = v
-    None => ()
+  match partial {
+    Generic(..) => ()
+    Data(value~, writable~, ..) => {
+      if value is Some(v) {
+        props["value"] = v
+      }
+      if writable is Some(w) {
+        props["writable"] = Value::Bool(w)
+      }
+    }
+    Accessor(getter~, setter~, ..) => {
+      if getter is Some(g) {
+        props["get"] = g.unwrap_or(Undefined)
+      }
+      if setter is Some(s) {
+        props["set"] = s.unwrap_or(Undefined)
+      }
+    }
   }
-  match partial.writable {
-    Some(w) => props["writable"] = Value::Bool(w)
-    None => ()
+  if partial.enumerable() is Some(e) {
+    props["enumerable"] = Value::Bool(e)
   }
-  match partial.enumerable {
-    Some(e) => props["enumerable"] = Value::Bool(e)
-    None => ()
-  }
-  match partial.configurable {
-    Some(c) => props["configurable"] = Value::Bool(c)
-    None => ()
-  }
-  if partial.has_getter {
-    props["get"] = partial.getter.unwrap_or(Undefined)
-  }
-  if partial.has_setter {
-    props["set"] = partial.setter.unwrap_or(Undefined)
+  if partial.configurable() is Some(c) {
+    props["configurable"] = Value::Bool(c)
   }
   Value::Object({
     bag: make_property_bag(properties=props),
@@ -1298,7 +1301,7 @@ pub fn proxy_define_property(
             message="'defineProperty' on proxy: trap returned truish for adding property to non-extensible target",
           )
         }
-        if partial.configurable is Some(false) {
+        if partial.configurable() is Some(false) {
           raise @errors.TypeError(
             message="'defineProperty' on proxy: trap returned truish for defining non-configurable property which does not exist on proxy target",
           )
@@ -1312,7 +1315,7 @@ pub fn proxy_define_property(
           None => Data(writable=true, enumerable=true, configurable=true)
         }
         // Step 18.b: if incoming is non-configurable, existing must also be.
-        if partial.configurable is Some(false) && current.is_configurable() {
+        if partial.configurable() is Some(false) && current.is_configurable() {
           raise @errors.TypeError(
             message="'defineProperty' on proxy: trap returned truish for defining non-configurable property on proxy target where property is configurable",
           )
@@ -1322,12 +1325,11 @@ pub fn proxy_define_property(
         // (Spec requires target's writable to remain true if the trap succeeds
         //  but didn't report non-writable; conversely, a lying non-writable
         //  over a non-configurable writable target is invariant-busting.)
-        if current is Data(writable=true, configurable=false, ..) {
-          if partial.writable is Some(false) {
-            raise @errors.TypeError(
-              message="'defineProperty' on proxy: trap returned truish for non-writable redefinition of a non-configurable writable data property on proxy target",
-            )
-          }
+        if current is Data(writable=true, configurable=false, ..) &&
+          partial is Data(writable=Some(false), ..) {
+          raise @errors.TypeError(
+            message="'defineProperty' on proxy: trap returned truish for non-writable redefinition of a non-configurable writable data property on proxy target",
+          )
         }
         // Step 18.c full compatibility when existing is non-configurable.
         if !current.is_configurable() {
