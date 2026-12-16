@@ -932,11 +932,15 @@ fn partial_desc_to_value(
       }
     }
     Accessor(getter~, setter~, ..) => {
-      if getter is Some(g) {
-        props["get"] = g.unwrap_or(Undefined)
+      match getter {
+        Absent => ()
+        Clear => props["get"] = Undefined
+        Func(g) => props["get"] = g
       }
-      if setter is Some(s) {
-        props["set"] = s.unwrap_or(Undefined)
+      match setter {
+        Absent => ()
+        Clear => props["set"] = Undefined
+        Func(s) => props["set"] = s
       }
     }
   }

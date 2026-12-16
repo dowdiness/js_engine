@@ -63,11 +63,8 @@ fn get_promise_iterator_record(
 ///|
 /// Drive a Promise combinator (`all`, `race`, `allSettled`, `any`) over
 /// `iterable`, unifying capability creation, `Promise.resolve` lookup,
-/// `IteratorStepValue` completion tracking, abrupt-completion `IteratorClose`,
-/// and capability rejection in one place.
-/// `active_iterator` is `Some(iter)` only while the iterator is open and
-/// unfinished, replacing the former `(iterator, has_iterator, iterator_done)`
-/// sentinel triple.
+/// `IteratorStepValue` iteration, abrupt-completion `IteratorClose`, and
+/// capability rejection with zero mutable iterator state.
 fn run_promise_combinator(
   interp : Interpreter,
   ctor : Value,
@@ -80,62 +77,31 @@ fn run_promise_combinator(
   let result_promise = cap.promise()
   let resolve = cap.resolve_fn()
   let reject = cap.reject_fn()
-  let mut active_iterator : Value? = None
   try {
     let promise_resolve = get_promise_resolve_method(interp, ctor, loc)
     let (iterator, next_method) = get_promise_iterator_record(
       interp, iterable, loc,
     )
-    active_iterator = Some(iterator)
-    interp.reject_unobserved_native_progress()
-    while true {
-      let next_result = {
-        errdefer {
-          active_iterator = None
-        }
-        interp.call_value(next_method, iterator, [], loc)
-      }
-      let done = match next_result {
-        Object(_) => {
-          let done_value = {
-            errdefer {
-              active_iterator = None
-            }
-            interp.get_property(next_result, "done", loc)
-          }
-          @runtime.is_truthy(done_value)
-        }
-        _ => {
-          active_iterator = None
-          raise @errors.TypeError(message="Iterator result is not an object")
-        }
-      }
-      if done {
-        active_iterator = None
-        break
-      }
-      let next_value = {
-        errdefer {
-          active_iterator = None
-        }
-        interp.get_property(next_result, "value", loc)
-      }
+    {
+      errdefer interp.iterator_close_throw(iterator, loc)
+      interp.reject_unobserved_native_progress()
+    }
+    while interp.iterator_step_value(iterator, next_method, loc)
+          is Some(next_value) {
+      errdefer interp.iterator_close_throw(iterator, loc)
       on_item(promise_resolve, next_value, resolve, reject)
     }
   } catch {
     e => {
-      if active_iterator is Some(iterator) {
-        interp.iterator_close_throw(iterator, loc)
-      }
       if @runtime.execution_control_failure_code(e) is Some(_) {
         raise e
       }
       let reason = @runtime.js_error_to_value_with_env(e, Some(interp.global))
       let _ = interp.call_value(reject, Undefined, [reason], loc)
-      return result_promise
     }
+  } noraise {
+    _ => on_complete(resolve, reject)
   }
-  on_complete(resolve, reject)
   result_promise
 }
 
@@ -601,7 +567,7 @@ pub fn setup_promise(
     name="all",
     length=1,
     fn(interp, _this, args) raise {
-      let iterable = if args.length() > 0 { args[0] } else { Undefined }
+      let iterable = args.get(0).unwrap_or(Undefined)
       let loc = @token.Loc::default()
       let results : Array[Value] = []
       let remaining : Ref[Int32] = { val: 1, }
@@ -627,7 +593,7 @@ pub fn setup_promise(
                 return Undefined
               }
               already_called.val = true
-              let value = if args2.length() > 0 { args2[0] } else { Undefined }
+              let value = args2.get(0).unwrap_or(Undefined)
               results[index] = value
               remaining.val = remaining.val - 1
               if remaining.val == 0 {
@@ -667,7 +633,7 @@ pub fn setup_promise(
     name="race",
     length=1,
     fn(interp, _this, args) raise {
-      let iterable = if args.length() > 0 { args[0] } else { Undefined }
+      let iterable = args.get(0).unwrap_or(Undefined)
       let loc = @token.Loc::default()
       run_promise_combinator(interp, _this, iterable, loc, fn(
         promise_resolve,
@@ -690,7 +656,7 @@ pub fn setup_promise(
     name="allSettled",
     length=1,
     fn(interp, _this, args) raise {
-      let iterable = if args.length() > 0 { args[0] } else { Undefined }
+      let iterable = args.get(0).unwrap_or(Undefined)
       let loc = @token.Loc::default()
       let results : Array[Value] = []
       let remaining : Ref[Int32] = { val: 1, }
@@ -716,7 +682,7 @@ pub fn setup_promise(
                 return Undefined
               }
               already_called.val = true
-              let value = if args2.length() > 0 { args2[0] } else { Undefined }
+              let value = args2.get(0).unwrap_or(Undefined)
               results[index] = Value::Object({
                 bag: @runtime.make_property_bag(properties={
                   "status": Value::String_("fulfilled"),
@@ -749,7 +715,7 @@ pub fn setup_promise(
                 return Undefined
               }
               already_called.val = true
-              let reason = if args2.length() > 0 { args2[0] } else { Undefined }
+              let reason = args2.get(0).unwrap_or(Undefined)
               results[index] = Value::Object({
                 bag: @runtime.make_property_bag(properties={
                   "status": Value::String_("rejected"),
@@ -800,7 +766,7 @@ pub fn setup_promise(
     name="any",
     length=1,
     fn(interp, _this, args) raise {
-      let iterable = if args.length() > 0 { args[0] } else { Undefined }
+      let iterable = args.get(0).unwrap_or(Undefined)
       let loc = @token.Loc::default()
       let errors : Array[Value] = []
       let remaining : Ref[Int32] = { val: 1, }
@@ -823,7 +789,7 @@ pub fn setup_promise(
             length=1,
             realm_state=Some(realm_state),
             fn(i2, _t2, args2) raise {
-              let value = if args2.length() > 0 { args2[0] } else { Undefined }
+              let value = args2.get(0).unwrap_or(Undefined)
               let _ = i2.call_value(resolve, Undefined, [value], loc)
               Undefined
             },
@@ -839,7 +805,7 @@ pub fn setup_promise(
                 return Undefined
               }
               already_called_reject.val = true
-              let reason = if args2.length() > 0 { args2[0] } else { Undefined }
+              let reason = args2.get(0).unwrap_or(Undefined)
               errors[index] = reason
               remaining.val = remaining.val - 1
               if remaining.val == 0 {

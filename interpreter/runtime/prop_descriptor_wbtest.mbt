@@ -45,12 +45,7 @@ test "merge_partial_into transitions cleanly between Data and Accessor" {
   // Data -> Accessor: preserves enumerable/configurable, switches to Accessor
   let to_accessor = merge_partial_into(
     data_desc,
-    Accessor(
-      getter=Some(Some(getter_fn)),
-      setter=None,
-      enumerable=None,
-      configurable=None,
-    ),
+    PartialDescriptor::accessor(getter=Func(getter_fn)),
   )
   guard to_accessor
     is Accessor(getter=Some(_), setter=None, enumerable=true, configurable=true) else {
@@ -60,7 +55,7 @@ test "merge_partial_into transitions cleanly between Data and Accessor" {
   // Generic partial on Accessor preserves Accessor variant and getter
   let updated_accessor = merge_partial_into(
     to_accessor,
-    Generic(enumerable=Some(false), configurable=None),
+    PartialDescriptor::generic(enumerable=false),
   )
   guard updated_accessor
     is Accessor(
@@ -84,12 +79,7 @@ test "merge_partial_into transitions cleanly between Data and Accessor" {
 
   // complete_partial_for_new defaults
   let new_acc = complete_partial_for_new(
-    Accessor(
-      getter=None,
-      setter=Some(Some(setter_fn)),
-      enumerable=None,
-      configurable=None,
-    ),
+    PartialDescriptor::accessor(setter=Func(setter_fn)),
   )
   guard new_acc
     is Accessor(

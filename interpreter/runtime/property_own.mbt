@@ -296,18 +296,13 @@ fn is_ordinary_object_like(val : Value) -> Bool {
 /// `partial` proposes a change, decide whether the change is permitted.
 /// Returns `true` if compatible (proceed to apply); `false` if the change
 /// must be rejected (VAP returns false without writing).
-fn normalize_accessor_fn(val : Value?) -> Value? {
-  match val {
-    Some(Undefined) | None => None
-    Some(v) => Some(v)
-  }
-}
-
-///|
-fn accessor_slot_same_value(proposed : Value?, current : Value?) -> Bool {
-  match (normalize_accessor_fn(proposed), current) {
-    (None, None) => true
-    (Some(a), Some(b)) => same_value(a, b)
+fn AccessorUpdate::is_compatible(
+  self : AccessorUpdate,
+  current : Value?,
+) -> Bool {
+  match (self, current) {
+    (Absent, _) | (Clear, None) => true
+    (Func(a), Some(b)) => same_value(a, b)
     _ => false
   }
 }
@@ -331,33 +326,14 @@ fn is_compatible_with_non_configurable(
     // Step 4.c: cannot toggle accessor <-> data when non-configurable.
     (Accessor(..), Data(..)) | (Data(..), Accessor(..)) => false
     // Step 4.d: non-configurable accessor — getter/setter identity must not change.
-    (
-      Accessor(getter=current_getter, setter=current_setter, ..),
-      Accessor(getter=partial_getter, setter=partial_setter, ..),
-    ) => {
-      let getter_ok = match partial_getter {
-        None => true
-        Some(pg) => accessor_slot_same_value(pg, current_getter)
-      }
-      let setter_ok = match partial_setter {
-        None => true
-        Some(ps) => accessor_slot_same_value(ps, current_setter)
-      }
-      getter_ok && setter_ok
-    }
-    // Step 4.e: non-configurable non-writable data — value change must be
-    // SameValue; writable false -> true is forbidden.
-    (Data(writable=current_writable, ..), Data(value~, writable~, ..)) => {
-      if !current_writable {
-        if writable is Some(true) {
-          return false
-        }
-        if value is Some(v) && !same_value(v, current_value) {
-          return false
-        }
-      }
-      true
-    }
+    (Accessor(getter=cg, setter=cs, ..), Accessor(getter=pg, setter=ps, ..)) =>
+      pg.is_compatible(cg) && ps.is_compatible(cs)
+    // Step 4.e: non-configurable non-writable data — writable false -> true
+    // is forbidden and value changes must satisfy SameValue.
+    (Data(writable=false, ..), Data(writable=Some(true), ..)) => false
+    (Data(writable=false, ..), Data(value=Some(v), ..)) =>
+      same_value(v, current_value)
+    (Data(..), Data(..)) => true
   }
 }
 
@@ -376,15 +352,12 @@ fn merge_partial_into(
         Accessor(getter~, setter~, ..) => (getter, setter)
         Data(..) => (None, None)
       }
-      let getter = match pg {
-        Some(g) => normalize_accessor_fn(g)
-        None => cur_getter
-      }
-      let setter = match ps {
-        Some(s) => normalize_accessor_fn(s)
-        None => cur_setter
-      }
-      Accessor(getter~, setter~, enumerable~, configurable~)
+      Accessor(
+        getter=pg.apply(cur_getter),
+        setter=ps.apply(cur_setter),
+        enumerable~,
+        configurable~,
+      )
     }
     Data(writable~, ..) => {
       let cur_writable = match current {
@@ -417,14 +390,8 @@ fn complete_partial_for_new(partial : PartialDescriptor) -> PropDescriptor {
   match partial {
     Accessor(getter~, setter~, ..) =>
       Accessor(
-        getter=match getter {
-          Some(g) => normalize_accessor_fn(g)
-          None => None
-        },
-        setter=match setter {
-          Some(s) => normalize_accessor_fn(s)
-          None => None
-        },
+        getter=getter.apply(None),
+        setter=setter.apply(None),
         enumerable~,
         configurable~,
       )
@@ -491,8 +458,8 @@ pub fn Interpreter::partial_descriptor_from_attrs(
   let mut configurable : Bool? = None
   let mut value : Value? = None
   let mut writable : Bool? = None
-  let mut getter : Value?? = None
-  let mut setter : Value?? = None
+  let mut getter : AccessorUpdate = Absent
+  let mut setter : AccessorUpdate = Absent
   if self.has_property(attrs, "enumerable") {
     enumerable = Some(is_truthy(self.get_property(attrs, "enumerable", loc)))
   }
@@ -510,33 +477,33 @@ pub fn Interpreter::partial_descriptor_from_attrs(
   if self.has_property(attrs, "get") {
     let get_val = self.get_property(attrs, "get", loc)
     getter = match get_val {
-      Undefined => Some(None)
+      Undefined => Clear
       _ => {
         if !is_callable(get_val) {
           raise @errors.TypeError(
             message="Getter must be a function: \{get_val.to_string()}",
           )
         }
-        Some(Some(get_val))
+        Func(get_val)
       }
     }
   }
   if self.has_property(attrs, "set") {
     let set_val = self.get_property(attrs, "set", loc)
     setter = match set_val {
-      Undefined => Some(None)
+      Undefined => Clear
       _ => {
         if !is_callable(set_val) {
           raise @errors.TypeError(
             message="Setter must be a function: \{set_val.to_string()}",
           )
         }
-        Some(Some(set_val))
+        Func(set_val)
       }
     }
   }
   let is_data = value is Some(_) || writable is Some(_)
-  let is_accessor = getter is Some(_) || setter is Some(_)
+  let is_accessor = !(getter is Absent && setter is Absent)
   if is_data && is_accessor {
     raise @errors.TypeError(
       message="Invalid property descriptor. Cannot both specify accessors and a value or writable attribute",

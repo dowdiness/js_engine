@@ -385,14 +385,30 @@ pub(all) struct ArrayData {
 }
 
 ///|
+/// Three-state update for an accessor descriptor's `[[Get]]` or `[[Set]]` slot
+/// in a `PartialDescriptor`, distinguishing an omitted attribute (`Absent`)
+/// from an explicit `undefined` (`Clear`) and a callable (`Func`).
+pub(all) enum AccessorUpdate {
+  Absent
+  Clear
+  Func(Value)
+}
+
+///|
+/// Apply this accessor update to an existing stored slot (`None` if absent).
+fn AccessorUpdate::apply(self : AccessorUpdate, current : Value?) -> Value? {
+  match self {
+    Absent => current
+    Clear => None
+    Func(v) => Some(v)
+  }
+}
+
+///|
 /// Partial property descriptor for VAP (§10.1.6.3 `ValidateAndApplyPropertyDescriptor`)
 /// inputs. Splits Generic, Data, and Accessor partials into distinct algebraic
 /// variants matching ECMA-262 §6.2.5.4 so illegal hybrid descriptors (combining
 /// `value`/`writable` with `get`/`set`) are unrepresentable at compile time.
-/// For `Accessor`, `getter` / `setter` use `Value??`:
-/// - `None`          → field absent from the descriptor
-/// - `Some(None)`    → field explicitly set to `undefined` (`{ get: undefined }`)
-/// - `Some(Some(f))` → field explicitly set to callable `f`
 pub(all) enum PartialDescriptor {
   Generic(enumerable~ : Bool?, configurable~ : Bool?)
   Data(
@@ -402,17 +418,45 @@ pub(all) enum PartialDescriptor {
     configurable~ : Bool?,
   )
   Accessor(
-    getter~ : Value??,
-    setter~ : Value??,
+    getter~ : AccessorUpdate,
+    setter~ : AccessorUpdate,
     enumerable~ : Bool?,
     configurable~ : Bool?,
   )
 }
 
 ///|
+pub fn PartialDescriptor::generic(
+  enumerable? : Bool,
+  configurable? : Bool,
+) -> PartialDescriptor {
+  Generic(enumerable~, configurable~)
+}
+
+///|
+pub fn PartialDescriptor::data(
+  value? : Value,
+  writable? : Bool,
+  enumerable? : Bool,
+  configurable? : Bool,
+) -> PartialDescriptor {
+  Data(value~, writable~, enumerable~, configurable~)
+}
+
+///|
+pub fn PartialDescriptor::accessor(
+  getter~ : AccessorUpdate = Absent,
+  setter~ : AccessorUpdate = Absent,
+  enumerable? : Bool,
+  configurable? : Bool,
+) -> PartialDescriptor {
+  Accessor(getter~, setter~, enumerable~, configurable~)
+}
+
+///|
 /// Build a PartialDescriptor representing the "no attributes specified" case.
 pub fn PartialDescriptor::empty() -> PartialDescriptor {
-  Generic(enumerable=None, configurable=None)
+  PartialDescriptor::generic()
 }
 
 ///|
@@ -420,11 +464,11 @@ pub fn PartialDescriptor::empty() -> PartialDescriptor {
 /// — every data attribute explicit with defaults `writable/enumerable/configurable = true`.
 /// Used by the `[[Set]]` landing rule §10.1.9.2 step 3.f.
 pub fn PartialDescriptor::data_default(v : Value) -> PartialDescriptor {
-  Data(
-    value=Some(v),
-    writable=Some(true),
-    enumerable=Some(true),
-    configurable=Some(true),
+  PartialDescriptor::data(
+    value=v,
+    writable=true,
+    enumerable=true,
+    configurable=true,
   )
 }
 
@@ -433,7 +477,7 @@ pub fn PartialDescriptor::data_default(v : Value) -> PartialDescriptor {
 /// landing rule §10.1.9.2 step 3.e (existing writable-data descriptor: call
 /// `[[DefineOwnProperty]]` with just { [[Value]]: V }).
 pub fn PartialDescriptor::value_only(v : Value) -> PartialDescriptor {
-  Data(value=Some(v), writable=None, enumerable=None, configurable=None)
+  PartialDescriptor::data(value=v)
 }
 
 ///|
