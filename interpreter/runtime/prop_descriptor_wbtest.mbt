@@ -1,98 +1,138 @@
 ///|
-test "PropDescriptor ADT enforces Data vs Accessor variants and shared flags" {
-  let data_rw = PropDescriptor::Data(
-    writable=true,
-    enumerable=true,
-    configurable=false,
-  )
-  assert_true(data_rw is Data(writable=true, ..))
-  assert_true(data_rw.is_enumerable())
-  assert_false(data_rw.is_configurable())
-
-  let data_ro = PropDescriptor::Data(
-    writable=false,
-    enumerable=false,
-    configurable=true,
-  )
-  assert_true(data_ro is Data(writable=false, ..))
-  assert_false(data_ro.is_enumerable())
-  assert_true(data_ro.is_configurable())
-
-  let getter_fn = make_method_func(name="get x", fn(_this, _args) { Undefined })
-  let accessor = PropDescriptor::Accessor(
-    getter=Some(getter_fn),
-    setter=None,
-    enumerable=false,
-    configurable=true,
-  )
-  assert_true(accessor is Accessor(getter=Some(_), setter=None, ..))
-  assert_false(accessor.is_enumerable())
-  assert_true(accessor.is_configurable())
-}
-
-///|
-test "merge_partial_into transitions cleanly between Data and Accessor" {
+test "descriptor merge and completion transitions" {
   let getter_fn = make_method_func(name="get p", fn(_this, _args) { Undefined })
   let setter_fn = make_method_func(name="set p", fn(_this, _args) { Undefined })
 
-  // Start with a configurable writable data property
-  let data_desc = PropDescriptor::Data(
-    writable=true,
-    enumerable=true,
-    configurable=true,
-  )
-
-  // Data -> Accessor: preserves enumerable/configurable, switches to Accessor
+  // Data -> Accessor preserves enumerable/configurable
   let to_accessor = merge_partial_into(
-    data_desc,
-    PartialDescriptor::accessor(getter=Func(getter_fn)),
+    Data(writable=true, enumerable=true, configurable=true),
+    PartialDescriptor::accessor(getter=Func(getter_fn), setter=Func(setter_fn)),
   )
-  guard to_accessor
-    is Accessor(getter=Some(_), setter=None, enumerable=true, configurable=true) else {
-    fail("expected Accessor with preserved enumerable/configurable")
-  }
-
-  // Generic partial on Accessor preserves Accessor variant and getter
-  let updated_accessor = merge_partial_into(
-    to_accessor,
-    PartialDescriptor::generic(enumerable=false),
-  )
-  guard updated_accessor
+  assert_true(
+    to_accessor
     is Accessor(
       getter=Some(_),
-      setter=None,
+      setter=Some(_),
+      enumerable=true,
+      configurable=true,
+    ),
+  )
+
+  // Clear removes getter while Absent preserves setter; Generic preserves variant
+  let cleared = merge_partial_into(
+    to_accessor,
+    PartialDescriptor::accessor(getter=Clear, enumerable=false),
+  )
+  assert_true(
+    cleared
+    is Accessor(
+      getter=None,
+      setter=Some(_),
       enumerable=false,
       configurable=true,
-    ) else {
-    fail("expected Accessor after generic enumerable update")
-  }
+    ),
+  )
 
-  // Accessor -> Data with value only: switches to Data with writable=false
+  // Accessor -> Data with value only defaults writable=false
   let back_to_data = merge_partial_into(
-    updated_accessor,
+    cleared,
     PartialDescriptor::data(value=Number(42.0)),
   )
-  guard back_to_data
-    is Data(writable=false, enumerable=false, configurable=true) else {
-    fail("expected Data with writable=false after Accessor -> Data transition")
-  }
-
-  // complete_partial_for_new defaults
-  let new_acc = complete_partial_for_new(
-    PartialDescriptor::accessor(setter=Func(setter_fn)),
+  assert_true(
+    back_to_data is Data(writable=false, enumerable=false, configurable=true),
   )
-  guard new_acc
+
+  // New-property completion defaults omitted booleans to false
+  assert_true(
+    complete_partial_for_new(
+      PartialDescriptor::accessor(setter=Func(setter_fn)),
+    )
     is Accessor(
       getter=None,
       setter=Some(_),
       enumerable=false,
       configurable=false,
-    ) else {
-    fail("expected Accessor with false defaults")
-  }
+    ),
+  )
+  assert_true(
+    complete_partial_for_new(PartialDescriptor::generic())
+    is Data(writable=false, enumerable=false, configurable=false),
+  )
+}
 
-  let new_data = complete_partial_for_new(PartialDescriptor::generic())
-  guard new_data is Data(writable=false, enumerable=false, configurable=false) else {
-    fail("expected Data with all-false defaults")
-  }
+///|
+test "non-configurable descriptor compatibility" {
+  let getter_fn = make_method_func(name="get x", fn(_this, _args) { Undefined })
+  let other_fn = make_method_func(name="get y", fn(_this, _args) { Undefined })
+
+  // Non-writable data: writable false->true rejected; SameValue governs NaN and ±0
+  let ro_data = PropDescriptor::Data(
+    writable=false,
+    enumerable=true,
+    configurable=false,
+  )
+  assert_false(
+    is_compatible_with_non_configurable(
+      ro_data,
+      PartialDescriptor::data(writable=true),
+      Number(1.0),
+    ),
+  )
+  assert_true(
+    is_compatible_with_non_configurable(
+      ro_data,
+      PartialDescriptor::data(value=Number(0.0 / 0.0)),
+      Number(0.0 / 0.0),
+    ),
+  )
+  assert_false(
+    is_compatible_with_non_configurable(
+      ro_data,
+      PartialDescriptor::data(value=Number(-0.0)),
+      Number(0.0),
+    ),
+  )
+  assert_false(
+    is_compatible_with_non_configurable(
+      ro_data,
+      PartialDescriptor::accessor(getter=Func(getter_fn)),
+      Number(1.0),
+    ),
+  )
+
+  // Non-configurable accessor: Absent/same-Func allowed; Clear/different-Func/Data rejected
+  let acc = PropDescriptor::Accessor(
+    getter=Some(getter_fn),
+    setter=None,
+    enumerable=true,
+    configurable=false,
+  )
+  assert_true(
+    is_compatible_with_non_configurable(
+      acc,
+      PartialDescriptor::accessor(getter=Func(getter_fn), setter=Clear),
+      Undefined,
+    ),
+  )
+  assert_false(
+    is_compatible_with_non_configurable(
+      acc,
+      PartialDescriptor::accessor(getter=Clear),
+      Undefined,
+    ),
+  )
+  assert_false(
+    is_compatible_with_non_configurable(
+      acc,
+      PartialDescriptor::accessor(getter=Func(other_fn)),
+      Undefined,
+    ),
+  )
+  assert_false(
+    is_compatible_with_non_configurable(
+      acc,
+      PartialDescriptor::data(value=Number(1.0)),
+      Undefined,
+    ),
+  )
 }
