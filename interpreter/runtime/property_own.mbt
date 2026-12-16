@@ -409,11 +409,15 @@ fn apply_descriptor_to_bag(
   bag : PropertyBag,
   key : Value,
   desc : PropDescriptor,
-  value_opt : Value?,
+  partial : PartialDescriptor,
 ) -> Unit raise Error {
   // Accessor slots must not retain a previous data value. Reads without a
   // getter use this undefined sentinel, including after conversion back to data.
-  let value_opt = if desc is Accessor(..) { Some(Undefined) } else { value_opt }
+  let value_opt = match (desc, partial) {
+    (Accessor(..), _) => Some(Undefined)
+    (Data(..), Data(value~, ..)) => value
+    (Data(..), Generic(..) | Accessor(..)) => None
+  }
   match key {
     Symbol(sym) => {
       bag.set_symbol_descriptor(sym.id, desc)
@@ -715,7 +719,7 @@ pub fn Interpreter::ordinary_define_own_property(
         return false
       }
       let full = complete_partial_for_new(partial)
-      ordinary_write(val, key, full, partial.data_value())
+      ordinary_write(val, key, full, partial)
       true
     }
     Some(current) => {
@@ -727,7 +731,7 @@ pub fn Interpreter::ordinary_define_own_property(
         }
       }
       let final_desc = merge_partial_into(current, partial)
-      ordinary_write(val, key, final_desc, partial.data_value())
+      ordinary_write(val, key, final_desc, partial)
       true
     }
   }
@@ -740,13 +744,13 @@ fn ordinary_write(
   val : Value,
   key : Value,
   desc : PropDescriptor,
-  value_opt : Value?,
+  partial : PartialDescriptor,
 ) -> Unit raise Error {
   match val {
-    Object(data) => apply_descriptor_to_bag(data.bag, key, desc, value_opt)
-    Map(data) => apply_descriptor_to_bag(data.bag, key, desc, value_opt)
-    Set(data) => apply_descriptor_to_bag(data.bag, key, desc, value_opt)
-    Promise(data) => apply_descriptor_to_bag(data.bag, key, desc, value_opt)
+    Object(data) => apply_descriptor_to_bag(data.bag, key, desc, partial)
+    Map(data) => apply_descriptor_to_bag(data.bag, key, desc, partial)
+    Set(data) => apply_descriptor_to_bag(data.bag, key, desc, partial)
+    Promise(data) => apply_descriptor_to_bag(data.bag, key, desc, partial)
     _ => ()
   }
 }
@@ -783,7 +787,7 @@ pub fn Interpreter::array_define_own_property(
       match existing {
         None => {
           let full = complete_partial_for_new(partial)
-          apply_descriptor_to_bag(arr.bag, key, full, partial.data_value())
+          apply_descriptor_to_bag(arr.bag, key, full, partial)
           true
         }
         Some(current) => {
@@ -797,12 +801,7 @@ pub fn Interpreter::array_define_own_property(
             }
           }
           let final_desc = merge_partial_into(current, partial)
-          apply_descriptor_to_bag(
-            arr.bag,
-            key,
-            final_desc,
-            partial.data_value(),
-          )
+          apply_descriptor_to_bag(arr.bag, key, final_desc, partial)
           true
         }
       }
@@ -902,12 +901,7 @@ pub fn Interpreter::array_define_own_property(
                   return false
                 }
                 let full = complete_partial_for_new(partial)
-                apply_descriptor_to_bag(
-                  arr.bag,
-                  key,
-                  full,
-                  partial.data_value(),
-                )
+                apply_descriptor_to_bag(arr.bag, key, full, partial)
               }
               Some(current) => {
                 if !current.is_configurable() {
@@ -922,12 +916,7 @@ pub fn Interpreter::array_define_own_property(
                   }
                 }
                 let final_desc = merge_partial_into(current, partial)
-                apply_descriptor_to_bag(
-                  arr.bag,
-                  key,
-                  final_desc,
-                  partial.data_value(),
-                )
+                apply_descriptor_to_bag(arr.bag, key, final_desc, partial)
               }
             }
             let new_len = idx64 + 1L
@@ -947,7 +936,7 @@ pub fn Interpreter::array_define_own_property(
             return false
           }
           let full = complete_partial_for_new(partial)
-          apply_descriptor_to_bag(arr.bag, key, full, partial.data_value())
+          apply_descriptor_to_bag(arr.bag, key, full, partial)
           true
         }
         Some(current) => {
@@ -961,12 +950,7 @@ pub fn Interpreter::array_define_own_property(
             }
           }
           let final_desc = merge_partial_into(current, partial)
-          apply_descriptor_to_bag(
-            arr.bag,
-            key,
-            final_desc,
-            partial.data_value(),
-          )
+          apply_descriptor_to_bag(arr.bag, key, final_desc, partial)
           true
         }
       }
@@ -985,28 +969,24 @@ pub fn Interpreter::array_set_length(
   let _ = self
   // §15.4.5.1 step 3.a.i: length is always a non-configurable, non-enumerable
   // data property — reject accessors or any attempt to flip configurable/enumerable.
-  if partial is Accessor(..) ||
-    partial.configurable() is Some(true) ||
-    partial.enumerable() is Some(true) {
+  if partial.configurable() is Some(true) || partial.enumerable() is Some(true) {
     return false
   }
-  let partial_writable = match partial {
-    Data(writable~, ..) => writable
-    Generic(..) | Accessor(..) => None
-  }
-  // Step 1-2: if Desc.[[Value]] absent, just adjust attributes.
-  let new_len_value = match partial.data_value() {
-    Some(v) => v
-    None => {
+  // Step 1-2: extract (value, writable) directly from the ADT variant.
+  let (new_len_value, partial_writable) = match partial {
+    Accessor(..) => return false
+    Generic(..) => return true
+    Data(value=None, writable~, ..) => {
       // writable false->true is forbidden once frozen.
-      if !arr.length_writable && partial_writable is Some(true) {
+      if !arr.length_writable && writable is Some(true) {
         return false
       }
-      if partial_writable is Some(false) {
+      if writable is Some(false) {
         arr.length_writable = false
       }
       return true
     }
+    Data(value=Some(v), writable~, ..) => (v, writable)
   }
   // Step 3-5: coerce to uint32 and validate. Use Int64 and match the
   // set_property "length" path (§7.1.6 ToUint32 + integer-valued check):

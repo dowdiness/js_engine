@@ -454,12 +454,6 @@ pub fn PartialDescriptor::accessor(
 }
 
 ///|
-/// Build a PartialDescriptor representing the "no attributes specified" case.
-pub fn PartialDescriptor::empty() -> PartialDescriptor {
-  PartialDescriptor::generic()
-}
-
-///|
 /// Build a PartialDescriptor representing ES §7.3.5 `CreateDataPropertyOrThrow`
 /// — every data attribute explicit with defaults `writable/enumerable/configurable = true`.
 /// Used by the `[[Set]]` landing rule §10.1.9.2 step 3.f.
@@ -470,14 +464,6 @@ pub fn PartialDescriptor::data_default(v : Value) -> PartialDescriptor {
     enumerable=true,
     configurable=true,
   )
-}
-
-///|
-/// Build a PartialDescriptor with only `value` set. Used by the `[[Set]]`
-/// landing rule §10.1.9.2 step 3.e (existing writable-data descriptor: call
-/// `[[DefineOwnProperty]]` with just { [[Value]]: V }).
-pub fn PartialDescriptor::value_only(v : Value) -> PartialDescriptor {
-  PartialDescriptor::data(value=v)
 }
 
 ///|
@@ -495,14 +481,6 @@ pub fn PartialDescriptor::configurable(self : PartialDescriptor) -> Bool? {
     Generic(configurable~, ..)
     | Data(configurable~, ..)
     | Accessor(configurable~, ..) => configurable
-  }
-}
-
-///|
-pub fn PartialDescriptor::data_value(self : PartialDescriptor) -> Value? {
-  match self {
-    Data(value~, ..) => value
-    Generic(..) | Accessor(..) => None
   }
 }
 

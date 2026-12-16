@@ -1280,11 +1280,8 @@ pub fn PartialDescriptor::accessor(getter? : AccessorUpdate, setter? : AccessorU
 pub fn PartialDescriptor::configurable(Self) -> Bool?
 pub fn PartialDescriptor::data(value? : Value, writable? : Bool, enumerable? : Bool, configurable? : Bool) -> Self
 pub fn PartialDescriptor::data_default(Value) -> Self
-pub fn PartialDescriptor::data_value(Self) -> Value?
-pub fn PartialDescriptor::empty() -> Self
 pub fn PartialDescriptor::enumerable(Self) -> Bool?
 pub fn PartialDescriptor::generic(enumerable? : Bool, configurable? : Bool) -> Self
-pub fn PartialDescriptor::value_only(Value) -> Self
 
 pub struct PreparedExecutorActivation {
   ctx : ExecContext

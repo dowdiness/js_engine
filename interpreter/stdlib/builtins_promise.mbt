@@ -70,13 +70,10 @@ fn run_promise_combinator(
   ctor : Value,
   iterable : Value,
   loc : @token.Loc,
-  on_item : (Value, Value, Value, Value) -> Unit raise Error,
-  on_complete~ : (Value, Value) -> Unit raise Error = fn(_, _) { () },
+  on_item : (Value, @runtime.PromiseCapability) -> Unit raise Error,
+  on_complete? : (@runtime.PromiseCapability) -> Unit raise Error,
 ) -> Value raise Error {
   let cap = create_promise_capability_from_constructor(interp, ctor, loc)
-  let result_promise = cap.promise()
-  let resolve = cap.resolve_fn()
-  let reject = cap.reject_fn()
   try {
     let promise_resolve = get_promise_resolve_method(interp, ctor, loc)
     let (iterator, next_method) = get_promise_iterator_record(
@@ -89,7 +86,10 @@ fn run_promise_combinator(
     while interp.iterator_step_value(iterator, next_method, loc)
           is Some(next_value) {
       errdefer interp.iterator_close_throw(iterator, loc)
-      on_item(promise_resolve, next_value, resolve, reject)
+      let next_promise = call_promise_resolve_method(
+        interp, promise_resolve, ctor, next_value, loc,
+      )
+      on_item(next_promise, cap)
     }
   } catch {
     e => {
@@ -97,12 +97,12 @@ fn run_promise_combinator(
         raise e
       }
       let reason = @runtime.js_error_to_value_with_env(e, Some(interp.global))
-      let _ = interp.call_value(reject, Undefined, [reason], loc)
+      let _ = interp.call_value(cap.reject_fn(), Undefined, [reason], loc)
     }
   } noraise {
-    _ => on_complete(resolve, reject)
+    _ => if on_complete is Some(finish) { finish(cap) }
   }
-  result_promise
+  cap.promise()
 }
 
 ///|
@@ -567,22 +567,20 @@ pub fn setup_promise(
     name="all",
     length=1,
     fn(interp, _this, args) raise {
-      let iterable = args.get(0).unwrap_or(Undefined)
       let loc = @token.Loc::default()
       let results : Array[Value] = []
       let remaining : Ref[Int32] = { val: 1, }
       run_promise_combinator(
         interp,
         _this,
-        iterable,
+        args.get(0).unwrap_or(Undefined),
         loc,
-        fn(promise_resolve, next_value, resolve, reject) raise {
+        fn(next_promise, cap) raise {
           let index = results.length()
           results.push(Undefined)
           remaining.val = remaining.val + 1
-          let next_promise = call_promise_resolve_method(
-            interp, promise_resolve, _this, next_value, loc,
-          )
+          let resolve = cap.resolve_fn()
+          let reject = cap.reject_fn()
           let already_called : Ref[Bool] = { val: false, }
           let resolve_element = @runtime.make_interp_method_func(
             name="",
@@ -593,8 +591,7 @@ pub fn setup_promise(
                 return Undefined
               }
               already_called.val = true
-              let value = args2.get(0).unwrap_or(Undefined)
-              results[index] = value
+              results[index] = args2.get(0).unwrap_or(Undefined)
               remaining.val = remaining.val - 1
               if remaining.val == 0 {
                 resolve_combinator_result(
@@ -610,13 +607,13 @@ pub fn setup_promise(
           )
           invoke_then_method(interp, next_promise, resolve_element, reject, loc)
         },
-        on_complete=fn(resolve, reject) raise {
+        on_complete=fn(cap) raise {
           remaining.val = remaining.val - 1
           if remaining.val == 0 {
             resolve_combinator_result(
               interp,
-              resolve,
-              reject,
+              cap.resolve_fn(),
+              cap.reject_fn(),
               @runtime.make_array(results),
               loc,
             )
@@ -633,19 +630,22 @@ pub fn setup_promise(
     name="race",
     length=1,
     fn(interp, _this, args) raise {
-      let iterable = args.get(0).unwrap_or(Undefined)
       let loc = @token.Loc::default()
-      run_promise_combinator(interp, _this, iterable, loc, fn(
-        promise_resolve,
-        next_value,
-        resolve,
-        reject,
-      ) raise {
-        let next_promise = call_promise_resolve_method(
-          interp, promise_resolve, _this, next_value, loc,
-        )
-        invoke_then_method(interp, next_promise, resolve, reject, loc)
-      })
+      run_promise_combinator(
+        interp,
+        _this,
+        args.get(0).unwrap_or(Undefined),
+        loc,
+        fn(next_promise, cap) raise {
+          invoke_then_method(
+            interp,
+            next_promise,
+            cap.resolve_fn(),
+            cap.reject_fn(),
+            loc,
+          )
+        },
+      )
     },
   )
 
@@ -656,22 +656,20 @@ pub fn setup_promise(
     name="allSettled",
     length=1,
     fn(interp, _this, args) raise {
-      let iterable = args.get(0).unwrap_or(Undefined)
       let loc = @token.Loc::default()
       let results : Array[Value] = []
       let remaining : Ref[Int32] = { val: 1, }
       run_promise_combinator(
         interp,
         _this,
-        iterable,
+        args.get(0).unwrap_or(Undefined),
         loc,
-        fn(promise_resolve, next_value, resolve, reject) raise {
+        fn(next_promise, cap) raise {
           let index = results.length()
           results.push(Undefined)
           remaining.val = remaining.val + 1
-          let next_promise = call_promise_resolve_method(
-            interp, promise_resolve, _this, next_value, loc,
-          )
+          let resolve = cap.resolve_fn()
+          let reject = cap.reject_fn()
           let already_called : Ref[Bool] = { val: false, }
           let on_fulfilled = @runtime.make_interp_method_func(
             name="",
@@ -682,11 +680,10 @@ pub fn setup_promise(
                 return Undefined
               }
               already_called.val = true
-              let value = args2.get(0).unwrap_or(Undefined)
               results[index] = Value::Object({
                 bag: @runtime.make_property_bag(properties={
                   "status": Value::String_("fulfilled"),
-                  "value": value,
+                  "value": args2.get(0).unwrap_or(Undefined),
                 }),
                 prototype: Null,
                 kind: Ordinary,
@@ -715,11 +712,10 @@ pub fn setup_promise(
                 return Undefined
               }
               already_called.val = true
-              let reason = args2.get(0).unwrap_or(Undefined)
               results[index] = Value::Object({
                 bag: @runtime.make_property_bag(properties={
                   "status": Value::String_("rejected"),
-                  "reason": reason,
+                  "reason": args2.get(0).unwrap_or(Undefined),
                 }),
                 prototype: Null,
                 kind: Ordinary,
@@ -743,13 +739,13 @@ pub fn setup_promise(
             interp, next_promise, on_fulfilled, on_rejected, loc,
           )
         },
-        on_complete=fn(resolve, reject) raise {
+        on_complete=fn(cap) raise {
           remaining.val = remaining.val - 1
           if remaining.val == 0 {
             resolve_combinator_result(
               interp,
-              resolve,
-              reject,
+              cap.resolve_fn(),
+              cap.reject_fn(),
               @runtime.make_array(results),
               loc,
             )
@@ -766,22 +762,20 @@ pub fn setup_promise(
     name="any",
     length=1,
     fn(interp, _this, args) raise {
-      let iterable = args.get(0).unwrap_or(Undefined)
       let loc = @token.Loc::default()
       let errors : Array[Value] = []
       let remaining : Ref[Int32] = { val: 1, }
       run_promise_combinator(
         interp,
         _this,
-        iterable,
+        args.get(0).unwrap_or(Undefined),
         loc,
-        fn(promise_resolve, next_value, resolve, reject) raise {
+        fn(next_promise, cap) raise {
           let index = errors.length()
           errors.push(Undefined)
           remaining.val = remaining.val + 1
-          let next_promise = call_promise_resolve_method(
-            interp, promise_resolve, _this, next_value, loc,
-          )
+          let resolve = cap.resolve_fn()
+          let reject = cap.reject_fn()
           // §27.2.4.3.1: Promise.any resolve element has no alreadyCalled guard —
           // multiple calls are intentionally allowed per spec.
           let on_fulfilled = @runtime.make_interp_method_func(
@@ -789,8 +783,12 @@ pub fn setup_promise(
             length=1,
             realm_state=Some(realm_state),
             fn(i2, _t2, args2) raise {
-              let value = args2.get(0).unwrap_or(Undefined)
-              let _ = i2.call_value(resolve, Undefined, [value], loc)
+              let _ = i2.call_value(
+                resolve,
+                Undefined,
+                [args2.get(0).unwrap_or(Undefined)],
+                loc,
+              )
               Undefined
             },
           )
@@ -805,8 +803,7 @@ pub fn setup_promise(
                 return Undefined
               }
               already_called_reject.val = true
-              let reason = args2.get(0).unwrap_or(Undefined)
-              errors[index] = reason
+              errors[index] = args2.get(0).unwrap_or(Undefined)
               remaining.val = remaining.val - 1
               if remaining.val == 0 {
                 let agg_error = make_aggregate_error(
@@ -821,13 +818,18 @@ pub fn setup_promise(
             interp, next_promise, on_fulfilled, on_rejected, loc,
           )
         },
-        on_complete=fn(_resolve, reject) raise {
+        on_complete=fn(cap) raise {
           remaining.val = remaining.val - 1
           if remaining.val == 0 {
             let agg_error = make_aggregate_error(
               interp, "All promises were rejected", errors,
             )
-            let _ = interp.call_value(reject, Undefined, [agg_error], loc)
+            let _ = interp.call_value(
+              cap.reject_fn(),
+              Undefined,
+              [agg_error],
+              loc,
+            )
           }
         },
       )

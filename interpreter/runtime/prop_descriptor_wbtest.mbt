@@ -70,7 +70,7 @@ test "merge_partial_into transitions cleanly between Data and Accessor" {
   // Accessor -> Data with value only: switches to Data with writable=false
   let back_to_data = merge_partial_into(
     updated_accessor,
-    PartialDescriptor::value_only(Number(42.0)),
+    PartialDescriptor::data(value=Number(42.0)),
   )
   guard back_to_data
     is Data(writable=false, enumerable=false, configurable=true) else {
@@ -91,7 +91,7 @@ test "merge_partial_into transitions cleanly between Data and Accessor" {
     fail("expected Accessor with false defaults")
   }
 
-  let new_data = complete_partial_for_new(PartialDescriptor::empty())
+  let new_data = complete_partial_for_new(PartialDescriptor::generic())
   guard new_data is Data(writable=false, enumerable=false, configurable=false) else {
     fail("expected Data with all-false defaults")
   }
