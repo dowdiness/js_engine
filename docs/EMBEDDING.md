@@ -332,7 +332,8 @@ Decide whether to reuse or replace the `Agent` from `Diagnostic.integrity` (and
 ```moonbit
 fn should_discard(agent : @js_engine.Agent, diag : @js_engine.Diagnostic) -> Bool {
   agent.state() == @js_engine.AgentState::Faulted ||
-  diag.integrity != @js_engine.EngineIntegrity::Reusable
+  diag.integrity != @js_engine.EngineIntegrity::Reusable ||
+  diag.operation == @js_engine.Operation::DrainJobs
 }
 
 let outcome = try {

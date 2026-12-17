@@ -331,6 +331,25 @@ test "IntoValue and FromValue for Bytes and BytesView round-trip via ArrayBuffer
 }
 
 ///|
+fn capture_eval(
+  realm : @js_engine.Realm,
+  source : String,
+  policy? : @js_engine.ExecutionPolicy,
+) -> Result[@js_engine.Value, @js_engine.EngineError] {
+  Ok(realm.eval(source, policy?)) catch {
+    err => Err(err)
+  }
+}
+
+///|
+fn assert_faulted_rejected(realm : @js_engine.Realm) -> Unit raise {
+  assert_true(
+    capture_eval(realm, "1 + 1")
+    is Err(@js_engine.EngineError::InvalidState(Faulted, _)),
+  )
+}
+
+///|
 test "budget, depth, and interruption terminations keep Agent Available with Unknown integrity" {
   // Step budget exhaustion
   let budget_agent = @js_engine.Agent()
@@ -340,12 +359,7 @@ test "budget, depth, and interruption terminations keep Agent Available with Unk
     64L,
     @js_engine.InterruptionHandle(),
   ).unwrap()
-  let budget_res : Result[@js_engine.Value, @js_engine.EngineError] = Ok(
-    budget_realm.eval("while (true) {}", policy=budget_policy),
-  ) catch {
-    err => Err(err)
-  }
-  match budget_res {
+  match capture_eval(budget_realm, "while (true) {}", policy=budget_policy) {
     Err(@js_engine.EngineError::Terminated(_, diag)) => {
       assert_eq(diag.kind, @js_engine.FailureKind::ExecutionLimit)
       assert_eq(diag.integrity, @js_engine.EngineIntegrity::Unknown)
@@ -367,15 +381,12 @@ test "budget, depth, and interruption terminations keep Agent Available with Unk
     5L,
     @js_engine.InterruptionHandle(),
   ).unwrap()
-  let depth_res : Result[@js_engine.Value, @js_engine.EngineError] = Ok(
-    depth_realm.eval(
+  match
+    capture_eval(
+      depth_realm,
       "function f(n) { return n === 0 ? 0 : 1 + f(n - 1); } f(64);",
       policy=depth_policy,
-    ),
-  ) catch {
-    err => Err(err)
-  }
-  match depth_res {
+    ) {
     Err(@js_engine.EngineError::Terminated(_, diag)) => {
       assert_eq(diag.kind, @js_engine.FailureKind::StackDepthLimit)
       assert_eq(diag.integrity, @js_engine.EngineIntegrity::Unknown)
@@ -392,12 +403,7 @@ test "budget, depth, and interruption terminations keep Agent Available with Unk
   let interruption = @js_engine.InterruptionHandle()
   interruption.request()
   let int_policy = @js_engine.ExecutionPolicy::new(100L, 64L, interruption).unwrap()
-  let int_res : Result[@js_engine.Value, @js_engine.EngineError] = Ok(
-    int_realm.eval("1 + 1", policy=int_policy),
-  ) catch {
-    err => Err(err)
-  }
-  match int_res {
+  match capture_eval(int_realm, "1 + 1", policy=int_policy) {
     Err(@js_engine.EngineError::Terminated(_, diag)) => {
       assert_eq(diag.kind, @js_engine.FailureKind::Interrupted)
       assert_eq(diag.integrity, @js_engine.EngineIntegrity::Unknown)
@@ -417,12 +423,7 @@ test "host callback failure faults Agent across all Realms and rejects subsequen
   realm_a.define_function("hostBoom", fn(_ctx, _args) raise {
     fail("host callback failed")
   })
-  let res : Result[@js_engine.Value, @js_engine.EngineError] = Ok(
-    realm_a.eval("hostBoom()"),
-  ) catch {
-    err => Err(err)
-  }
-  match res {
+  match capture_eval(realm_a, "hostBoom()") {
     Err(@js_engine.EngineError::HostFailed(_, diag)) => {
       assert_eq(diag.kind, @js_engine.FailureKind::HostFailure)
       assert_eq(diag.integrity, @js_engine.EngineIntegrity::Discard)
@@ -432,20 +433,8 @@ test "host callback failure faults Agent across all Realms and rejects subsequen
   }
   assert_eq(agent.state(), @js_engine.AgentState::Faulted)
   assert_true(agent.terminal_cause() is Some(_))
-
-  let next_a : Result[@js_engine.Value, @js_engine.EngineError] = Ok(
-    realm_a.eval("1 + 1"),
-  ) catch {
-    err => Err(err)
-  }
-  assert_true(next_a is Err(@js_engine.EngineError::InvalidState(Faulted, _)))
-
-  let next_b : Result[@js_engine.Value, @js_engine.EngineError] = Ok(
-    realm_b.eval("1 + 1"),
-  ) catch {
-    err => Err(err)
-  }
-  assert_true(next_b is Err(@js_engine.EngineError::InvalidState(Faulted, _)))
+  assert_faulted_rejected(realm_a)
+  assert_faulted_rejected(realm_b)
 }
 
 ///|
@@ -456,12 +445,7 @@ test "ctx.terminate faults Agent across all Realms with Discard integrity" {
   realm_a.define_function("hostStop", fn(ctx, _args) raise {
     ctx.terminate(Failure::Failure("explicit host termination"))
   })
-  let res : Result[@js_engine.Value, @js_engine.EngineError] = Ok(
-    realm_a.eval("hostStop()"),
-  ) catch {
-    err => Err(err)
-  }
-  match res {
+  match capture_eval(realm_a, "hostStop()") {
     Err(@js_engine.EngineError::Terminated(_, diag)) => {
       assert_eq(diag.kind, @js_engine.FailureKind::ExecutionTermination)
       assert_eq(diag.integrity, @js_engine.EngineIntegrity::Discard)
@@ -471,11 +455,6 @@ test "ctx.terminate faults Agent across all Realms with Discard integrity" {
   }
   assert_eq(agent.state(), @js_engine.AgentState::Faulted)
   assert_true(agent.terminal_cause() is Some(_))
-
-  let next_b : Result[@js_engine.Value, @js_engine.EngineError] = Ok(
-    realm_b.eval("1 + 1"),
-  ) catch {
-    err => Err(err)
-  }
-  assert_true(next_b is Err(@js_engine.EngineError::InvalidState(Faulted, _)))
+  assert_faulted_rejected(realm_a)
+  assert_faulted_rejected(realm_b)
 }
