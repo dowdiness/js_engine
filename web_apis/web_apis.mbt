@@ -157,7 +157,7 @@ fn saturating_add_nonneg(base : Int64, delta : Int64) -> Int64 {
 priv struct TimerEntry {
   id : Int32
   callback : @js_engine.Value
-  args : Array[@js_engine.Value]
+  args : Array[&@js_engine.IntoValue]
   deadline : Int64
   repeat_period : Int64?
   insertion_order : Int64
@@ -172,7 +172,7 @@ priv struct TimerEntry {
 struct Timers {
   realm : @js_engine.Realm
   queue : Array[TimerEntry]
-  cancelled : Map[Int32, Bool]
+  mut active_timer_id : Int32?
   mut now : Int64
   mut next_id : Int32
   mut next_order : Int64
@@ -182,13 +182,12 @@ struct Timers {
 fn Timers::schedule(
   self : Timers,
   callback : @js_engine.Value,
-  extra_args : Array[@js_engine.Value],
+  extra_args : Array[&@js_engine.IntoValue],
   delay : Int64,
   repeat_period : Int64?,
 ) -> Int32 {
   let id = self.next_id
   self.next_id += 1
-  self.cancelled.remove(id)
   let order = self.next_order
   self.next_order += 1L
   let deadline = saturating_add_nonneg(self.now, delay)
@@ -205,18 +204,15 @@ fn Timers::schedule(
 
 ///|
 fn Timers::cancel(self : Timers, id : Int32) -> Unit {
-  self.cancelled[id] = true
-}
-
-///|
-fn Timers::prune_cancelled(self : Timers) -> Unit {
-  self.queue.retain(entry => !self.cancelled.contains(entry.id))
+  self.queue.retain(entry => entry.id != id)
+  if self.active_timer_id == Some(id) {
+    self.active_timer_id = None
+  }
 }
 
 ///|
 fn Timers::pop_earliest(self : Timers) -> TimerEntry? {
-  self.prune_cancelled()
-  if self.queue.length() == 0 {
+  if self.queue.is_empty() {
     return None
   }
   let mut best_idx = 0
@@ -237,14 +233,12 @@ fn Timers::pop_earliest(self : Timers) -> TimerEntry? {
 ///|
 /// Return whether at least one uncancelled timer is queued.
 pub fn Timers::has_pending(self : Timers) -> Bool {
-  self.prune_cancelled()
-  self.queue.length() > 0
+  !self.queue.is_empty()
 }
 
 ///|
 /// Return the number of uncancelled timers currently queued.
 pub fn Timers::pending_count(self : Timers) -> Int32 {
-  self.prune_cancelled()
   self.queue.length()
 }
 
@@ -252,12 +246,12 @@ pub fn Timers::pending_count(self : Timers) -> Int32 {
 /// Remove all pending timers.
 pub fn Timers::clear(self : Timers) -> Unit {
   self.queue.clear()
-  self.cancelled.clear()
+  self.active_timer_id = None
 }
 
 ///|
 fn Timers::run_one_unscoped(self : Timers) -> Bool raise @js_engine.EngineError {
-  if !self.has_pending() {
+  if self.queue.is_empty() {
     return false
   }
   self.realm.agent().check_budget()
@@ -265,13 +259,14 @@ fn Timers::run_one_unscoped(self : Timers) -> Bool raise @js_engine.EngineError 
   if entry.deadline > self.now {
     self.now = entry.deadline
   }
-  let call_args : Array[&@js_engine.IntoValue] = []
-  for a in entry.args {
-    call_args.push(a)
+  self.active_timer_id = Some(entry.id)
+  defer {
+    self.active_timer_id = None
   }
-  ignore(entry.callback.call(call_args))
+  ignore(entry.callback.call(entry.args))
   ignore(self.realm.agent().drain_jobs())
-  if entry.repeat_period is Some(period) && !self.cancelled.contains(entry.id) {
+  if entry.repeat_period is Some(period) &&
+    self.active_timer_id == Some(entry.id) {
     let order = self.next_order
     self.next_order += 1L
     self.queue.push({
@@ -329,18 +324,41 @@ fn throw_js_type_error(
 
 ///|
 fn parse_timer_delay(args : Array[@js_engine.Value]) -> Int64 {
-  match args.get(1) {
-    Some(arg) if arg.kind() == @js_engine.ValueKind::Number => {
-      let n = arg.as_number() catch { _ => return 0L }
-      if n.is_nan() || n <= 0.0 {
-        0L
-      } else if n >= MAX_SAFE_INT64_DOUBLE {
-        MAX_VIRTUAL_TIME
-      } else {
-        n.to_int64()
-      }
+  guard args.get(1) is Some(arg) else { return 0L }
+  let n = arg.as_number() catch { _ => return 0L }
+  if n.is_nan() || n <= 0.0 {
+    0L
+  } else if n >= MAX_SAFE_INT64_DOUBLE {
+    MAX_VIRTUAL_TIME
+  } else {
+    n.to_int64()
+  }
+}
+
+///|
+fn make_schedule_timer_fn(
+  timers : Timers,
+  type_error_ctor : @js_engine.Value,
+  name : String,
+  repeating~ : Bool,
+) -> (@js_engine.CallContext, Array[@js_engine.Value]) -> @js_engine.Value raise {
+  fn(ctx, args) raise {
+    let callback = args.get(0).unwrap_or_else(() => ctx.realm().undefined())
+    if callback.kind() != @js_engine.ValueKind::Function {
+      return throw_js_type_error(
+        ctx,
+        type_error_ctor,
+        "\{name} requires a function as first argument",
+      )
     }
-    _ => 0L
+    let delay = parse_timer_delay(args)
+    let extra_args : Array[&@js_engine.IntoValue] = []
+    for i = 2; i < args.length(); i = i + 1 {
+      extra_args.push(args[i])
+    }
+    let repeat_period = if repeating { Some(delay) } else { None }
+    let id = timers.schedule(callback, extra_args, delay, repeat_period)
+    @js_engine.IntoValue::into_value(id, ctx.realm())
   }
 }
 
@@ -353,56 +371,43 @@ pub fn install_timers(
   let timers : Timers = {
     realm,
     queue: [],
-    cancelled: Map([]),
+    active_timer_id: None,
     now: 0L,
     next_id: 1,
     next_order: 0L,
   }
   let type_error_ctor = realm["TypeError"]
-  realm.define_function("setTimeout", fn(ctx, args) raise {
-    let callback = args.get(0).unwrap_or_else(() => ctx.realm().undefined())
-    if callback.kind() != @js_engine.ValueKind::Function {
-      return throw_js_type_error(
-        ctx, type_error_ctor, "setTimeout requires a function as first argument",
-      )
-    }
-    let delay = parse_timer_delay(args)
-    let extra_args : Array[@js_engine.Value] = []
-    for i = 2; i < args.length(); i = i + 1 {
-      extra_args.push(args[i])
-    }
-    let id = timers.schedule(callback, extra_args, delay, None)
-    @js_engine.IntoValue::into_value(id, ctx.realm())
-  })
-  realm.define_function("clearTimeout", fn(ctx, args) raise {
-    if args.get(0) is Some(arg) && arg.kind() == @js_engine.ValueKind::Number {
-      let n = arg.as_number() catch { _ => return ctx.realm().undefined() }
-      timers.cancel(n.to_int())
+  let cancel_timer = fn(
+    ctx : @js_engine.CallContext,
+    args : Array[@js_engine.Value],
+  ) -> @js_engine.Value raise {
+    if args.get(0) is Some(arg) {
+      timers.cancel(arg.as_int()) catch {
+        _ => ()
+      }
     }
     ctx.realm().undefined()
-  })
-  realm.define_function("setInterval", fn(ctx, args) raise {
-    let callback = args.get(0).unwrap_or_else(() => ctx.realm().undefined())
-    if callback.kind() != @js_engine.ValueKind::Function {
-      return throw_js_type_error(
-        ctx, type_error_ctor, "setInterval requires a function as first argument",
-      )
-    }
-    let delay = parse_timer_delay(args)
-    let extra_args : Array[@js_engine.Value] = []
-    for i = 2; i < args.length(); i = i + 1 {
-      extra_args.push(args[i])
-    }
-    let id = timers.schedule(callback, extra_args, delay, Some(delay))
-    @js_engine.IntoValue::into_value(id, ctx.realm())
-  })
-  realm.define_function("clearInterval", fn(ctx, args) raise {
-    if args.get(0) is Some(arg) && arg.kind() == @js_engine.ValueKind::Number {
-      let n = arg.as_number() catch { _ => return ctx.realm().undefined() }
-      timers.cancel(n.to_int())
-    }
-    ctx.realm().undefined()
-  })
+  }
+  realm.define_function(
+    "setTimeout",
+    make_schedule_timer_fn(
+      timers,
+      type_error_ctor,
+      "setTimeout",
+      repeating=false,
+    ),
+  )
+  realm.define_function("clearTimeout", cancel_timer)
+  realm.define_function(
+    "setInterval",
+    make_schedule_timer_fn(
+      timers,
+      type_error_ctor,
+      "setInterval",
+      repeating=true,
+    ),
+  )
+  realm.define_function("clearInterval", cancel_timer)
   timers
 }
 
