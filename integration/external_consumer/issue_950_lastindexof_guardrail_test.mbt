@@ -254,7 +254,7 @@ test "default String.lastIndexOf preserves coercion order and reuse" {
 }
 
 ///|
-test "default String.lastIndexOf remains reusable after exhaustion" {
+test "default String.lastIndexOf faults Agent after exhaustion" {
   let engine = TestHost::new()
   engine.eval(
     "var large = \"x\".repeat(100000); " +
@@ -275,5 +275,14 @@ test "default String.lastIndexOf remains reusable after exhaustion" {
       assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
   }
-  json_inspect(engine.call_json("smallLastIndexOf", []), content=1)
+  assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
+  match catch_engine_error(() => engine.call_json("smallLastIndexOf", [])) {
+    Ok(_) => fail("expected faulted Agent to reject follow-up call")
+    Err(diagnostic) => inspect(diagnostic.kind, content="invalid-state")
+  }
+  let fresh = TestHost::new()
+  fresh.eval(
+    "function smallLastIndexOf() { return \"abc\".lastIndexOf(\"bc\"); }",
+  )
+  json_inspect(fresh.call_json("smallLastIndexOf", []), content=1)
 }

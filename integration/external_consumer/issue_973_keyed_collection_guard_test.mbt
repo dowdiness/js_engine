@@ -54,127 +54,140 @@ fn expect_keyed_collection_guard_973(
 
 ///|
 test "default keyed collection guards cover frozen consumers" {
-  let engine = TestHost::new()
-  engine.eval(
-    (
-      #|var pairSource = new Array(2000);
-      #|var valueSource = new Array(2000);
-      #|for (var i = 0; i < 2000; i += 1) {
-      #|  pairSource[i] = [0, 0];
-      #|  valueSource[i] = 0;
-      #|}
-      #|var groupSource = valueSource;
-      #|var largeSet = new Set(valueSource);
-      #|var hasCalls = 0;
-      #|var keysCalls = 0;
-      #|var nextCalls = 0;
-      #|var closeCalls = 0;
-      #|function makeKeysIterator() {
-      #|  return {
-      #|    next: function() {
-      #|      nextCalls += 1;
-      #|      return { done: true, value: 0 };
-      #|    },
-      #|    return: function() {
-      #|      closeCalls += 1;
-      #|      return {};
-      #|    }
-      #|  };
-      #|}
-      #|function keys() { keysCalls += 1; return makeKeysIterator(); }
-      #|function has(value) { hasCalls += 1; return false; }
-      #|var largeOther = { size: 3000, has: has, keys: keys };
-      #|var emptyOther = { size: 0, has: has, keys: keys };
-      #|function mapConstructLarge() { return new Map(pairSource).size; }
-      #|function setConstructLarge() { return new Set(valueSource).size; }
-      #|function mapGroupLarge() {
-      #|  return Map.groupBy(groupSource, function(value) { return value; }).size;
-      #|}
-      #|function unionLarge() { return largeSet.union(largeOther).size; }
-      #|function intersectionHasLarge() { return largeSet.intersection(largeOther).size; }
-      #|function intersectionKeysLarge() { return largeSet.intersection(emptyOther).size; }
-      #|function differenceHasLarge() { return largeSet.difference(largeOther).size; }
-      #|function differenceKeysLarge() { return largeSet.difference(emptyOther).size; }
-      #|function symmetricLarge() { return largeSet.symmetricDifference(largeOther).size; }
-      #|function subsetLarge() { return largeSet.isSubsetOf(largeOther); }
-      #|function supersetLarge() { return largeSet.isSupersetOf(emptyOther); }
-      #|function disjointHasLarge() { return largeSet.isDisjointFrom(largeOther); }
-      #|function disjointKeysLarge() { return largeSet.isDisjointFrom(emptyOther); }
-      #|function readCounts() { return [hasCalls, keysCalls, nextCalls, closeCalls]; }
-    ),
-  )
+  let src =
+    #|var pairSource = new Array(2000);
+    #|var valueSource = new Array(2000);
+    #|for (var i = 0; i < 2000; i += 1) {
+    #|  pairSource[i] = [0, 0];
+    #|  valueSource[i] = 0;
+    #|}
+    #|var groupSource = valueSource;
+    #|var largeSet = new Set(valueSource);
+    #|function makeKeysIterator() {
+    #|  return {
+    #|    next: function() {
+    #|      console.log("next");
+    #|      return { done: true, value: 0 };
+    #|    },
+    #|    return: function() {
+    #|      console.log("close");
+    #|      return {};
+    #|    }
+    #|  };
+    #|}
+    #|function keys() { console.log("keys"); return makeKeysIterator(); }
+    #|function has(value) { console.log("has"); return false; }
+    #|var largeOther = { size: 3000, has: has, keys: keys };
+    #|var emptyOther = { size: 0, has: has, keys: keys };
+    #|function mapConstructLarge() { return new Map(pairSource).size; }
+    #|function setConstructLarge() { return new Set(valueSource).size; }
+    #|function mapGroupLarge() {
+    #|  return Map.groupBy(groupSource, function(value) { return value; }).size;
+    #|}
+    #|function unionLarge() { return largeSet.union(largeOther).size; }
+    #|function intersectionHasLarge() { return largeSet.intersection(largeOther).size; }
+    #|function intersectionKeysLarge() { return largeSet.intersection(emptyOther).size; }
+    #|function differenceHasLarge() { return largeSet.difference(largeOther).size; }
+    #|function differenceKeysLarge() { return largeSet.difference(emptyOther).size; }
+    #|function symmetricLarge() { return largeSet.symmetricDifference(largeOther).size; }
+    #|function subsetLarge() { return largeSet.isSubsetOf(largeOther); }
+    #|function supersetLarge() { return largeSet.isSupersetOf(emptyOther); }
+    #|function disjointHasLarge() { return largeSet.isDisjointFrom(largeOther); }
+    #|function disjointKeysLarge() { return largeSet.isDisjointFrom(emptyOther); }
+  let mut has_calls = 0
+  let mut keys_calls = 0
+  let mut next_calls = 0
+  let mut close_calls = 0
   for
     function_name in [
       "mapConstructLarge", "setConstructLarge", "mapGroupLarge", "unionLarge", "intersectionHasLarge",
       "intersectionKeysLarge", "differenceHasLarge", "differenceKeysLarge", "symmetricLarge",
       "subsetLarge", "supersetLarge", "disjointHasLarge", "disjointKeysLarge",
     ] {
+    let engine = TestHost::new()
+    engine.eval(src)
     expect_keyed_collection_guard_973(engine, function_name)
+    assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
+    for line in engine.console.take_output() {
+      match line {
+        "has" => has_calls += 1
+        "keys" => keys_calls += 1
+        "next" => next_calls += 1
+        "close" => close_calls += 1
+        _ => ()
+      }
+    }
   }
-  json_inspect(engine.call_json("readCounts", []), content=[0, 5, 0, 5])
+  json_inspect([has_calls, keys_calls, next_calls, close_calls], content=[
+    0, 5, 0, 5,
+  ])
 }
 
 ///|
-test "default keyed collection guards preserve prelude and reuse" {
-  let engine = TestHost::new()
-  engine.eval(
-    (
-      #|var iteratorNext = 0;
-      #|var iteratorReturn = 0;
-      #|var iterable = {};
-      #|Object.defineProperty(iterable, Symbol.iterator, {
-      #|  get: function() {
-      #|    return function() {
-      #|      return {
-      #|        next: function() {
-      #|          iteratorNext += 1;
-      #|          return { done: true, value: 0 };
-      #|        },
-      #|        return: function() {
-      #|          iteratorReturn += 1;
-      #|          return {};
-      #|        }
-      #|      };
-      #|    };
-      #|  }
-      #|});
-      #|function mapConstructIterator() { return new Map(iterable).size; }
-      #|function setConstructIterator() { return new Set(iterable).size; }
-      #|function mapGroupIterator() {
-      #|  return Map.groupBy(iterable, function(value) { return value; }).size;
-      #|}
-      #|function invalidGroupCallback() {
-      #|  try { Map.groupBy(iterable, {}); return "no-error"; }
-      #|  catch (error) { return error.name; }
-      #|}
-      #|function invalidSetRecord() {
-      #|  try { new Set([1]).union({ size: -1, has: function() {}, keys: function() {} }); }
-      #|  catch (error) { return error.name; }
-      #|  return "no-error";
-      #|}
-      #|function readIteratorCounts() { return [iteratorNext, iteratorReturn]; }
-    ),
-  )
+test "default keyed collection guards preserve prelude and fault Agent" {
+  let src =
+    #|var iterable = {};
+    #|Object.defineProperty(iterable, Symbol.iterator, {
+    #|  get: function() {
+    #|    return function() {
+    #|      return {
+    #|        next: function() {
+    #|          console.log("next");
+    #|          return { done: true, value: 0 };
+    #|        },
+    #|        return: function() {
+    #|          console.log("return");
+    #|          return {};
+    #|        }
+    #|      };
+    #|    };
+    #|  }
+    #|});
+    #|function mapConstructIterator() { return new Map(iterable).size; }
+    #|function setConstructIterator() { return new Set(iterable).size; }
+    #|function mapGroupIterator() {
+    #|  return Map.groupBy(iterable, function(value) { return value; }).size;
+    #|}
+    #|function invalidGroupCallback() {
+    #|  try { Map.groupBy(iterable, {}); return "no-error"; }
+    #|  catch (error) { return error.name; }
+    #|}
+    #|function invalidSetRecord() {
+    #|  try { new Set([1]).union({ size: -1, has: function() {}, keys: function() {} }); }
+    #|  catch (error) { return error.name; }
+    #|  return "no-error";
+    #|}
+  let mut iterator_next = 0
+  let mut iterator_return = 0
   for
     function_name in [
       "mapConstructIterator", "setConstructIterator", "mapGroupIterator",
     ] {
+    let engine = TestHost::new()
+    engine.eval(src)
     expect_keyed_collection_guard_973(engine, function_name)
+    assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
+    for line in engine.console.take_output() {
+      match line {
+        "next" => iterator_next += 1
+        "return" => iterator_return += 1
+        _ => ()
+      }
+    }
   }
-  json_inspect(engine.call_json("readIteratorCounts", []), content=[0, 3])
-  json_inspect(
-    engine.call_json("invalidGroupCallback", []),
-    content="TypeError",
-  )
-  json_inspect(engine.call_json("invalidSetRecord", []), content="RangeError")
-  engine.eval(
+  json_inspect([iterator_next, iterator_return], content=[0, 3])
+  let fresh = TestHost::new()
+  fresh.eval(src)
+  json_inspect(fresh.call_json("invalidGroupCallback", []), content="TypeError")
+  json_inspect(fresh.call_json("invalidSetRecord", []), content="RangeError")
+  fresh.eval(
     "function smallKeyedReuse() { " +
     "var a = new Set([1, 2]); " +
     "return [a.union(new Set([2, 3])).size, " +
     "new Map([[1, 2]]).size, Map.groupBy([1, 2], function(v) { return v; }).size]; " +
     "}",
   )
-  json_inspect(engine.call_json("smallKeyedReuse", []), content=[3, 1, 2])
+  json_inspect(fresh.call_json("smallKeyedReuse", []), content=[3, 1, 2])
 }
 
 ///|

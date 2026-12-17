@@ -17,16 +17,12 @@ fn promise_guardrail_policy_977(
 test "default Promise.all fails closed before first iterator step" {
   let engine = TestHost::new()
   engine.eval(
-    "var issue977LargeIterable = new Array(100000); " +
-    "var issue977NextCalls = 0; " +
-    "var issue977CloseCalls = 0; " +
     "var issue977Iterator = { " +
-    "next() { issue977NextCalls += 1; return { done: true }; }, " +
-    "return() { issue977CloseCalls += 1; return {}; } }; " +
+    "next() { console.log('next'); return { done: true }; }, " +
+    "return() { console.log('close'); return {}; } }; " +
     "var issue977Iterable = { " +
     "[Symbol.iterator]() { return issue977Iterator; } }; " +
-    "function issue977PromiseAllLarge() { return Promise.all(issue977Iterable); } " +
-    "function issue977Counts() { return [issue977NextCalls, issue977CloseCalls]; }",
+    "function issue977PromiseAllLarge() { return Promise.all(issue977Iterable); }",
   )
   match
     catch_engine_error(() => {
@@ -42,24 +38,24 @@ test "default Promise.all fails closed before first iterator step" {
       assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
   }
-  json_inspect(engine.call_json("issue977Counts", []), content=[0, 1])
+  assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
+  json_inspect(engine.console.take_output(), content=["close"])
 }
 
 ///|
 test "default Promise combinators fail closed before native iteration" {
-  let engine = TestHost::new()
-  engine.eval(
-    "var issue977LargeArray = new Array(100000); " +
+  let src = "var issue977LargeArray = new Array(100000); " +
     "function issue977AllLarge() { return Promise.all(issue977LargeArray); } " +
     "function issue977RaceLarge() { return Promise.race(issue977LargeArray); } " +
     "function issue977AllSettledLarge() { " +
     "return Promise.allSettled(issue977LargeArray); } " +
-    "function issue977AnyLarge() { return Promise.any(issue977LargeArray); }",
-  )
+    "function issue977AnyLarge() { return Promise.any(issue977LargeArray); }"
   for
     function_name in [
       "issue977AllLarge", "issue977RaceLarge", "issue977AllSettledLarge", "issue977AnyLarge",
     ] {
+    let engine = TestHost::new()
+    engine.eval(src)
     match
       catch_engine_error(() => {
         engine.call_json(
@@ -74,6 +70,7 @@ test "default Promise combinators fail closed before native iteration" {
         assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
       }
     }
+    assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
   }
 }
 
@@ -107,26 +104,23 @@ test "default Promise combinators do not close iterator-step abrupt completion" 
 
 ///|
 test "default Promise combinators close each acquired iterator once" {
-  let engine = TestHost::new()
-  engine.eval(
-    "var issue977GuardNextCalls = 0; " +
-    "var issue977GuardCloseCalls = 0; " +
-    "var issue977GuardIterable = { " +
+  let src = "var issue977GuardIterable = { " +
     "[Symbol.iterator]() { return { " +
-    "next() { issue977GuardNextCalls += 1; return { done: true }; }, " +
-    "return() { issue977GuardCloseCalls += 1; return {}; } }; } }; " +
+    "next() { console.log('next'); return { done: true }; }, " +
+    "return() { console.log('close'); return {}; } }; } }; " +
     "function issue977GuardAll() { return Promise.all(issue977GuardIterable); } " +
     "function issue977GuardRace() { return Promise.race(issue977GuardIterable); } " +
     "function issue977GuardAllSettled() { " +
     "return Promise.allSettled(issue977GuardIterable); } " +
-    "function issue977GuardAny() { return Promise.any(issue977GuardIterable); } " +
-    "function issue977GuardCounts() { " +
-    "return [issue977GuardNextCalls, issue977GuardCloseCalls]; }",
-  )
+    "function issue977GuardAny() { return Promise.any(issue977GuardIterable); }"
+  let mut next_calls = 0
+  let mut close_calls = 0
   for
     function_name in [
       "issue977GuardAll", "issue977GuardRace", "issue977GuardAllSettled", "issue977GuardAny",
     ] {
+    let engine = TestHost::new()
+    engine.eval(src)
     match
       catch_engine_error(() => {
         engine.call_json(
@@ -138,8 +132,16 @@ test "default Promise combinators close each acquired iterator once" {
       Ok(_) => fail("Promise guard must reject before the first next call")
       Err(diagnostic) => inspect(diagnostic.kind, content="execution-limit")
     }
+    assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
+    for line in engine.console.take_output() {
+      match line {
+        "next" => next_calls += 1
+        "close" => close_calls += 1
+        _ => ()
+      }
+    }
   }
-  json_inspect(engine.call_json("issue977GuardCounts", []), content=[0, 4])
+  json_inspect([next_calls, close_calls], content=[0, 4])
 }
 
 ///|
@@ -186,29 +188,27 @@ test "default Promise combinators reject iterator abrupt completion without clos
 test "default Promise.all runs capability and iterator prelude before guard" {
   let engine = TestHost::new()
   engine.eval(
-    "var issue977PreludeEvents = ''; " +
     "function issue977PreludeConstructor(executor) { " +
-    "issue977PreludeEvents += 'c'; return new Promise(executor); } " +
+    "console.log('c'); return new Promise(executor); } " +
     "Object.defineProperty(issue977PreludeConstructor, 'resolve', { " +
-    "configurable: true, get() { issue977PreludeEvents += 'r'; " +
+    "configurable: true, get() { console.log('r'); " +
     "return function() {}; } }); " +
     "issue977PreludeConstructor.all = Promise.all; " +
     "var issue977PreludeIterator = {}; " +
     "Object.defineProperty(issue977PreludeIterator, 'next', { " +
-    "configurable: true, get() { issue977PreludeEvents += 'n'; " +
-    "return function() { issue977PreludeEvents += 'N'; " +
+    "configurable: true, get() { console.log('n'); " +
+    "return function() { console.log('N'); " +
     "return { done: true }; }; } }); " +
     "Object.defineProperty(issue977PreludeIterator, 'return', { " +
-    "configurable: true, get() { issue977PreludeEvents += 'g'; " +
-    "return function() { issue977PreludeEvents += 'R'; return {}; }; } }); " +
+    "configurable: true, get() { console.log('g'); " +
+    "return function() { console.log('R'); return {}; }; } }); " +
     "var issue977PreludeIterable = {}; " +
     "Object.defineProperty(issue977PreludeIterable, Symbol.iterator, { " +
-    "configurable: true, get() { issue977PreludeEvents += 'i'; " +
-    "return function() { issue977PreludeEvents += 'I'; " +
+    "configurable: true, get() { console.log('i'); " +
+    "return function() { console.log('I'); " +
     "return issue977PreludeIterator; }; } }); " +
     "function issue977PreludeAll() { return issue977PreludeConstructor.all(" +
-    "issue977PreludeIterable); } " +
-    "function issue977PreludeSnapshot() { return issue977PreludeEvents; }",
+    "issue977PreludeIterable); }",
   )
   match
     catch_engine_error(() => {
@@ -221,10 +221,10 @@ test "default Promise.all runs capability and iterator prelude before guard" {
     Ok(_) => fail("Promise guard must run after the iterator prelude")
     Err(diagnostic) => inspect(diagnostic.kind, content="execution-limit")
   }
-  json_inspect(
-    engine.call_json("issue977PreludeSnapshot", []),
-    content="criIngR",
-  )
+  assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
+  json_inspect(engine.console.take_output(), content=[
+    "c", "r", "i", "I", "n", "g", "R",
+  ])
 }
 
 ///|
@@ -269,13 +269,11 @@ test "default Promise combinators preserve pre-iterator errors without close" {
 test "default Promise guard preserves control failure when IteratorClose throws" {
   let engine = TestHost::new()
   engine.eval(
-    "var issue977CloseThrowEvents = ''; " +
     "var issue977CloseThrowSource = { [Symbol.iterator]() { return { " +
-    "next() { issue977CloseThrowEvents += 'N'; return { done: true }; }, " +
-    "get return() { issue977CloseThrowEvents += 'g'; return function() { " +
-    "issue977CloseThrowEvents += 'R'; throw new Error('close'); }; } }; } }; " +
-    "function issue977CloseThrow() { return Promise.all(issue977CloseThrowSource); } " +
-    "function issue977CloseThrowSnapshot() { return issue977CloseThrowEvents; }",
+    "next() { console.log('N'); return { done: true }; }, " +
+    "get return() { console.log('g'); return function() { " +
+    "console.log('R'); throw new Error('close'); }; } }; } }; " +
+    "function issue977CloseThrow() { return Promise.all(issue977CloseThrowSource); }",
   )
   match
     catch_engine_error(() => {
@@ -288,7 +286,8 @@ test "default Promise guard preserves control failure when IteratorClose throws"
     Ok(_) => fail("IteratorClose failure must not replace execution control")
     Err(diagnostic) => inspect(diagnostic.kind, content="execution-limit")
   }
-  json_inspect(engine.call_json("issue977CloseThrowSnapshot", []), content="gR")
+  assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
+  json_inspect(engine.console.take_output(), content=["g", "R"])
 }
 
 ///|

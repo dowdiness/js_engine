@@ -38,28 +38,27 @@ fn expect_candidate_array_complex_guard_969(
 
 ///|
 test "candidate Array complex guards reject before native work" {
-  let engine = TestHost::new()
-  engine.eval(
-    (
-      #|var sparse = Array(100000);
-      #|function sortLarge() { sparse.sort(); return 1; }
-      #|function toSortLarge() { return sparse.toSorted().length; }
-      #|function flattenLarge() { return sparse.flat().length; }
-      #|function flatMapLarge() { return sparse.flatMap(Array).length; }
-      #|var iterator = {
-      #|  next: function() { return { done: true, value: 0 }; },
-      #|  return: function() { return {}; }
-      #|};
-      #|var source = {};
-      #|source[Symbol.iterator] = function() { return iterator; };
-      #|function fromEmptyIterator() { return Array.from(source).length; }
-    ),
-  )
+  let src =
+    #|var sparse = Array(100000);
+    #|function sortLarge() { sparse.sort(); return 1; }
+    #|function toSortLarge() { return sparse.toSorted().length; }
+    #|function flattenLarge() { return sparse.flat().length; }
+    #|function flatMapLarge() { return sparse.flatMap(Array).length; }
+    #|var iterator = {
+    #|  next: function() { return { done: true, value: 0 }; },
+    #|  return: function() { return {}; }
+    #|};
+    #|var source = {};
+    #|source[Symbol.iterator] = function() { return iterator; };
+    #|function fromEmptyIterator() { return Array.from(source).length; }
   for
     function_name in [
       "sortLarge", "toSortLarge", "flattenLarge", "flatMapLarge", "fromEmptyIterator",
     ] {
+    let engine = TestHost::new()
+    engine.eval(src)
     expect_candidate_array_complex_guard_969(engine, function_name)
+    assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
   }
 }
 

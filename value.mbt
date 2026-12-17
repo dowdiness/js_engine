@@ -847,8 +847,7 @@ pub fn[T] CallContext::terminate(
   realm.interp.terminate_hosted_execution(cause) catch {
     _ => ()
   }
-  realm.agent.lifecycle = AgentState::Faulted
-  realm.agent.terminal_cause = Some(cause)
+  realm.agent.fault(cause)
   let diag = make_diagnostic(
     kind=FailureKind::ExecutionTermination,
     message=cause.to_string(),

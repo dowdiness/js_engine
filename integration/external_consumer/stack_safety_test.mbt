@@ -589,7 +589,8 @@ test "stack safety public facade: bounded eval owns logical-depth exhaustion" {
       assert_true(
         diagnostic.retained_effects is @js_engine.RetainedEffects::MayRemain,
       )
-      assert_true(diagnostic.integrity is @js_engine.EngineIntegrity::Unknown)
+      assert_true(diagnostic.integrity is @js_engine.EngineIntegrity::Discard)
+      assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
     }
   }
 }

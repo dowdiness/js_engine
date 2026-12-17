@@ -172,6 +172,12 @@ pub fn Agent::terminal_cause(self : Agent) -> Error? {
 }
 
 ///|
+fn Agent::fault(self : Agent, cause : Error) -> Unit {
+  self.lifecycle = AgentState::Faulted
+  self.terminal_cause = Some(cause)
+}
+
+///|
 /// Return whether the Agent's shared Job Queue has pending jobs.
 pub fn Agent::has_pending_jobs(self : Agent) -> Bool {
   self.runtime_agent.has_pending_jobs()
@@ -429,36 +435,51 @@ fn Agent::classify_error(
     ExpiredCallback => ExpiredCallback
     @runtime.JsException(raw) =>
       if @runtime.is_engine_stack_depth_error(raw) {
+        self.fault(err)
         let diag = make_diagnostic(
           kind=FailureKind::StackDepthLimit,
           message=execution_guardrail_message(FailureKind::StackDepthLimit),
           operation~,
           phase~,
           source_name~,
-          integrity=EngineIntegrity::Unknown,
+          integrity=EngineIntegrity::Discard,
           retained_effects=RetainedEffects::MayRemain,
           pending_jobs=self.pending_jobs_snapshot(),
         )
         Terminated(err, diag)
       } else {
-        let diag = make_diagnostic(
-          kind=FailureKind::JavaScriptException,
-          message=format_thrown_value(raw),
-          operation~,
-          phase~,
-          source_name~,
-          integrity=EngineIntegrity::Reusable,
-          retained_effects=RetainedEffects::MayRemain,
-          pending_jobs=self.pending_jobs_snapshot(),
-        )
         match realm {
-          Some(r) => Thrown(Value::{ realm: r, raw, }, diag)
-          None => Terminated(err, diag)
+          Some(r) => {
+            let diag = make_diagnostic(
+              kind=FailureKind::JavaScriptException,
+              message=format_thrown_value(raw),
+              operation~,
+              phase~,
+              source_name~,
+              integrity=EngineIntegrity::Reusable,
+              retained_effects=RetainedEffects::MayRemain,
+              pending_jobs=self.pending_jobs_snapshot(),
+            )
+            Thrown(Value::{ realm: r, raw, }, diag)
+          }
+          None => {
+            self.fault(err)
+            let diag = make_diagnostic(
+              kind=FailureKind::JavaScriptException,
+              message=format_thrown_value(raw),
+              operation~,
+              phase~,
+              source_name~,
+              integrity=EngineIntegrity::Discard,
+              retained_effects=RetainedEffects::MayRemain,
+              pending_jobs=self.pending_jobs_snapshot(),
+            )
+            Terminated(err, diag)
+          }
         }
       }
     HostCallbackError(cause) => {
-      self.lifecycle = AgentState::Faulted
-      self.terminal_cause = Some(cause)
+      self.fault(cause)
       let diag = make_diagnostic(
         kind=FailureKind::HostFailure,
         message=cause.to_string(),
@@ -474,8 +495,7 @@ fn Agent::classify_error(
     _ =>
       match @runtime.hosted_execution_failure_cause(err) {
         Some(HostCallbackError(cause)) => {
-          self.lifecycle = AgentState::Faulted
-          self.terminal_cause = Some(cause)
+          self.fault(cause)
           let diag = make_diagnostic(
             kind=FailureKind::HostFailure,
             message=cause.to_string(),
@@ -489,8 +509,7 @@ fn Agent::classify_error(
           HostFailed(cause, diag)
         }
         Some(cause) => {
-          self.lifecycle = AgentState::Faulted
-          self.terminal_cause = Some(cause)
+          self.fault(cause)
           let (kind, message) = match
             @runtime.execution_control_failure_code(cause).map(
               failure_kind_from_control_code,
@@ -516,13 +535,14 @@ fn Agent::classify_error(
               failure_kind_from_control_code,
             ) {
             Some(kind) => {
+              self.fault(err)
               let diag = make_diagnostic(
                 kind~,
                 message=execution_guardrail_message(kind),
                 operation~,
                 phase~,
                 source_name~,
-                integrity=EngineIntegrity::Unknown,
+                integrity=EngineIntegrity::Discard,
                 retained_effects=RetainedEffects::MayRemain,
                 pending_jobs=self.pending_jobs_snapshot(),
               )
@@ -531,6 +551,7 @@ fn Agent::classify_error(
             None =>
               match @errors.name_message_if_js_error(err) {
                 Some(("InternalError", msg)) => {
+                  self.fault(err)
                   let diag = make_diagnostic(
                     kind=FailureKind::InternalError,
                     message=msg,
@@ -544,30 +565,47 @@ fn Agent::classify_error(
                   Terminated(err, diag)
                 }
                 Some((name, msg)) => {
-                  let raw = @runtime.js_error_to_value_with_env(
-                    err,
-                    realm.map(r => r.interp.global),
-                  )
-                  let diag = make_diagnostic(
-                    kind=FailureKind::JavaScriptException,
-                    message=if msg.length() > 0 {
-                      name + ": " + msg
-                    } else {
-                      name
-                    },
-                    operation~,
-                    phase~,
-                    source_name~,
-                    integrity=EngineIntegrity::Reusable,
-                    retained_effects=RetainedEffects::MayRemain,
-                    pending_jobs=self.pending_jobs_snapshot(),
-                  )
+                  let message = if msg.length() > 0 {
+                    name + ": " + msg
+                  } else {
+                    name
+                  }
                   match realm {
-                    Some(r) => Thrown(Value::{ realm: r, raw, }, diag)
-                    None => Terminated(err, diag)
+                    Some(r) => {
+                      let raw = @runtime.js_error_to_value_with_env(
+                        err,
+                        Some(r.interp.global),
+                      )
+                      let diag = make_diagnostic(
+                        kind=FailureKind::JavaScriptException,
+                        message~,
+                        operation~,
+                        phase~,
+                        source_name~,
+                        integrity=EngineIntegrity::Reusable,
+                        retained_effects=RetainedEffects::MayRemain,
+                        pending_jobs=self.pending_jobs_snapshot(),
+                      )
+                      Thrown(Value::{ realm: r, raw, }, diag)
+                    }
+                    None => {
+                      self.fault(err)
+                      let diag = make_diagnostic(
+                        kind=FailureKind::JavaScriptException,
+                        message~,
+                        operation~,
+                        phase~,
+                        source_name~,
+                        integrity=EngineIntegrity::Discard,
+                        retained_effects=RetainedEffects::MayRemain,
+                        pending_jobs=self.pending_jobs_snapshot(),
+                      )
+                      Terminated(err, diag)
+                    }
                   }
                 }
                 None => {
+                  self.fault(err)
                   let diag = make_diagnostic(
                     kind=FailureKind::InternalError,
                     message=err.to_string(),

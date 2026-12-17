@@ -50,82 +50,83 @@ fn own_key_consumer_policy() -> @js_engine.ExecutionPolicy raise Error {
 
 ///|
 test "public own-key consumers expose bounded progress across prepared sources" {
-  let agent = @js_engine.Agent()
-  let realm = agent.create_realm()
-  let _ = realm.eval(
-    (
-      #|function makeLargeObject() {
-      #|  var result = {};
-      #|  for (var i = 0; i < 5000; i++) result["key" + i] = i;
-      #|  return result;
-      #|}
-      #|function makeDefinitions() {
-      #|  var result = {};
-      #|  for (var i = 0; i < 5000; i++) result["key" + i] = {
-      #|    value: i, enumerable: true, configurable: true, writable: true
-      #|  };
-      #|  return result;
-      #|}
-      #|function makeSymbolObject() {
-      #|  var result = {};
-      #|  for (var i = 0; i < 2000; i++) result[Symbol("symbol" + i)] = i;
-      #|  return result;
-      #|}
-      #|var source = makeLargeObject();
-      #|var definitions = makeDefinitions();
-      #|var symbolSource = makeSymbolObject();
-      #|var sparseSource = new Array(5000);
-      #|sparseSource[4999] = 1;
-      #|var asciiSource = "a".repeat(5000);
-      #|var typedSource = new Uint8Array(5000);
-      #|var freezeTarget = makeLargeObject();
-      #|var sealTarget = makeLargeObject();
-      #|var frozenTarget = makeLargeObject();
-      #|var sealedTarget = makeLargeObject();
-      #|Object.freeze(frozenTarget);
-      #|Object.seal(sealedTarget);
-      #|function keysLarge() { return Object.keys(source).length; }
-      #|function valuesLarge() { return Object.values(source).length; }
-      #|function entriesLarge() { return Object.entries(source).length; }
-      #|function ownNamesLarge() { return Object.getOwnPropertyNames(source).length; }
-      #|function ownSymbolsLarge() { return Object.getOwnPropertySymbols(symbolSource).length; }
-      #|function descriptorsLarge() {
-      #|  return Object.getOwnPropertyNames(Object.getOwnPropertyDescriptors(source)).length;
-      #|}
-      #|function definePropertiesLarge() {
-      #|  var target = {};
-      #|  Object.defineProperties(target, definitions);
-      #|  return target.key4999;
-      #|}
-      #|function assignLarge() {
-      #|  var target = {};
-      #|  Object.assign(target, source);
-      #|  return target.key4999;
-      #|}
-      #|function enumerateLarge() { return Reflect.ownKeys(source).length; }
-      #|function restLarge() {
-      #|  var { ...copy } = source;
-      #|  return copy.key4999;
-      #|}
-      #|function spreadLarge() {
-      #|  var copy = { ...source };
-      #|  return copy.key4999;
-      #|}
-      #|function forInLarge() {
-      #|  for (var key in source) return 1;
-      #|  return 0;
-      #|}
-      #|function freezeLarge() { return Object.freeze(freezeTarget) === freezeTarget; }
-      #|function sealLarge() { return Object.seal(sealTarget) === sealTarget; }
-      #|function isFrozenLarge() { return Object.isFrozen(frozenTarget); }
-      #|function isSealedLarge() { return Object.isSealed(sealedTarget); }
-      #|function sparseOwnKeysLarge() { return Reflect.ownKeys(sparseSource).length; }
-      #|function asciiNamesLarge() { return Object.getOwnPropertyNames(asciiSource).length; }
-      #|function typedOwnKeysLarge() { return Reflect.ownKeys(typedSource).length; }
-      #|function afterOwnKeyLimit() { return 1; }
-    ),
+  let setup =
+    #|function makeLargeObject() {
+    #|  var result = {};
+    #|  for (var i = 0; i < 5000; i++) result["key" + i] = i;
+    #|  return result;
+    #|}
+    #|function makeDefinitions() {
+    #|  var result = {};
+    #|  for (var i = 0; i < 5000; i++) result["key" + i] = {
+    #|    value: i, enumerable: true, configurable: true, writable: true
+    #|  };
+    #|  return result;
+    #|}
+    #|function makeSymbolObject() {
+    #|  var result = {};
+    #|  for (var i = 0; i < 2000; i++) result[Symbol("symbol" + i)] = i;
+    #|  return result;
+    #|}
+    #|var source = makeLargeObject();
+    #|var definitions = makeDefinitions();
+    #|var symbolSource = makeSymbolObject();
+    #|var sparseSource = new Array(5000);
+    #|sparseSource[4999] = 1;
+    #|var asciiSource = "a".repeat(5000);
+    #|var typedSource = new Uint8Array(5000);
+    #|var freezeTarget = makeLargeObject();
+    #|var sealTarget = makeLargeObject();
+    #|var frozenTarget = makeLargeObject();
+    #|var sealedTarget = makeLargeObject();
+    #|Object.freeze(frozenTarget);
+    #|Object.seal(sealedTarget);
+    #|function keysLarge() { return Object.keys(source).length; }
+    #|function valuesLarge() { return Object.values(source).length; }
+    #|function entriesLarge() { return Object.entries(source).length; }
+    #|function ownNamesLarge() { return Object.getOwnPropertyNames(source).length; }
+    #|function ownSymbolsLarge() { return Object.getOwnPropertySymbols(symbolSource).length; }
+    #|function descriptorsLarge() {
+    #|  return Object.getOwnPropertyNames(Object.getOwnPropertyDescriptors(source)).length;
+    #|}
+    #|function definePropertiesLarge() {
+    #|  var target = {};
+    #|  Object.defineProperties(target, definitions);
+    #|  return target.key4999;
+    #|}
+    #|function assignLarge() {
+    #|  var target = {};
+    #|  Object.assign(target, source);
+    #|  return target.key4999;
+    #|}
+    #|function enumerateLarge() { return Reflect.ownKeys(source).length; }
+    #|function restLarge() {
+    #|  var { ...copy } = source;
+    #|  return copy.key4999;
+    #|}
+    #|function spreadLarge() {
+    #|  var copy = { ...source };
+    #|  return copy.key4999;
+    #|}
+    #|function forInLarge() {
+    #|  for (var key in source) return 1;
+    #|  return 0;
+    #|}
+    #|function freezeLarge() { return Object.freeze(freezeTarget) === freezeTarget; }
+    #|function sealLarge() { return Object.seal(sealTarget) === sealTarget; }
+    #|function isFrozenLarge() { return Object.isFrozen(frozenTarget); }
+    #|function isSealedLarge() { return Object.isSealed(sealedTarget); }
+    #|function sparseOwnKeysLarge() { return Reflect.ownKeys(sparseSource).length; }
+    #|function asciiNamesLarge() { return Object.getOwnPropertyNames(asciiSource).length; }
+    #|function typedOwnKeysLarge() { return Reflect.ownKeys(typedSource).length; }
+    #|function afterOwnKeyLimit() { return 1; }
+  let baseline_agent = @js_engine.Agent()
+  let baseline_realm = baseline_agent.create_realm()
+  ignore(baseline_realm.eval(setup))
+  json_inspect(
+    baseline_realm["enumerateLarge"].call([]).to_json(),
+    content=5000,
   )
-  json_inspect(realm["enumerateLarge"].call([]).to_json(), content=5000)
   let cases = [
     ("keys", "keysLarge"),
     ("values", "valuesLarge"),
@@ -148,8 +149,12 @@ test "public own-key consumers expose bounded progress across prepared sources" 
     ("typed-array", "typedOwnKeysLarge"),
   ]
   let outcomes : Array[String] = []
+  let mut last_faulted : @js_engine.Realm? = None
   for case in cases {
     let (label, function_name) = case
+    let agent = @js_engine.Agent()
+    let realm = agent.create_realm()
+    ignore(realm.eval(setup))
     let outcome = try {
       let value = realm[function_name]
         .call([], policy=own_key_consumer_policy())
@@ -165,6 +170,7 @@ test "public own-key consumers expose bounded progress across prepared sources" 
           | @js_engine.EngineError::InvalidState(_, d) => d
           _ => raise err
         }
+        assert_eq(agent.state(), @js_engine.AgentState::Faulted)
         let pending = if diagnostic.pending_jobs is @js_engine.PendingJobs::None {
           "none"
         } else {
@@ -174,24 +180,22 @@ test "public own-key consumers expose bounded progress across prepared sources" 
       }
     }
     outcomes.push(outcome)
+    last_faulted = Some(realm)
   }
+  let faulted_realm = last_faulted.unwrap()
   let reuse = try {
-    let value = realm["afterOwnKeyLimit"]
+    let value = faulted_realm["afterOwnKeyLimit"]
       .call([], policy=own_key_consumer_policy())
       .to_json()
     "reuse=" + value.stringify()
   } catch {
-    @js_engine.EngineError::Terminated(_, diagnostic)
-    | @js_engine.EngineError::Thrown(_, diagnostic)
-    | @js_engine.EngineError::ParseFailed(diagnostic)
-    | @js_engine.EngineError::HostFailed(_, diagnostic)
-    | @js_engine.EngineError::InvalidState(_, diagnostic) =>
-      "reuse-error=" + diagnostic.kind.to_string()
+    @js_engine.EngineError::InvalidState(Faulted, diagnostic) =>
+      "faulted=" + diagnostic.kind.to_string()
     err => raise err
   }
   outcomes.push(reuse)
   let expected = cases.map(case => case.0 + "=execution-limit:none")
-  expected.push("reuse=1")
+  expected.push("faulted=invalid-state")
   assert_eq(outcomes.join("|"), expected.join("|"))
 }
 
@@ -220,10 +224,15 @@ test "Object.assign charges each source argument before conversion" {
         _ => raise err
       }
       assert_eq(diagnostic.kind, @js_engine.FailureKind::ExecutionLimit)
+      assert_eq(diagnostic.integrity, @js_engine.EngineIntegrity::Discard)
       assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
   }
-  let value = realm["assignNative"]
+  assert_eq(agent.state(), @js_engine.AgentState::Faulted)
+  let fresh_agent = @js_engine.Agent()
+  let fresh_realm = fresh_agent.create_realm()
+  let _ = fresh_realm.eval("var assignNative = Object.assign;")
+  let value = fresh_realm["assignNative"]
     .call([Json::object({}), Json::null()], policy=own_key_consumer_policy())
     .to_json()
   json_inspect(value, content={})

@@ -30,7 +30,7 @@ fn assert_candidate_issue_972_limit(
 }
 
 ///|
-test "candidate Map and Set direct entry operations observe budget" {
+fn setup_candidate_issue_972() -> TestHost raise Error {
   let engine = TestHost::new()
   engine.eval(
     (
@@ -69,27 +69,31 @@ test "candidate Map and Set direct entry operations observe budget" {
       #|}
     ),
   )
+  engine
+}
+
+///|
+test "candidate Map and Set direct entry operations observe budget" {
   let budget = candidate_issue_972_policy(1000L)
-  assert_candidate_issue_972_limit(
-    catch_engine_error(() => {
-      engine.call_json("runMapForEachNative", [], policy=budget)
-    }),
-    "Map.prototype.forEach",
-  )
-  assert_candidate_issue_972_limit(
-    catch_engine_error(() => {
-      engine.call_json("runSetForEachNative", [], policy=budget)
-    }),
-    "Set.prototype.forEach",
-  )
-  assert_candidate_issue_972_limit(
-    catch_engine_error(() => {
-      engine.call_json("runSetTombstoneNext", [], policy=budget)
-    }),
-    "Set iterator tombstone skip",
-  )
+  let cases = [
+    ("runMapForEachNative", "Map.prototype.forEach"),
+    ("runSetForEachNative", "Set.prototype.forEach"),
+    ("runSetTombstoneNext", "Set iterator tombstone skip"),
+  ]
+  for entry in cases {
+    let (fn_name, label) = entry
+    let engine = setup_candidate_issue_972()
+    assert_candidate_issue_972_limit(
+      catch_engine_error(() => engine.call_json(fn_name, [], policy=budget)),
+      label,
+    )
+    assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
+  }
+  let small_engine = setup_candidate_issue_972()
   match
-    catch_engine_error(() => engine.call_json("runSmall", [], policy=budget)) {
+    catch_engine_error(() => {
+      small_engine.call_json("runSmall", [], policy=budget)
+    }) {
     Ok(value) => json_inspect(value, content=[1, true, true])
     Err(diagnostic) => fail(diagnostic.message)
   }
