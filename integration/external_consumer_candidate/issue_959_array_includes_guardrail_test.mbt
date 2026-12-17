@@ -47,7 +47,13 @@ test "candidate Array.includes observes sparse traversal budget" {
       assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
   }
-  json_inspect(engine.call_json("missing", []), content=false)
+  assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
+  let fresh = TestHost::new()
+  fresh.eval(
+    "var sparse = Array(100000); " +
+    "function missing() { return sparse.includes(1); }",
+  )
+  json_inspect(fresh.call_json("missing", []), content=false)
 }
 
 ///|

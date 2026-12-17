@@ -210,10 +210,10 @@ so an interrupted or exhausted policy leaves remaining tasks queued.
 `ExecutionPolicy` installs cooperative step, stack-depth, and interruption
 checks around observed runtime paths. It does **not** guarantee complete
 execution accounting, protection from host-side loops, rollback, or process
-isolation. Direct budget, stack-depth, and interruption failures return
-`Terminated` with `Diagnostic.integrity == Unknown` and leave `agent.state()`
-at `Available` rather than `Faulted`; conservatively discard the `Agent`
-whenever `Diagnostic.integrity` is `Unknown` or `Discard` (see
+isolation. Any budget, stack-depth, or interruption failure returns
+`Terminated(_, diag)` with `Diagnostic.integrity == Discard`, transitions
+`agent.state()` to `Faulted`, and records `agent.terminal_cause()`. Discard the
+faulted `Agent` and create a fresh one (see
 [Agent lifecycle and reuse after failure](#agent-lifecycle-and-reuse-after-failure)).
 
 ## Values, conversions, and strict JSON boundary
@@ -283,29 +283,33 @@ on partial queue state.
 
 ## Agent lifecycle and reuse after failure
 
-`Agent::state()` tracks the **observable runtime lifecycle** as `Available`,
-`Running`, `Closed`, or `Faulted`. Calling `agent.close()` transitions an
-`Available` or `Faulted` `Agent` to `Closed` (rejecting calls while `Running`
-with `InvalidState(Running, _)`).
+`Agent::state()` tracks the runtime lifecycle as `Available`, `Running`,
+`Closed`, or `Faulted`. Calling `agent.close()` transitions an `Available` or
+`Faulted` `Agent` to `Closed` (rejecting calls while `Running` with
+`InvalidState(Running, _)`).
 
-**Observable lifecycle state is distinct from the recommended host action.**
-An `Agent` that returns to `Available` is mechanically callable, not
-automatically safe to reuse without checking `Diagnostic.integrity` and the
-failing operation. Every `Diagnostic` reports `kind : FailureKind`,
-`operation : Operation`, `phase : Phase`, optional `source_name` / `location`,
-`integrity : EngineIntegrity` (`Reusable`, `Discard`, `Unknown`),
-`retained_effects : RetainedEffects` (`None`, `MayRemain`, `Unknown`), and
-`pending_jobs : PendingJobs` (`None`, `Present`).
+Lifecycle state and `Diagnostic.integrity` follow one unified rule:
 
-| Failure | `EngineError` | Observable `agent.state()` & `terminal_cause()` | `integrity` / `retained_effects` / `pending_jobs` | Recommended host action |
+- **Recoverable errors** (`ParseFailed`, `Thrown`, and validation errors) leave
+  `agent.state() == Available` with `Diagnostic.integrity == Reusable`.
+- **Unrecoverable failures** (every `Terminated` and `HostFailed` error)
+  transition `agent.state()` to `Faulted`, record `agent.terminal_cause()`, and
+  report `Diagnostic.integrity == Discard`. Subsequent operations on the `Agent`
+  or any of its `Realm`s fail with `InvalidState(Faulted, _)`.
+
+Every `Diagnostic` reports `kind : FailureKind`, `operation : Operation`,
+`phase : Phase`, optional `source_name` / `location`,
+`integrity : EngineIntegrity`, `retained_effects : RetainedEffects`
+(`None`, `MayRemain`, `Unknown`), and `pending_jobs : PendingJobs`
+(`None`, `Present`).
+
+| Failure | `EngineError` | `agent.state()` & `terminal_cause()` | `integrity` / `retained_effects` / `pending_jobs` | Host action |
 |---|---|---|---|---|
-| **Parse failure** (`parse_script`, `parse_module`, `eval`) | `ParseFailed(diag)` | `Available`, `None` | `Reusable` / `None` / snapshot (`None` or `Present`) | Safe to reuse `Agent` (no execution occurred) |
-| **Uncaught JS `throw`** (script/module/call) | `Thrown(val, diag)` | `Available`, `None` | `Reusable` / `MayRemain` / snapshot (`None` or `Present`) | Reusable, but prior mutations and queued jobs are **not** rolled back |
+| **Parse failure** (`parse_script`, `parse_module`, `eval`) | `ParseFailed(diag)` | `Available`, `None` | `Reusable` / `None` / snapshot (`None` or `Present`) | Reuse `Agent` (no execution occurred) |
+| **Uncaught JS `throw`** (script/module/call) | `Thrown(val, diag)` | `Available`, `None` | `Reusable` / `MayRemain` / snapshot (`None` or `Present`) | Inspect `val` and reuse if desired; prior mutations and queued jobs are **not** rolled back |
 | **Unexpected checkpoint failure** (`drain_jobs`, `Timers::run_next`/`run_all`) | `Thrown(val, diag)` | `Available`, `None` | `Reusable` / `MayRemain` / snapshot (`None` or `Present`) | **Discard `Agent`** — partial queue state is not a supported recovery contract |
-| **Step budget, stack depth, or interruption** (direct execution control) | `Terminated(_, diag)` (`ExecutionLimit`, `StackDepthLimit`, `Interrupted`) | `Available`, `None` (mechanically callable; no rollback/retry guarantee) | `Unknown` / `MayRemain` / snapshot (`None` or `Present`) | **Discard `Agent`** conservatively (`integrity == Unknown`) |
-| **Explicit host termination** (`ctx.terminate(err)`) | `Terminated(_, diag)` | `Faulted`, `Some(cause)` (next ops raise `InvalidState(Faulted, _)`) | `Discard` / `MayRemain` / snapshot (`None` or `Present`) | **Discard `Agent`** |
-| **Host callback failure** (MoonBit callback raises directly) | `HostFailed(_, diag)` (`HostFailure`) | `Faulted`, `Some(cause)` (next ops raise `InvalidState(Faulted, _)`) | `Discard` / `MayRemain` / snapshot (`None` or `Present`) | **Discard `Agent`** |
-| **Internal engine error** | `Terminated(_, diag)` (`InternalError`) | `Available`, `None` | `Discard` / `Unknown` / snapshot (`None` or `Present`) | **Discard `Agent`** |
+| **Step budget, stack depth, interruption, host termination (`ctx.terminate`), or internal error** | `Terminated(_, diag)` (`ExecutionLimit`, `StackDepthLimit`, `Interrupted`, `HostFailure`, `InternalError`) | `Faulted`, `Some(cause)` | `Discard` / `MayRemain` (`Unknown` for `InternalError`) / snapshot (`None` or `Present`) | **Discard `Agent`** |
+| **Host callback failure** (MoonBit callback raises directly) | `HostFailed(_, diag)` (`HostFailure`) | `Faulted`, `Some(cause)` | `Discard` / `MayRemain` / snapshot (`None` or `Present`) | **Discard `Agent`** |
 
 Non-execution validation errors (`ConversionFailed`, `GlobalConflict`,
 `TypeMismatch`, `ForeignValue`, `ExpiredCallback`) also keep the `Agent` in
@@ -314,40 +318,26 @@ Non-execution validation errors (`ConversionFailed`, `GlobalConflict`,
 ### Effect on other Realms sharing an Agent
 
 Lifecycle state and the Job Queue belong to the `Agent`, not an individual
-`Realm`:
+`Realm`. When an `Agent` enters `Faulted` (from any `Terminated` or `HostFailed`
+failure), subsequent operations on **every** `Realm` created from that `Agent`
+fail with `InvalidState(Faulted, _)`. Discard the entire `Agent` and recreate
+its `Realm`s.
 
-- When an `Agent` enters `Faulted` (via `HostFailed` or `ctx.terminate`),
-  subsequent operations on **every** `Realm` created from that `Agent` fail
-  with `InvalidState(Faulted, _)`.
-- When `Diagnostic.integrity` is `Unknown` or `Discard` (or after an unexpected
-  checkpoint failure), shared Job Queue entries and cross-realm object
-  references may still be affected, so discard the entire `Agent` and recreate
-  its `Realm`s.
-
-### Conservative recovery pattern
-
-Decide whether to reuse or replace the `Agent` from `Diagnostic.integrity` (and
-`agent.state()`), not from `agent.state() == Available` alone:
+### Recovery pattern
 
 ```moonbit
-fn should_discard(agent : @js_engine.Agent, diag : @js_engine.Diagnostic) -> Bool {
-  agent.state() == @js_engine.AgentState::Faulted ||
-  diag.integrity != @js_engine.EngineIntegrity::Reusable ||
-  diag.operation == @js_engine.Operation::DrainJobs
-}
-
 let outcome = try {
   Ok(realm.eval(source, policy~))
 } catch {
   @js_engine.ParseFailed(diag) => Err("syntax error: \{diag.message}")
   @js_engine.Thrown(val, diag) => {
-    if should_discard(agent, diag) {
+    if diag.operation == @js_engine.Operation::DrainJobs {
       agent.close()
     }
     Err("JS threw \{val.to_string()}")
   }
   @js_engine.Terminated(_, diag) | @js_engine.HostFailed(_, diag) => {
-    // Covers Unknown and Discard integrity as well as Faulted state.
+    // agent.state() is already Faulted and diag.integrity is Discard.
     agent.close()
     Err("terminated (\{diag.kind}); recreate Agent")
   }

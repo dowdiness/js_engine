@@ -15,9 +15,7 @@ fn candidate_promise_guardrail_policy_977(
 
 ///|
 test "candidate Promise combinators fail closed before native iteration" {
-  let engine = TestHost::new()
-  engine.eval(
-    "var issue977CandidateLargeArray = new Array(100000); " +
+  let src = "var issue977CandidateLargeArray = new Array(100000); " +
     "function issue977CandidateAllLarge() { " +
     "return Promise.all(issue977CandidateLargeArray); } " +
     "function issue977CandidateRaceLarge() { " +
@@ -25,13 +23,14 @@ test "candidate Promise combinators fail closed before native iteration" {
     "function issue977CandidateAllSettledLarge() { " +
     "return Promise.allSettled(issue977CandidateLargeArray); } " +
     "function issue977CandidateAnyLarge() { " +
-    "return Promise.any(issue977CandidateLargeArray); }",
-  )
+    "return Promise.any(issue977CandidateLargeArray); }"
   for
     function_name in [
       "issue977CandidateAllLarge", "issue977CandidateRaceLarge", "issue977CandidateAllSettledLarge",
       "issue977CandidateAnyLarge",
     ] {
+    let engine = TestHost::new()
+    engine.eval(src)
     match
       catch_engine_error(() => {
         engine.call_json(
@@ -46,18 +45,15 @@ test "candidate Promise combinators fail closed before native iteration" {
         assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
       }
     }
+    assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
   }
 }
 
 ///|
 test "candidate Promise combinators close each acquired iterator once" {
-  let engine = TestHost::new()
-  engine.eval(
-    "var issue977CandidateNextCalls = 0; " +
-    "var issue977CandidateCloseCalls = 0; " +
-    "var issue977CandidateIterable = { [Symbol.iterator]() { return { " +
-    "next() { issue977CandidateNextCalls += 1; return { done: true }; }, " +
-    "return() { issue977CandidateCloseCalls += 1; return {}; } }; } }; " +
+  let src = "var issue977CandidateIterable = { [Symbol.iterator]() { return { " +
+    "next() { console.log('next'); return { done: true }; }, " +
+    "return() { console.log('close'); return {}; } }; } }; " +
     "function issue977CandidateGuardAll() { " +
     "return Promise.all(issue977CandidateIterable); } " +
     "function issue977CandidateGuardRace() { " +
@@ -65,15 +61,16 @@ test "candidate Promise combinators close each acquired iterator once" {
     "function issue977CandidateGuardAllSettled() { " +
     "return Promise.allSettled(issue977CandidateIterable); } " +
     "function issue977CandidateGuardAny() { " +
-    "return Promise.any(issue977CandidateIterable); } " +
-    "function issue977CandidateCounts() { " +
-    "return [issue977CandidateNextCalls, issue977CandidateCloseCalls]; }",
-  )
+    "return Promise.any(issue977CandidateIterable); }"
+  let mut next_calls = 0
+  let mut close_calls = 0
   for
     function_name in [
       "issue977CandidateGuardAll", "issue977CandidateGuardRace", "issue977CandidateGuardAllSettled",
       "issue977CandidateGuardAny",
     ] {
+    let engine = TestHost::new()
+    engine.eval(src)
     match
       catch_engine_error(() => {
         engine.call_json(
@@ -85,6 +82,14 @@ test "candidate Promise combinators close each acquired iterator once" {
       Ok(_) => fail("candidate guard must reject before the first next call")
       Err(diagnostic) => inspect(diagnostic.kind, content="execution-limit")
     }
+    assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
+    for line in engine.console.take_output() {
+      match line {
+        "next" => next_calls += 1
+        "close" => close_calls += 1
+        _ => ()
+      }
+    }
   }
-  json_inspect(engine.call_json("issue977CandidateCounts", []), content=[0, 4])
+  json_inspect([next_calls, close_calls], content=[0, 4])
 }

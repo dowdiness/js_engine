@@ -98,22 +98,19 @@ test "default Array.from rejects before the first iterator step" {
   let engine = TestHost::new()
   engine.eval(
     (
-      #|var nextCalls = 0;
-      #|var closeCalls = 0;
       #|var iterator = {
       #|  next: function() {
-      #|    nextCalls += 1;
+      #|    console.log("next");
       #|    return { done: true, value: 0 };
       #|  },
       #|  return: function() {
-      #|    closeCalls += 1;
+      #|    console.log("close");
       #|    return {};
       #|  }
       #|};
       #|var source = {};
       #|source[Symbol.iterator] = function() { return iterator; };
       #|function fromEmptyIterator() { return Array.from(source).length; }
-      #|function iteratorCounts() { return [nextCalls, closeCalls]; }
     ),
   )
   match
@@ -127,7 +124,8 @@ test "default Array.from rejects before the first iterator step" {
     Ok(_) => fail("expected Array.from to fail closed before IteratorStep")
     Err(diagnostic) => inspect(diagnostic.kind, content="execution-limit")
   }
-  json_inspect(engine.call_json("iteratorCounts", []), content=[0, 1])
+  assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
+  json_inspect(engine.console.take_output(), content=["close"])
 }
 
 ///|
@@ -135,27 +133,21 @@ test "default Array.from keeps constructor and iterator acquisition effects" {
   let engine = TestHost::new()
   engine.eval(
     (
-      #|var constructorCalls = 0;
-      #|var nextCalls = 0;
-      #|var closeCalls = 0;
       #|var iterator = {
       #|  next: function() {
-      #|    nextCalls += 1;
+      #|    console.log("next");
       #|    return { done: true, value: 0 };
       #|  },
       #|  return: function() {
-      #|    closeCalls += 1;
+      #|    console.log("close");
       #|    return {};
       #|  }
       #|};
       #|var source = {};
       #|source[Symbol.iterator] = function() { return iterator; };
-      #|function Factory() { constructorCalls += 1; return []; }
+      #|function Factory() { console.log("ctor"); return []; }
       #|function fromWithConstructor() {
       #|  return Array.from.call(Factory, source).length;
-      #|}
-      #|function constructorCounts() {
-      #|  return [constructorCalls, nextCalls, closeCalls];
       #|}
     ),
   )
@@ -170,45 +162,34 @@ test "default Array.from keeps constructor and iterator acquisition effects" {
     Ok(_) => fail("expected Array.from to fail closed before IteratorStep")
     Err(diagnostic) => inspect(diagnostic.kind, content="execution-limit")
   }
-  json_inspect(engine.call_json("constructorCounts", []), content=[1, 0, 1])
+  assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
+  json_inspect(engine.console.take_output(), content=["ctor", "close"])
 }
 
 ///|
 test "default Array ordering guards precede comparator calls" {
-  let engine = TestHost::new()
-  engine.eval(
-    (
-      #|var sparse = Array(100000);
-      #|var comparatorCalls = 0;
-      #|function compare(a, b) { comparatorCalls += 1; return a - b; }
-      #|function sortWithCompare() { sparse.sort(compare); return 1; }
-      #|function toSortWithCompare() { return sparse.toSorted(compare).length; }
-      #|function readComparatorCalls() { return comparatorCalls; }
-    ),
-  )
-  match
-    catch_engine_error(() => {
-      engine.call_json(
-        "sortWithCompare",
-        [],
-        policy=array_complex_guardrail_policy_969(1000L),
-      )
-    }) {
-    Ok(_) => fail("expected sort to fail before comparator calls")
-    Err(diagnostic) => inspect(diagnostic.kind, content="execution-limit")
+  let src =
+    #|var sparse = Array(100000);
+    #|function compare(a, b) { console.log("cmp"); return a - b; }
+    #|function sortWithCompare() { sparse.sort(compare); return 1; }
+    #|function toSortWithCompare() { return sparse.toSorted(compare).length; }
+  for fn_name in ["sortWithCompare", "toSortWithCompare"] {
+    let engine = TestHost::new()
+    engine.eval(src)
+    match
+      catch_engine_error(() => {
+        engine.call_json(
+          fn_name,
+          [],
+          policy=array_complex_guardrail_policy_969(1000L),
+        )
+      }) {
+      Ok(_) => fail("expected " + fn_name + " to fail before comparator calls")
+      Err(diagnostic) => inspect(diagnostic.kind, content="execution-limit")
+    }
+    assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
+    json_inspect(engine.console.take_output(), content=[])
   }
-  match
-    catch_engine_error(() => {
-      engine.call_json(
-        "toSortWithCompare",
-        [],
-        policy=array_complex_guardrail_policy_969(1000L),
-      )
-    }) {
-    Ok(_) => fail("expected toSorted to fail before comparator calls")
-    Err(diagnostic) => inspect(diagnostic.kind, content="execution-limit")
-  }
-  json_inspect(engine.call_json("readComparatorCalls", []), content=0)
 }
 
 ///|
@@ -217,10 +198,8 @@ test "default Array.flatMap guard precedes callback and source Get" {
   engine.eval(
     (
       #|var sparse = Array(100000);
-      #|var callbackCalls = 0;
-      #|function mapper(value) { callbackCalls += 1; return [value]; }
+      #|function mapper(value) { console.log("map"); return [value]; }
       #|function flatMapWithMapper() { return sparse.flatMap(mapper).length; }
-      #|function readCallbackCalls() { return callbackCalls; }
     ),
   )
   match
@@ -234,7 +213,8 @@ test "default Array.flatMap guard precedes callback and source Get" {
     Ok(_) => fail("expected flatMap to fail before callback calls")
     Err(diagnostic) => inspect(diagnostic.kind, content="execution-limit")
   }
-  json_inspect(engine.call_json("readCallbackCalls", []), content=0)
+  assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
+  json_inspect(engine.console.take_output(), content=[])
 }
 
 ///|
@@ -347,14 +327,12 @@ test "default Array.flat retains species effects before the guard" {
   let engine = TestHost::new()
   engine.eval(
     (
-      #|var speciesCalls = 0;
       #|var source = Array(100000);
-      #|function Species() { speciesCalls += 1; return []; }
+      #|function Species() { console.log("species"); return []; }
       #|var constructor = {};
       #|constructor[Symbol.species] = Species;
       #|source.constructor = constructor;
       #|function flattenWithSpecies() { return source.flat().length; }
-      #|function readSpeciesCalls() { return speciesCalls; }
     ),
   )
   match
@@ -368,5 +346,6 @@ test "default Array.flat retains species effects before the guard" {
     Ok(_) => fail("expected Array.flat to fail closed after species")
     Err(diagnostic) => inspect(diagnostic.kind, content="execution-limit")
   }
-  json_inspect(engine.call_json("readSpeciesCalls", []), content=1)
+  assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
+  json_inspect(engine.console.take_output(), content=["species"])
 }

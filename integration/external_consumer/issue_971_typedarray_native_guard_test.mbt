@@ -38,57 +38,63 @@ fn expect_default_typedarray_guard_971(
 
 ///|
 test "default TypedArray complex guards reject before native work" {
-  let engine = TestHost::new()
-  engine.eval(
-    (
-      #|var large = new Uint8Array(100000);
-      #|var largeArray = Array(100000);
-      #|var nextCalls = 0;
-      #|var closeCalls = 0;
-      #|var iterator = {
-      #|  next: function() {
-      #|    nextCalls += 1;
-      #|    return { done: true, value: 0 };
-      #|  },
-      #|  return: function() {
-      #|    closeCalls += 1;
-      #|    return {};
-      #|  }
-      #|};
-      #|var source = {};
-      #|source[Symbol.iterator] = function() { return iterator; };
-      #|function sortLarge() { large.sort(); return large.length; }
-      #|function toSortLarge() { return large.toSorted().length; }
-      #|function fromEmptyIterator() { return Uint8Array.from(source).length; }
-      #|function constructFromArray() { return new Uint8Array(largeArray).length; }
-      #|function constructFromObject() { return new Uint8Array(source).length; }
-      #|function iteratorCounts() { return [nextCalls, closeCalls]; }
-    ),
-  )
+  let src =
+    #|var large = new Uint8Array(100000);
+    #|var largeArray = Array(100000);
+    #|var iterator = {
+    #|  next: function() {
+    #|    console.log("next");
+    #|    return { done: true, value: 0 };
+    #|  },
+    #|  return: function() {
+    #|    console.log("close");
+    #|    return {};
+    #|  }
+    #|};
+    #|var source = {};
+    #|source[Symbol.iterator] = function() { return iterator; };
+    #|function sortLarge() { large.sort(); return large.length; }
+    #|function toSortLarge() { return large.toSorted().length; }
+    #|function fromEmptyIterator() { return Uint8Array.from(source).length; }
+    #|function constructFromArray() { return new Uint8Array(largeArray).length; }
+    #|function constructFromObject() { return new Uint8Array(source).length; }
+  let events : Array[String] = []
   for
     function_name in [
       "sortLarge", "toSortLarge", "fromEmptyIterator", "constructFromArray", "constructFromObject",
     ] {
+    let engine = TestHost::new()
+    engine.eval(src)
     expect_default_typedarray_guard_971(engine, function_name)
+    assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
+    for line in engine.console.take_output() {
+      events.push(line)
+    }
   }
-  json_inspect(engine.call_json("iteratorCounts", []), content=[0, 2])
+  json_inspect(events, content=["close", "close"])
 }
 
 ///|
-test "default TypedArray guards preserve unbounded same-Engine reuse" {
+test "default TypedArray guards fault Agent after budget exhaustion" {
   let engine = TestHost::new()
   engine.eval(
     "var large = new Uint8Array(100000); " +
     "function sortLarge() { large.sort(); return large.length; }",
   )
   expect_default_typedarray_guard_971(engine, "sortLarge")
-  engine.eval(
+  assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
+  match catch_engine_error(() => engine.eval("1 + 1")) {
+    Ok(_) => fail("expected faulted Agent to reject follow-up eval")
+    Err(diagnostic) => inspect(diagnostic.kind, content="invalid-state")
+  }
+  let fresh = TestHost::new()
+  fresh.eval(
     "function smallTypedArray() { " +
     "  var x = new Uint8Array([3, 1, 2]); x.sort(); " +
     "  return Array.from(x).join(','); " +
     "}",
   )
-  json_inspect(engine.call_json("smallTypedArray", []), content="1,2,3")
+  json_inspect(fresh.call_json("smallTypedArray", []), content="1,2,3")
 }
 
 ///|
@@ -141,17 +147,16 @@ test "default TypedArray iterator construction observes newTarget prototype befo
   let engine = TestHost::new()
   engine.eval(
     (
-      #|var events = [];
       #|var iterator = {
-      #|  next: function() { events.push("next"); return { done: true }; },
-      #|  return: function() { events.push("return"); return {}; }
+      #|  next: function() { console.log("next"); return { done: true }; },
+      #|  return: function() { console.log("return"); return {}; }
       #|};
       #|var source = {};
       #|Object.defineProperty(source, Symbol.iterator, {
       #|  get: function() {
-      #|    events.push("iterator-get");
+      #|    console.log("iterator-get");
       #|    return function() {
-      #|      events.push("iterator-call");
+      #|      console.log("iterator-call");
       #|      return iterator;
       #|    };
       #|  }
@@ -159,7 +164,7 @@ test "default TypedArray iterator construction observes newTarget prototype befo
       #|var newTarget = new Proxy(function() {}, {
       #|  get: function(target, key, receiver) {
       #|    if (key === "prototype") {
-      #|      events.push("prototype");
+      #|      console.log("prototype");
       #|      return Uint8Array.prototype;
       #|    }
       #|    return Reflect.get(target, key, receiver);
@@ -168,7 +173,6 @@ test "default TypedArray iterator construction observes newTarget prototype befo
       #|function constructWithPrototype() {
       #|  return Reflect.construct(Uint8Array, [source], newTarget);
       #|}
-      #|function readEvents() { return events; }
     ),
   )
   match
@@ -182,7 +186,8 @@ test "default TypedArray iterator construction observes newTarget prototype befo
     Ok(_) => fail("iterator construction must fail closed before next")
     Err(diagnostic) => inspect(diagnostic.kind, content="execution-limit")
   }
-  json_inspect(engine.call_json("readEvents", []), content=[
+  assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
+  json_inspect(engine.console.take_output(), content=[
     "prototype", "iterator-get", "iterator-call", "return",
   ])
 }

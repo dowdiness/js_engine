@@ -40,21 +40,10 @@ test "candidate String.repeat preserves coercion and error precedence" {
   let engine = TestHost::new()
   engine.eval(
     (
-      #|var events = "";
-      #|var receiver = { toString() { events = events + "s"; return "x"; } };
-      #|var count = { valueOf() { events = events + "n"; return 100000; } };
+      #|var receiver = { toString() { console.log("s"); return "x"; } };
+      #|var count = { valueOf() { console.log("n"); return 100000; } };
       #|function repeatWithCoercion() {
       #|  return String.prototype.repeat.call(receiver, count);
-      #|}
-      #|function readEvents() { return events; }
-      #|function precedence() {
-      #|  var result = [];
-      #|  try { "x".repeat(-1); } catch (error) { result.push(error instanceof RangeError); }
-      #|  try { "x".repeat(Infinity); } catch (error) { result.push(error instanceof RangeError); }
-      #|  try { String.prototype.repeat.call(null, 1); } catch (error) { result.push(error instanceof TypeError); }
-      #|  var throwingCount = { valueOf() { throw "count"; } };
-      #|  try { "x".repeat(throwingCount); } catch (error) { result.push(error === "count"); }
-      #|  return result;
       #|}
     ),
   )
@@ -72,8 +61,24 @@ test "candidate String.repeat preserves coercion and error precedence" {
       assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
   }
-  json_inspect(engine.call_json("readEvents", []), content="sn")
-  json_inspect(engine.call_json("precedence", []), content=[
+  assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
+  json_inspect(engine.console.take_output(), content=["s", "n"])
+
+  let fresh = TestHost::new()
+  fresh.eval(
+    (
+      #|function precedence() {
+      #|  var result = [];
+      #|  try { "x".repeat(-1); } catch (error) { result.push(error instanceof RangeError); }
+      #|  try { "x".repeat(Infinity); } catch (error) { result.push(error instanceof RangeError); }
+      #|  try { String.prototype.repeat.call(null, 1); } catch (error) { result.push(error instanceof TypeError); }
+      #|  var throwingCount = { valueOf() { throw "count"; } };
+      #|  try { "x".repeat(throwingCount); } catch (error) { result.push(error === "count"); }
+      #|  return result;
+      #|}
+    ),
+  )
+  json_inspect(fresh.call_json("precedence", []), content=[
     true, true, true, true,
   ])
 }
@@ -102,7 +107,7 @@ test "candidate String.repeat completes at zero and with sufficient budget" {
 }
 
 ///|
-test "candidate String.repeat leaves the Engine reusable after exhaustion" {
+test "candidate String.repeat faults Agent after exhaustion" {
   let engine = TestHost::new()
   engine.eval(
     "function largeRepeat() { return \"x\".repeat(100000); } " +
@@ -118,5 +123,12 @@ test "candidate String.repeat leaves the Engine reusable after exhaustion" {
       assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
   }
-  json_inspect(engine.call_json("smallRepeat", []), content="ababab")
+  assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
+  match catch_engine_error(() => engine.call_json("smallRepeat", [])) {
+    Ok(_) => fail("expected faulted Agent to reject follow-up call")
+    Err(diagnostic) => inspect(diagnostic.kind, content="invalid-state")
+  }
+  let fresh = TestHost::new()
+  fresh.eval("function smallRepeat() { return \"ab\".repeat(3); }")
+  json_inspect(fresh.call_json("smallRepeat", []), content="ababab")
 }

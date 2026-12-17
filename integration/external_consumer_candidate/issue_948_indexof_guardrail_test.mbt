@@ -183,7 +183,7 @@ test "candidate String.indexOf preserves coercion order and RegExp conversion" {
 }
 
 ///|
-test "candidate String.indexOf remains reusable after exhaustion" {
+test "candidate String.indexOf faults Agent after exhaustion" {
   let engine = TestHost::new()
   engine.eval(
     "var large = \"x\".repeat(100000); " +
@@ -204,5 +204,12 @@ test "candidate String.indexOf remains reusable after exhaustion" {
       assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
   }
-  json_inspect(engine.call_json("smallIndexOf", []), content=1)
+  assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
+  match catch_engine_error(() => engine.call_json("smallIndexOf", [])) {
+    Ok(_) => fail("expected faulted Agent to reject follow-up call")
+    Err(diagnostic) => inspect(diagnostic.kind, content="invalid-state")
+  }
+  let fresh = TestHost::new()
+  fresh.eval("function smallIndexOf() { return \"abc\".indexOf(\"bc\"); }")
+  json_inspect(fresh.call_json("smallIndexOf", []), content=1)
 }

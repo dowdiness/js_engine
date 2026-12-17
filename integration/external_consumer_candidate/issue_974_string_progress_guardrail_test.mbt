@@ -30,7 +30,7 @@ fn assert_candidate_issue_974_limit(
 }
 
 ///|
-test "candidate residual String methods observe code-unit and output budget" {
+fn setup_candidate_issue_974() -> TestHost raise Error {
   let engine = TestHost::new()
   engine.eval(
     (
@@ -48,39 +48,35 @@ test "candidate residual String methods observe code-unit and output budget" {
       #|}
     ),
   )
+  engine
+}
+
+///|
+test "candidate residual String methods observe code-unit and output budget" {
   let budget = candidate_issue_974_policy(1000L)
-  assert_candidate_issue_974_limit(
-    catch_engine_error(() => engine.call_json("runConcat", [], policy=budget)),
-    "String.prototype.concat",
-  )
-  assert_candidate_issue_974_limit(
-    catch_engine_error(() => engine.call_json("runSlice", [], policy=budget)),
-    "String.prototype.slice",
-  )
-  assert_candidate_issue_974_limit(
-    catch_engine_error(() => engine.call_json("runUpper", [], policy=budget)),
-    "String.prototype.toUpperCase",
-  )
-  assert_candidate_issue_974_limit(
-    catch_engine_error(() => engine.call_json("runTrim", [], policy=budget)),
-    "String.prototype.trim",
-  )
-  assert_candidate_issue_974_limit(
-    catch_engine_error(() => engine.call_json("runSplit", [], policy=budget)),
-    "String.prototype.split",
-  )
-  assert_candidate_issue_974_limit(
-    catch_engine_error(() => {
-      engine.call_json("runReplaceAll", [], policy=budget)
-    }),
-    "String.prototype.replaceAll",
-  )
-  assert_candidate_issue_974_limit(
-    catch_engine_error(() => engine.call_json("runPadStart", [], policy=budget)),
-    "String.prototype.padStart",
-  )
+  let cases = [
+    ("runConcat", "String.prototype.concat"),
+    ("runSlice", "String.prototype.slice"),
+    ("runUpper", "String.prototype.toUpperCase"),
+    ("runTrim", "String.prototype.trim"),
+    ("runSplit", "String.prototype.split"),
+    ("runReplaceAll", "String.prototype.replaceAll"),
+    ("runPadStart", "String.prototype.padStart"),
+  ]
+  for entry in cases {
+    let (fn_name, label) = entry
+    let engine = setup_candidate_issue_974()
+    assert_candidate_issue_974_limit(
+      catch_engine_error(() => engine.call_json(fn_name, [], policy=budget)),
+      label,
+    )
+    assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
+  }
+  let small_engine = setup_candidate_issue_974()
   match
-    catch_engine_error(() => engine.call_json("runSmall", [], policy=budget)) {
+    catch_engine_error(() => {
+      small_engine.call_json("runSmall", [], policy=budget)
+    }) {
     Ok(value) => json_inspect(value, content=["hi", "AB", "00x"])
     Err(diagnostic) => fail(diagnostic.message)
   }

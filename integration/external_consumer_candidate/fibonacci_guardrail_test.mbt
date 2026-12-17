@@ -53,7 +53,7 @@ test "candidate Fibonacci observes the bounded execution budget" {
       inspect(diagnostic.kind, content="execution-limit")
       inspect(diagnostic.operation, content="call")
       inspect(diagnostic.phase, content="execute")
-      assert_true(diagnostic.integrity is @js_engine.EngineIntegrity::Unknown)
+      assert_true(diagnostic.integrity is @js_engine.EngineIntegrity::Discard)
       assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
   }

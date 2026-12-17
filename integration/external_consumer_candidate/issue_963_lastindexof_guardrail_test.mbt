@@ -47,7 +47,13 @@ test "candidate Array.lastIndexOf observes sparse reverse traversal budget" {
       assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
   }
-  json_inspect(engine.call_json("missing", []), content=-1)
+  assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
+  let fresh = TestHost::new()
+  fresh.eval(
+    "var sparse = Array(100000); " +
+    "function missing() { return sparse.lastIndexOf(1); }",
+  )
+  json_inspect(fresh.call_json("missing", []), content=-1)
 }
 
 ///|
@@ -117,7 +123,7 @@ test "candidate Array.lastIndexOf preserves generic proxy order" {
 }
 
 ///|
-test "candidate Array.lastIndexOf reuses the Engine after budget exhaustion" {
+test "candidate Array.lastIndexOf faults Agent after budget exhaustion" {
   let engine = TestHost::new()
   engine.eval(
     "var sparse = Array(100000); " +
@@ -138,5 +144,12 @@ test "candidate Array.lastIndexOf reuses the Engine after budget exhaustion" {
       assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
   }
-  json_inspect(engine.call_json("small", []), content=2)
+  assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
+  match catch_engine_error(() => engine.call_json("small", [])) {
+    Ok(_) => fail("expected faulted Agent to reject follow-up call")
+    Err(diagnostic) => inspect(diagnostic.kind, content="invalid-state")
+  }
+  let fresh = TestHost::new()
+  fresh.eval("function small() { return [1, 2, 1].lastIndexOf(1); }")
+  json_inspect(fresh.call_json("small", []), content=2)
 }

@@ -146,7 +146,6 @@ pub extend Phase with Show::{output, to_string}
 pub(all) enum EngineIntegrity {
   Reusable
   Discard
-  Unknown
 }
 
 ///|
@@ -160,7 +159,6 @@ pub impl Show for EngineIntegrity with fn output(self, logger) {
   let code = match self {
     Reusable => "reusable"
     Discard => "discard"
-    Unknown => "unknown"
   }
   logger.write_string(code)
 }

@@ -160,7 +160,7 @@ test "candidate String.endsWith completes with sufficient budget" {
 }
 
 ///|
-test "candidate String.endsWith remains reusable after exhaustion" {
+test "candidate String.endsWith faults Agent after exhaustion" {
   let engine = TestHost::new()
   engine.eval(
     "var large = \"a\".repeat(100000) + \"b\"; " +
@@ -182,5 +182,12 @@ test "candidate String.endsWith remains reusable after exhaustion" {
       assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
   }
-  json_inspect(engine.call_json("smallEndsWith", []), content=true)
+  assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
+  match catch_engine_error(() => engine.call_json("smallEndsWith", [])) {
+    Ok(_) => fail("expected faulted Agent to reject follow-up call")
+    Err(diagnostic) => inspect(diagnostic.kind, content="invalid-state")
+  }
+  let fresh = TestHost::new()
+  fresh.eval("function smallEndsWith() { return \"abc\".endsWith(\"bc\"); }")
+  json_inspect(fresh.call_json("smallEndsWith", []), content=true)
 }
