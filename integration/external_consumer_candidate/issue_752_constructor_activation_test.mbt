@@ -35,19 +35,23 @@ fn setup_candidate_issue_752() -> TestHost raise Error {
   let engine = TestHost::new()
   engine.eval(
     (
-      #|var ctorEntered = 0;
       #|function Ctor(n) {
-      #|  ctorEntered += 1;
       #|  if (n <= 0) { this.v = 0; return; }
       #|  this.v = new Ctor(n - 1).v + 1;
       #|}
-      #|function CtorExt(n, def = (ctorEntered += 1, 0)) {
+      #|// Zero-frame TypeError sentinels: if the depth-rejected frame (n === 0)
+      #|// wrongly starts its body or evaluates default params, it throws TypeError
+      #|// instead of failing with stack-depth-limit.
+      #|function CtorGuard(n) {
+      #|  if (n <= 0) { ({}).foo.bar; }
+      #|  this.v = new CtorGuard(n - 1).v + 1;
+      #|}
+      #|function CtorExtGuard(n, def = (n === 0 ? ({}).foo.bar : 0)) {
       #|  if (n <= 0) { this.v = def; return; }
-      #|  this.v = new CtorExt(n - 1).v + 1;
+      #|  this.v = new CtorExtGuard(n - 1).v + 1;
       #|}
       #|class Base {
       #|  constructor(n) {
-      #|    ctorEntered += 1;
       #|    this.v = n <= 0 ? 0 : new Base(n - 1).v + 1;
       #|  }
       #|}
@@ -63,16 +67,16 @@ fn setup_candidate_issue_752() -> TestHost raise Error {
       #|var ProxyTrapLeaf = new Proxy(Leaf, {
       #|  construct(target, args, newTarget) { return Reflect.construct(target, args, newTarget); }
       #|});
-      #|var protoReads = 0;
-      #|function GuardedTarget() { ctorEntered += 1; }
+      #|function GuardedTarget() { ({}).foo.bar; }
       #|var GuardedProto = new Proxy(GuardedTarget, {
       #|  get(target, prop, receiver) {
-      #|    if (prop === "prototype") { protoReads += 1; }
+      #|    if (prop === "prototype") { ({}).foo.bar; }
       #|    return Reflect.get(target, prop, receiver);
       #|  }
       #|});
       #|function callCtor(n) { return new Ctor(n).v; }
-      #|function callCtorExt(n) { return new CtorExt(n).v; }
+      #|function callCtorGuard(n) { return new CtorGuard(n).v; }
+      #|function callCtorExtGuard(n) { return new CtorExtGuard(n).v; }
       #|function callBase(n) { return new Base(n).v; }
       #|function callDerived(n) { return new Derived(n).v; }
       #|function callImplicitDerived(n) { return new ImplicitDerived(n).v; }
@@ -168,10 +172,15 @@ test "candidate constructor activations enforce stack-depth-limit without double
   let reject_cases : Array[
     (String, Array[Json], @js_engine.ExecutionPolicy, String),
   ] = [
-    ("callCtor", [Json::number(1.0)], depth2, "UserFunc constructor at depth 2"),
+    (
+      "callCtorGuard",
+      [Json::number(1.0)],
+      depth2,
+      "UserFunc constructor at depth 2",
+    ),
     ("callGuardedProto", [], depth1, "GuardedProto at depth 1"),
     (
-      "callCtorExt",
+      "callCtorExtGuard",
       [Json::number(1.0)],
       depth2,
       "UserFuncExt constructor at depth 2",

@@ -35,10 +35,15 @@ fn setup_issue_751() -> TestHost raise Error {
   let engine = TestHost::new()
   engine.eval(
     (
-      #|var extReached = 0;
-      #|function extRecur(n, def = (extReached = n, 1)) {
+      #|function extRecur(n, def = 1) {
       #|  if (n <= 0) return 0;
       #|  return extRecur(n - 1);
+      #|}
+      #|// Sentinel: if depth-rejected frame n === 0 wrongly evaluates its default
+      #|// initializer, ({}).foo.bar throws TypeError with zero extra call frames.
+      #|function extRecurGuard(n, def = (n === 0 ? ({}).foo.bar : 1)) {
+      #|  if (n <= 0) return 0;
+      #|  return extRecurGuard(n - 1);
       #|}
       #|var arrowExt = (n, def = 1) => n <= 0 ? 0 : arrowExt(n - 1);
       #|function nativeId(x) { return Math.abs(x); }
@@ -171,7 +176,7 @@ test "default general callable activations enforce stack-depth-limit without dou
   let reject_cases : Array[
     (String, Array[Json], @js_engine.ExecutionPolicy, String),
   ] = [
-    ("extRecur", [Json::number(2.0)], depth2, "UserFuncExt recursion"),
+    ("extRecurGuard", [Json::number(2.0)], depth2, "UserFuncExt recursion"),
     ("arrowExt", [Json::number(2.0)], depth2, "ArrowFuncExt recursion"),
     ("reflectApplyForward", [], depth2, "Reflect.apply at depth 2"),
     ("callProxyTrapped", [], depth2, "Proxy apply trap at depth 2"),
