@@ -351,10 +351,7 @@ pub fn Interpreter::set_property(
           }
           return value
         }
-        let ok = self.array_set_length(
-          data,
-          PartialDescriptor::value_only(value),
-        )
+        let ok = self.array_set_length(data, PartialDescriptor::data(value~))
         if !ok && strict {
           raise @errors.TypeError(message="Cannot delete property")
         }
@@ -998,7 +995,7 @@ fn Interpreter::landing_via_define_own_property(
   }
   // Choose partial shape per step 3.e vs 3.f.
   let partial = match existing {
-    Some(_) => PartialDescriptor::value_only(value) // step 3.e
+    Some(_) => PartialDescriptor::data(value~) // step 3.e
     None => PartialDescriptor::data_default(value) // step 3.f
   }
   let ok = self.define_own_property(receiver, key, partial, loc)
@@ -1784,7 +1781,7 @@ pub fn Interpreter::set_computed_property(
             }
             let ok = self.array_set_length(
               data,
-              PartialDescriptor::value_only(value),
+              PartialDescriptor::data(value~),
             )
             if !ok && strict {
               raise @errors.TypeError(message="Cannot delete property")

@@ -643,7 +643,7 @@
       "owning_implementation_or_issue": "interpreter/stdlib/builtins_promise.mbt#issue-977 Promise combinator native-progress guard",
       "focused_evidence": [
         "interpreter/stdlib/builtins_promise.mbt#get_promise_iterator_record",
-        "interpreter/stdlib/builtins_promise.mbt#reject_combinator_abrupt",
+        "interpreter/stdlib/builtins_promise.mbt#run_promise_combinator",
         "interpreter/runtime/execution_control.mbt#Interpreter::reject_unobserved_native_progress",
         "compiler/issue_977_promise_guard_wbtest.mbt#candidate Promise combinator guards preserve Bytecode route integrity",
         "integration/external_consumer/issue_977_promise_guard_test.mbt#default Promise combinators fail closed before native iteration"
