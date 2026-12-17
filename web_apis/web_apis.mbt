@@ -219,11 +219,8 @@ fn Timers::pop_earliest(self : Timers) -> TimerEntry? {
   for i = 1; i < self.queue.length(); i = i + 1 {
     let candidate = self.queue[i]
     let current = self.queue[best_idx]
-    if candidate.deadline < current.deadline ||
-      (
-        candidate.deadline == current.deadline &&
-        candidate.insertion_order < current.insertion_order
-      ) {
+    if (candidate.deadline, candidate.insertion_order) <
+      (current.deadline, current.insertion_order) {
       best_idx = i
     }
   }
@@ -323,8 +320,7 @@ fn throw_js_type_error(
 }
 
 ///|
-fn parse_timer_delay(args : Array[@js_engine.Value]) -> Int64 {
-  guard args.get(1) is Some(arg) else { return 0L }
+fn parse_timer_delay(arg : @js_engine.Value) -> Int64 {
   let n = arg.as_number() catch { _ => return 0L }
   if n.is_nan() || n <= 0.0 {
     0L
@@ -343,18 +339,21 @@ fn make_schedule_timer_fn(
   repeating~ : Bool,
 ) -> (@js_engine.CallContext, Array[@js_engine.Value]) -> @js_engine.Value raise {
   fn(ctx, args) raise {
-    let callback = args.get(0).unwrap_or_else(() => ctx.realm().undefined())
-    if callback.kind() != @js_engine.ValueKind::Function {
+    guard args is [callback, .. rest] &&
+      callback.kind() == @js_engine.ValueKind::Function else {
       return throw_js_type_error(
         ctx,
         type_error_ctor,
         "\{name} requires a function as first argument",
       )
     }
-    let delay = parse_timer_delay(args)
-    let extra_args : Array[&@js_engine.IntoValue] = []
-    for i = 2; i < args.length(); i = i + 1 {
-      extra_args.push(args[i])
+    let (delay, extra_args) = match rest {
+      [delay_arg, .. extra] =>
+        (
+          parse_timer_delay(delay_arg),
+          extra.map(a => (a : &@js_engine.IntoValue)),
+        )
+      [] => (0L, [])
     }
     let repeat_period = if repeating { Some(delay) } else { None }
     let id = timers.schedule(callback, extra_args, delay, repeat_period)
@@ -381,7 +380,7 @@ pub fn install_timers(
     ctx : @js_engine.CallContext,
     args : Array[@js_engine.Value],
   ) -> @js_engine.Value raise {
-    if args.get(0) is Some(arg) {
+    if args is [arg, ..] {
       timers.cancel(arg.as_int()) catch {
         _ => ()
       }
@@ -418,8 +417,8 @@ pub fn install_queue_microtask(
 ) -> Unit raise @js_engine.EngineError {
   let type_error_ctor = realm["TypeError"]
   realm.define_function("queueMicrotask", fn(ctx, args) raise {
-    let callback = args.get(0).unwrap_or_else(() => ctx.realm().undefined())
-    if callback.kind() != @js_engine.ValueKind::Function {
+    guard args is [callback, ..] &&
+      callback.kind() == @js_engine.ValueKind::Function else {
       return throw_js_type_error(
         ctx, type_error_ctor, "queueMicrotask requires a function argument",
       )
