@@ -24,7 +24,6 @@ fn diagnostic_integrity_code(value : @js_engine.EngineIntegrity) -> String {
   match value {
     @js_engine.EngineIntegrity::Reusable => "reusable"
     @js_engine.EngineIntegrity::Discard => "discard"
-    @js_engine.EngineIntegrity::Unknown => "unknown"
   }
 }
 

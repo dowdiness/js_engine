@@ -30,7 +30,7 @@ fn assert_default_issue_755_limit(
 }
 
 ///|
-test "default iterator and array-like traversal observes execution budget" {
+fn setup_issue_755() -> TestHost raise Error {
   let engine = TestHost::new()
   engine.eval(
     (
@@ -66,69 +66,38 @@ test "default iterator and array-like traversal observes execution budget" {
       #|}
     ),
   )
+  engine
+}
+
+///|
+test "default iterator and array-like traversal observes execution budget" {
   let budget = default_issue_755_policy(1000L)
-  assert_default_issue_755_limit(
-    catch_engine_error(() => {
-      engine.call_json("runArraySpread", [], policy=budget)
-    }),
-    "array literal spread",
-  )
-  assert_default_issue_755_limit(
-    catch_engine_error(() => {
-      engine.call_json("runCallSpread", [], policy=budget)
-    }),
-    "call spread",
-  )
-  assert_default_issue_755_limit(
-    catch_engine_error(() => {
-      engine.call_json("runRestDestructure", [], policy=budget)
-    }),
-    "array rest destructuring",
-  )
-  assert_default_issue_755_limit(
-    catch_engine_error(() => {
-      engine.call_json("runForOfEmpty", [], policy=budget)
-    }),
-    "empty for..of",
-  )
-  assert_default_issue_755_limit(
-    catch_engine_error(() => {
-      engine.call_json("runApplyDense", [], policy=budget)
-    }),
-    "Function.prototype.apply dense array",
-  )
-  assert_default_issue_755_limit(
-    catch_engine_error(() => {
-      engine.call_json("runApplyArrayLike", [], policy=budget)
-    }),
-    "Function.prototype.apply array-like",
-  )
-  assert_default_issue_755_limit(
-    catch_engine_error(() => {
-      engine.call_json("runReflectApply", [], policy=budget)
-    }),
-    "Reflect.apply",
-  )
-  assert_default_issue_755_limit(
-    catch_engine_error(() => {
-      engine.call_json("runReflectConstruct", [], policy=budget)
-    }),
-    "Reflect.construct",
-  )
-  assert_default_issue_755_limit(
-    catch_engine_error(() => {
-      engine.call_json("runFromEntries", [], policy=budget)
-    }),
-    "Object.fromEntries",
-  )
-  assert_default_issue_755_limit(
-    catch_engine_error(() => {
-      engine.call_json("runGroupByNative", [], policy=budget)
-    }),
-    "Object.groupBy",
-  )
+  let cases = [
+    ("runArraySpread", "array literal spread"),
+    ("runCallSpread", "call spread"),
+    ("runRestDestructure", "array rest destructuring"),
+    ("runForOfEmpty", "empty for..of"),
+    ("runApplyDense", "Function.prototype.apply dense array"),
+    ("runApplyArrayLike", "Function.prototype.apply array-like"),
+    ("runReflectApply", "Reflect.apply"),
+    ("runReflectConstruct", "Reflect.construct"),
+    ("runFromEntries", "Object.fromEntries"),
+    ("runGroupByNative", "Object.groupBy"),
+  ]
+  for entry in cases {
+    let (fn_name, label) = entry
+    let engine = setup_issue_755()
+    assert_default_issue_755_limit(
+      catch_engine_error(() => engine.call_json(fn_name, [], policy=budget)),
+      label,
+    )
+    assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
+  }
+  let small_engine = setup_issue_755()
   match
-    catch_engine_error(() => engine.call_json("runSmall", [], policy=budget)) {
+    catch_engine_error(() => {
+      small_engine.call_json("runSmall", [], policy=budget)
+    }) {
     Ok(value) => json_inspect(value, content=[2, 3, 1, 2, 2, 2, 30, 2])
     Err(diagnostic) => fail(diagnostic.message)
   }

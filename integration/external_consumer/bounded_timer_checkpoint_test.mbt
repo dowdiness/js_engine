@@ -29,11 +29,13 @@ fn expect_timer_guardrail(
         diagnostic.operation.to_string() == "drain-jobs",
       )
       ignore(phase)
-      assert_true(
-        diagnostic.integrity is @js_engine.EngineIntegrity::Unknown ||
-        diagnostic.integrity is @js_engine.EngineIntegrity::Discard ||
-        diagnostic.integrity is @js_engine.EngineIntegrity::Reusable,
-      )
+      if kind == "javascript-exception" {
+        assert_true(
+          diagnostic.integrity is @js_engine.EngineIntegrity::Reusable,
+        )
+      } else {
+        assert_true(diagnostic.integrity is @js_engine.EngineIntegrity::Discard)
+      }
       assert_true(
         diagnostic.retained_effects is @js_engine.RetainedEffects::MayRemain,
       )
@@ -134,13 +136,7 @@ test "timer callback activation is charged once at the direct call boundary" {
 ///|
 test "pre-requested interruption retains the pending timer" {
   let engine = TestHost::new()
-  engine.eval(
-    (
-      #|let count = 0;
-      #|setTimeout(() => { count += 1; }, 0);
-      #|function readCount() { return count; }
-    ),
-  )
+  engine.eval("setTimeout(() => console.log('ran'), 0);")
   let interruption = @js_engine.InterruptionHandle()
   interruption.request()
   ignore(
@@ -154,9 +150,8 @@ test "pre-requested interruption retains the pending timer" {
     ),
   )
   assert_true(engine.has_pending_timers())
-  json_inspect(engine.call_json("readCount", []), content=0)
-  engine.run_timers()
-  json_inspect(engine.call_json("readCount", []), content=1)
+  assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
+  json_inspect(engine.console.take_output(), content=[])
 }
 
 ///|
@@ -208,12 +203,10 @@ test "timer-following microtasks share the bounded timer control" {
   let engine = TestHost::new()
   engine.eval(
     (
-      #|let events = [];
       #|setTimeout(() => {
-      #|  events.push("timer");
-      #|  queueMicrotask(() => { events.push("micro"); while (true) {} });
+      #|  console.log("timer");
+      #|  queueMicrotask(() => { console.log("micro"); while (true) {} });
       #|}, 0);
-      #|function snapshot() { return events; }
     ),
   )
   ignore(
@@ -232,8 +225,9 @@ test "timer-following microtasks share the bounded timer control" {
       @js_engine.PendingJobs::None,
     ),
   )
-  json_inspect(engine.call_json("snapshot", []), content=["timer", "micro"])
+  json_inspect(engine.console.take_output(), content=["timer", "micro"])
   assert_false(engine.has_pending_timers())
+  assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
 }
 
 ///|
@@ -241,15 +235,14 @@ test "finite timer-following microtask consumes the shared remaining budget" {
   let engine = TestHost::new()
   engine.eval(
     (
-      #|let events = "";
       #|setTimeout(() => {
-      #|  events += "timer";
+      #|  console.log("timer");
       #|  queueMicrotask(() => {
-      #|    events += "|micro-start";
-      #|    events += "|micro-finish";
+      #|    console.log("micro-start");
+      #|    for (let i = 0; i < 20; i++) {}
+      #|    console.log("micro-finish");
       #|  });
       #|}, 0);
-      #|function snapshot() { return events; }
     ),
   )
   ignore(
@@ -257,7 +250,7 @@ test "finite timer-following microtask consumes the shared remaining budget" {
       catch_engine_error(() => {
         engine.run_timers(
           policy=bounded_timer_policy(
-            15L,
+            30L,
             100L,
             @js_engine.InterruptionHandle(),
           ),
@@ -268,8 +261,9 @@ test "finite timer-following microtask consumes the shared remaining budget" {
       @js_engine.PendingJobs::None,
     ),
   )
-  json_inspect(engine.call_json("snapshot", []), content="timer|micro-start")
+  json_inspect(engine.console.take_output(), content=["timer", "micro-start"])
   assert_false(engine.has_pending_timers())
+  assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
 }
 
 ///|
@@ -327,9 +321,7 @@ test "successful timer work re-registers an interval before later rejection" {
     ),
   )
   assert_true(engine.has_pending_timers())
-  ignore(engine.call_json("cancel", []))
-  engine.run_timers()
-  assert_false(engine.has_pending_timers())
+  assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
 }
 
 ///|
@@ -337,13 +329,11 @@ test "timer checkpoint retains appended microtasks after a later dispatch reject
   let engine = TestHost::new()
   engine.eval(
     (
-      #|let events = [];
       #|setTimeout(() => {
-      #|  events.push("timer");
-      #|  queueMicrotask(() => { events.push("A"); while (true) {} });
-      #|  queueMicrotask(() => events.push("B"));
+      #|  console.log("timer");
+      #|  queueMicrotask(() => { console.log("A"); while (true) {} });
+      #|  queueMicrotask(() => console.log("B"));
       #|}, 0);
-      #|function snapshot() { return events; }
     ),
   )
   ignore(
@@ -362,23 +352,16 @@ test "timer checkpoint retains appended microtasks after a later dispatch reject
       @js_engine.PendingJobs::Present,
     ),
   )
-  json_inspect(engine.call_json("snapshot", []), content=["timer", "A"])
+  json_inspect(engine.console.take_output(), content=["timer", "A"])
   assert_true(engine.has_pending_microtasks())
   assert_false(engine.has_pending_timers())
-  ignore(engine.drain_microtasks())
-  json_inspect(engine.call_json("snapshot", []), content=["timer", "A", "B"])
+  assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
 }
 
 ///|
 test "zero bounded timer budget retains a pending timeout" {
   let engine = TestHost::new()
-  engine.eval(
-    (
-      #|let count = 0;
-      #|setTimeout(() => { count += 1; }, 0);
-      #|function readCount() { return count; }
-    ),
-  )
+  engine.eval("setTimeout(() => console.log('ran'), 0);")
   let result = catch_engine_error(() => {
     engine.run_timers(
       policy=bounded_timer_policy(0L, 10L, @js_engine.InterruptionHandle()),
@@ -393,11 +376,7 @@ test "zero bounded timer budget retains a pending timeout" {
         diagnostic.operation.to_string() == "drain-jobs",
       )
       inspect(diagnostic.phase, content="execute")
-      assert_true(
-        diagnostic.integrity is @js_engine.EngineIntegrity::Unknown ||
-        diagnostic.integrity is @js_engine.EngineIntegrity::Discard ||
-        diagnostic.integrity is @js_engine.EngineIntegrity::Reusable,
-      )
+      assert_true(diagnostic.integrity is @js_engine.EngineIntegrity::Discard)
       assert_true(
         diagnostic.retained_effects is @js_engine.RetainedEffects::MayRemain,
       )
@@ -405,8 +384,6 @@ test "zero bounded timer budget retains a pending timeout" {
     }
   }
   assert_true(engine.has_pending_timers())
-  json_inspect(engine.call_json("readCount", []), content=0)
-  engine.run_timers()
-  assert_false(engine.has_pending_timers())
-  json_inspect(engine.call_json("readCount", []), content=1)
+  assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
+  json_inspect(engine.console.take_output(), content=[])
 }

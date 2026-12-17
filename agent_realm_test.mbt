@@ -351,10 +351,11 @@ fn assert_faulted_rejected(realm : @js_engine.Realm) -> Unit raise {
 }
 
 ///|
-test "budget, depth, and interruption terminations keep Agent Available with Unknown integrity" {
+test "budget, depth, and interruption terminations fault Agent across all Realms with Discard integrity" {
   // Step budget exhaustion
   let budget_agent = @js_engine.Agent()
   let budget_realm = budget_agent.create_realm()
+  let budget_sibling = budget_agent.create_realm()
   let budget_policy = @js_engine.ExecutionPolicy::new(
     50L,
     64L,
@@ -364,20 +365,20 @@ test "budget, depth, and interruption terminations keep Agent Available with Unk
     expect_eval_error(budget_realm, "while (true) {}", policy=budget_policy) {
     @js_engine.EngineError::Terminated(_, diag) => {
       assert_eq(diag.kind, @js_engine.FailureKind::ExecutionLimit)
-      assert_eq(diag.integrity, @js_engine.EngineIntegrity::Unknown)
+      assert_eq(diag.integrity, @js_engine.EngineIntegrity::Discard)
       assert_eq(diag.retained_effects, @js_engine.RetainedEffects::MayRemain)
     }
     _ => fail("expected Terminated(ExecutionLimit)")
   }
-  assert_eq(budget_agent.state(), @js_engine.AgentState::Available)
-  assert_true(budget_agent.terminal_cause() is None)
-  // Mechanically callable on the same Agent (not Faulted), though unsafe to rely on
-  let next_val : Int32 = budget_realm.eval_as("1 + 1")
-  assert_eq(next_val, 2)
+  assert_eq(budget_agent.state(), @js_engine.AgentState::Faulted)
+  assert_true(budget_agent.terminal_cause() is Some(_))
+  assert_faulted_rejected(budget_realm)
+  assert_faulted_rejected(budget_sibling)
 
   // Stack-depth limit
   let depth_agent = @js_engine.Agent()
   let depth_realm = depth_agent.create_realm()
+  let depth_sibling = depth_agent.create_realm()
   let depth_policy = @js_engine.ExecutionPolicy::new(
     10000L,
     5L,
@@ -391,30 +392,35 @@ test "budget, depth, and interruption terminations keep Agent Available with Unk
     ) {
     @js_engine.EngineError::Terminated(_, diag) => {
       assert_eq(diag.kind, @js_engine.FailureKind::StackDepthLimit)
-      assert_eq(diag.integrity, @js_engine.EngineIntegrity::Unknown)
+      assert_eq(diag.integrity, @js_engine.EngineIntegrity::Discard)
       assert_eq(diag.retained_effects, @js_engine.RetainedEffects::MayRemain)
     }
     _ => fail("expected Terminated(StackDepthLimit)")
   }
-  assert_eq(depth_agent.state(), @js_engine.AgentState::Available)
-  assert_true(depth_agent.terminal_cause() is None)
+  assert_eq(depth_agent.state(), @js_engine.AgentState::Faulted)
+  assert_true(depth_agent.terminal_cause() is Some(_))
+  assert_faulted_rejected(depth_realm)
+  assert_faulted_rejected(depth_sibling)
 
   // Pre-requested interruption
   let int_agent = @js_engine.Agent()
   let int_realm = int_agent.create_realm()
+  let int_sibling = int_agent.create_realm()
   let interruption = @js_engine.InterruptionHandle()
   interruption.request()
   let int_policy = @js_engine.ExecutionPolicy::new(100L, 64L, interruption).unwrap()
   match expect_eval_error(int_realm, "1 + 1", policy=int_policy) {
     @js_engine.EngineError::Terminated(_, diag) => {
       assert_eq(diag.kind, @js_engine.FailureKind::Interrupted)
-      assert_eq(diag.integrity, @js_engine.EngineIntegrity::Unknown)
+      assert_eq(diag.integrity, @js_engine.EngineIntegrity::Discard)
       assert_eq(diag.retained_effects, @js_engine.RetainedEffects::MayRemain)
     }
     _ => fail("expected Terminated(Interrupted)")
   }
-  assert_eq(int_agent.state(), @js_engine.AgentState::Available)
-  assert_true(int_agent.terminal_cause() is None)
+  assert_eq(int_agent.state(), @js_engine.AgentState::Faulted)
+  assert_true(int_agent.terminal_cause() is Some(_))
+  assert_faulted_rejected(int_realm)
+  assert_faulted_rejected(int_sibling)
 }
 
 ///|

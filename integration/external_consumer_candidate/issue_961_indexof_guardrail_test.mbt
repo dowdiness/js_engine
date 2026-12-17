@@ -47,7 +47,13 @@ test "candidate Array.indexOf observes sparse traversal budget" {
       assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
   }
-  json_inspect(engine.call_json("missing", []), content=-1)
+  assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
+  let fresh = TestHost::new()
+  fresh.eval(
+    "var sparse = Array(100000); " +
+    "function missing() { return sparse.indexOf(1); }",
+  )
+  json_inspect(fresh.call_json("missing", []), content=-1)
 }
 
 ///|
@@ -154,7 +160,7 @@ test "candidate Array.indexOf preserves generic inherited and proxy semantics" {
 }
 
 ///|
-test "candidate Array.indexOf reuses the Engine after budget exhaustion" {
+test "candidate Array.indexOf faults Agent after budget exhaustion" {
   let engine = TestHost::new()
   engine.eval(
     "var sparse = Array(100000); " +
@@ -175,5 +181,12 @@ test "candidate Array.indexOf reuses the Engine after budget exhaustion" {
       assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
   }
-  json_inspect(engine.call_json("small", []), content=1)
+  assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
+  match catch_engine_error(() => engine.call_json("small", [])) {
+    Ok(_) => fail("expected faulted Agent to reject follow-up call")
+    Err(diagnostic) => inspect(diagnostic.kind, content="invalid-state")
+  }
+  let fresh = TestHost::new()
+  fresh.eval("function small() { return [1, 2, 3].indexOf(2); }")
+  json_inspect(fresh.call_json("small", []), content=1)
 }

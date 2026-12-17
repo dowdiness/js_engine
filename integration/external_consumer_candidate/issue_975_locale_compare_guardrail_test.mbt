@@ -56,12 +56,10 @@ test "candidate String.localeCompare preserves unbounded ordering" {
 test "candidate String.localeCompare preserves coercion order" {
   let engine = TestHost::new()
   engine.eval(
-    "var events = ''; " +
-    "var receiver = { toString() { events += 'r'; return 'a'; } }; " +
-    "var argument = { toString() { events += 'a'; return 'b'; } }; " +
+    "var receiver = { toString() { console.log('r'); return 'a'; } }; " +
+    "var argument = { toString() { console.log('a'); return 'b'; } }; " +
     "function compareCoercions() { " +
-    "return String.prototype.localeCompare.call(receiver, argument); } " +
-    "function readEvents() { return events; }",
+    "return String.prototype.localeCompare.call(receiver, argument); }",
   )
   match
     catch_engine_error(() => {
@@ -74,11 +72,12 @@ test "candidate String.localeCompare preserves coercion order" {
     Ok(_) => fail("candidate guard must follow both conversions")
     Err(diagnostic) => inspect(diagnostic.kind, content="execution-limit")
   }
-  json_inspect(engine.call_json("readEvents", []), content="ra")
+  assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
+  json_inspect(engine.console.take_output(), content=["r", "a"])
 }
 
 ///|
-test "candidate String.localeCompare leaves the Engine reusable" {
+test "candidate String.localeCompare faults Agent after rejection" {
   let engine = TestHost::new()
   engine.eval(
     "var localeLeft = 'a'.repeat(2000) + 'b'; " +
@@ -100,7 +99,14 @@ test "candidate String.localeCompare leaves the Engine reusable" {
       assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
   }
-  json_inspect(engine.call_json("compareLocaleSmall", []), content=-1)
+  assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
+  match catch_engine_error(() => engine.call_json("compareLocaleSmall", [])) {
+    Ok(_) => fail("expected faulted Agent to reject follow-up call")
+    Err(diagnostic) => inspect(diagnostic.kind, content="invalid-state")
+  }
+  let fresh = TestHost::new()
+  fresh.eval("function compareLocaleSmall() { return 'a'.localeCompare('b'); }")
+  json_inspect(fresh.call_json("compareLocaleSmall", []), content=-1)
 }
 
 ///|

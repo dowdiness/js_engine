@@ -57,7 +57,7 @@ test "default String.localeCompare preserves unbounded ordering" {
 }
 
 ///|
-test "default String.localeCompare leaves the Engine reusable after rejection" {
+test "default String.localeCompare faults Agent after rejection" {
   let engine = TestHost::new()
   engine.eval(
     "var localeLeft = 'a'.repeat(2000) + 'b'; " +
@@ -79,19 +79,24 @@ test "default String.localeCompare leaves the Engine reusable after rejection" {
       assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
   }
-  json_inspect(engine.call_json("compareLocaleSmall", []), content=-1)
+  assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
+  match catch_engine_error(() => engine.call_json("compareLocaleSmall", [])) {
+    Ok(_) => fail("expected faulted Agent to reject follow-up call")
+    Err(diagnostic) => inspect(diagnostic.kind, content="invalid-state")
+  }
+  let fresh = TestHost::new()
+  fresh.eval("function compareLocaleSmall() { return 'a'.localeCompare('b'); }")
+  json_inspect(fresh.call_json("compareLocaleSmall", []), content=-1)
 }
 
 ///|
 test "default String.localeCompare coerces receiver and argument before guard" {
   let engine = TestHost::new()
   engine.eval(
-    "var events = ''; " +
-    "var receiver = { toString() { events += 'r'; return 'a'; } }; " +
-    "var argument = { toString() { events += 'a'; return 'b'; } }; " +
+    "var receiver = { toString() { console.log('r'); return 'a'; } }; " +
+    "var argument = { toString() { console.log('a'); return 'b'; } }; " +
     "function compareCoercions() { " +
-    "return String.prototype.localeCompare.call(receiver, argument); } " +
-    "function readEvents() { return events; }",
+    "return String.prototype.localeCompare.call(receiver, argument); }",
   )
   match
     catch_engine_error(() => {
@@ -104,7 +109,8 @@ test "default String.localeCompare coerces receiver and argument before guard" {
     Ok(_) => fail("localeCompare guard must run after both conversions")
     Err(diagnostic) => inspect(diagnostic.kind, content="execution-limit")
   }
-  json_inspect(engine.call_json("readEvents", []), content="ra")
+  assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
+  json_inspect(engine.console.take_output(), content=["r", "a"])
 }
 
 ///|
@@ -177,10 +183,8 @@ test "default String.normalize validates form before bounded guard" {
 test "default String.normalize receiver coercion precedes bounded guard" {
   let engine = TestHost::new()
   engine.eval(
-    "var events = ''; " +
-    "var receiver = { toString() { events += 'r'; return 'abc'; } }; " +
-    "function normalizeValue() { return String.prototype.normalize.call(receiver); } " +
-    "function readEvents() { return events; }",
+    "var receiver = { toString() { console.log('r'); return 'abc'; } }; " +
+    "function normalizeValue() { return String.prototype.normalize.call(receiver); }",
   )
   match
     catch_engine_error(() => {
@@ -193,7 +197,8 @@ test "default String.normalize receiver coercion precedes bounded guard" {
     Ok(_) => fail("normalize must fail closed after receiver coercion")
     Err(diagnostic) => inspect(diagnostic.kind, content="execution-limit")
   }
-  json_inspect(engine.call_json("readEvents", []), content="r")
+  assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
+  json_inspect(engine.console.take_output(), content=["r"])
 }
 
 ///|

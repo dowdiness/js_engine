@@ -30,7 +30,7 @@ fn assert_candidate_issue_968_limit(
 }
 
 ///|
-test "candidate residual Array methods observe logical index budget" {
+fn setup_candidate_issue_968() -> TestHost raise Error {
   let engine = TestHost::new()
   engine.eval(
     (
@@ -48,35 +48,34 @@ test "candidate residual Array methods observe logical index budget" {
       #|}
     ),
   )
+  engine
+}
+
+///|
+test "candidate residual Array methods observe logical index budget" {
   let budget = candidate_issue_968_policy(1000L)
-  assert_candidate_issue_968_limit(
-    catch_engine_error(() => engine.call_json("runJoin", [], policy=budget)),
-    "Array.prototype.join",
-  )
-  assert_candidate_issue_968_limit(
-    catch_engine_error(() => engine.call_json("runSlice", [], policy=budget)),
-    "Array.prototype.slice",
-  )
-  assert_candidate_issue_968_limit(
-    catch_engine_error(() => engine.call_json("runFill", [], policy=budget)),
-    "Array.prototype.fill",
-  )
-  assert_candidate_issue_968_limit(
-    catch_engine_error(() => engine.call_json("runReverse", [], policy=budget)),
-    "Array.prototype.reverse",
-  )
-  assert_candidate_issue_968_limit(
-    catch_engine_error(() => engine.call_json("runMapNative", [], policy=budget)),
-    "Array.prototype.map",
-  )
-  assert_candidate_issue_968_limit(
-    catch_engine_error(() => {
-      engine.call_json("runFromArrayLike", [], policy=budget)
-    }),
-    "Array.from array-like",
-  )
+  let cases = [
+    ("runJoin", "Array.prototype.join"),
+    ("runSlice", "Array.prototype.slice"),
+    ("runFill", "Array.prototype.fill"),
+    ("runReverse", "Array.prototype.reverse"),
+    ("runMapNative", "Array.prototype.map"),
+    ("runFromArrayLike", "Array.from array-like"),
+  ]
+  for entry in cases {
+    let (fn_name, label) = entry
+    let engine = setup_candidate_issue_968()
+    assert_candidate_issue_968_limit(
+      catch_engine_error(() => engine.call_json(fn_name, [], policy=budget)),
+      label,
+    )
+    assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
+  }
+  let small_engine = setup_candidate_issue_968()
   match
-    catch_engine_error(() => engine.call_json("runSmall", [], policy=budget)) {
+    catch_engine_error(() => {
+      small_engine.call_json("runSmall", [], policy=budget)
+    }) {
     Ok(value) => json_inspect(value, content=["3,2,1", "1,9,3", "1,2,3"])
     Err(diagnostic) => fail(diagnostic.message)
   }

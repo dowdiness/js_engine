@@ -54,14 +54,12 @@ test "JSON.stringify stops bounded execution before native escaping" {
 test "JSON.parse coerces input before the execution-control boundary" {
   let engine = TestHost::new()
   engine.eval(
-    "var issue976ParseEvents = ''; " +
     "var issue976PrebuiltParseText = '\"' + 'a'.repeat(100000) + '\"'; " +
     "var issue976ParseInput = { toString() { " +
-    "issue976ParseEvents += 's'; return issue976PrebuiltParseText; } }; " +
+    "console.log('s'); return issue976PrebuiltParseText; } }; " +
     "function issue976ParsePrelude() { " +
     "return JSON.parse(issue976ParseInput, function() { " +
-    "issue976ParseEvents += 'r'; return 0; }); } " +
-    "function issue976ReadParseEvents() { return issue976ParseEvents; }",
+    "console.log('r'); return 0; }); }",
   )
   let stopped = match
     catch_engine_error(() => {
@@ -73,7 +71,8 @@ test "JSON.parse coerces input before the execution-control boundary" {
       true
     }
   }
-  json_inspect(engine.call_json("issue976ReadParseEvents", []), content="s")
+  assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
+  json_inspect(engine.console.take_output(), content=["s"])
   assert_true(stopped)
 }
 
@@ -81,14 +80,12 @@ test "JSON.parse coerces input before the execution-control boundary" {
 test "JSON.stringify runs root protocol before the execution-control boundary" {
   let engine = TestHost::new()
   engine.eval(
-    "var issue976StringifyEvents = ''; " +
     "var issue976PrebuiltStringValue = 'a'.repeat(100000); " +
-    "var issue976Root = { toJSON() { issue976StringifyEvents += 't'; " +
+    "var issue976Root = { toJSON() { console.log('t'); " +
     "return issue976PrebuiltStringValue; } }; " +
     "function issue976StringifyPrelude() { " +
     "return JSON.stringify(issue976Root, function(key, value) { " +
-    "issue976StringifyEvents += 'r'; return value; }); } " +
-    "function issue976ReadStringifyEvents() { return issue976StringifyEvents; }",
+    "console.log('r'); return value; }); }",
   )
   let stopped = match
     catch_engine_error(() => {
@@ -104,10 +101,8 @@ test "JSON.stringify runs root protocol before the execution-control boundary" {
       true
     }
   }
-  json_inspect(
-    engine.call_json("issue976ReadStringifyEvents", []),
-    content="tr",
-  )
+  assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
+  json_inspect(engine.console.take_output(), content=["t", "r"])
   assert_true(stopped)
 }
 
@@ -196,6 +191,24 @@ test "JSON.stringify treats callable Proxy as undefined without native progress"
 
 ///|
 test "JSON.stringify observes boxed String ToPrimitive before native escaping" {
+  let bounded = TestHost::new()
+  bounded.eval(
+    "var issue976BoxReplacement = 'a'.repeat(100000); " +
+    "var issue976Box = new String('original'); " +
+    "issue976Box[Symbol.toPrimitive] = function(hint) { " +
+    "console.log(hint); return issue976BoxReplacement; }; " +
+    "function issue976StringifyBox() { return JSON.stringify(issue976Box); }",
+  )
+  match
+    catch_engine_error(() => {
+      bounded.call_json("issue976StringifyBox", [], policy=issue_976_policy())
+    }) {
+    Ok(_) => fail("boxed String replacement must reach execution control")
+    Err(diagnostic) => inspect(diagnostic.kind, content="execution-limit")
+  }
+  assert_eq(bounded.agent.state(), @js_engine.AgentState::Faulted)
+  json_inspect(bounded.console.take_output(), content=["string"])
+
   let engine = TestHost::new()
   engine.eval(
     "var issue976BoxEvents = ''; " +
@@ -203,7 +216,6 @@ test "JSON.stringify observes boxed String ToPrimitive before native escaping" {
     "var issue976Box = new String('original'); " +
     "issue976Box[Symbol.toPrimitive] = function(hint) { " +
     "issue976BoxEvents += hint; return issue976BoxReplacement; }; " +
-    "function issue976StringifyBox() { return JSON.stringify(issue976Box); } " +
     "function issue976BoxUsesReplacement() { " +
     "return JSON.stringify(issue976Box) === " +
     "JSON.stringify(issue976BoxReplacement); } " +
@@ -223,14 +235,6 @@ test "JSON.stringify observes boxed String ToPrimitive before native escaping" {
     "function issue976ReadFallbackBoxEvents() { " +
     "return issue976FallbackBoxEvents; }",
   )
-  match
-    catch_engine_error(() => {
-      engine.call_json("issue976StringifyBox", [], policy=issue_976_policy())
-    }) {
-    Ok(_) => fail("boxed String replacement must reach execution control")
-    Err(diagnostic) => inspect(diagnostic.kind, content="execution-limit")
-  }
-  json_inspect(engine.call_json("issue976ReadBoxEvents", []), content="string")
   json_inspect(engine.call_json("issue976BoxUsesReplacement", []), content=true)
   match
     catch_engine_error(() => {
@@ -246,7 +250,7 @@ test "JSON.stringify observes boxed String ToPrimitive before native escaping" {
   }
   json_inspect(
     engine.call_json("issue976ReadBoxEvents", []),
-    content="stringstringstring",
+    content="stringstring",
   )
   json_inspect(
     engine.call_json("issue976FallbackBoxUsesReplacement", []),
@@ -262,16 +266,14 @@ test "JSON.stringify observes boxed String ToPrimitive before native escaping" {
 test "JSON.stringify replacer list stops before first element Get" {
   let engine = TestHost::new()
   engine.eval(
-    "var issue976ListEvents = ''; " +
     "var issue976ListTarget = ['x']; " +
     "var issue976List = new Proxy(issue976ListTarget, { get(t, k) { " +
-    "if (k === 'length') issue976ListEvents += 'l'; " +
-    "if (k === '0') issue976ListEvents += 'g'; return t[k]; } }); " +
-    "var issue976ListRoot = { toJSON() { issue976ListEvents += 't'; " +
+    "if (k === 'length') console.log('l'); " +
+    "if (k === '0') console.log('g'); return t[k]; } }); " +
+    "var issue976ListRoot = { toJSON() { console.log('t'); " +
     "return { x: 1 }; } }; " +
     "function issue976StringifyList() { " +
-    "return JSON.stringify(issue976ListRoot, issue976List); } " +
-    "function issue976ReadListEvents() { return issue976ListEvents; }",
+    "return JSON.stringify(issue976ListRoot, issue976List); }",
   )
   let stopped = match
     catch_engine_error(() => {
@@ -283,7 +285,8 @@ test "JSON.stringify replacer list stops before first element Get" {
       true
     }
   }
-  json_inspect(engine.call_json("issue976ReadListEvents", []), content="l")
+  assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
+  json_inspect(engine.console.take_output(), content=["l"])
   assert_true(stopped)
 }
 
@@ -324,7 +327,7 @@ test "JSON.parse conversion throws before the execution-control boundary" {
 }
 
 ///|
-test "JSON.parse rejection leaves the Engine reusable" {
+test "JSON.parse rejection faults Agent" {
   let engine = TestHost::new()
   engine.eval(
     "var issue976ReusableParseText = 'a'.repeat(100000); " +
@@ -343,7 +346,17 @@ test "JSON.parse rejection leaves the Engine reusable" {
     Ok(_) => fail("large JSON.parse unexpectedly completed")
     Err(diagnostic) => inspect(diagnostic.kind, content="execution-limit")
   }
-  json_inspect(engine.call_json("issue976ParseReusableSmall", []), content=3)
+  assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
+  match
+    catch_engine_error(() => engine.call_json("issue976ParseReusableSmall", [])) {
+    Ok(_) => fail("expected faulted Agent to reject follow-up call")
+    Err(diagnostic) => inspect(diagnostic.kind, content="invalid-state")
+  }
+  let fresh = TestHost::new()
+  fresh.eval(
+    "function issue976ParseReusableSmall() { return JSON.parse('3'); }",
+  )
+  json_inspect(fresh.call_json("issue976ParseReusableSmall", []), content=3)
 }
 
 ///|

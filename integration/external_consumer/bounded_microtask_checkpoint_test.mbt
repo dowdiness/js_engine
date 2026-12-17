@@ -25,11 +25,13 @@ fn expect_microtask_guardrail(
       inspect(diagnostic.kind, content=kind)
       inspect(diagnostic.operation, content="drain-jobs")
       inspect(diagnostic.phase, content="job-dispatch")
-      assert_true(
-        diagnostic.integrity is @js_engine.EngineIntegrity::Unknown ||
-        diagnostic.integrity is @js_engine.EngineIntegrity::Discard ||
-        diagnostic.integrity is @js_engine.EngineIntegrity::Reusable,
-      )
+      if kind == "javascript-exception" {
+        assert_true(
+          diagnostic.integrity is @js_engine.EngineIntegrity::Reusable,
+        )
+      } else {
+        assert_true(diagnostic.integrity is @js_engine.EngineIntegrity::Discard)
+      }
       assert_true(
         diagnostic.retained_effects is @js_engine.RetainedEffects::MayRemain,
       )
@@ -63,13 +65,7 @@ test "empty bounded microtask checkpoint succeeds with zero budget" {
 ///|
 test "zero budget rejects before selecting a pending microtask" {
   let engine = TestHost::new()
-  engine.eval(
-    (
-      #|let events = [];
-      #|queueMicrotask(() => events.push("ran"));
-      #|function snapshot() { return events; }
-    ),
-  )
+  engine.eval("queueMicrotask(() => console.log('ran'));")
   assert_true(engine.has_pending_microtasks())
   ignore(
     expect_microtask_guardrail(
@@ -87,7 +83,8 @@ test "zero budget rejects before selecting a pending microtask" {
     ),
   )
   assert_true(engine.has_pending_microtasks())
-  json_inspect(engine.call_json("snapshot", []), content=[])
+  assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
+  json_inspect(engine.console.take_output(), content=[])
 }
 
 ///|
@@ -228,10 +225,12 @@ test "one microtask budget spans the complete drain" {
   let engine = TestHost::new()
   engine.eval(
     (
-      #|let events = "";
-      #|queueMicrotask(() => events += "A");
-      #|queueMicrotask(() => events += "B");
-      #|function snapshot() { return events; }
+      #|queueMicrotask(() => console.log("A"));
+      #|queueMicrotask(() => {
+      #|  for (let i = 0; i < 20; i++) {}
+      #|  console.log("B");
+      #|});
+      #|queueMicrotask(() => console.log("C"));
     ),
   )
   ignore(
@@ -239,7 +238,7 @@ test "one microtask budget spans the complete drain" {
       catch_engine_error(() => {
         engine.drain_microtasks(
           policy=bounded_microtask_policy(
-            5L,
+            25L,
             100L,
             @js_engine.InterruptionHandle(),
           ),
@@ -249,11 +248,9 @@ test "one microtask budget spans the complete drain" {
       @js_engine.PendingJobs::Present,
     ),
   )
-  json_inspect(engine.call_json("snapshot", []), content="A")
-  // The first job is consumed, while the job whose dispatch was rejected is
-  // retained. A per-job budget reset would have run both jobs instead.
-  assert_false(engine.drain_microtasks())
-  json_inspect(engine.call_json("snapshot", []), content="AB")
+  json_inspect(engine.console.take_output(), content=["A"])
+  assert_true(engine.has_pending_microtasks())
+  assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
 }
 
 ///|

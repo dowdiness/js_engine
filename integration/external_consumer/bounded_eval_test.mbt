@@ -27,7 +27,10 @@ const FINITE_RECURSION_SOURCE =
 ///|
 const BOUNDED_GETTER_REENTRY_SOURCE =
   #|let n=256;
-  #|let o={get x(){if(n===0)return 0;n=n-1;return 1+o.x;}};
+  #|let o={
+  #|  get x(){if(n===0)return 0;n=n-1;console.log(n);return 1+o.y;},
+  #|  get y(){return o.x;}
+  #|};
   #|o.x;
 
 ///|
@@ -66,7 +69,7 @@ fn expect_guardrail(
       assert_true(
         diagnostic.retained_effects is @js_engine.RetainedEffects::MayRemain,
       )
-      assert_true(diagnostic.integrity is @js_engine.EngineIntegrity::Unknown)
+      assert_true(diagnostic.integrity is @js_engine.EngineIntegrity::Discard)
       diagnostic
     }
   }
@@ -155,7 +158,7 @@ test "bounded getter rejection leaves the child body unstarted" {
     catch_engine_error(() => {
       engine.eval(
         BOUNDED_GETTER_REENTRY_SOURCE,
-        policy=policy(100000L, 1L, @js_engine.InterruptionHandle()),
+        policy=policy(100000L, 2L, @js_engine.InterruptionHandle()),
         source_name="getter.js",
       )
     }),
@@ -163,18 +166,17 @@ test "bounded getter rejection leaves the child body unstarted" {
     "getter.js",
   )
   inspect(diagnostic.message, content="Maximum call stack size exceeded")
-  engine.eval("function readN(){return n;}")
-  json_inspect(engine.call_json("readN", []), content=255)
+  assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
+  json_inspect(engine.console.take_output(), content=["255"])
 }
 
 ///|
 test "zero budget rejects before the first guest effect" {
   let engine = TestHost::new()
-  engine.eval("let touched=0;function readTouched(){return touched;}")
   let diagnostic = expect_guardrail(
     catch_engine_error(() => {
       engine.eval(
-        "touched=1;",
+        "console.log('touched');",
         policy=policy(0L, 10L, @js_engine.InterruptionHandle()),
         source_name="budget.js",
       )
@@ -182,23 +184,21 @@ test "zero budget rejects before the first guest effect" {
     "execution-limit",
     "budget.js",
   )
-  json_inspect(engine.call_json("readTouched", []), content=0)
-  engine.eval("touched=2;")
-  json_inspect(engine.call_json("readTouched", []), content=2)
+  json_inspect(engine.console.take_output(), content=[])
+  assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
   ignore(diagnostic)
 }
 
 ///|
 test "pre-requested interruption wins over budget and depth" {
   let engine = TestHost::new()
-  engine.eval("let touched=0;function readTouched(){return touched;}")
   let interruption = @js_engine.InterruptionHandle()
   interruption.request()
   ignore(
     expect_guardrail(
       catch_engine_error(() => {
         engine.eval(
-          "touched=1;",
+          "console.log('touched');",
           policy=policy(0L, 0L, interruption),
           source_name="interrupt.js",
         )
@@ -207,7 +207,8 @@ test "pre-requested interruption wins over budget and depth" {
       "interrupt.js",
     ),
   )
-  json_inspect(engine.call_json("readTouched", []), content=0)
+  json_inspect(engine.console.take_output(), content=[])
+  assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
 }
 
 ///|

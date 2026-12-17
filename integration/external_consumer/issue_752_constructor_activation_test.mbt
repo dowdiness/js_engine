@@ -31,7 +31,7 @@ fn assert_default_issue_752_depth_limit(
 }
 
 ///|
-test "default constructor activations enforce stack-depth-limit without double-counting forwarding" {
+fn setup_issue_752() -> TestHost raise Error {
   let engine = TestHost::new()
   engine.eval(
     (
@@ -84,101 +84,42 @@ test "default constructor activations enforce stack-depth-limit without double-c
       #|function callBuiltinArray() { return new Array(1).length; }
     ),
   )
+  engine
+}
+
+///|
+test "default constructor activations enforce stack-depth-limit without double-counting forwarding" {
   let depth1 = default_issue_752_policy(100000L, 1L)
   let depth2 = default_issue_752_policy(100000L, 2L)
   let depth3 = default_issue_752_policy(100000L, 3L)
+  let depth4 = default_issue_752_policy(100000L, 4L)
 
-  // Ordinary constructor recursion: callCtor(1) -> new Ctor(1) -> new Ctor(0) needs depth 3.
+  // All admitted (non-faulting) constructor calls share one clean engine.
+  let ok_engine = setup_issue_752()
   match
     catch_engine_error(() => {
-      engine.call_json("callCtor", [Json::number(1.0)], policy=depth3)
+      ok_engine.call_json("callCtor", [Json::number(1.0)], policy=depth3)
     }) {
     Ok(v) => json_inspect(v, content=1)
     Err(d) => fail("callCtor(1) should fit in depth 3: " + d.message)
   }
-  engine.eval("ctorEntered = 0;")
-  assert_default_issue_752_depth_limit(
-    catch_engine_error(() => {
-      engine.call_json("callCtor", [Json::number(1.0)], policy=depth2)
-    }),
-    "UserFunc constructor at depth 2",
-  )
-  // Outer callCtor (depth 1) -> new Ctor(1) (depth 2) ran, inner new Ctor(0) (depth 3) rejected.
-  json_inspect(
-    engine.call_json("eval", [Json::string("ctorEntered")]),
-    content=1,
-  )
-
-  // Rejected constructor activation at limit must not read newTarget.prototype or run body.
-  engine.eval("ctorEntered = 0; protoReads = 0;")
-  assert_default_issue_752_depth_limit(
-    catch_engine_error(() => {
-      engine.call_json("callGuardedProto", [], policy=depth1)
-    }),
-    "GuardedProto at depth 1",
-  )
-  json_inspect(
-    engine.call_json("eval", [Json::string("protoReads")]),
-    content=0,
-  )
-  json_inspect(
-    engine.call_json("eval", [Json::string("ctorEntered")]),
-    content=0,
-  )
-
-  // Extended-parameter constructor recursion rejects before default param eval.
-  engine.eval("ctorEntered = 0;")
-  assert_default_issue_752_depth_limit(
-    catch_engine_error(() => {
-      engine.call_json("callCtorExt", [Json::number(1.0)], policy=depth2)
-    }),
-    "UserFuncExt constructor at depth 2",
-  )
-  json_inspect(
-    engine.call_json("eval", [Json::string("ctorEntered")]),
-    content=1,
-  )
-
-  // Class constructor: callBase(0) -> new Base(0) fits in depth 2; callDerived(0) -> Derived -> Base needs depth 3.
   match
     catch_engine_error(() => {
-      engine.call_json("callBase", [Json::number(0.0)], policy=depth2)
+      ok_engine.call_json("callBase", [Json::number(0.0)], policy=depth2)
     }) {
     Ok(v) => json_inspect(v, content=0)
     Err(d) => fail("callBase(0) should fit in depth 2: " + d.message)
   }
-  assert_default_issue_752_depth_limit(
-    catch_engine_error(() => {
-      engine.call_json("callBase", [Json::number(1.0)], policy=depth2)
-    }),
-    "ClassConstructor recursion at depth 2",
-  )
-  assert_default_issue_752_depth_limit(
-    catch_engine_error(() => {
-      engine.call_json("callDerived", [Json::number(0.0)], policy=depth2)
-    }),
-    "Derived super() at depth 2",
-  )
   match
     catch_engine_error(() => {
-      engine.call_json("callDerived", [Json::number(0.0)], policy=depth3)
+      ok_engine.call_json("callDerived", [Json::number(0.0)], policy=depth3)
     }) {
     Ok(v) => json_inspect(v, content=0)
     Err(d) => fail("callDerived(0) should fit in depth 3: " + d.message)
   }
-  assert_default_issue_752_depth_limit(
-    catch_engine_error(() => {
-      engine.call_json(
-        "callImplicitDerived",
-        [Json::number(0.0)],
-        policy=depth2,
-      )
-    }),
-    "ImplicitDerived super() at depth 2",
-  )
   match
     catch_engine_error(() => {
-      engine.call_json(
+      ok_engine.call_json(
         "callImplicitDerived",
         [Json::number(0.0)],
         policy=depth3,
@@ -187,66 +128,78 @@ test "default constructor activations enforce stack-depth-limit without double-c
     Ok(v) => json_inspect(v, content=0)
     Err(d) => fail("callImplicitDerived(0) should fit in depth 3: " + d.message)
   }
-
-  // BoundFunc and untrapped Proxy forwarding do not double-count.
   match
     catch_engine_error(() => {
-      engine.call_json("callBoundLeaf", [], policy=depth2)
+      ok_engine.call_json("callBoundLeaf", [], policy=depth2)
     }) {
     Ok(v) => json_inspect(v, content=42)
     Err(d) => fail("callBoundLeaf should fit in depth 2: " + d.message)
   }
   match
     catch_engine_error(() => {
-      engine.call_json("callProxyLeaf", [], policy=depth2)
+      ok_engine.call_json("callProxyLeaf", [], policy=depth2)
     }) {
     Ok(v) => json_inspect(v, content=42)
     Err(d) => fail("callProxyLeaf should fit in depth 2: " + d.message)
   }
-
-  // Reflect.construct (depth 2) + Leaf (depth 3) needs depth 3.
-  assert_default_issue_752_depth_limit(
-    catch_engine_error(() => {
-      engine.call_json("callReflectConstruct", [], policy=depth2)
-    }),
-    "Reflect.construct at depth 2",
-  )
   match
     catch_engine_error(() => {
-      engine.call_json("callReflectConstruct", [], policy=depth3)
+      ok_engine.call_json("callReflectConstruct", [], policy=depth3)
     }) {
     Ok(v) => json_inspect(v, content=42)
     Err(d) => fail("callReflectConstruct should fit in depth 3: " + d.message)
   }
-
-  // Proxy construct trap: callProxyTrapLeaf (1) -> trap (2) -> Reflect.construct (3) -> Leaf (4).
-  assert_default_issue_752_depth_limit(
-    catch_engine_error(() => {
-      engine.call_json("callProxyTrapLeaf", [], policy=depth3)
-    }),
-    "Proxy construct trap at depth 3",
-  )
-  let depth4 = default_issue_752_policy(100000L, 4L)
   match
     catch_engine_error(() => {
-      engine.call_json("callProxyTrapLeaf", [], policy=depth4)
+      ok_engine.call_json("callProxyTrapLeaf", [], policy=depth4)
     }) {
     Ok(v) => json_inspect(v, content=42)
     Err(d) => fail("callProxyTrapLeaf should fit in depth 4: " + d.message)
   }
-
-  // Native/builtin constructor consumes depth.
-  assert_default_issue_752_depth_limit(
-    catch_engine_error(() => {
-      engine.call_json("callBuiltinArray", [], policy=depth1)
-    }),
-    "new Array() at depth 1",
-  )
   match
     catch_engine_error(() => {
-      engine.call_json("callBuiltinArray", [], policy=depth2)
+      ok_engine.call_json("callBuiltinArray", [], policy=depth2)
     }) {
     Ok(v) => json_inspect(v, content=1)
     Err(d) => fail("callBuiltinArray should fit in depth 2: " + d.message)
+  }
+
+  // Depth-limit rejections fault their Agent, so each runs in a fresh host.
+  let reject_cases : Array[
+    (String, Array[Json], @js_engine.ExecutionPolicy, String),
+  ] = [
+    ("callCtor", [Json::number(1.0)], depth2, "UserFunc constructor at depth 2"),
+    ("callGuardedProto", [], depth1, "GuardedProto at depth 1"),
+    (
+      "callCtorExt",
+      [Json::number(1.0)],
+      depth2,
+      "UserFuncExt constructor at depth 2",
+    ),
+    (
+      "callBase",
+      [Json::number(1.0)],
+      depth2,
+      "ClassConstructor recursion at depth 2",
+    ),
+    ("callDerived", [Json::number(0.0)], depth2, "Derived super() at depth 2"),
+    (
+      "callImplicitDerived",
+      [Json::number(0.0)],
+      depth2,
+      "ImplicitDerived super() at depth 2",
+    ),
+    ("callReflectConstruct", [], depth2, "Reflect.construct at depth 2"),
+    ("callProxyTrapLeaf", [], depth3, "Proxy construct trap at depth 3"),
+    ("callBuiltinArray", [], depth1, "new Array() at depth 1"),
+  ]
+  for entry in reject_cases {
+    let (fn_name, args, pol, label) = entry
+    let engine = setup_issue_752()
+    assert_default_issue_752_depth_limit(
+      catch_engine_error(() => engine.call_json(fn_name, args, policy=pol)),
+      label,
+    )
+    assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
   }
 }

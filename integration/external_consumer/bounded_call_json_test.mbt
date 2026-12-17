@@ -30,7 +30,7 @@ fn expect_call_guardrail(
         diagnostic.operation.to_string() == "convert",
       )
       inspect(diagnostic.phase, content=phase)
-      assert_true(diagnostic.integrity is @js_engine.EngineIntegrity::Unknown)
+      assert_true(diagnostic.integrity is @js_engine.EngineIntegrity::Discard)
       assert_true(
         diagnostic.retained_effects is @js_engine.RetainedEffects::MayRemain,
       )
@@ -97,11 +97,9 @@ test "zero bounded JSON budget rejects a lookup getter before its first effect" 
   let engine = TestHost::new()
   engine.eval(
     (
-      #|let events = [];
       #|Object.defineProperty(globalThis, "target", {
-      #|  get() { events.push("getter"); return function() { return 42; }; }
+      #|  get() { console.log("getter"); return function() { return 42; }; }
       #|});
-      #|function readEvents() { return events; }
     ),
   )
   ignore(
@@ -118,19 +116,14 @@ test "zero bounded JSON budget rejects a lookup getter before its first effect" 
       @js_engine.PendingJobs::None,
     ),
   )
-  json_inspect(engine.call_json("readEvents", []), content=[])
+  json_inspect(engine.console.take_output(), content=[])
+  assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
 }
 
 ///|
 test "zero bounded JSON budget rejects the target before its first effect" {
   let engine = TestHost::new()
-  engine.eval(
-    (
-      #|let events = [];
-      #|function target() { events.push("target"); return 42; }
-      #|function readEvents() { return events; }
-    ),
-  )
+  engine.eval("function target() { console.log('target'); return 42; }")
   ignore(
     expect_call_guardrail(
       catch_engine_error(() => {
@@ -145,7 +138,8 @@ test "zero bounded JSON budget rejects the target before its first effect" {
       @js_engine.PendingJobs::None,
     ),
   )
-  json_inspect(engine.call_json("readEvents", []), content=[])
+  json_inspect(engine.console.take_output(), content=[])
+  assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
 }
 
 ///|
@@ -153,11 +147,9 @@ test "pre-requested interruption wins before a lookup getter" {
   let engine = TestHost::new()
   engine.eval(
     (
-      #|let events = [];
       #|Object.defineProperty(globalThis, "target", {
-      #|  get() { events.push("getter"); return function() { return 42; }; }
+      #|  get() { console.log("getter"); return function() { return 42; }; }
       #|});
-      #|function readEvents() { return events; }
     ),
   )
   let interruption = @js_engine.InterruptionHandle()
@@ -176,26 +168,21 @@ test "pre-requested interruption wins before a lookup getter" {
       @js_engine.PendingJobs::None,
     ),
   )
-  json_inspect(engine.call_json("readEvents", []), content=[])
+  json_inspect(engine.console.take_output(), content=[])
+  assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
 }
 
 ///|
 test "bounded JSON call retains target mutation before later budget failure" {
   let engine = TestHost::new()
-  engine.eval(
-    (
-      #|let startedCount = 0;
-      #|function target() { startedCount++; return 42; }
-      #|function readEvents() { return startedCount; }
-    ),
-  )
+  engine.eval("function target() { console.log('started'); while (true) {} }")
   ignore(
     expect_call_guardrail(
       catch_engine_error(() => {
         engine.call_json(
           "target",
-          [], // Three steps retain the scalar effect before later work, without Array work.
-          policy=bounded_call_policy(3L, 10L, @js_engine.InterruptionHandle()),
+          [],
+          policy=bounded_call_policy(20L, 10L, @js_engine.InterruptionHandle()),
         )
       }),
       "execution-limit",
@@ -203,7 +190,8 @@ test "bounded JSON call retains target mutation before later budget failure" {
       @js_engine.PendingJobs::None,
     ),
   )
-  json_inspect(engine.call_json("readEvents", []), content=1)
+  json_inspect(engine.console.take_output(), content=["started"])
+  assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
 }
 
 ///|
@@ -211,14 +199,12 @@ test "one bounded call budget continues from getter into target" {
   let engine = TestHost::new()
   engine.eval(
     (
-      #|let getterCount = 0;
-      #|let targetCount = 0;
       #|Object.defineProperty(globalThis, "target", {
-      #|  get() { getterCount++; return function() {
-      #|    targetCount++; return 42;
-      #|  }; }
+      #|  get() {
+      #|    console.log("getter");
+      #|    return function() { console.log("target"); return 42; };
+      #|  }
       #|});
-      #|function readEvents() { return [getterCount, targetCount]; }
     ),
   )
   ignore(
@@ -226,8 +212,8 @@ test "one bounded call budget continues from getter into target" {
       catch_engine_error(() => {
         engine.call_json(
           "target",
-          [], // Five steps retain the getter effect before target work, without Array work.
-          policy=bounded_call_policy(5L, 10L, @js_engine.InterruptionHandle()),
+          [],
+          policy=bounded_call_policy(12L, 10L, @js_engine.InterruptionHandle()),
         )
       }),
       "execution-limit",
@@ -235,7 +221,8 @@ test "one bounded call budget continues from getter into target" {
       @js_engine.PendingJobs::None,
     ),
   )
-  json_inspect(engine.call_json("readEvents", []), content=[1, 0])
+  json_inspect(engine.console.take_output(), content=["getter"])
+  assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
 }
 
 ///|
@@ -247,8 +234,6 @@ fn same_integrity(
     (@js_engine.EngineIntegrity::Reusable, @js_engine.EngineIntegrity::Reusable) =>
       true
     (@js_engine.EngineIntegrity::Discard, @js_engine.EngineIntegrity::Discard) =>
-      true
-    (@js_engine.EngineIntegrity::Unknown, @js_engine.EngineIntegrity::Unknown) =>
       true
     _ => false
   }
@@ -456,21 +441,19 @@ test "bounded JSON call reports stack-depth guardrail parity" {
 
 ///|
 const LEGACY_WRAPPER_RECURSIVE_ISLAND_SOURCE =
-  #|let entries = 0;
   #|function recurse(n) {
   #|  if (n === 0) return 0;
   #|  return 1 + recurse(n - 1);
   #|}
   #|function legacyEntry(n) {
-  #|  entries = entries + 1;
+  #|  console.log("entry");
   #|  return recurse(n);
   #|}
   #|function leaf(n) { return n + 1; }
   #|function legacyLeaf(n) {
-  #|  entries = entries + 1;
+  #|  console.log("entry");
   #|  return leaf(n);
   #|}
-  #|function readEntries() { return entries; }
 
 ///|
 fn legacy_wrapper_recursive_island_engine() -> TestHost raise Error {
@@ -495,7 +478,7 @@ test "legacy wrapper preserves one pre-call effect at child depth guardrail" {
       engine.call_json(
         "legacyEntry",
         [Json::number(256.0)],
-        policy=bounded_call_policy(100000L, 1L, @js_engine.InterruptionHandle()),
+        policy=bounded_call_policy(100000L, 2L, @js_engine.InterruptionHandle()),
       )
     }),
     "stack-depth-limit",
@@ -503,7 +486,8 @@ test "legacy wrapper preserves one pre-call effect at child depth guardrail" {
     @js_engine.PendingJobs::None,
   )
   assert_true(diagnostic.source_name == Some("legacy-island.js"))
-  json_inspect(engine.call_json("readEntries", []), content=1)
+  json_inspect(engine.console.take_output(), content=["entry"])
+  assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
 }
 
 ///|
@@ -521,7 +505,8 @@ test "legacy wrapper rejects before body at depth zero" {
     "execute",
     @js_engine.PendingJobs::None,
   )
-  json_inspect(engine.call_json("readEntries", []), content=0)
+  json_inspect(engine.console.take_output(), content=[])
+  assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
 }
 
 ///|
@@ -542,7 +527,7 @@ test "legacy wrapper calls admitted recursion at depth 4096 without host recursi
     Ok(value) => json_inspect(value, content=4096)
     Err(diagnostic) => fail(diagnostic.message)
   }
-  json_inspect(engine.call_json("readEntries", []), content=1)
+  json_inspect(engine.console.take_output(), content=["entry"])
 }
 
 ///|
