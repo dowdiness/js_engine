@@ -329,3 +329,134 @@ test "IntoValue and FromValue for Bytes and BytesView round-trip via ArrayBuffer
   }
   assert_true(mismatch)
 }
+
+///|
+fn expect_eval_error(
+  realm : @js_engine.Realm,
+  source : String,
+  policy? : @js_engine.ExecutionPolicy,
+) -> @js_engine.EngineError raise {
+  ignore(realm.eval(source, policy?)) catch {
+    err => return err
+  }
+  fail("expected eval to fail")
+}
+
+///|
+fn assert_faulted_rejected(realm : @js_engine.Realm) -> Unit raise {
+  assert_true(
+    expect_eval_error(realm, "1 + 1")
+    is @js_engine.EngineError::InvalidState(Faulted, _),
+  )
+}
+
+///|
+test "budget, depth, and interruption terminations keep Agent Available with Unknown integrity" {
+  // Step budget exhaustion
+  let budget_agent = @js_engine.Agent()
+  let budget_realm = budget_agent.create_realm()
+  let budget_policy = @js_engine.ExecutionPolicy::new(
+    50L,
+    64L,
+    @js_engine.InterruptionHandle(),
+  ).unwrap()
+  match
+    expect_eval_error(budget_realm, "while (true) {}", policy=budget_policy) {
+    @js_engine.EngineError::Terminated(_, diag) => {
+      assert_eq(diag.kind, @js_engine.FailureKind::ExecutionLimit)
+      assert_eq(diag.integrity, @js_engine.EngineIntegrity::Unknown)
+      assert_eq(diag.retained_effects, @js_engine.RetainedEffects::MayRemain)
+    }
+    _ => fail("expected Terminated(ExecutionLimit)")
+  }
+  assert_eq(budget_agent.state(), @js_engine.AgentState::Available)
+  assert_true(budget_agent.terminal_cause() is None)
+  // Mechanically callable on the same Agent (not Faulted), though unsafe to rely on
+  let next_val : Int32 = budget_realm.eval_as("1 + 1")
+  assert_eq(next_val, 2)
+
+  // Stack-depth limit
+  let depth_agent = @js_engine.Agent()
+  let depth_realm = depth_agent.create_realm()
+  let depth_policy = @js_engine.ExecutionPolicy::new(
+    10000L,
+    5L,
+    @js_engine.InterruptionHandle(),
+  ).unwrap()
+  match
+    expect_eval_error(
+      depth_realm,
+      "function f(n) { return n === 0 ? 0 : 1 + f(n - 1); } f(64);",
+      policy=depth_policy,
+    ) {
+    @js_engine.EngineError::Terminated(_, diag) => {
+      assert_eq(diag.kind, @js_engine.FailureKind::StackDepthLimit)
+      assert_eq(diag.integrity, @js_engine.EngineIntegrity::Unknown)
+      assert_eq(diag.retained_effects, @js_engine.RetainedEffects::MayRemain)
+    }
+    _ => fail("expected Terminated(StackDepthLimit)")
+  }
+  assert_eq(depth_agent.state(), @js_engine.AgentState::Available)
+  assert_true(depth_agent.terminal_cause() is None)
+
+  // Pre-requested interruption
+  let int_agent = @js_engine.Agent()
+  let int_realm = int_agent.create_realm()
+  let interruption = @js_engine.InterruptionHandle()
+  interruption.request()
+  let int_policy = @js_engine.ExecutionPolicy::new(100L, 64L, interruption).unwrap()
+  match expect_eval_error(int_realm, "1 + 1", policy=int_policy) {
+    @js_engine.EngineError::Terminated(_, diag) => {
+      assert_eq(diag.kind, @js_engine.FailureKind::Interrupted)
+      assert_eq(diag.integrity, @js_engine.EngineIntegrity::Unknown)
+      assert_eq(diag.retained_effects, @js_engine.RetainedEffects::MayRemain)
+    }
+    _ => fail("expected Terminated(Interrupted)")
+  }
+  assert_eq(int_agent.state(), @js_engine.AgentState::Available)
+  assert_true(int_agent.terminal_cause() is None)
+}
+
+///|
+test "host callback failure faults Agent across all Realms and rejects subsequent operations" {
+  let agent = @js_engine.Agent()
+  let realm_a = agent.create_realm()
+  let realm_b = agent.create_realm()
+  realm_a.define_function("hostBoom", fn(_ctx, _args) raise {
+    fail("host callback failed")
+  })
+  match expect_eval_error(realm_a, "hostBoom()") {
+    @js_engine.EngineError::HostFailed(_, diag) => {
+      assert_eq(diag.kind, @js_engine.FailureKind::HostFailure)
+      assert_eq(diag.integrity, @js_engine.EngineIntegrity::Discard)
+      assert_eq(diag.retained_effects, @js_engine.RetainedEffects::MayRemain)
+    }
+    _ => fail("expected HostFailed")
+  }
+  assert_eq(agent.state(), @js_engine.AgentState::Faulted)
+  assert_true(agent.terminal_cause() is Some(_))
+  assert_faulted_rejected(realm_a)
+  assert_faulted_rejected(realm_b)
+}
+
+///|
+test "ctx.terminate faults Agent across all Realms with Discard integrity" {
+  let agent = @js_engine.Agent()
+  let realm_a = agent.create_realm()
+  let realm_b = agent.create_realm()
+  realm_a.define_function("hostStop", fn(ctx, _args) raise {
+    ctx.terminate(Failure::Failure("explicit host termination"))
+  })
+  match expect_eval_error(realm_a, "hostStop()") {
+    @js_engine.EngineError::Terminated(_, diag) => {
+      assert_eq(diag.kind, @js_engine.FailureKind::ExecutionTermination)
+      assert_eq(diag.integrity, @js_engine.EngineIntegrity::Discard)
+      assert_eq(diag.retained_effects, @js_engine.RetainedEffects::MayRemain)
+    }
+    _ => fail("expected Terminated(ExecutionTermination)")
+  }
+  assert_eq(agent.state(), @js_engine.AgentState::Faulted)
+  assert_true(agent.terminal_cause() is Some(_))
+  assert_faulted_rejected(realm_a)
+  assert_faulted_rejected(realm_b)
+}
