@@ -1,4 +1,31 @@
 ///|
+fn run_timer_script(
+  source : String,
+  step_by_step~ : Bool,
+) -> Array[String] raise {
+  let agent = @js_engine.Agent()
+  let realm = agent.create_realm()
+  let (console, timers) = @web_apis.install_all(realm)
+  ignore(realm.eval(source))
+  ignore(agent.drain_jobs())
+  if step_by_step {
+    while timers.run_next() {
+      ()
+    }
+  } else {
+    timers.run_all()
+  }
+  assert_false(timers.has_pending())
+  console.take_output()
+}
+
+///|
+fn assert_timer_order(source : String, expected : Array[String]) -> Unit raise {
+  assert_eq(run_timer_script(source, step_by_step=false), expected)
+  assert_eq(run_timer_script(source, step_by_step=true), expected)
+}
+
+///|
 test "pure ECMA-262 Realm omits WHATWG Web APIs by default" {
   let agent = @js_engine.Agent()
   let realm = agent.create_realm()
@@ -91,4 +118,91 @@ test "timers and queueMicrotask throw catchable JS TypeError on non-function cal
     ),
   )
   json_inspect(result.to_string(), content="TypeError,TypeError,TypeError")
+}
+
+///|
+test "nested setTimeout schedules against monotonic virtual deadlines" {
+  assert_timer_order(
+    (
+      #|setTimeout(() => {
+      #|  console.log("A");
+      #|  setTimeout(() => console.log("C"), 9);
+      #|}, 10);
+      #|setTimeout(() => console.log("B"), 15);
+    ),
+    ["A", "B", "C"],
+  )
+}
+
+///|
+test "setInterval interleaves with setTimeout by absolute deadline" {
+  assert_timer_order(
+    (
+      #|let count = 0;
+      #|const id = setInterval(() => {
+      #|  count += 1;
+      #|  console.log("tick" + count);
+      #|  if (count === 3) clearInterval(id);
+      #|}, 10);
+      #|setTimeout(() => console.log("timeout"), 15);
+    ),
+    ["tick1", "timeout", "tick2", "tick3"],
+  )
+}
+
+///|
+test "equal deadlines tie-break by insertion order, honour cancellation, and track microtask registrations" {
+  assert_timer_order(
+    (
+      #|let cancelled = setTimeout(() => console.log("cancelled"), 12);
+      #|setTimeout(() => {
+      #|  console.log("A");
+      #|  clearTimeout(cancelled);
+      #|  queueMicrotask(() => {
+      #|    setTimeout(() => console.log("C"), 9);
+      #|    setTimeout(() => console.log("tie2"), 10);
+      #|  });
+      #|}, 10);
+      #|setTimeout(() => console.log("B"), 15);
+      #|setTimeout(() => console.log("tie1"), 20);
+    ),
+    ["A", "B", "C", "tie1", "tie2"],
+  )
+}
+
+///|
+test "interval cancelled from its own callback microtask does not re-register" {
+  assert_timer_order(
+    (
+      #|let ticks = 0;
+      #|const id = setInterval(() => {
+      #|  ticks += 1;
+      #|  console.log("tick" + ticks);
+      #|  queueMicrotask(() => {
+      #|    if (ticks === 2) clearInterval(id);
+      #|  });
+      #|}, 10);
+      #|setTimeout(() => console.log("after"), 25);
+    ),
+    ["tick1", "tick2", "after"],
+  )
+}
+
+///|
+test "large and infinite delays saturate without deadline wraparound" {
+  assert_timer_order(
+    (
+      #|setTimeout(() => {
+      #|  console.log("max32");
+      #|  setTimeout(() => console.log("after-max32"), 10);
+      #|}, 2147483647);
+      #|setTimeout(() => console.log("between"), 2147483650);
+      #|setTimeout(() => {
+      #|  console.log("inf1");
+      #|  setTimeout(() => console.log("inf-nested"), 10);
+      #|}, Infinity);
+      #|setTimeout(() => console.log("inf2"), Infinity);
+    ),
+    ["max32", "between", "after-max32", "inf1", "inf2", "inf-nested"],
+  )
 }

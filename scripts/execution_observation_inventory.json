@@ -335,7 +335,7 @@
       "duplicate_charge_risk": "Physical-empty detection and cancellation pruning are not execution steps.",
       "owning_implementation_or_issue": "web_apis/web_apis.mbt",
       "focused_evidence": [
-        "web_apis/web_apis.mbt#Timers::prune_cancelled",
+        "web_apis/web_apis.mbt#Timers::cancel",
         "docs/decisions/engine-execution-guardrail-contract.md#Queue semantics at a guardrail failure"
       ],
       "public_facade_evidence_required": false,

@@ -137,6 +137,11 @@ timers.run_all()
 - `install_timers(realm)` installs `setTimeout`, `clearTimeout`, `setInterval`,
   and `clearInterval`, returning a `Timers` handle (`has_pending()`,
   `pending_count()`, `run_next(policy?)`, `run_all(policy?)`, `clear()`).
+  Timers are ordered by absolute virtual deadlines (`now + delay`) on an
+  internal monotonic millisecond clock, with insertion order breaking ties.
+  Each dispatched timer advances the virtual clock to its deadline before
+  running its callback and draining microtasks, and intervals re-register
+  against that updated virtual time.
 - `install_queue_microtask(realm)` installs `queueMicrotask`.
 - `install_all(realm, console_mode?)` installs all three and returns
   `(Console, Timers)`.
