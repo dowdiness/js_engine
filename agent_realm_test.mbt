@@ -331,21 +331,22 @@ test "IntoValue and FromValue for Bytes and BytesView round-trip via ArrayBuffer
 }
 
 ///|
-fn capture_eval(
+fn expect_eval_error(
   realm : @js_engine.Realm,
   source : String,
   policy? : @js_engine.ExecutionPolicy,
-) -> Result[@js_engine.Value, @js_engine.EngineError] {
-  Ok(realm.eval(source, policy?)) catch {
-    err => Err(err)
+) -> @js_engine.EngineError raise {
+  ignore(realm.eval(source, policy?)) catch {
+    err => return err
   }
+  fail("expected eval to fail")
 }
 
 ///|
 fn assert_faulted_rejected(realm : @js_engine.Realm) -> Unit raise {
   assert_true(
-    capture_eval(realm, "1 + 1")
-    is Err(@js_engine.EngineError::InvalidState(Faulted, _)),
+    expect_eval_error(realm, "1 + 1")
+    is @js_engine.EngineError::InvalidState(Faulted, _),
   )
 }
 
@@ -359,8 +360,9 @@ test "budget, depth, and interruption terminations keep Agent Available with Unk
     64L,
     @js_engine.InterruptionHandle(),
   ).unwrap()
-  match capture_eval(budget_realm, "while (true) {}", policy=budget_policy) {
-    Err(@js_engine.EngineError::Terminated(_, diag)) => {
+  match
+    expect_eval_error(budget_realm, "while (true) {}", policy=budget_policy) {
+    @js_engine.EngineError::Terminated(_, diag) => {
       assert_eq(diag.kind, @js_engine.FailureKind::ExecutionLimit)
       assert_eq(diag.integrity, @js_engine.EngineIntegrity::Unknown)
       assert_eq(diag.retained_effects, @js_engine.RetainedEffects::MayRemain)
@@ -382,12 +384,12 @@ test "budget, depth, and interruption terminations keep Agent Available with Unk
     @js_engine.InterruptionHandle(),
   ).unwrap()
   match
-    capture_eval(
+    expect_eval_error(
       depth_realm,
       "function f(n) { return n === 0 ? 0 : 1 + f(n - 1); } f(64);",
       policy=depth_policy,
     ) {
-    Err(@js_engine.EngineError::Terminated(_, diag)) => {
+    @js_engine.EngineError::Terminated(_, diag) => {
       assert_eq(diag.kind, @js_engine.FailureKind::StackDepthLimit)
       assert_eq(diag.integrity, @js_engine.EngineIntegrity::Unknown)
       assert_eq(diag.retained_effects, @js_engine.RetainedEffects::MayRemain)
@@ -403,8 +405,8 @@ test "budget, depth, and interruption terminations keep Agent Available with Unk
   let interruption = @js_engine.InterruptionHandle()
   interruption.request()
   let int_policy = @js_engine.ExecutionPolicy::new(100L, 64L, interruption).unwrap()
-  match capture_eval(int_realm, "1 + 1", policy=int_policy) {
-    Err(@js_engine.EngineError::Terminated(_, diag)) => {
+  match expect_eval_error(int_realm, "1 + 1", policy=int_policy) {
+    @js_engine.EngineError::Terminated(_, diag) => {
       assert_eq(diag.kind, @js_engine.FailureKind::Interrupted)
       assert_eq(diag.integrity, @js_engine.EngineIntegrity::Unknown)
       assert_eq(diag.retained_effects, @js_engine.RetainedEffects::MayRemain)
@@ -423,8 +425,8 @@ test "host callback failure faults Agent across all Realms and rejects subsequen
   realm_a.define_function("hostBoom", fn(_ctx, _args) raise {
     fail("host callback failed")
   })
-  match capture_eval(realm_a, "hostBoom()") {
-    Err(@js_engine.EngineError::HostFailed(_, diag)) => {
+  match expect_eval_error(realm_a, "hostBoom()") {
+    @js_engine.EngineError::HostFailed(_, diag) => {
       assert_eq(diag.kind, @js_engine.FailureKind::HostFailure)
       assert_eq(diag.integrity, @js_engine.EngineIntegrity::Discard)
       assert_eq(diag.retained_effects, @js_engine.RetainedEffects::MayRemain)
@@ -445,8 +447,8 @@ test "ctx.terminate faults Agent across all Realms with Discard integrity" {
   realm_a.define_function("hostStop", fn(ctx, _args) raise {
     ctx.terminate(Failure::Failure("explicit host termination"))
   })
-  match capture_eval(realm_a, "hostStop()") {
-    Err(@js_engine.EngineError::Terminated(_, diag)) => {
+  match expect_eval_error(realm_a, "hostStop()") {
+    @js_engine.EngineError::Terminated(_, diag) => {
       assert_eq(diag.kind, @js_engine.FailureKind::ExecutionTermination)
       assert_eq(diag.integrity, @js_engine.EngineIntegrity::Discard)
       assert_eq(diag.retained_effects, @js_engine.RetainedEffects::MayRemain)
