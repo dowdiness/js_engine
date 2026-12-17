@@ -70,6 +70,7 @@ pub(all) enum Operation {
   Call
   Construct
   Convert
+  InspectPromise
 }
 
 ///|
@@ -95,6 +96,7 @@ pub impl Show for Operation with fn output(self, logger) {
     Call => "call"
     Construct => "construct"
     Convert => "convert"
+    InspectPromise => "inspect-promise"
   }
   logger.write_string(code)
 }

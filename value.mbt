@@ -409,6 +409,56 @@ pub fn Value::same_value(self : Value, other : Value) -> Bool {
 }
 
 ///|
+/// Read-only snapshot of a JavaScript Promise's internal `[[PromiseState]]`
+/// and `[[PromiseResult]]` slots (ECMA-262 §27.2.6).
+#valtype
+pub enum PromiseState {
+  Pending
+  Fulfilled(Value)
+  Rejected(Value)
+}
+
+///|
+pub impl Show for PromiseState with fn output(self, logger) {
+  match self {
+    Pending => logger.write_string("Promise { <pending> }")
+    Fulfilled(value) => {
+      logger.write_string("Promise { ")
+      value.output(logger)
+      logger.write_string(" }")
+    }
+    Rejected(reason) => {
+      logger.write_string("Promise { <rejected> ")
+      reason.output(logger)
+      logger.write_string(" }")
+    }
+  }
+}
+
+///|
+pub extend PromiseState with Show::{output, to_string}
+
+///|
+/// Inspect this `Value`'s internal `[[PromiseState]]` slot without running
+/// guest JavaScript, invoking getters or thenables, draining jobs, or
+/// marking a rejection as handled.
+///
+/// Returns `None` for non-Promise values (including ordinary objects and
+/// thenables). Raises `EngineError::InvalidState` if the owning `Agent` is
+/// closed or faulted.
+pub fn Value::promise_state(self : Value) -> PromiseState? raise EngineError {
+  self.realm.agent.require_live(Operation::InspectPromise)
+  match self.raw.promise_settlement() {
+    None => None
+    Some(Pending) => Some(PromiseState::Pending)
+    Some(Fulfilled(raw)) =>
+      Some(PromiseState::Fulfilled({ realm: self.realm, raw, }))
+    Some(Rejected(raw)) =>
+      Some(PromiseState::Rejected({ realm: self.realm, raw, }))
+  }
+}
+
+///|
 fn host_loc() -> @token.Loc {
   @token.Loc::default()
 }

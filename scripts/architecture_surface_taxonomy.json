@@ -976,6 +976,30 @@
       "symbol": "Value::get_as",
       "reason": "ECMA-262 root embedding API",
       "category": "public_api"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "PromiseState",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "PromiseState::output",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "PromiseState::to_string",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Value::promise_state",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
     }
   ]
 }

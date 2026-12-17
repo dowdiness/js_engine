@@ -72,6 +72,44 @@ globals and lexical bindings within a `Realm`. Separate `Realm`s do not share
 those bindings. `eval` and `call` do not drain pending Promise jobs
 automatically; call `agent.drain_jobs()` explicitly when queued jobs should run.
 
+### Inspecting Promises (`Value::promise_state` and `PromiseState`)
+
+Retain a JavaScript Promise as a `Value` and inspect its internal
+`[[PromiseState]]` slot explicitly while driving `agent.drain_jobs()`:
+
+```moonbit
+let promise = realm.eval(
+  #|async function doubleAsync(x) {
+  #|  await Promise.resolve();
+  #|  return x * 2;
+  #|}
+  #|doubleAsync(21);
+)
+// promise.promise_state() is Some(Pending)
+while promise.promise_state() is Some(Pending) {
+  if !agent.drain_jobs() {
+    break
+  }
+}
+guard promise.promise_state() is Some(Fulfilled(val)) else {
+  fail("expected fulfilled Promise")
+}
+let n = val.as_int() // 42
+```
+
+- `PromiseState` is a read-only enum (`Pending`, `Fulfilled(Value)`,
+  `Rejected(Value)`) that returns immediately without executing guest code,
+  invoking getters or thenables, scheduling reactions, draining jobs, or
+  marking a rejection as handled (`HostHooks::promise_rejection_tracker` sees
+  no extra `Handle` or `Reject` notifications from inspection).
+- Ordinary objects, primitives, and non-Promise thenables (`{ then() {} }`)
+  return `None`.
+- Repeated reads preserve settled value and reason identity (`strict_equal` /
+  `same_value`), and cross-Realm Promises on the same `Agent` follow the
+  standard same-Agent ownership rules.
+- Inspecting a `Value` whose owning `Agent` is `Closed` or `Faulted` raises
+  `EngineError::InvalidState(_, diag)` with `Operation::InspectPromise`.
+
 ### Reusable scripts
 
 Use `Realm::parse_script` and `Realm::evaluate_script` when the same classic
@@ -178,7 +216,7 @@ the active call:
 |---|---|---|
 | **Agent & lifecycle** | `dowdiness/js_engine` | `Agent`, `AgentState`, `create_realm`, `drain_jobs`, `has_pending_jobs`, `with_policy`, `check_budget`, `state`, `terminal_cause`, `close` |
 | **Realm, scripts & modules** | `dowdiness/js_engine` | `Realm`, `Script`, `Module`, `eval`, `eval_as`, `parse_script`, `evaluate_script`, `parse_module`, `evaluate_module`, `evaluate_modules`, `module_namespace`, `global_this`, `get` / `set`, `define_global`, `enqueue_job`, `detach_array_buffer` |
-| **Values & conversions** | `dowdiness/js_engine` | `Value`, `ValueKind`, `IntoValue`, `FromValue`, `call`, `call_as`, `call_method`, `construct`, `to_json`, `to_array`, `own_keys` |
+| **Values & conversions** | `dowdiness/js_engine` | `Value`, `ValueKind`, `PromiseState`, `promise_state`, `IntoValue`, `FromValue`, `call`, `call_as`, `call_method`, `construct`, `to_json`, `to_array`, `own_keys` |
 | **Host callbacks & hooks** | `dowdiness/js_engine` | `CallContext`, `HostHooks`, `ModuleSource`, `RejectionOperation`, `Realm::define_function`, `Realm::create_function` |
 | **Limits & diagnostics** | `dowdiness/js_engine` | `ExecutionPolicy`, `ExecutionPolicyError`, `InterruptionHandle`, `EngineError`, `Diagnostic`, `FailureKind`, `Operation`, `Phase`, `EngineIntegrity`, `RetainedEffects`, `PendingJobs`, `SourceLocation`, `SourcePosition` |
 | **Web APIs** | `dowdiness/js_engine/web_apis` | `install_all`, `install_console`, `install_timers`, `install_queue_microtask`, `Console`, `ConsoleMode`, `ConsoleOutput`, `ConsoleOutputKind`, `Timers` |
