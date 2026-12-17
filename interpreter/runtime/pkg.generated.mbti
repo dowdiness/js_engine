@@ -1303,6 +1303,12 @@ pub fn PromiseData::get_prototype(Self, RealmState) -> Value
 pub fn PromiseData::property_bag(Self) -> PropertyBag
 pub fn PromiseData::set_prototype(Self, Value) -> Unit
 
+pub enum PromiseSettlement {
+  Pending
+  Fulfilled(Value)
+  Rejected(Value)
+}
+
 pub(all) enum PropDescriptor {
   Data(writable~ : Bool, enumerable~ : Bool, configurable~ : Bool)
   Accessor(getter~ : Value?, setter~ : Value?, enumerable~ : Bool, configurable~ : Bool)
@@ -1580,6 +1586,7 @@ pub(all) enum Value {
   Proxy(ProxyData)
 }
 pub fn Value::output(Self, &Logger) -> Unit
+pub fn Value::promise_settlement(Self) -> PromiseSettlement?
 pub fn Value::to_string(Self) -> String
 pub impl Show for Value
 

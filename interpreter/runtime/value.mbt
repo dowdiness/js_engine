@@ -635,6 +635,35 @@ pub fn PromiseData::property_bag(self : PromiseData) -> PropertyBag {
 }
 
 ///|
+/// Read-only snapshot of a native Promise's internal `[[PromiseState]]` and
+/// `[[PromiseResult]]` slots without exposing reaction records or mutating
+/// `[[PromiseIsHandled]]`.
+#valtype
+pub enum PromiseSettlement {
+  Pending
+  Fulfilled(Value)
+  Rejected(Value)
+}
+
+///|
+/// Inspect `self`'s internal `[[PromiseState]]` slot if `self` is a native
+/// Promise. Returns `None` for non-Promises, ordinary objects, and thenables.
+/// Never runs guest code, drains jobs, or mutates `[[PromiseIsHandled]]`.
+pub fn Value::promise_settlement(self : Value) -> PromiseSettlement? {
+  match self {
+    Promise(data) =>
+      Some(
+        match data.state {
+          Pending(..) => PromiseSettlement::Pending
+          Fulfilled(value) => PromiseSettlement::Fulfilled(value)
+          Rejected(reason) => PromiseSettlement::Rejected(reason)
+        },
+      )
+    _ => None
+  }
+}
+
+///|
 /// Proxy data structure - wraps a target and handler for meta-programming
 pub(all) struct ProxyData {
   mut target : Value? // None when revoked

@@ -141,6 +141,7 @@ pub(all) enum Operation {
   Call
   Construct
   Convert
+  InspectPromise
 }
 pub fn Operation::equal(Self, Self) -> Bool
 pub fn Operation::not_equal(Self, Self) -> Bool
@@ -178,6 +179,15 @@ pub fn Phase::output(Self, &Logger) -> Unit
 pub fn Phase::to_repr(Self) -> @debug.Repr
 pub fn Phase::to_string(Self) -> String
 pub impl Show for Phase
+
+pub enum PromiseState {
+  Pending
+  Fulfilled(Value)
+  Rejected(Value)
+}
+pub fn PromiseState::output(Self, &Logger) -> Unit
+pub fn PromiseState::to_string(Self) -> String
+pub impl Show for PromiseState
 
 type Realm
 pub fn Realm::agent(Self) -> Agent
@@ -255,6 +265,7 @@ pub fn Value::is_undefined(Self) -> Bool
 pub fn Value::kind(Self) -> ValueKind
 pub fn Value::output(Self, &Logger) -> Unit
 pub fn Value::own_keys(Self) -> Array[String] raise EngineError
+pub fn Value::promise_state(Self) -> PromiseState? raise EngineError
 pub fn Value::realm(Self) -> Realm
 pub fn Value::same_value(Self, Self) -> Bool
 #alias("_[_]=_")
