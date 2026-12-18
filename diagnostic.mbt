@@ -381,6 +381,18 @@ fn parse_failure_location(failure : @parser.ParseFailure) -> SourceLocation? {
 }
 
 ///|
+fn runtime_failure_location(loc : @token.Loc?) -> SourceLocation? {
+  match loc {
+    None => None
+    Some(l) =>
+      Some({
+        start: { line: l.line, column: l.col, offset: l.offset, },
+        end: None,
+      })
+  }
+}
+
+///|
 fn execution_guardrail_message(kind : FailureKind) -> String {
   match kind {
     Interrupted => "Execution interrupted"

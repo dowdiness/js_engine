@@ -18,6 +18,7 @@ pub fn Interpreter::enqueue_microtask(
 pub struct MicrotaskRunFailure {
   cause_ : Error
   source_identity_ : String?
+  location_ : @token.Loc?
   interp_ : Interpreter?
 }
 
@@ -25,9 +26,20 @@ pub struct MicrotaskRunFailure {
 fn MicrotaskRunFailure::MicrotaskRunFailure(
   cause : Error,
   source_identity : String?,
+  location : @token.Loc?,
   interp : Interpreter?,
 ) -> MicrotaskRunFailure {
-  { cause_: cause, source_identity_: source_identity, interp_: interp, }
+  {
+    cause_: cause,
+    source_identity_: source_identity,
+    location_: location,
+    interp_: interp,
+  }
+}
+
+///|
+pub fn MicrotaskRunFailure::location(self : MicrotaskRunFailure) -> @token.Loc? {
+  self.location_
 }
 
 ///|
@@ -102,6 +114,7 @@ fn drain_jobs_observed_impl(
                       MicrotaskRunFailure(
                         failure.cause(),
                         failure.source_identity(),
+                        failure.location(),
                         Some(interp),
                       ),
                     )

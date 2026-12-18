@@ -1,0 +1,207 @@
+///|
+fn assert_location(
+  loc : @js_engine.SourceLocation?,
+  start~ : (Int32, Int32, Int32),
+  end~ : (Int32, Int32, Int32)? = None,
+) -> Unit raise {
+  guard loc is Some(actual) else { fail("expected Some(SourceLocation)") }
+  assert_eq(
+    (actual.start.line, actual.start.column, actual.start.offset),
+    start,
+  )
+  match (actual.end, end) {
+    (None, None) => ()
+    (Some(e), Some(exp)) => assert_eq((e.line, e.column, e.offset), exp)
+    _ => fail("SourceLocation.end mismatch")
+  }
+}
+
+///|
+test "Issue #1135: parse errors preserve structured source locations across single-line and multiline inputs" {
+  let agent = @js_engine.Agent()
+  let realm = agent.create_realm()
+
+  // Case 1: existing positive parse case (`let =`)
+  let r1 : Result[@js_engine.Value, @js_engine.EngineError] = Ok(
+    realm.eval("let =", name="case1.js"),
+  ) catch {
+    e => Err(e)
+  }
+  guard r1 is Err(ParseFailed(d1)) else { fail("expected ParseFailed") }
+  assert_eq(d1.kind, @js_engine.FailureKind::ParseError)
+  assert_eq(d1.operation, @js_engine.Operation::ParseScript)
+  assert_eq(d1.phase, @js_engine.Phase::Parse)
+  assert_eq(d1.integrity, @js_engine.EngineIntegrity::Reusable)
+  assert_eq(d1.source_name, Some("case1.js"))
+  assert_location(d1.location, start=(1, 5, 4), end=Some((1, 6, 5)))
+
+  // Case 2: multiline parse error (`function go() {\n const x = ;\n}`)
+  let src2 = "function go() {\n const x = ;\n}"
+  let r2 : Result[@js_engine.Value, @js_engine.EngineError] = Ok(
+    realm.eval(src2, name="case2.js"),
+  ) catch {
+    e => Err(e)
+  }
+  guard r2 is Err(ParseFailed(d2)) else {
+    fail("expected ParseFailed on multiline input")
+  }
+  assert_eq(d2.kind, @js_engine.FailureKind::ParseError)
+  assert_eq(d2.operation, @js_engine.Operation::ParseScript)
+  assert_eq(d2.phase, @js_engine.Phase::Parse)
+  assert_eq(d2.integrity, @js_engine.EngineIntegrity::Reusable)
+  assert_eq(d2.source_name, Some("case2.js"))
+  assert_location(d2.location, start=(2, 12, 27), end=Some((2, 13, 28)))
+}
+
+///|
+test "Issue #1135: uncaught explicit throw preserves original throw site and source identity" {
+  let agent = @js_engine.Agent()
+  let realm = agent.create_realm()
+
+  // Case 3: direct script throw inside function
+  let src3 = "function go() {\n throw new Error(\"broken\");\n}\ngo()"
+  let r3 : Result[@js_engine.Value, @js_engine.EngineError] = Ok(
+    realm.eval(src3, name="case3.js"),
+  ) catch {
+    e => Err(e)
+  }
+  guard r3 is Err(Thrown(_, d3)) else { fail("expected Thrown") }
+  assert_eq(d3.kind, @js_engine.FailureKind::JavaScriptException)
+  assert_eq(d3.operation, @js_engine.Operation::EvaluateScript)
+  assert_eq(d3.phase, @js_engine.Phase::Execute)
+  assert_eq(d3.integrity, @js_engine.EngineIntegrity::Reusable)
+  assert_eq(d3.source_name, Some("case3.js"))
+  assert_location(d3.location, start=(2, 2, 17))
+
+  // Multi-script attribution: define in a.js, call from b.js and from MoonBit
+  let src_a = "function failInA() {\n  throw new Error(\"from-a\");\n}"
+  ignore(realm.eval(src_a, name="a.js"))
+
+  let r_from_b : Result[@js_engine.Value, @js_engine.EngineError] = Ok(
+    realm.eval("failInA()", name="b.js"),
+  ) catch {
+    e => Err(e)
+  }
+  guard r_from_b is Err(Thrown(_, d_b)) else {
+    fail("expected Thrown from b.js")
+  }
+  assert_eq(d_b.source_name, Some("a.js"))
+  assert_location(d_b.location, start=(2, 3, 23))
+
+  let fail_fn = realm["failInA"]
+  let r_from_host : Result[@js_engine.Value, @js_engine.EngineError] = Ok(
+    fail_fn.call([]),
+  ) catch {
+    e => Err(e)
+  }
+  guard r_from_host is Err(Thrown(_, d_host)) else {
+    fail("expected Thrown from host call")
+  }
+  assert_eq(d_host.operation, @js_engine.Operation::Call)
+  assert_eq(d_host.source_name, Some("a.js"))
+  assert_location(d_host.location, start=(2, 3, 23))
+
+  // Queued job (drain_jobs) preserves original throw site and source identity
+  realm.enqueue_job(fail_fn)
+  let r_job : Result[Bool, @js_engine.EngineError] = Ok(agent.drain_jobs()) catch {
+    e => Err(e)
+  }
+  guard r_job is Err(Thrown(_, d_job)) else {
+    fail("expected Thrown from drain_jobs")
+  }
+  assert_eq(d_job.operation, @js_engine.Operation::DrainJobs)
+  assert_eq(d_job.phase, @js_engine.Phase::JobDispatch)
+  assert_eq(d_job.source_name, Some("a.js"))
+  assert_location(d_job.location, start=(2, 3, 23))
+
+  // finally pass-through preserves original site; catch + rethrow updates to rethrow site
+  let r_fin : Result[@js_engine.Value, @js_engine.EngineError] = Ok(
+    realm.eval("try { failInA(); } finally { 1; }", name="fin.js"),
+  ) catch {
+    e => Err(e)
+  }
+  guard r_fin is Err(Thrown(_, d_fin)) else {
+    fail("expected Thrown through finally")
+  }
+  assert_eq(d_fin.source_name, Some("a.js"))
+  assert_location(d_fin.location, start=(2, 3, 23))
+
+  let r_rethrow : Result[@js_engine.Value, @js_engine.EngineError] = Ok(
+    realm.eval("try { failInA(); } catch (e) {\n  throw e;\n}", name="c.js"),
+  ) catch {
+    e => Err(e)
+  }
+  guard r_rethrow is Err(Thrown(_, d_rethrow)) else {
+    fail("expected Thrown from rethrow")
+  }
+  assert_eq(d_rethrow.source_name, Some("c.js"))
+  assert_location(d_rethrow.location, start=(2, 3, 33))
+}
+
+///|
+test "Issue #1135: non-ASCII, surrogate pairs, and CRLF coordinates match UTF-16 offsets and scalar columns" {
+  let agent = @js_engine.Agent()
+  let realm = agent.create_realm()
+
+  // Surrogate pair '😀' is 2 UTF-16 code units, 1 Unicode scalar column; CRLF is 2 UTF-16 units and 1 line break
+  // Line 1: `const s = "😀";\r\n` -> 11 + 2 + 2 + 2 = 17 UTF-16 units
+  // Line 2: `const あ = ;` -> `;` is at scalar col 11, UTF-16 offset 17 + 10 = 27
+  let parse_src = "const s = \"😀\";\r\nconst あ = ;"
+  let r_parse : Result[@js_engine.Value, @js_engine.EngineError] = Ok(
+    realm.eval(parse_src, name="unicode-parse.js"),
+  ) catch {
+    e => Err(e)
+  }
+  guard r_parse is Err(ParseFailed(d_parse)) else {
+    fail("expected ParseFailed for unicode input")
+  }
+  assert_eq(d_parse.source_name, Some("unicode-parse.js"))
+  assert_location(d_parse.location, start=(2, 11, 27), end=Some((2, 12, 28)))
+
+  // Runtime throw after surrogate pair and CRLF
+  // Line 1: `const s = "😀";\r\n` -> 17 UTF-16 units
+  // Line 2: `const あ = 1; throw "err";` -> `throw` starts at scalar col 14, UTF-16 offset 17 + 13 = 30
+  let throw_src = "const s = \"😀\";\r\nconst あ = 1; throw \"err\";"
+  let r_throw : Result[@js_engine.Value, @js_engine.EngineError] = Ok(
+    realm.eval(throw_src, name="unicode-throw.js"),
+  ) catch {
+    e => Err(e)
+  }
+  guard r_throw is Err(Thrown(_, d_throw)) else {
+    fail("expected Thrown for unicode input")
+  }
+  assert_eq(d_throw.source_name, Some("unicode-throw.js"))
+  assert_location(d_throw.location, start=(2, 14, 30))
+}
+
+///|
+test "Issue #1135: implicit runtime errors and host throws leave location legitimately absent" {
+  let agent = @js_engine.Agent()
+  let realm = agent.create_realm()
+
+  // Implicit runtime TypeError (no explicit JS throw statement)
+  let r_type : Result[@js_engine.Value, @js_engine.EngineError] = Ok(
+    realm.eval("null.foo", name="implicit.js"),
+  ) catch {
+    e => Err(e)
+  }
+  guard r_type is Err(Thrown(_, d_type)) else {
+    fail("expected Thrown for null.foo")
+  }
+  assert_eq(d_type.source_name, Some("implicit.js"))
+  assert_eq(d_type.location, None)
+
+  // Host callback throw_value (no JS throw statement)
+  realm.define_function("hostThrow", fn(ctx, _args) raise {
+    ctx.throw_value(@js_engine.IntoValue::into_value("from-host", ctx.realm()))
+  })
+  let r_host : Result[@js_engine.Value, @js_engine.EngineError] = Ok(
+    realm.eval("hostThrow()", name="host-call.js"),
+  ) catch {
+    e => Err(e)
+  }
+  guard r_host is Err(Thrown(_, d_host)) else {
+    fail("expected Thrown from hostThrow")
+  }
+  assert_eq(d_host.location, None)
+}

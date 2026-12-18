@@ -31,8 +31,9 @@ fn Parser::parse_stmt(self : Parser) -> @ast.Stmt raise Error {
         self.parse_import_decl()
       } else {
         let tok = self.peek()
-        raise @errors.SyntaxError(
-          message="'import' declarations may only appear at top level of a module at line \{tok.loc.line}, col \{tok.loc.col}",
+        located_syntax_error(
+          tok,
+          "'import' declarations may only appear at top level of a module at line \{tok.loc.line}, col \{tok.loc.col}",
         )
       }
     Export =>
@@ -40,8 +41,9 @@ fn Parser::parse_stmt(self : Parser) -> @ast.Stmt raise Error {
         self.parse_export_decl()
       } else {
         let tok = self.peek()
-        raise @errors.SyntaxError(
-          message="'export' declarations may only appear at top level of a module at line \{tok.loc.line}, col \{tok.loc.col}",
+        located_syntax_error(
+          tok,
+          "'export' declarations may only appear at top level of a module at line \{tok.loc.line}, col \{tok.loc.col}",
         )
       }
     Yield =>
@@ -88,8 +90,9 @@ fn Parser::parse_var_decl(self : Parser) -> @ast.Stmt raise Error {
     Const => ConstKind
     Var => VarKind
     _ =>
-      raise @errors.SyntaxError(
-        message="Expected let/const/var at line \{tok.loc.line}, col \{tok.loc.col}",
+      located_syntax_error(
+        tok,
+        "Expected let/const/var at line \{tok.loc.line}, col \{tok.loc.col}",
       )
   }
   // Parse the first declarator, whether it is a binding name or pattern.
@@ -432,8 +435,9 @@ fn Parser::parse_params_ext_until(
     while self.eat(Comma) {
       if rest_param is Some(_) {
         let t = self.peek()
-        raise @errors.SyntaxError(
-          message="Rest parameter must be last at line \{t.loc.line}, col \{t.loc.col}",
+        located_syntax_error(
+          t,
+          "Rest parameter must be last at line \{t.loc.line}, col \{t.loc.col}",
         )
       }
       if self.at(terminator) {
@@ -735,8 +739,9 @@ fn Parser::parse_for_stmt(self : Parser) -> @ast.Stmt raise Error {
               Call(_, _, _) =>
                 return AsyncForOfExpr(expr, iterable, body, tok.loc)
               _ =>
-                raise @errors.SyntaxError(
-                  message="Invalid left-hand side in for-await-of at line \{tok.loc.line}, col \{tok.loc.col}",
+                located_syntax_error(
+                  tok,
+                  "Invalid left-hand side in for-await-of at line \{tok.loc.line}, col \{tok.loc.col}",
                 )
             }
           }
@@ -751,8 +756,9 @@ fn Parser::parse_for_stmt(self : Parser) -> @ast.Stmt raise Error {
               return ForOfExpr(expr, iterable, body, tok.loc)
             Call(_, _, _) => return ForOfExpr(expr, iterable, body, tok.loc)
             _ =>
-              raise @errors.SyntaxError(
-                message="Invalid left-hand side in for-of at line \{tok.loc.line}, col \{tok.loc.col}",
+              located_syntax_error(
+                tok,
+                "Invalid left-hand side in for-of at line \{tok.loc.line}, col \{tok.loc.col}",
               )
           }
         }
@@ -779,8 +785,9 @@ fn Parser::parse_for_stmt(self : Parser) -> @ast.Stmt raise Error {
               return ForInExpr(expr, obj, body, tok.loc)
             Call(_, _, _) => return ForInExpr(expr, obj, body, tok.loc)
             _ =>
-              raise @errors.SyntaxError(
-                message="Invalid left-hand side in for-in at line \{tok.loc.line}, col \{tok.loc.col}",
+              located_syntax_error(
+                tok,
+                "Invalid left-hand side in for-in at line \{tok.loc.line}, col \{tok.loc.col}",
               )
           }
         }
@@ -889,8 +896,9 @@ fn Parser::parse_throw_stmt(self : Parser) -> @ast.Stmt raise Error {
   // [no LineTerminator here] — a line terminator between throw and expression is illegal
   let next = self.peek()
   if next.loc.line != tok.loc.line || self.at(Semicolon) || self.at(EOF) {
-    raise @errors.SyntaxError(
-      message="Illegal newline after throw at line \{tok.loc.line}, col \{tok.loc.col}",
+    located_syntax_error(
+      tok,
+      "Illegal newline after throw at line \{tok.loc.line}, col \{tok.loc.col}",
     )
   }
   let expr = self.parse_expr()
@@ -926,8 +934,9 @@ fn Parser::parse_try_catch_stmt(self : Parser) -> @ast.Stmt raise Error {
     finally_body = Some(self.parse_block_body())
   }
   if catch_body is None && finally_body is None {
-    raise @errors.SyntaxError(
-      message="Missing catch or finally after try at line \{tok.loc.line}, col \{tok.loc.col}",
+    located_syntax_error(
+      tok,
+      "Missing catch or finally after try at line \{tok.loc.line}, col \{tok.loc.col}",
     )
   }
   TryCatchStmt(try_body, catch_param, catch_body, finally_body, tok.loc)
@@ -965,8 +974,9 @@ fn Parser::parse_switch_stmt(self : Parser) -> @ast.Stmt raise Error {
       cases.push({ condition: None, body, })
     } else {
       let t = self.peek()
-      raise @errors.SyntaxError(
-        message="Expected case or default in switch at line \{t.loc.line}, col \{t.loc.col}",
+      located_syntax_error(
+        t,
+        "Expected case or default in switch at line \{t.loc.line}, col \{t.loc.col}",
       )
     }
   }
@@ -1009,8 +1019,9 @@ fn Parser::parse_labeled_stmt(self : Parser) -> @ast.Stmt raise Error {
     From => "from"
     As => "as"
     _ =>
-      raise @errors.SyntaxError(
-        message="Expected label name at line \{tok.loc.line}, col \{tok.loc.col}",
+      located_syntax_error(
+        tok,
+        "Expected label name at line \{tok.loc.line}, col \{tok.loc.col}",
       )
   }
   let _ = self.expect(Colon) // consume ':'
@@ -1186,8 +1197,9 @@ fn Parser::eat_semicolon_strict(self : Parser) -> Unit raise Error {
   }
   // No valid ASI condition — raise a syntax error
   let next = self.peek()
-  raise @errors.SyntaxError(
-    message="Unexpected token '\{next.kind}' at line \{next.loc.line}, col \{next.loc.col}",
+  located_syntax_error(
+    next,
+    "Unexpected token '\{next.kind}' at line \{next.loc.line}, col \{next.loc.col}",
   )
 }
 
@@ -1218,8 +1230,9 @@ fn Parser::expect_from(self : Parser) -> @token.Token raise Error {
     self.advance()
   } else {
     let tok = self.peek()
-    raise @errors.SyntaxError(
-      message="Expected 'from', got \{tok.kind} at line \{tok.loc.line}, col \{tok.loc.col}",
+    located_syntax_error(
+      tok,
+      "Expected 'from', got \{tok.kind} at line \{tok.loc.line}, col \{tok.loc.col}",
     )
   }
 }
@@ -1231,8 +1244,9 @@ fn Parser::expect_as(self : Parser) -> @token.Token raise Error {
     self.advance()
   } else {
     let tok = self.peek()
-    raise @errors.SyntaxError(
-      message="Expected 'as', got \{tok.kind} at line \{tok.loc.line}, col \{tok.loc.col}",
+    located_syntax_error(
+      tok,
+      "Expected 'as', got \{tok.kind} at line \{tok.loc.line}, col \{tok.loc.col}",
     )
   }
 }
@@ -1344,8 +1358,9 @@ fn Parser::expect_module_export_name(self : Parser) -> String raise Error {
       "export"
     }
     _ =>
-      raise @errors.SyntaxError(
-        message="Expected identifier or keyword in module specifier, got \{tok.kind} at line \{tok.loc.line}, col \{tok.loc.col}",
+      located_syntax_error(
+        tok,
+        "Expected identifier or keyword in module specifier, got \{tok.kind} at line \{tok.loc.line}, col \{tok.loc.col}",
       )
   }
 }
@@ -1395,8 +1410,9 @@ fn Parser::parse_import_decl(self : Parser) -> @ast.Stmt raise Error {
         specifiers = self.parse_import_specifiers()
       } else {
         let t = self.peek()
-        raise @errors.SyntaxError(
-          message="Expected '{' or '*' after ',' in import at line \{t.loc.line}, col \{t.loc.col}",
+        located_syntax_error(
+          t,
+          "Expected '{' or '*' after ',' in import at line \{t.loc.line}, col \{t.loc.col}",
         )
       }
     }
@@ -1409,8 +1425,9 @@ fn Parser::parse_import_decl(self : Parser) -> @ast.Stmt raise Error {
     }
     _ => {
       let t = self.peek()
-      raise @errors.SyntaxError(
-        message="Expected module source string after 'from' at line \{t.loc.line}, col \{t.loc.col}",
+      located_syntax_error(
+        t,
+        "Expected module source string after 'from' at line \{t.loc.line}, col \{t.loc.col}",
       )
     }
   }
@@ -1462,8 +1479,9 @@ fn Parser::parse_import_specifiers(
       self.expect_ident()
     } else {
       if imported_was_string {
-        raise @errors.SyntaxError(
-          message="String-literal import names require an explicit alias at line \{imported_tok.loc.line}, col \{imported_tok.loc.col}",
+        located_syntax_error(
+          imported_tok,
+          "String-literal import names require an explicit alias at line \{imported_tok.loc.line}, col \{imported_tok.loc.col}",
         )
       }
       imported
@@ -1532,8 +1550,9 @@ fn Parser::parse_export_decl(self : Parser) -> @ast.Stmt raise Error {
       }
       _ => {
         let t = self.peek()
-        raise @errors.SyntaxError(
-          message="Expected module source string at line \{t.loc.line}, col \{t.loc.col}",
+        located_syntax_error(
+          t,
+          "Expected module source string at line \{t.loc.line}, col \{t.loc.col}",
         )
       }
     }
@@ -1556,8 +1575,9 @@ fn Parser::parse_export_decl(self : Parser) -> @ast.Stmt raise Error {
         }
         _ => {
           let t = self.peek()
-          raise @errors.SyntaxError(
-            message="Expected module source string at line \{t.loc.line}, col \{t.loc.col}",
+          located_syntax_error(
+            t,
+            "Expected module source string at line \{t.loc.line}, col \{t.loc.col}",
           )
         }
       }
@@ -1620,8 +1640,9 @@ fn Parser::parse_export_decl(self : Parser) -> @ast.Stmt raise Error {
     )
   }
   let t = self.peek()
-  raise @errors.SyntaxError(
-    message="Unexpected token after export at line \{t.loc.line}, col \{t.loc.col}",
+  located_syntax_error(
+    t,
+    "Unexpected token after export at line \{t.loc.line}, col \{t.loc.col}",
   )
 }
 

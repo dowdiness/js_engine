@@ -700,8 +700,9 @@ fn Parser::parse_call(self : Parser) -> @ast.Expr raise Error {
               }
               _ => {
                 let t = self.peek()
-                raise @errors.SyntaxError(
-                  message="Expected template continuation, got \{t.kind} at line \{t.loc.line}, col \{t.loc.col}",
+                located_syntax_error(
+                  t,
+                  "Expected template continuation, got \{t.kind} at line \{t.loc.line}, col \{t.loc.col}",
                 )
               }
             }
@@ -845,8 +846,9 @@ fn Parser::parse_primary(self : Parser) -> @ast.Expr raise Error {
         let _ = self.advance()
         Ident("yield", tok.loc)
       } else {
-        raise @errors.SyntaxError(
-          message="Unexpected yield in primary expression at line \{tok.loc.line}, col \{tok.loc.col}",
+        located_syntax_error(
+          tok,
+          "Unexpected yield in primary expression at line \{tok.loc.line}, col \{tok.loc.col}",
         )
       }
     This => {
@@ -859,8 +861,9 @@ fn Parser::parse_primary(self : Parser) -> @ast.Expr raise Error {
       // Valid empty-parameter arrows are recognized at assignment-expression
       // precedence before primary-expression parsing. Empty grouping is invalid.
       if self.at(RParen) {
-        raise @errors.SyntaxError(
-          message="Unexpected ) at line \{tok.loc.line}, col \{tok.loc.col}",
+        located_syntax_error(
+          tok,
+          "Unexpected ) at line \{tok.loc.line}, col \{tok.loc.col}",
         )
       }
       let expr = self.parse_expr()
@@ -894,8 +897,9 @@ fn Parser::parse_primary(self : Parser) -> @ast.Expr raise Error {
           }
           _ => {
             let t = self.peek()
-            raise @errors.SyntaxError(
-              message="Expected template continuation, got \{t.kind} at line \{t.loc.line}, col \{t.loc.col}",
+            located_syntax_error(
+              t,
+              "Expected template continuation, got \{t.kind} at line \{t.loc.line}, col \{t.loc.col}",
             )
           }
         }
@@ -907,8 +911,9 @@ fn Parser::parse_primary(self : Parser) -> @ast.Expr raise Error {
       RegexLit(pattern, flags, tok.loc)
     }
     _ =>
-      raise @errors.SyntaxError(
-        message="Unexpected token \{tok.kind} at line \{tok.loc.line}, col \{tok.loc.col}",
+      located_syntax_error(
+        tok,
+        "Unexpected token \{tok.kind} at line \{tok.loc.line}, col \{tok.loc.col}",
       )
   }
 }
@@ -1118,8 +1123,9 @@ fn Parser::parse_object_literal(self : Parser) -> @ast.Expr raise Error {
             }
             None => {
               let t = self.peek()
-              raise @errors.SyntaxError(
-                message="Expected method name after * at line \{t.loc.line}, col \{t.loc.col}",
+              located_syntax_error(
+                t,
+                "Expected method name after * at line \{t.loc.line}, col \{t.loc.col}",
               )
             }
           }
@@ -1414,8 +1420,9 @@ fn Parser::parse_object_literal(self : Parser) -> @ast.Expr raise Error {
           }
           None => {
             let t = self.peek()
-            raise @errors.SyntaxError(
-              message="Expected property name, got \{t.kind} at line \{t.loc.line}, col \{t.loc.col}",
+            located_syntax_error(
+              t,
+              "Expected property name, got \{t.kind} at line \{t.loc.line}, col \{t.loc.col}",
             )
           }
         }
@@ -1553,16 +1560,18 @@ fn Parser::parse_object_literal(self : Parser) -> @ast.Expr raise Error {
       // Only identifier keys can use shorthand syntax
       if !is_ident_key {
         let t = self.peek()
-        raise @errors.SyntaxError(
-          message="Shorthand properties require identifier keys at line \{t.loc.line}, col \{t.loc.col}",
+        located_syntax_error(
+          t,
+          "Shorthand properties require identifier keys at line \{t.loc.line}, col \{t.loc.col}",
         )
       }
       let value : @ast.Expr = Ident(key_name, key_loc)
       props.push(@ast.Property::Shorthand(key_name, value, key_loc))
     } else {
       let t = self.peek()
-      raise @errors.SyntaxError(
-        message="Expected ':' or '(' in object literal, got \{t.kind} at line \{t.loc.line}, col \{t.loc.col}",
+      located_syntax_error(
+        t,
+        "Expected ':' or '(' in object literal, got \{t.kind} at line \{t.loc.line}, col \{t.loc.col}",
       )
     }
     if !self.at(RBrace) {
@@ -2440,8 +2449,9 @@ fn Parser::parse_class_member(self : Parser) -> @ast.ClassMember raise Error {
         }
         None => {
           let t = self.peek()
-          raise @errors.SyntaxError(
-            message="Expected class member name at line \{t.loc.line}, col \{t.loc.col}",
+          located_syntax_error(
+            t,
+            "Expected class member name at line \{t.loc.line}, col \{t.loc.col}",
           )
         }
       }
@@ -2511,8 +2521,9 @@ fn Parser::parse_class_member(self : Parser) -> @ast.ClassMember raise Error {
       !self.at(EOF) &&
       self.peek().loc.line == last_line {
       let t = self.peek()
-      raise @errors.SyntaxError(
-        message="Expected ';' or line terminator after class field at line \{t.loc.line}, col \{t.loc.col}",
+      located_syntax_error(
+        t,
+        "Expected ';' or line terminator after class field at line \{t.loc.line}, col \{t.loc.col}",
       )
     }
     return @ast.ClassMember::Field({
@@ -2703,8 +2714,9 @@ fn Parser::parse_super_expr(self : Parser) -> @ast.Expr raise Error {
     let _ = self.expect(RBracket)
     SuperComputedMember(key, tok.loc)
   } else {
-    raise @errors.SyntaxError(
-      message="'super' keyword is only valid inside class constructor and method bodies at line \{tok.loc.line}, col \{tok.loc.col}",
+    located_syntax_error(
+      tok,
+      "'super' keyword is only valid inside class constructor and method bodies at line \{tok.loc.line}, col \{tok.loc.col}",
     )
   }
 }

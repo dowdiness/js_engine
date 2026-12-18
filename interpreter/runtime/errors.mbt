@@ -190,6 +190,19 @@ pub fn raise_js_exception(value : Value) -> Unit raise Error {
 }
 
 ///|
+/// Raise a JavaScript exception while recording the attributable throw site
+/// and active source identity on the current `SourceFailureObserver`.
+pub fn[T] raise_js_exception_at(
+  realm_state : RealmState,
+  value : Value,
+  loc : @token.Loc?,
+) -> T raise Error {
+  let err : Error = JsException(value)
+  record_source_failure_location(realm_state, err, loc)
+  raise err
+}
+
+///|
 /// Check if an error is a JavaScript catchable error
 pub fn is_js_catchable_error(err : Error) -> Bool {
   match err {

@@ -800,14 +800,16 @@ pub fn function_source_identity(value : Value) -> String? {
 pub struct SourceObservedFailure {
   cause_ : Error
   source_identity_ : String?
+  location_ : @token.Loc?
 }
 
 ///|
 fn SourceObservedFailure::SourceObservedFailure(
   cause : Error,
   source_identity : String?,
+  location : @token.Loc?,
 ) -> SourceObservedFailure {
-  { cause_: cause, source_identity_: source_identity, }
+  { cause_: cause, source_identity_: source_identity, location_: location, }
 }
 
 ///|
@@ -823,6 +825,34 @@ pub fn SourceObservedFailure::source_identity(
 }
 
 ///|
+pub fn SourceObservedFailure::location(
+  self : SourceObservedFailure,
+) -> @token.Loc? {
+  self.location_
+}
+
+///|
+// Record the deepest attributable throw site and active source identity when
+// an explicit JS throw statement raises an exception.
+fn record_source_failure_location(
+  realm_state : RealmState,
+  failure : Error,
+  location : @token.Loc?,
+) -> Unit {
+  if realm_state.source_failure_observer is Some(observer) {
+    let should_record = match observer.observed {
+      Some((observed, _, _)) => !physical_equal(observed, failure)
+      None => true
+    }
+    if should_record {
+      observer.observed = Some(
+        (failure, realm_state.active_source_identity, location),
+      )
+    }
+  }
+}
+
+///|
 // Preserve the recorded source when a runtime boundary translates an error
 // without handling it. This runs only on the failure path.
 fn remap_observed_source_failure(
@@ -832,8 +862,8 @@ fn remap_observed_source_failure(
 ) -> Unit {
   if realm_state.source_failure_observer is Some(observer) {
     match observer.observed {
-      Some((observed, identity)) if physical_equal(observed, previous) =>
-        observer.observed = Some((translated, identity))
+      Some((observed, identity, loc)) if physical_equal(observed, previous) =>
+        observer.observed = Some((translated, identity, loc))
       _ => ()
     }
   }
@@ -855,12 +885,12 @@ pub fn[T] observe_source_failure(
   }
   let result : Result[T, SourceObservedFailure] = Ok(eval()) catch {
     error => {
-      let source_identity = match observer.observed {
-        Some((observed, identity)) if physical_equal(observed, error) =>
-          identity
-        _ => None
+      let (source_identity, location) = match observer.observed {
+        Some((observed, identity, loc)) if physical_equal(observed, error) =>
+          (identity, loc)
+        _ => (None, None)
       }
-      Err(SourceObservedFailure(error, source_identity))
+      Err(SourceObservedFailure(error, source_identity, location))
     }
   }
   realm_state.source_failure_observer = previous_observer
@@ -1413,12 +1443,12 @@ fn record_active_callee_source_failure(
 ) -> Unit {
   if realm_state.source_failure_observer is Some(observer) &&
     scope.callee_source_identity is Some(_) {
-    let should_record = match observer.observed {
-      Some((observed, _)) => !physical_equal(observed, failure)
-      None => true
-    }
-    if should_record {
-      observer.observed = Some((failure, scope.callee_source_identity))
+    match observer.observed {
+      Some((observed, None, loc)) if physical_equal(observed, failure) =>
+        observer.observed = Some((failure, scope.callee_source_identity, loc))
+      Some((observed, Some(_), _)) if physical_equal(observed, failure) => ()
+      _ =>
+        observer.observed = Some((failure, scope.callee_source_identity, None))
     }
   }
 }

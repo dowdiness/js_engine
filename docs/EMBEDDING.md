@@ -225,6 +225,28 @@ the active call:
 Run `moon ide outline <package>` or inspect `pkg.generated.mbti` for exact
 signatures and parameter labels.
 
+## Structured diagnostics and source locations (`Diagnostic`)
+
+Parse and runtime failures surface through `EngineError` with a structured
+`Diagnostic` (`EngineError::diagnostic()`). When a trustworthy source span or
+statement position is available, `Diagnostic.location` carries a
+`SourceLocation` using 1-based `line` and Unicode-scalar `column` numbers and
+0-based UTF-16 code-unit `offset`s (CRLF counts as a single line break):
+
+- **Parse failures (`ParseFailed`)**: token-level syntax errors populate both
+  `start` and `end` (half-open token span) together with `source_name` when
+  provided via `name~` or `specifier~`.
+- **Explicit runtime throws (`Thrown`)**: uncaught `throw` statements preserve
+  the original throw site (`start` set, `end: None`) and originating
+  `source_name`, even when invoked from another script, a queued job, or a
+  MoonBit `Value::call`. Re-throwing inside `catch` updates the location to the
+  re-throw site; unwinding through `finally` preserves the original site.
+- **When `location` is legitimately `None`**: the engine never guesses locations
+  or parses formatted messages. `location` is `None` for lexer failures without
+  a token span, implicit runtime errors without a JS `throw` statement (such as
+  property access on `null`), host-thrown values (`CallContext::throw_value`),
+  and guardrail or lifecycle diagnostics without a single source site.
+
 ## Bounded execution (`ExecutionPolicy` and `InterruptionHandle`)
 
 Configure a default `ExecutionPolicy` when constructing `Agent(policy~)`, pass

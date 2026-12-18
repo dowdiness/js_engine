@@ -407,6 +407,7 @@ pub fn Agent::drain_jobs(
         operation=Operation::DrainJobs,
         phase=Phase::JobDispatch,
         source_name=failure.source_identity(),
+        location=runtime_failure_location(failure.location()),
       )
     }
   }
@@ -421,6 +422,7 @@ fn Agent::classify_error(
   operation~ : Operation,
   phase~ : Phase,
   source_name~ : String?,
+  location~ : SourceLocation? = None,
 ) -> EngineError {
   match err {
     ParseFailed(d) => ParseFailed(d)
@@ -456,6 +458,7 @@ fn Agent::classify_error(
               operation~,
               phase~,
               source_name~,
+              location~,
               integrity=EngineIntegrity::Reusable,
               retained_effects=RetainedEffects::MayRemain,
               pending_jobs=self.pending_jobs_snapshot(),
@@ -470,6 +473,7 @@ fn Agent::classify_error(
               operation~,
               phase~,
               source_name~,
+              location~,
               integrity=EngineIntegrity::Discard,
               retained_effects=RetainedEffects::MayRemain,
               pending_jobs=self.pending_jobs_snapshot(),

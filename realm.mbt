@@ -102,6 +102,7 @@ fn[T] Realm::run_agent_turn(
         operation~,
         phase~,
         source_name=failure_source,
+        location=runtime_failure_location(failure.location()),
       )
     }
   }
@@ -116,14 +117,16 @@ fn[T] Realm::run_live_op(
 ) -> T raise EngineError {
   self.agent.require_live(operation)
   if self.agent.lifecycle == AgentState::Running {
-    body() catch {
-      err =>
+    match @runtime.observe_source_failure(self.interp.realm_state, body) {
+      Ok(value) => value
+      Err(failure) =>
         raise self.agent.classify_error(
           Some(self),
-          err,
+          failure.cause(),
           operation~,
           phase~,
-          source_name=None,
+          source_name=failure.source_identity(),
+          location=runtime_failure_location(failure.location()),
         )
     }
   } else {

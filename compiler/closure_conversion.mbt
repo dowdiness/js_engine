@@ -1222,11 +1222,11 @@ fn compile_stmt(
     BreakStmt(label, _) => fn(_, _, _) { Signal::BreakSignal(None, label) }
     ContinueStmt(label, _) =>
       fn(_, _, _) { Signal::ContinueSignal(None, label) }
-    ThrowStmt(expr, _) => {
+    ThrowStmt(expr, loc) => {
       let expr_fn = compile_expr_to_closure_inner(expr)
       fn(interp, ctx, env) raise {
         let value = expr_fn(interp, ctx, env)
-        @runtime.raise_js_exception(value)
+        @runtime.raise_js_exception_at(interp.realm_state, value, Some(loc))
         Signal::Normal(Value::Undefined)
       }
     }
