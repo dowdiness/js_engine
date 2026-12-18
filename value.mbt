@@ -104,37 +104,14 @@ const MIN_SAFE_INTEGER_DOUBLE : Double = -9007199254740991.0
 const MAX_SAFE_INTEGER_DOUBLE : Double = 9007199254740991.0
 
 ///|
-priv suberror IntegerConversionError {
-  NotFinite(Double)
-  NotInteger(Double)
-  OutOfInt32Range(Double)
-  OutOfSafeIntegerRange(Double)
-  Int64OutsideSafeRange(Int64)
-}
-
-///|
-fn IntegerConversionError::message(self : IntegerConversionError) -> String {
-  match self {
-    NotFinite(n) => "Cannot convert non-finite number \{n} to an integer"
-    NotInteger(n) => "Cannot convert non-integer number \{n} to an integer"
-    OutOfInt32Range(n) =>
-      "Number \{n} is outside the Int32 range [-2147483648, 2147483647]"
-    OutOfSafeIntegerRange(n) =>
-      "Number \{n} is outside the IEEE-754 safe integer range [-9007199254740991, 9007199254740991]"
-    Int64OutsideSafeRange(n) =>
-      "Int64 \{n} is outside the IEEE-754 safe integer range [-9007199254740991, 9007199254740991]"
-  }
-}
-
-///|
-fn[T] raise_integer_conversion_error(
+fn[T] raise_conversion_failed(
   realm : Realm,
-  err : IntegerConversionError,
+  message : String,
 ) -> T raise EngineError {
   raise ConversionFailed(
     make_diagnostic(
       kind=FailureKind::TypeError,
-      message=err.message(),
+      message~,
       operation=Operation::Convert,
       phase=Phase::Conversion,
       integrity=EngineIntegrity::Reusable,
@@ -145,39 +122,22 @@ fn[T] raise_integer_conversion_error(
 }
 
 ///|
-fn checked_int64_to_double(n : Int64) -> Double raise IntegerConversionError {
-  if n < MIN_SAFE_INTEGER || n > MAX_SAFE_INTEGER {
-    raise Int64OutsideSafeRange(n)
-  }
-  n.to_double()
-}
-
-///|
-fn checked_double_to_int32(n : Double) -> Int32 raise IntegerConversionError {
+fn require_exact_integer_double(
+  realm : Realm,
+  n : Double,
+) -> Unit raise EngineError {
   if n.is_nan() || n.is_inf() {
-    raise NotFinite(n)
+    raise_conversion_failed(
+      realm,
+      "Cannot convert non-finite number \{n} to an integer",
+    )
   }
   if n.trunc() != n {
-    raise NotInteger(n)
+    raise_conversion_failed(
+      realm,
+      "Cannot convert non-integer number \{n} to an integer",
+    )
   }
-  if n < MIN_INT32_DOUBLE || n > MAX_INT32_DOUBLE {
-    raise OutOfInt32Range(n)
-  }
-  n.to_int()
-}
-
-///|
-fn checked_double_to_int64(n : Double) -> Int64 raise IntegerConversionError {
-  if n.is_nan() || n.is_inf() {
-    raise NotFinite(n)
-  }
-  if n.trunc() != n {
-    raise NotInteger(n)
-  }
-  if n < MIN_SAFE_INTEGER_DOUBLE || n > MAX_SAFE_INTEGER_DOUBLE {
-    raise OutOfSafeIntegerRange(n)
-  }
-  n.to_int64()
 }
 
 ///|
@@ -189,10 +149,13 @@ pub impl IntoValue for Int32 with fn into_value(self, realm) raise EngineError {
 ///|
 pub impl IntoValue for Int64 with fn into_value(self, realm) raise EngineError {
   realm.agent.require_live(Operation::Convert)
-  let n = checked_int64_to_double(self) catch {
-    err => raise_integer_conversion_error(realm, err)
+  if self < MIN_SAFE_INTEGER || self > MAX_SAFE_INTEGER {
+    raise_conversion_failed(
+      realm,
+      "Int64 \{self} is outside the IEEE-754 safe integer range [-9007199254740991, 9007199254740991]",
+    )
   }
-  { realm, raw: @runtime.Number(n), }
+  { realm, raw: @runtime.Number(self.to_double()), }
 }
 
 ///|
@@ -212,17 +175,7 @@ pub impl IntoValue for Json with fn into_value(self, realm) raise EngineError {
   realm.agent.require_live(Operation::Convert)
   let raw = @runtime.json_to_realm_value(realm.interp.realm_state, self) catch {
     @runtime.JsonBridgeFailure(message) =>
-      raise ConversionFailed(
-        make_diagnostic(
-          kind=FailureKind::TypeError,
-          message~,
-          operation=Operation::Convert,
-          phase=Phase::Conversion,
-          integrity=EngineIntegrity::Reusable,
-          retained_effects=RetainedEffects::None,
-          pending_jobs=realm.agent.pending_jobs_snapshot(),
-        ),
-      )
+      raise_conversion_failed(realm, message)
   }
   { realm, raw, }
 }
@@ -260,17 +213,7 @@ pub impl IntoValue for BytesView with fn into_value(self, realm) raise EngineErr
   match @runtime.make_arraybuffer_from_bytes(realm.interp.realm_state, self) {
     Some(raw) => { realm, raw, }
     None =>
-      raise ConversionFailed(
-        make_diagnostic(
-          kind=FailureKind::TypeError,
-          message="ArrayBuffer allocation size is too large",
-          operation=Operation::Convert,
-          phase=Phase::Conversion,
-          integrity=EngineIntegrity::Reusable,
-          retained_effects=RetainedEffects::None,
-          pending_jobs=realm.agent.pending_jobs_snapshot(),
-        ),
-      )
+      raise_conversion_failed(realm, "ArrayBuffer allocation size is too large")
   }
 }
 
@@ -362,16 +305,9 @@ pub impl FromValue for Bytes with fn from_value(value) raise EngineError {
     Err(@runtime.NotArrayBuffer) =>
       raise TypeMismatch(expected="ArrayBuffer", actual=value.kind())
     Err(@runtime.Detached) =>
-      raise ConversionFailed(
-        make_diagnostic(
-          kind=FailureKind::TypeError,
-          message="Cannot convert a detached ArrayBuffer to Bytes",
-          operation=Operation::Convert,
-          phase=Phase::Conversion,
-          integrity=EngineIntegrity::Reusable,
-          retained_effects=RetainedEffects::None,
-          pending_jobs=value.realm.agent.pending_jobs_snapshot(),
-        ),
+      raise_conversion_failed(
+        value.realm,
+        "Cannot convert a detached ArrayBuffer to Bytes",
       )
   }
 }
@@ -449,9 +385,14 @@ pub fn Value::as_number(self : Value) -> Double raise EngineError {
 /// `[-2147483648, 2147483647]` (accepting `-0.0` as `0`).
 pub fn Value::as_int(self : Value) -> Int32 raise EngineError {
   let n = self.as_number()
-  checked_double_to_int32(n) catch {
-    err => raise_integer_conversion_error(self.realm, err)
+  require_exact_integer_double(self.realm, n)
+  if n < MIN_INT32_DOUBLE || n > MAX_INT32_DOUBLE {
+    raise_conversion_failed(
+      self.realm,
+      "Number \{n} is outside the Int32 range [-2147483648, 2147483647]",
+    )
   }
+  n.to_int()
 }
 
 ///|
@@ -459,9 +400,14 @@ pub fn Value::as_int(self : Value) -> Int32 raise EngineError {
 /// integer range `[MIN_SAFE_INTEGER, MAX_SAFE_INTEGER]` (accepting `-0.0` as `0L`).
 pub fn Value::as_int64(self : Value) -> Int64 raise EngineError {
   let n = self.as_number()
-  checked_double_to_int64(n) catch {
-    err => raise_integer_conversion_error(self.realm, err)
+  require_exact_integer_double(self.realm, n)
+  if n < MIN_SAFE_INTEGER_DOUBLE || n > MAX_SAFE_INTEGER_DOUBLE {
+    raise_conversion_failed(
+      self.realm,
+      "Number \{n} is outside the IEEE-754 safe integer range [-9007199254740991, 9007199254740991]",
+    )
   }
+  n.to_int64()
 }
 
 ///|
@@ -479,17 +425,7 @@ pub fn Value::to_json(self : Value) -> Json raise EngineError {
   self.realm.agent.require_live(Operation::Convert)
   @runtime.realm_value_to_json(self.realm.interp.realm_state, self.raw) catch {
     @runtime.JsonBridgeFailure(message) =>
-      raise ConversionFailed(
-        make_diagnostic(
-          kind=FailureKind::TypeError,
-          message~,
-          operation=Operation::Convert,
-          phase=Phase::Conversion,
-          integrity=EngineIntegrity::Reusable,
-          retained_effects=RetainedEffects::None,
-          pending_jobs=self.realm.agent.pending_jobs_snapshot(),
-        ),
-      )
+      raise_conversion_failed(self.realm, message)
   }
 }
 
