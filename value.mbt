@@ -764,7 +764,7 @@ pub fn CallContext::eval(
           operation=Operation::ParseScript,
           phase=Phase::Parse,
           source_name=None,
-          location=parse_failure_location(failure),
+          location=Some(parse_failure_location(failure)),
           integrity=EngineIntegrity::Reusable,
           retained_effects=RetainedEffects::None,
           pending_jobs=target.agent.pending_jobs_snapshot(),

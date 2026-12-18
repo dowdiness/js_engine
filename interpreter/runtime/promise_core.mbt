@@ -29,24 +29,28 @@ fn MicrotaskRunFailure::MicrotaskRunFailure(
 }
 
 ///|
-pub fn MicrotaskRunFailure::cause(self : MicrotaskRunFailure) -> Error {
+pub fn MicrotaskRunFailure::cause(self : MicrotaskRunFailure) -> Error noraise {
   self.failure_.cause()
 }
 
 ///|
 pub fn MicrotaskRunFailure::source_identity(
   self : MicrotaskRunFailure,
-) -> String? {
+) -> String? noraise {
   self.failure_.source_identity()
 }
 
 ///|
-pub fn MicrotaskRunFailure::location(self : MicrotaskRunFailure) -> @token.Loc? {
+pub fn MicrotaskRunFailure::location(
+  self : MicrotaskRunFailure,
+) -> @token.Loc? noraise {
   self.failure_.location()
 }
 
 ///|
-pub fn MicrotaskRunFailure::interp(self : MicrotaskRunFailure) -> Interpreter? {
+pub fn MicrotaskRunFailure::interp(
+  self : MicrotaskRunFailure,
+) -> Interpreter? noraise {
   self.interp_
 }
 

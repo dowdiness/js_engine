@@ -183,7 +183,7 @@ test "parse diagnostic preserves a source span and legacy error surface" {
         content="SyntaxError: Expected identifier, got Assign at line 1, col 5",
       )
       match failure.location() {
-        Some(Span(span)) => {
+        Span(span) => {
           let start = span.start()
           let end = span.end()
           json_inspect(
@@ -191,7 +191,7 @@ test "parse diagnostic preserves a source span and legacy error surface" {
             content=[1, 5, 4, 1, 6, 5],
           )
         }
-        _ => fail("expected parser token span")
+        Point(_) => fail("expected parser token span")
       }
     }
   }

@@ -1183,18 +1183,17 @@ fn BytecodeFunction::resolve_source_point(
 fn BytecodeFunction::instruction_loc(
   self : BytecodeFunction,
   ip : Int32,
-) -> @token.Loc? {
+) -> @token.Loc? noraise {
   let len = self.instruction_sources.length()
-  if len == 0 {
+  if len == 0 || ip < 0 {
     return None
   }
-  let mut i = if ip >= len { len - 1 } else { ip }
-  while i >= 0 {
+  let start = if ip >= len { len - 1 } else { ip }
+  for i in start>=..0 {
     let sources = self.instruction_sources[i]
     if sources.length() > 0 {
       return Some(self.resolve_source_point(sources[0]).loc)
     }
-    i -= 1
   }
   None
 }

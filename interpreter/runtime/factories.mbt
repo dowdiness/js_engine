@@ -813,21 +813,23 @@ fn SourceObservedFailure::SourceObservedFailure(
 }
 
 ///|
-pub fn SourceObservedFailure::cause(self : SourceObservedFailure) -> Error {
+pub fn SourceObservedFailure::cause(
+  self : SourceObservedFailure,
+) -> Error noraise {
   self.cause_
 }
 
 ///|
 pub fn SourceObservedFailure::source_identity(
   self : SourceObservedFailure,
-) -> String? {
+) -> String? noraise {
   self.source_identity_
 }
 
 ///|
 pub fn SourceObservedFailure::location(
   self : SourceObservedFailure,
-) -> @token.Loc? {
+) -> @token.Loc? noraise {
   self.location_
 }
 
@@ -909,7 +911,11 @@ pub fn[T] observe_source_failure(
   if previous_overrides is None {
     realm_state.active_overrides = Some(empty_function_realm_protos())
   }
-  let result : Result[T, SourceObservedFailure] = Ok(eval()) catch {
+  defer {
+    realm_state.source_failure_observer = previous_observer
+    realm_state.active_overrides = previous_overrides
+  }
+  Ok(eval()) catch {
     error => {
       let (source_identity, location) = match observer.observed {
         Some(prev) if physical_equal(prev.error, error) =>
@@ -919,9 +925,6 @@ pub fn[T] observe_source_failure(
       Err(SourceObservedFailure(error, source_identity, location))
     }
   }
-  realm_state.source_failure_observer = previous_observer
-  realm_state.active_overrides = previous_overrides
-  result
 }
 
 ///|

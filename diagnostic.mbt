@@ -371,15 +371,14 @@ fn loc_to_source_position(loc : @token.Loc) -> SourcePosition {
 }
 
 ///|
-fn parse_failure_location(failure : @parser.ParseFailure) -> SourceLocation? {
+fn parse_failure_location(failure : @parser.ParseFailure) -> SourceLocation {
   match failure.location() {
-    None => None
-    Some(Span(span)) =>
-      Some({
+    Span(span) =>
+      {
         start: loc_to_source_position(span.start()),
         end: Some(loc_to_source_position(span.end())),
-      })
-    Some(Point(loc)) => Some({ start: loc_to_source_position(loc), end: None, })
+      }
+    Point(loc) => { start: loc_to_source_position(loc), end: None, }
   }
 }
 

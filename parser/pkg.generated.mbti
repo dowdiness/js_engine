@@ -31,9 +31,9 @@ pub(all) enum DynamicFunctionParams {
 
 pub struct ParseFailure {
   cause_ : Error
-  location_ : ParseLocation?
+  location_ : ParseLocation
 }
-pub fn ParseFailure::location(Self) -> ParseLocation?
+pub fn ParseFailure::location(Self) -> ParseLocation
 pub fn ParseFailure::message(Self) -> String
 
 #derive(Eq, @debug.Debug)

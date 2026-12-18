@@ -687,7 +687,7 @@ pub impl Show for Program with fn output(self, logger) {
 pub extend Program with Show::{output, to_string}
 
 ///|
-pub fn Stmt::loc(self : Stmt) -> @token.Loc {
+pub fn Stmt::loc(self : Stmt) -> @token.Loc noraise {
   match self {
     ExprStmt(_, loc)
     | VarDecl(_, _, _, loc)

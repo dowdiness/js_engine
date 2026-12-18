@@ -177,7 +177,10 @@ priv suberror LocatedLexError {
 }
 
 ///|
-fn[T] located_lex_error(loc : @token.Loc, message : String) -> T raise Error {
+fn[T] located_lex_error(
+  loc : @token.Loc,
+  message : String,
+) -> T raise LocatedLexError {
   raise LocatedLexError(message~, loc~)
 }
 
@@ -188,23 +191,22 @@ pub fn tokenize(
 ) -> Array[@token.Token] raise Error {
   tokenize_located(source, goal~) catch {
     LocatedLexError(message~, loc=_) => raise @errors.SyntaxError(message~)
-    error => raise error
   }
 }
 
 ///|
 pub struct LexFailure {
   cause_ : Error
-  loc_ : @token.Loc?
+  loc_ : @token.Loc
 }
 
 ///|
-pub fn LexFailure::cause(self : LexFailure) -> Error {
+pub fn LexFailure::cause(self : LexFailure) -> Error noraise {
   self.cause_
 }
 
 ///|
-pub fn LexFailure::loc(self : LexFailure) -> @token.Loc? {
+pub fn LexFailure::loc(self : LexFailure) -> @token.Loc noraise {
   self.loc_
 }
 
@@ -212,11 +214,10 @@ pub fn LexFailure::loc(self : LexFailure) -> @token.Loc? {
 pub fn tokenize_diagnostic(
   source : String,
   goal~ : @token.ParseGoal,
-) -> Result[Array[@token.Token], LexFailure] {
+) -> Result[Array[@token.Token], LexFailure] noraise {
   Ok(tokenize_located(source, goal~)) catch {
     LocatedLexError(message~, loc~) =>
-      Err({ cause_: @errors.SyntaxError(message~), loc_: Some(loc), })
-    error => Err({ cause_: error, loc_: None, })
+      Err({ cause_: @errors.SyntaxError(message~), loc_: loc, })
   }
 }
 
@@ -224,7 +225,7 @@ pub fn tokenize_diagnostic(
 fn tokenize_located(
   source : String,
   goal~ : @token.ParseGoal,
-) -> Array[@token.Token] raise Error {
+) -> Array[@token.Token] raise LocatedLexError {
   let tokens : Array[@token.Token] = []
   let mut line = 1
   let mut col = 1
@@ -307,7 +308,7 @@ fn tokenize_located(
   // Parse unicode escape after \u has been consumed.
   // offset should point at '{' or first hex digit.
   // Returns the code point as Int.
-  fn parse_unicode_escape() -> Int32 raise Error {
+  fn parse_unicode_escape() -> Int32 raise LocatedLexError {
     if offset < len && char_at(offset) == '{' {
       // \u{XXXXX} extended form
       offset += 1
@@ -366,7 +367,7 @@ fn tokenize_located(
     (c == '\\' && offset + 1 < len && char_at(offset + 1) == 'u')
   }
 
-  fn scan_identifier(c : Char) -> (String, Bool) raise Error {
+  fn scan_identifier(c : Char) -> (String, Bool) raise LocatedLexError {
     let ident_buf = StringBuilder()
     let mut has_escape = false
     if c == '\\' {
@@ -419,7 +420,7 @@ fn tokenize_located(
     is_valid : (Char) -> Bool,
     missing_msg : String,
     buf : StringBuilder,
-  ) -> Unit raise Error {
+  ) -> Unit raise LocatedLexError {
     let mut has_digits = false
     let mut prev_underscore = true // prevents a leading underscore
     while offset < len {
@@ -458,7 +459,7 @@ fn tokenize_located(
   // Returns (raw, cooked, has_expr).
   // raw: verbatim template section with \r\n normalized to \n (TRV).
   // cooked: escape-processed value; None when any escape is invalid (NotEscapeSequence).
-  fn scan_template_string() -> (String, String?, Bool) raise Error {
+  fn scan_template_string() -> (String, String?, Bool) raise LocatedLexError {
     let cooked_buf = StringBuilder()
     let raw_buf = StringBuilder()
     let mut cooked_valid = true
@@ -852,7 +853,10 @@ fn tokenize_located(
           }
           let pattern = pattern_buf.to_string()
           let flags = flags_buf.to_string()
-          validate_regexp_literal_unicode_escapes(pattern, flags)
+          validate_regexp_literal_unicode_escapes(pattern, flags) catch {
+            @errors.SyntaxError(message~) => located_lex_error(rloc, message)
+            e => located_lex_error(rloc, e.to_string())
+          }
           tokens.push(
             @token.Token(
               Regex(pattern, flags),
@@ -1161,7 +1165,13 @@ fn tokenize_located(
         col += 1
       }
       let raw = String::from_array(chars[start:offset])
-      let value = @string.parse_double(num_str)
+      let value = @string.parse_double(num_str) catch {
+        _ =>
+          located_lex_error(
+            loc,
+            "Invalid numeric literal at line \{loc.line}, col \{loc.col}",
+          )
+      }
       let lex_form : @token.LexForm = if is_non_octal_decimal_int {
         NumberNonOctalDecimalInt
       } else {

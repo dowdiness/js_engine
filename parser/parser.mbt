@@ -47,6 +47,7 @@ fn is_reserved_word(name : String) -> Bool {
 
 ///|
 /// Structured source location of a parse or lex failure.
+#valtype
 #derive(Eq, Debug)
 pub enum ParseLocation {
   Span(@token.SourceSpan)
@@ -57,27 +58,27 @@ pub enum ParseLocation {
 pub extend ParseLocation with Eq::{equal, not_equal}
 
 ///|
-/// A parser or lexer failure with an optional structured source location.
+/// A parser or lexer failure with a guaranteed structured source location.
 pub struct ParseFailure {
   cause_ : Error
-  location_ : ParseLocation?
+  location_ : ParseLocation
 }
 
 ///|
 fn ParseFailure::ParseFailure(
   cause : Error,
-  location : ParseLocation?,
+  location : ParseLocation,
 ) -> ParseFailure {
   { cause_: cause, location_: location, }
 }
 
 ///|
-pub fn ParseFailure::message(self : ParseFailure) -> String {
+pub fn ParseFailure::message(self : ParseFailure) -> String noraise {
   self.cause_.to_string()
 }
 
 ///|
-pub fn ParseFailure::location(self : ParseFailure) -> ParseLocation? {
+pub fn ParseFailure::location(self : ParseFailure) -> ParseLocation noraise {
   self.location_
 }
 
@@ -92,7 +93,7 @@ priv suberror LocatedParserError {
 fn[T] located_syntax_error(
   token : @token.Token,
   message : String,
-) -> T raise Error {
+) -> T raise LocatedParserError {
   raise LocatedSyntaxError(message~, token~)
 }
 
@@ -100,7 +101,7 @@ fn[T] located_syntax_error(
 fn[T] located_syntax_error_at(
   loc : @token.Loc,
   message : String,
-) -> T raise Error {
+) -> T raise LocatedParserError {
   raise LocatedSyntaxErrorAt(message~, loc~)
 }
 
@@ -235,7 +236,7 @@ fn Parser::eat(self : Parser, kind : @token.TokenKind) -> Bool {
 fn Parser::expect(
   self : Parser,
   kind : @token.TokenKind,
-) -> @token.Token raise Error {
+) -> @token.Token raise LocatedParserError {
   if self.peek_kind() == kind {
     self.advance()
   } else {
@@ -248,7 +249,7 @@ fn Parser::expect(
 }
 
 ///|
-fn Parser::expect_ident(self : Parser) -> String raise Error {
+fn Parser::expect_ident(self : Parser) -> String raise LocatedParserError {
   match self.peek_kind() {
     Ident(name) => {
       // Per spec: escaped reserved words (e.g. \u0076\u0061\u0072 = "var")
@@ -320,7 +321,7 @@ fn Parser::expect_ident(self : Parser) -> String raise Error {
 ///|
 /// Like expect_ident, but accepts reserved keywords as property names.
 /// Used after `.` where ECMAScript allows any IdentifierName.
-fn Parser::expect_ident_name(self : Parser) -> String raise Error {
+fn Parser::expect_ident_name(self : Parser) -> String raise LocatedParserError {
   let tok = self.peek()
   match tok.kind {
     Ident(_)
@@ -430,7 +431,7 @@ fn Parser::is_async_generator(self : Parser) -> Bool {
 fn parse_tokens_located(
   tokens : Array[@token.Token],
   source~ : String = "",
-) -> @ast.Program raise Error {
+) -> @ast.Program raise LocatedParserError {
   let parser = Parser::new(tokens, source)
   let stmts : Array[@ast.Stmt] = []
   while !parser.at(EOF) {
@@ -449,7 +450,6 @@ pub fn parse_tokens(
     LocatedSyntaxError(message~, token=_)
     | LocatedSyntaxErrorAt(message~, loc=_) =>
       raise @errors.SyntaxError(message~)
-    error => raise error
   }
 }
 
@@ -457,13 +457,11 @@ pub fn parse_tokens(
 pub fn parse_diagnostic(
   source : String,
   goal~ : @token.ParseGoal,
-) -> Result[@ast.Program, ParseFailure] {
+) -> Result[@ast.Program, ParseFailure] noraise {
   let tokens = match @lexer.tokenize_diagnostic(source, goal~) {
     Ok(tokens) => tokens
     Err(lex_failure) =>
-      return Err(
-        ParseFailure(lex_failure.cause(), lex_failure.loc().map(l => Point(l))),
-      )
+      return Err(ParseFailure(lex_failure.cause(), Point(lex_failure.loc())))
   }
   Ok(parse_tokens_located(tokens, source~)) catch {
     LocatedSyntaxError(message~, token~) => {
@@ -471,11 +469,10 @@ pub fn parse_diagnostic(
         Some(span) => Span(span)
         None => Point(token.loc)
       }
-      Err(ParseFailure(@errors.SyntaxError(message~), Some(location)))
+      Err(ParseFailure(@errors.SyntaxError(message~), location))
     }
     LocatedSyntaxErrorAt(message~, loc~) =>
-      Err(ParseFailure(@errors.SyntaxError(message~), Some(Point(loc))))
-    error => Err(ParseFailure(error, None))
+      Err(ParseFailure(@errors.SyntaxError(message~), Point(loc)))
   }
 }
 
@@ -506,38 +503,32 @@ fn parse_dynamic_function_params_located(
   source : String,
   is_async~ : Bool,
   is_generator~ : Bool,
-) -> DynamicFunctionParams raise Error {
+) -> DynamicFunctionParams raise LocatedParserError {
   let parser = Parser::new(tokens, source)
   parser.allow_import_export = false
   parser.push_generator_context(is_generator)
   parser.push_async_context(is_async)
   let saved_pos = parser.pos
-  let simple_params = parser.parse_params_until(EOF) catch {
-    Failure::Failure(msg) =>
-      if msg == "REST_PARAM_FOUND" ||
-        msg == "DEFAULT_PARAM_FOUND" ||
-        msg == "DESTRUCTURE_PARAM_FOUND" {
-        parser.pos = saved_pos
-        let (ext_params, rest_param) = parser.parse_params_ext_until(EOF)
-        if is_async && params_contain_await(ext_params) {
-          located_syntax_error(
-            parser.prev_token(),
-            "Async formal parameters may not contain await expressions",
-          )
-        }
-        if is_generator && params_contain_yield(ext_params) {
-          located_syntax_error(
-            parser.prev_token(),
-            "Generator formal parameters may not contain yield expressions",
-          )
-        }
-        return Extended(ext_params, rest_param)
-      } else {
-        located_syntax_error(parser.prev_token(), msg)
+  match parser.parse_params_until(EOF) {
+    SimpleParamList(simple_params) => Simple(simple_params)
+    NeedsExtendedParams => {
+      parser.pos = saved_pos
+      let (ext_params, rest_param) = parser.parse_params_ext_until(EOF)
+      if is_async && params_contain_await(ext_params) {
+        located_syntax_error(
+          parser.prev_token(),
+          "Async formal parameters may not contain await expressions",
+        )
       }
-    error => raise error
+      if is_generator && params_contain_yield(ext_params) {
+        located_syntax_error(
+          parser.prev_token(),
+          "Generator formal parameters may not contain yield expressions",
+        )
+      }
+      Extended(ext_params, rest_param)
+    }
   }
-  Simple(simple_params)
 }
 
 ///|
@@ -546,7 +537,7 @@ fn parse_dynamic_function_body_located(
   source : String,
   is_async~ : Bool,
   is_generator~ : Bool,
-) -> Array[@ast.Stmt] raise Error {
+) -> Array[@ast.Stmt] raise LocatedParserError {
   let parser = Parser::new(tokens, source)
   parser.allow_import_export = false
   parser.push_generator_context(is_generator)
@@ -579,7 +570,6 @@ pub fn parse_dynamic_function(
     LocatedSyntaxError(message~, token=_)
     | LocatedSyntaxErrorAt(message~, loc=_) =>
       raise @errors.SyntaxError(message~)
-    error => raise error
   }
   let body_tokens = @lexer.tokenize(body_src, goal=@token.FunctionBody)
   let body = parse_dynamic_function_body_located(
@@ -591,7 +581,6 @@ pub fn parse_dynamic_function(
     LocatedSyntaxError(message~, token=_)
     | LocatedSyntaxErrorAt(message~, loc=_) =>
       raise @errors.SyntaxError(message~)
-    error => raise error
   }
   { params, body, }
 }

@@ -15,10 +15,10 @@ pub fn tokenize_diagnostic(String, goal~ : @token.ParseGoal) -> Result[Array[@to
 // Types and methods
 pub struct LexFailure {
   cause_ : Error
-  loc_ : @token.Loc?
+  loc_ : @token.Loc
 }
 pub fn LexFailure::cause(Self) -> Error
-pub fn LexFailure::loc(Self) -> @token.Loc?
+pub fn LexFailure::loc(Self) -> @token.Loc
 
 // Type aliases
 

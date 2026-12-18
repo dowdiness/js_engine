@@ -1,10 +1,10 @@
 ///|
-fn Parser::parse_expr(self : Parser) -> @ast.Expr raise Error {
+fn Parser::parse_expr(self : Parser) -> @ast.Expr raise LocatedParserError {
   self.parse_comma()
 }
 
 ///|
-fn Parser::parse_comma(self : Parser) -> @ast.Expr raise Error {
+fn Parser::parse_comma(self : Parser) -> @ast.Expr raise LocatedParserError {
   let mut left = self.parse_assignment()
   while self.at(Comma) {
     let loc = self.advance().loc
@@ -33,7 +33,9 @@ fn Parser::at_arrow_without_line_terminator(self : Parser) -> Bool {
 }
 
 ///|
-fn Parser::parse_assignment(self : Parser) -> @ast.Expr raise Error {
+fn Parser::parse_assignment(
+  self : Parser,
+) -> @ast.Expr raise LocatedParserError {
   // yield expression in generator context (very low precedence, near assignment)
   if self.at(Yield) && self.in_generator() {
     return self.parse_yield_expr()
@@ -64,10 +66,7 @@ fn Parser::parse_assignment(self : Parser) -> @ast.Expr raise Error {
       let try_ext : (Array[@ast.Param], String?)? = Some(
         self.parse_params_ext(),
       ) catch {
-        LocatedSyntaxError(message=_, token=_)
-        | @errors.SyntaxError(_)
-        | Failure::Failure(_) => None
-        e => raise e
+        LocatedSyntaxError(_) | LocatedSyntaxErrorAt(_) => None
       }
       match try_ext {
         Some((ext_params, rest_param)) =>
@@ -278,7 +277,7 @@ fn Parser::parse_assignment(self : Parser) -> @ast.Expr raise Error {
 }
 
 ///|
-fn Parser::parse_ternary(self : Parser) -> @ast.Expr raise Error {
+fn Parser::parse_ternary(self : Parser) -> @ast.Expr raise LocatedParserError {
   let expr = self.parse_or()
   if self.at(Question) {
     let loc = self.advance().loc
@@ -292,7 +291,7 @@ fn Parser::parse_ternary(self : Parser) -> @ast.Expr raise Error {
 }
 
 ///|
-fn Parser::parse_or(self : Parser) -> @ast.Expr raise Error {
+fn Parser::parse_or(self : Parser) -> @ast.Expr raise LocatedParserError {
   let mut left = self.parse_and()
   let mut seen_nullish = false
   let mut seen_or = false
@@ -348,7 +347,7 @@ fn Parser::parse_or(self : Parser) -> @ast.Expr raise Error {
 }
 
 ///|
-fn Parser::parse_and(self : Parser) -> @ast.Expr raise Error {
+fn Parser::parse_and(self : Parser) -> @ast.Expr raise LocatedParserError {
   let mut left = self.parse_bitwise_or()
   while self.at(And) {
     let loc = self.advance().loc
@@ -359,7 +358,9 @@ fn Parser::parse_and(self : Parser) -> @ast.Expr raise Error {
 }
 
 ///|
-fn Parser::parse_bitwise_or(self : Parser) -> @ast.Expr raise Error {
+fn Parser::parse_bitwise_or(
+  self : Parser,
+) -> @ast.Expr raise LocatedParserError {
   let mut left = self.parse_bitwise_xor()
   while self.at(BitOr) {
     let loc = self.advance().loc
@@ -370,7 +371,9 @@ fn Parser::parse_bitwise_or(self : Parser) -> @ast.Expr raise Error {
 }
 
 ///|
-fn Parser::parse_bitwise_xor(self : Parser) -> @ast.Expr raise Error {
+fn Parser::parse_bitwise_xor(
+  self : Parser,
+) -> @ast.Expr raise LocatedParserError {
   let mut left = self.parse_bitwise_and()
   while self.at(BitXor) {
     let loc = self.advance().loc
@@ -381,7 +384,9 @@ fn Parser::parse_bitwise_xor(self : Parser) -> @ast.Expr raise Error {
 }
 
 ///|
-fn Parser::parse_bitwise_and(self : Parser) -> @ast.Expr raise Error {
+fn Parser::parse_bitwise_and(
+  self : Parser,
+) -> @ast.Expr raise LocatedParserError {
   let mut left = self.parse_equality()
   while self.at(BitAnd) {
     let loc = self.advance().loc
@@ -392,7 +397,7 @@ fn Parser::parse_bitwise_and(self : Parser) -> @ast.Expr raise Error {
 }
 
 ///|
-fn Parser::parse_equality(self : Parser) -> @ast.Expr raise Error {
+fn Parser::parse_equality(self : Parser) -> @ast.Expr raise LocatedParserError {
   let mut left = self.parse_relational()
   while true {
     let op : @ast.BinOp? = match self.peek_kind() {
@@ -415,7 +420,9 @@ fn Parser::parse_equality(self : Parser) -> @ast.Expr raise Error {
 }
 
 ///|
-fn Parser::parse_relational(self : Parser) -> @ast.Expr raise Error {
+fn Parser::parse_relational(
+  self : Parser,
+) -> @ast.Expr raise LocatedParserError {
   let mut left = self.parse_shift()
   while true {
     let op : @ast.BinOp? = match self.peek_kind() {
@@ -440,7 +447,7 @@ fn Parser::parse_relational(self : Parser) -> @ast.Expr raise Error {
 }
 
 ///|
-fn Parser::parse_shift(self : Parser) -> @ast.Expr raise Error {
+fn Parser::parse_shift(self : Parser) -> @ast.Expr raise LocatedParserError {
   let mut left = self.parse_additive()
   while true {
     let op : @ast.BinOp? = match self.peek_kind() {
@@ -462,7 +469,7 @@ fn Parser::parse_shift(self : Parser) -> @ast.Expr raise Error {
 }
 
 ///|
-fn Parser::parse_additive(self : Parser) -> @ast.Expr raise Error {
+fn Parser::parse_additive(self : Parser) -> @ast.Expr raise LocatedParserError {
   let mut left = self.parse_multiplicative()
   while true {
     let op : @ast.BinOp? = match self.peek_kind() {
@@ -483,7 +490,9 @@ fn Parser::parse_additive(self : Parser) -> @ast.Expr raise Error {
 }
 
 ///|
-fn Parser::parse_multiplicative(self : Parser) -> @ast.Expr raise Error {
+fn Parser::parse_multiplicative(
+  self : Parser,
+) -> @ast.Expr raise LocatedParserError {
   let mut left = self.parse_exponentiation()
   while true {
     let op : @ast.BinOp? = match self.peek_kind() {
@@ -505,7 +514,9 @@ fn Parser::parse_multiplicative(self : Parser) -> @ast.Expr raise Error {
 }
 
 ///|
-fn Parser::parse_exponentiation(self : Parser) -> @ast.Expr raise Error {
+fn Parser::parse_exponentiation(
+  self : Parser,
+) -> @ast.Expr raise LocatedParserError {
   let base = self.parse_unary()
   if self.at(StarStar) {
     // Check for unary operator on LHS - this is a syntax error in JS
@@ -537,7 +548,7 @@ fn Parser::parse_exponentiation(self : Parser) -> @ast.Expr raise Error {
 }
 
 ///|
-fn Parser::parse_unary(self : Parser) -> @ast.Expr raise Error {
+fn Parser::parse_unary(self : Parser) -> @ast.Expr raise LocatedParserError {
   // await expression in async context
   if self.peek_kind() is Ident("await") && self.in_async() {
     let tok = self.advance() // consume 'await'
@@ -595,7 +606,7 @@ fn Parser::parse_unary(self : Parser) -> @ast.Expr raise Error {
 }
 
 ///|
-fn Parser::parse_postfix(self : Parser) -> @ast.Expr raise Error {
+fn Parser::parse_postfix(self : Parser) -> @ast.Expr raise LocatedParserError {
   let expr = self.parse_call()
   // [no LineTerminator here] — postfix ++/-- must be on the same line as the operand
   let prev_line = self.tokens[self.pos - 1].loc.line
@@ -619,7 +630,7 @@ fn Parser::parse_postfix(self : Parser) -> @ast.Expr raise Error {
 }
 
 ///|
-fn Parser::parse_call(self : Parser) -> @ast.Expr raise Error {
+fn Parser::parse_call(self : Parser) -> @ast.Expr raise LocatedParserError {
   let mut expr = self.parse_primary()
   // Track if we're in an optional chain - once we see ?., all subsequent
   // member/computed/call accesses in the chain should short-circuit
@@ -775,7 +786,7 @@ fn Parser::parse_call(self : Parser) -> @ast.Expr raise Error {
 }
 
 ///|
-fn Parser::parse_primary(self : Parser) -> @ast.Expr raise Error {
+fn Parser::parse_primary(self : Parser) -> @ast.Expr raise LocatedParserError {
   let tok = self.peek()
   match tok.kind {
     Number(n) => {
@@ -932,7 +943,7 @@ fn Parser::parse_primary(self : Parser) -> @ast.Expr raise Error {
 }
 
 ///|
-fn Parser::parse_new_expr(self : Parser) -> @ast.Expr raise Error {
+fn Parser::parse_new_expr(self : Parser) -> @ast.Expr raise LocatedParserError {
   let loc = self.advance().loc // consume 'new'
   // Check for new.target meta-property
   if self.at(Dot) {
@@ -989,7 +1000,9 @@ fn Parser::parse_new_expr(self : Parser) -> @ast.Expr raise Error {
 }
 
 ///|
-fn Parser::parse_array_literal(self : Parser) -> @ast.Expr raise Error {
+fn Parser::parse_array_literal(
+  self : Parser,
+) -> @ast.Expr raise LocatedParserError {
   let loc = self.advance().loc // consume '['
   let elements : Array[@ast.Expr] = []
   while !self.at(RBracket) && !self.at(EOF) {
@@ -1017,7 +1030,9 @@ fn Parser::parse_array_literal(self : Parser) -> @ast.Expr raise Error {
 }
 
 ///|
-fn Parser::parse_object_literal(self : Parser) -> @ast.Expr raise Error {
+fn Parser::parse_object_literal(
+  self : Parser,
+) -> @ast.Expr raise LocatedParserError {
   let loc = self.advance().loc // consume '{'
   let props : Array[@ast.Property] = []
   while !self.at(RBrace) && !self.at(EOF) {
@@ -1149,65 +1164,59 @@ fn Parser::parse_object_literal(self : Parser) -> @ast.Expr raise Error {
       let gen_start = obj_member_start
       let gen_saved_pos = self.pos
       let gen_name = if gen_computed { None } else { Some(gen_key_name) }
-      let gen_func_data : @ast.Expr = try {
-        let params = self.parse_params()
-        self.push_generator_context(true)
-        self.push_async_context(obj_is_async)
-        let body = self.parse_block_body()
-        self.pop_async_context()
-        self.pop_generator_context()
-        if obj_is_async {
-          @ast.Expr::AsyncGeneratorExpr(
-            gen_name,
-            params,
-            body,
-            gen_mloc,
-            self.consume_source_text(gen_start),
-          )
-        } else {
-          @ast.Expr::GeneratorExpr(
-            gen_name,
-            params,
-            body,
-            gen_mloc,
-            self.consume_source_text(gen_start),
-          )
-        }
-      } catch {
-        Failure::Failure(msg) =>
-          if msg == "REST_PARAM_FOUND" ||
-            msg == "DEFAULT_PARAM_FOUND" ||
-            msg == "DESTRUCTURE_PARAM_FOUND" {
-            self.pos = gen_saved_pos
-            let (ext_params, rest_param) = self.parse_params_ext()
-            self.push_generator_context(true)
-            self.push_async_context(obj_is_async)
-            let body = self.parse_block_body()
-            self.pop_async_context()
-            self.pop_generator_context()
-            if obj_is_async {
-              AsyncGeneratorExprExt(
-                gen_name,
-                ext_params,
-                rest_param,
-                body,
-                gen_mloc,
-                self.consume_source_text(gen_start),
-              )
-            } else {
-              GeneratorExprExt(
-                gen_name,
-                ext_params,
-                rest_param,
-                body,
-                gen_mloc,
-                self.consume_source_text(gen_start),
-              )
-            }
+      let gen_func_data : @ast.Expr = match self.parse_params() {
+        SimpleParamList(params) => {
+          self.push_generator_context(true)
+          self.push_async_context(obj_is_async)
+          let body = self.parse_block_body()
+          self.pop_async_context()
+          self.pop_generator_context()
+          if obj_is_async {
+            @ast.Expr::AsyncGeneratorExpr(
+              gen_name,
+              params,
+              body,
+              gen_mloc,
+              self.consume_source_text(gen_start),
+            )
           } else {
-            located_syntax_error(self.prev_token(), msg)
+            @ast.Expr::GeneratorExpr(
+              gen_name,
+              params,
+              body,
+              gen_mloc,
+              self.consume_source_text(gen_start),
+            )
           }
-        e => raise e
+        }
+        NeedsExtendedParams => {
+          self.pos = gen_saved_pos
+          let (ext_params, rest_param) = self.parse_params_ext()
+          self.push_generator_context(true)
+          self.push_async_context(obj_is_async)
+          let body = self.parse_block_body()
+          self.pop_async_context()
+          self.pop_generator_context()
+          if obj_is_async {
+            AsyncGeneratorExprExt(
+              gen_name,
+              ext_params,
+              rest_param,
+              body,
+              gen_mloc,
+              self.consume_source_text(gen_start),
+            )
+          } else {
+            GeneratorExprExt(
+              gen_name,
+              ext_params,
+              rest_param,
+              body,
+              gen_mloc,
+              self.consume_source_text(gen_start),
+            )
+          }
+        }
       }
       props.push(@ast.Property::Method(gen_prop_key, gen_func_data))
       if !self.at(RBrace) {
@@ -1456,92 +1465,86 @@ fn Parser::parse_object_literal(self : Parser) -> @ast.Expr raise Error {
         self.pop_async_context()
         self.pop_generator_context()
       }
-      let func_data : @ast.Expr = try {
-        let params = self.parse_params()
-        // Validate getter/setter arity
-        match prop_kind {
-          @ast.Get =>
-            if params.length() != 0 {
-              located_syntax_error(
-                self.prev_token(),
-                "Getter must have exactly zero parameters",
-              )
-            }
-          @ast.Set =>
-            if params.length() != 1 {
-              located_syntax_error(
-                self.prev_token(),
-                "Setter must have exactly one parameter",
-              )
-            }
-          @ast.Init | @ast.Spread => ()
-        }
-        let body = self.parse_block_body()
-        self.pop_async_context()
-        self.pop_generator_context()
-        if obj_is_async {
-          @ast.Expr::AsyncFuncExpr(
-            meth_name,
-            params,
-            body,
-            mloc,
-            self.consume_source_text(method_start),
-          )
-        } else {
-          @ast.Expr::FuncExpr(
-            meth_name,
-            params,
-            body,
-            mloc,
-            self.consume_source_text(method_start),
-          )
-        }
-      } catch {
-        Failure::Failure(msg) =>
-          if msg == "REST_PARAM_FOUND" ||
-            msg == "DEFAULT_PARAM_FOUND" ||
-            msg == "DESTRUCTURE_PARAM_FOUND" {
-            self.pos = saved_pos
-            let (ext_params, rest_param) = self.parse_params_ext()
-            if prop_kind == @ast.Set &&
-              (ext_params.length() != 1 || rest_param is Some(_)) {
-              located_syntax_error(
-                self.prev_token(),
-                "Setter must have exactly one non-rest parameter",
-              )
-            }
-            if obj_is_async && params_contain_await(ext_params) {
-              located_syntax_error(
-                self.prev_token(),
-                "Async method formal parameters may not contain await expressions",
-              )
-            }
-            let body = self.parse_block_body()
-            self.pop_async_context()
-            self.pop_generator_context()
-            if obj_is_async {
-              AsyncFuncExprExt(
-                meth_name,
-                ext_params,
-                rest_param,
-                body,
-                mloc,
-                self.consume_source_text(method_start),
-              )
-            } else {
-              FuncExprExt(
-                meth_name,
-                ext_params,
-                rest_param,
-                body,
-                mloc,
-                self.consume_source_text(method_start),
-              )
-            }
-          } else {
-            located_syntax_error(self.prev_token(), msg)
+      let func_data : @ast.Expr = match self.parse_params() {
+        SimpleParamList(params) => {
+          // Validate getter/setter arity
+          match prop_kind {
+            @ast.Get =>
+              if params.length() != 0 {
+                located_syntax_error(
+                  self.prev_token(),
+                  "Getter must have exactly zero parameters",
+                )
+              }
+            @ast.Set =>
+              if params.length() != 1 {
+                located_syntax_error(
+                  self.prev_token(),
+                  "Setter must have exactly one parameter",
+                )
+              }
+            @ast.Init | @ast.Spread => ()
           }
-        e => raise e
+          let body = self.parse_block_body()
+          self.pop_async_context()
+          self.pop_generator_context()
+          if obj_is_async {
+            @ast.Expr::AsyncFuncExpr(
+              meth_name,
+              params,
+              body,
+              mloc,
+              self.consume_source_text(method_start),
+            )
+          } else {
+            @ast.Expr::FuncExpr(
+              meth_name,
+              params,
+              body,
+              mloc,
+              self.consume_source_text(method_start),
+            )
+          }
+        }
+        NeedsExtendedParams => {
+          self.pos = saved_pos
+          let (ext_params, rest_param) = self.parse_params_ext()
+          if prop_kind == @ast.Set &&
+            (ext_params.length() != 1 || rest_param is Some(_)) {
+            located_syntax_error(
+              self.prev_token(),
+              "Setter must have exactly one non-rest parameter",
+            )
+          }
+          if obj_is_async && params_contain_await(ext_params) {
+            located_syntax_error(
+              self.prev_token(),
+              "Async method formal parameters may not contain await expressions",
+            )
+          }
+          let body = self.parse_block_body()
+          self.pop_async_context()
+          self.pop_generator_context()
+          if obj_is_async {
+            AsyncFuncExprExt(
+              meth_name,
+              ext_params,
+              rest_param,
+              body,
+              mloc,
+              self.consume_source_text(method_start),
+            )
+          } else {
+            FuncExprExt(
+              meth_name,
+              ext_params,
+              rest_param,
+              body,
+              mloc,
+              self.consume_source_text(method_start),
+            )
+          }
+        }
       }
       match prop_kind {
         @ast.Get =>
@@ -1603,7 +1606,7 @@ fn Parser::parse_object_literal(self : Parser) -> @ast.Expr raise Error {
 }
 
 ///|
-fn Parser::parse_func_expr(self : Parser) -> @ast.Expr raise Error {
+fn Parser::parse_func_expr(self : Parser) -> @ast.Expr raise LocatedParserError {
   let tok = self.expect(Function)
   // Check for function* (generator expression)
   if self.at(Star) {
@@ -1627,28 +1630,23 @@ fn Parser::parse_func_expr(self : Parser) -> @ast.Expr raise Error {
     self.pop_async_context()
     self.pop_generator_context()
   }
-  let params = self.parse_params() catch {
-    Failure::Failure(msg) =>
-      if msg == "REST_PARAM_FOUND" ||
-        msg == "DEFAULT_PARAM_FOUND" ||
-        msg == "DESTRUCTURE_PARAM_FOUND" {
-        self.pos = saved_pos
-        let (ext_params, rest_param) = self.parse_params_ext()
-        let body = self.parse_block_body()
-        self.pop_async_context()
-        self.pop_generator_context()
-        return FuncExprExt(
-          name,
-          ext_params,
-          rest_param,
-          body,
-          tok.loc,
-          self.consume_source_text(tok.loc.offset),
-        )
-      } else {
-        located_syntax_error(self.prev_token(), msg)
-      }
-    e => raise e
+  let params = match self.parse_params() {
+    SimpleParamList(params) => params
+    NeedsExtendedParams => {
+      self.pos = saved_pos
+      let (ext_params, rest_param) = self.parse_params_ext()
+      let body = self.parse_block_body()
+      self.pop_async_context()
+      self.pop_generator_context()
+      return FuncExprExt(
+        name,
+        ext_params,
+        rest_param,
+        body,
+        tok.loc,
+        self.consume_source_text(tok.loc.offset),
+      )
+    }
   }
   let body = self.parse_block_body()
   self.pop_async_context()
@@ -1666,7 +1664,7 @@ fn Parser::parse_func_expr(self : Parser) -> @ast.Expr raise Error {
 fn Parser::parse_generator_expr(
   self : Parser,
   func_tok : @token.Token,
-) -> @ast.Expr raise Error {
+) -> @ast.Expr raise LocatedParserError {
   let _ = self.expect(Star) // consume *
   // Optional name
   let name : String? = match self.peek_kind() {
@@ -1677,30 +1675,25 @@ fn Parser::parse_generator_expr(
     _ => None
   }
   let saved_pos = self.pos
-  let params = self.parse_params() catch {
-    Failure::Failure(msg) =>
-      if msg == "REST_PARAM_FOUND" ||
-        msg == "DEFAULT_PARAM_FOUND" ||
-        msg == "DESTRUCTURE_PARAM_FOUND" {
-        self.pos = saved_pos
-        let (ext_params, rest_param) = self.parse_params_ext()
-        self.push_generator_context(true)
-        self.push_async_context(false)
-        let body = self.parse_block_body()
-        self.pop_async_context()
-        self.pop_generator_context()
-        return GeneratorExprExt(
-          name,
-          ext_params,
-          rest_param,
-          body,
-          func_tok.loc,
-          self.consume_source_text(func_tok.loc.offset),
-        )
-      } else {
-        located_syntax_error(self.prev_token(), msg)
-      }
-    e => raise e
+  let params = match self.parse_params() {
+    SimpleParamList(params) => params
+    NeedsExtendedParams => {
+      self.pos = saved_pos
+      let (ext_params, rest_param) = self.parse_params_ext()
+      self.push_generator_context(true)
+      self.push_async_context(false)
+      let body = self.parse_block_body()
+      self.pop_async_context()
+      self.pop_generator_context()
+      return GeneratorExprExt(
+        name,
+        ext_params,
+        rest_param,
+        body,
+        func_tok.loc,
+        self.consume_source_text(func_tok.loc.offset),
+      )
+    }
   }
   self.push_generator_context(true)
   self.push_async_context(false)
@@ -1717,7 +1710,9 @@ fn Parser::parse_generator_expr(
 }
 
 ///|
-fn Parser::parse_async_func_expr(self : Parser) -> @ast.Expr raise Error {
+fn Parser::parse_async_func_expr(
+  self : Parser,
+) -> @ast.Expr raise LocatedParserError {
   let tok = self.advance() // consume 'async'
   let _ = self.expect(Function)
   // Check for async generator expression: async function* [name]() {}
@@ -1739,7 +1734,7 @@ fn Parser::parse_async_func_expr(self : Parser) -> @ast.Expr raise Error {
 fn Parser::parse_async_generator_expr(
   self : Parser,
   async_tok : @token.Token,
-) -> @ast.Expr raise Error {
+) -> @ast.Expr raise LocatedParserError {
   let _ = self.expect(Star) // consume *
   // Optional name
   let name : String? = match self.peek_kind() {
@@ -1761,7 +1756,7 @@ fn Parser::parse_async_func_body(
   name : String?,
   is_generator~ : Bool,
   loc : @token.Loc,
-) -> @ast.Expr raise Error {
+) -> @ast.Expr raise LocatedParserError {
   let saved_pos = self.pos
   // Push context before params so nested async-function params are isolated
   // from any outer generator's context (mirrors fix in parse_func_expr).
@@ -1771,46 +1766,41 @@ fn Parser::parse_async_func_body(
     self.pop_async_context()
     self.pop_generator_context()
   }
-  let params = self.parse_params() catch {
-    Failure::Failure(msg) =>
-      if msg == "REST_PARAM_FOUND" ||
-        msg == "DEFAULT_PARAM_FOUND" ||
-        msg == "DESTRUCTURE_PARAM_FOUND" {
-        self.pos = saved_pos
-        let (ext_params, rest_param) = self.parse_params_ext()
-        if params_contain_await(ext_params) ||
-          (is_generator && params_contain_yield(ext_params)) {
-          located_syntax_error(
-            self.prev_token(),
-            "Async formal parameters may not contain await/yield expressions",
-          )
-        }
-        let body = self.parse_block_body()
-        self.pop_async_context()
-        self.pop_generator_context()
-        return if is_generator {
-          AsyncGeneratorExprExt(
-            name,
-            ext_params,
-            rest_param,
-            body,
-            loc,
-            self.consume_source_text(loc.offset),
-          )
-        } else {
-          AsyncFuncExprExt(
-            name,
-            ext_params,
-            rest_param,
-            body,
-            loc,
-            self.consume_source_text(loc.offset),
-          )
-        }
-      } else {
-        located_syntax_error(self.prev_token(), msg)
+  let params = match self.parse_params() {
+    SimpleParamList(params) => params
+    NeedsExtendedParams => {
+      self.pos = saved_pos
+      let (ext_params, rest_param) = self.parse_params_ext()
+      if params_contain_await(ext_params) ||
+        (is_generator && params_contain_yield(ext_params)) {
+        located_syntax_error(
+          self.prev_token(),
+          "Async formal parameters may not contain await/yield expressions",
+        )
       }
-    e => raise e
+      let body = self.parse_block_body()
+      self.pop_async_context()
+      self.pop_generator_context()
+      return if is_generator {
+        AsyncGeneratorExprExt(
+          name,
+          ext_params,
+          rest_param,
+          body,
+          loc,
+          self.consume_source_text(loc.offset),
+        )
+      } else {
+        AsyncFuncExprExt(
+          name,
+          ext_params,
+          rest_param,
+          body,
+          loc,
+          self.consume_source_text(loc.offset),
+        )
+      }
+    }
   }
   let body = self.parse_block_body()
   self.pop_async_context()
@@ -1829,7 +1819,9 @@ fn Parser::parse_async_func_body(
 }
 
 ///|
-fn Parser::parse_yield_expr(self : Parser) -> @ast.Expr raise Error {
+fn Parser::parse_yield_expr(
+  self : Parser,
+) -> @ast.Expr raise LocatedParserError {
   let tok = self.expect(Yield)
   // Check for yield* (delegate)
   // No LineTerminator between yield and * — we check if * is on same line
@@ -1872,7 +1864,7 @@ fn Parser::parse_yield_expr(self : Parser) -> @ast.Expr raise Error {
 fn Parser::parse_arrow_body(
   self : Parser,
   is_async~ : Bool = false,
-) -> Array[@ast.Stmt] raise Error {
+) -> Array[@ast.Stmt] raise LocatedParserError {
   // Arrow functions are never generators; yield is illegal inside them
   self.push_generator_context(false)
   self.push_async_context(is_async)
@@ -1892,7 +1884,7 @@ fn Parser::parse_arrow_body(
 fn extract_arrow_params(
   expr : @ast.Expr,
   fallback_loc : @token.Loc,
-) -> Array[String] raise Error {
+) -> Array[String] raise LocatedParserError {
   match expr {
     Ident(name, _) => [name]
     Grouping(inner, loc) => extract_arrow_params(inner, loc)
@@ -1917,11 +1909,11 @@ fn extract_arrow_params(
 fn expr_to_ext_arrow_params(
   expr : @ast.Expr,
   fallback_loc : @token.Loc,
-) -> (Array[@ast.Param], String?) raise Error {
+) -> (Array[@ast.Param], String?) raise LocatedParserError {
   let params : Array[@ast.Param] = []
   let mut rest_param : String? = None
   let mut synth_idx = 0
-  fn collect(e : @ast.Expr) -> Unit raise Error {
+  fn collect(e : @ast.Expr) -> Unit raise LocatedParserError {
     match e {
       Ident(name, _) =>
         params.push({
@@ -1979,7 +1971,7 @@ fn expr_to_ext_arrow_params(
 fn expr_to_pattern(
   expr : @ast.Expr,
   fallback_loc : @token.Loc,
-) -> @ast.Pattern raise Error {
+) -> @ast.Pattern raise LocatedParserError {
   match expr {
     Ident(name, _) => IdentPat(name)
     ArrayLit(elements, arr_loc) => {
@@ -2104,7 +2096,9 @@ fn expr_to_pattern(
 }
 
 ///|
-fn Parser::parse_class_expr(self : Parser) -> @ast.Expr raise Error {
+fn Parser::parse_class_expr(
+  self : Parser,
+) -> @ast.Expr raise LocatedParserError {
   let tok = self.expect(Class)
   // Optional name
   let name : String? = match self.peek_kind() {
@@ -2132,7 +2126,9 @@ fn Parser::parse_class_expr(self : Parser) -> @ast.Expr raise Error {
 
 ///|
 /// Parse class heritage (superclass expression)
-fn Parser::parse_class_heritage(self : Parser) -> @ast.Expr raise Error {
+fn Parser::parse_class_heritage(
+  self : Parser,
+) -> @ast.Expr raise LocatedParserError {
   // Parse the superclass expression - can be an identifier or member expression
   let mut expr = self.parse_primary()
   while self.at(Dot) {
@@ -2156,7 +2152,7 @@ priv enum SeenPrivateKind {
 ///|
 fn Parser::parse_class_body(
   self : Parser,
-) -> Array[@ast.ClassMember] raise Error {
+) -> Array[@ast.ClassMember] raise LocatedParserError {
   self.class_body_depth += 1
   let _ = self.expect(LBrace)
   let members : Array[@ast.ClassMember] = []
@@ -2238,7 +2234,9 @@ fn Parser::parse_class_body(
 
 ///|
 /// Parse a class member (method or field)
-fn Parser::parse_class_member(self : Parser) -> @ast.ClassMember raise Error {
+fn Parser::parse_class_member(
+  self : Parser,
+) -> @ast.ClassMember raise LocatedParserError {
   // Check for static modifier — but only if the token after `static` would not
   // make `static` itself a member name (e.g. `static() {}` or `static = 1`).
   let is_static = if self.peek_kind() == Static {
@@ -2569,84 +2567,79 @@ fn Parser::parse_class_member(self : Parser) -> @ast.ClassMember raise Error {
   let mloc = self.peek().loc
   let method_start = class_member_start
   let saved_pos = self.pos
-  let params = self.parse_params() catch {
-    Failure::Failure(msg) =>
-      if msg == "REST_PARAM_FOUND" ||
-        msg == "DEFAULT_PARAM_FOUND" ||
-        msg == "DESTRUCTURE_PARAM_FOUND" {
-        self.pos = saved_pos
-        let (ext_params, rest_param) = self.parse_params_ext()
-        match method_kind {
-          @ast.Get =>
-            if ext_params.length() != 0 {
-              located_syntax_error(
-                self.prev_token(),
-                "Getter must have exactly zero parameters",
-              )
-            }
-          @ast.Set =>
-            if ext_params.length() != 1 || rest_param is Some(_) {
-              located_syntax_error(
-                self.prev_token(),
-                "Setter must have exactly one non-rest parameter",
-              )
-            }
-          @ast.Init | @ast.Spread => ()
-        }
-        self.push_generator_context(is_generator)
-        self.push_async_context(is_async)
-        let body = self.parse_block_body()
-        self.pop_async_context()
-        self.pop_generator_context()
-        let func_val : @ast.Expr = if is_async && is_generator {
-          AsyncGeneratorExprExt(
-            None,
-            ext_params,
-            rest_param,
-            body,
-            mloc,
-            self.consume_source_text(method_start),
-          )
-        } else if is_async {
-          AsyncFuncExprExt(
-            None,
-            ext_params,
-            rest_param,
-            body,
-            mloc,
-            self.consume_source_text(method_start),
-          )
-        } else if is_generator {
-          GeneratorExprExt(
-            None,
-            ext_params,
-            rest_param,
-            body,
-            mloc,
-            self.consume_source_text(method_start),
-          )
-        } else {
-          FuncExprExt(
-            None,
-            ext_params,
-            rest_param,
-            body,
-            mloc,
-            self.consume_source_text(method_start),
-          )
-        }
-        return @ast.ClassMember::Method({
-          key: key_expr,
-          value: func_val,
-          kind: method_kind,
-          computed,
-          is_static,
-          is_private: is_private_member,
-        })
-      } else {
-        located_syntax_error(self.prev_token(), msg)
+  let params = match self.parse_params() {
+    SimpleParamList(params) => params
+    NeedsExtendedParams => {
+      self.pos = saved_pos
+      let (ext_params, rest_param) = self.parse_params_ext()
+      match method_kind {
+        @ast.Get =>
+          if ext_params.length() != 0 {
+            located_syntax_error(
+              self.prev_token(),
+              "Getter must have exactly zero parameters",
+            )
+          }
+        @ast.Set =>
+          if ext_params.length() != 1 || rest_param is Some(_) {
+            located_syntax_error(
+              self.prev_token(),
+              "Setter must have exactly one non-rest parameter",
+            )
+          }
+        @ast.Init | @ast.Spread => ()
       }
-    e => raise e
+      self.push_generator_context(is_generator)
+      self.push_async_context(is_async)
+      let body = self.parse_block_body()
+      self.pop_async_context()
+      self.pop_generator_context()
+      let func_val : @ast.Expr = if is_async && is_generator {
+        AsyncGeneratorExprExt(
+          None,
+          ext_params,
+          rest_param,
+          body,
+          mloc,
+          self.consume_source_text(method_start),
+        )
+      } else if is_async {
+        AsyncFuncExprExt(
+          None,
+          ext_params,
+          rest_param,
+          body,
+          mloc,
+          self.consume_source_text(method_start),
+        )
+      } else if is_generator {
+        GeneratorExprExt(
+          None,
+          ext_params,
+          rest_param,
+          body,
+          mloc,
+          self.consume_source_text(method_start),
+        )
+      } else {
+        FuncExprExt(
+          None,
+          ext_params,
+          rest_param,
+          body,
+          mloc,
+          self.consume_source_text(method_start),
+        )
+      }
+      return @ast.ClassMember::Method({
+        key: key_expr,
+        value: func_val,
+        kind: method_kind,
+        computed,
+        is_static,
+        is_private: is_private_member,
+      })
+    }
   }
   match method_kind {
     @ast.Get =>
@@ -2709,7 +2702,9 @@ fn Parser::parse_class_member(self : Parser) -> @ast.ClassMember raise Error {
 
 ///|
 /// Parse super expression (super call or super member access)
-fn Parser::parse_super_expr(self : Parser) -> @ast.Expr raise Error {
+fn Parser::parse_super_expr(
+  self : Parser,
+) -> @ast.Expr raise LocatedParserError {
   let tok = self.expect(Super)
   // Check what follows super
   if self.at(LParen) {
