@@ -8,6 +8,9 @@ import {
 }
 
 // Values
+pub const MAX_SAFE_INTEGER : Int64 = 9007199254740991
+
+pub const MIN_SAFE_INTEGER : Int64 = -9007199254740991
 
 // Errors
 pub(all) suberror EngineError {
@@ -250,6 +253,7 @@ pub fn SourcePosition::to_repr(Self) -> @debug.Repr
 type Value
 pub fn Value::as_bool(Self) -> Bool raise EngineError
 pub fn Value::as_int(Self) -> Int32 raise EngineError
+pub fn Value::as_int64(Self) -> Int64 raise EngineError
 pub fn Value::as_number(Self) -> Double raise EngineError
 pub fn Value::as_string(Self) -> String raise EngineError
 pub fn Value::call(Self, ArrayView[&IntoValue], this? : Self, policy? : @runtime.ExecutionPolicy) -> Self raise EngineError

@@ -216,7 +216,7 @@ the active call:
 |---|---|---|
 | **Agent & lifecycle** | `dowdiness/js_engine` | `Agent`, `AgentState`, `create_realm`, `drain_jobs`, `has_pending_jobs`, `with_policy`, `check_budget`, `state`, `terminal_cause`, `close` |
 | **Realm, scripts & modules** | `dowdiness/js_engine` | `Realm`, `Script`, `Module`, `eval`, `eval_as`, `parse_script`, `evaluate_script`, `parse_module`, `evaluate_module`, `evaluate_modules`, `module_namespace`, `global_this`, `get` / `set`, `define_global`, `enqueue_job`, `detach_array_buffer` |
-| **Values & conversions** | `dowdiness/js_engine` | `Value`, `ValueKind`, `PromiseState`, `promise_state`, `IntoValue`, `FromValue`, `call`, `call_as`, `call_method`, `construct`, `to_json`, `to_array`, `own_keys` |
+| **Values & conversions** | `dowdiness/js_engine` | `Value`, `ValueKind`, `PromiseState`, `promise_state`, `MIN_SAFE_INTEGER`, `MAX_SAFE_INTEGER`, `as_int`, `as_int64`, `IntoValue`, `FromValue`, `call`, `call_as`, `call_method`, `construct`, `to_json`, `to_array`, `own_keys` |
 | **Host callbacks & hooks** | `dowdiness/js_engine` | `CallContext`, `HostHooks`, `ModuleSource`, `RejectionOperation`, `Realm::define_function`, `Realm::create_function` |
 | **Limits & diagnostics** | `dowdiness/js_engine` | `ExecutionPolicy`, `ExecutionPolicyError`, `InterruptionHandle`, `EngineError`, `Diagnostic`, `FailureKind`, `Operation`, `Phase`, `EngineIntegrity`, `RetainedEffects`, `PendingJobs`, `SourceLocation`, `SourcePosition` |
 | **Web APIs** | `dowdiness/js_engine/web_apis` | `install_all`, `install_console`, `install_timers`, `install_queue_microtask`, `Console`, `ConsoleMode`, `ConsoleOutput`, `ConsoleOutputKind`, `Timers` |
@@ -306,6 +306,59 @@ accessors, non-enumerable or symbol properties, objects with internal/host
 state, or non-plain objects) raise `EngineError::ConversionFailed(Diagnostic)`.
 Promises are not awaited; call `agent.drain_jobs()` and inspect settled results
 afterward.
+
+### Integer conversions and IEEE-754 precision guarantees
+
+JavaScript has a single `Number` representation: IEEE-754 binary64 (64-bit
+floating point). All `Int32` values (`[-2^31, 2^31 - 1]`) are exact in binary64,
+but `Int64` values are only contiguous and uniquely representable inside the
+ECMA-262 safe-integer range `[MIN_SAFE_INTEGER, MAX_SAFE_INTEGER]`
+(`[-9007199254740991, 9007199254740991]`, i.e. `[-(2^53 - 1), 2^53 - 1]`).
+
+To prevent silent rounding, truncation, or saturation across the host boundary,
+all integer conversions are **checked by default**:
+
+| Conversion | Accepted inputs | Failure |
+|---|---|---|
+| `IntoValue for Int32` | Every `Int32` (always lossless) | Only `InvalidState` if `Agent` is `Closed`/`Faulted` |
+| `IntoValue for Int64` | `MIN_SAFE_INTEGER <= n <= MAX_SAFE_INTEGER` | `ConversionFailed(Diagnostic)` outside safe range |
+| `Value::as_int` / `FromValue for Int32` | Finite JS `Number` with no fractional part in `[-2147483648, 2147483647]` (`-0.0` maps to `0`) | `TypeMismatch` for non-`Number`; `ConversionFailed(Diagnostic)` for `NaN`, `±Infinity`, fractions, or out-of-range numbers |
+| `Value::as_int64` / `FromValue for Int64` | Finite JS `Number` with no fractional part in `[MIN_SAFE_INTEGER, MAX_SAFE_INTEGER]` (`-0.0` maps to `0L`) | `TypeMismatch` for non-`Number`; `ConversionFailed(Diagnostic)` for `NaN`, `±Infinity`, fractions, or out-of-range numbers |
+
+- **Safe-integer range vs. individually representable values**: Certain values
+  outside `[MIN_SAFE_INTEGER, MAX_SAFE_INTEGER]` (such as `±2^53` or `-2^63`)
+  happen to have exact binary64 encodings, but adjacent integers (`2^53 + 1`)
+  round to the same `Number` (`2^53`). Both `IntoValue for Int64` and
+  `Value::as_int64` / `FromValue for Int64` reject values outside
+  `[MIN_SAFE_INTEGER, MAX_SAFE_INTEGER]` rather than allowing non-contiguous
+  holes.
+- **Diagnostics**: Failed integer checks raise `EngineError::ConversionFailed`
+  with `kind == FailureKind::TypeError`, `operation == Operation::Convert`,
+  `phase == Phase::Conversion`, `integrity == EngineIntegrity::Reusable`,
+  `retained_effects == RetainedEffects::None`, and the current `pending_jobs`
+  snapshot. The `Agent` remains `Available`.
+- **JSON path precision limit**: `IntoValue for Json` and `Value::to_json()`
+  marshal JSON numbers through IEEE-754 binary64 `Number` values and therefore
+  share the same `±(2^53 - 1)` safe-integer precision boundary. Do not rely on
+  JSON numbers to transport arbitrary 64-bit IDs.
+- **Arbitrary 64-bit IDs and `BigInt`**: Do not expect arbitrary 64-bit IDs to
+  survive conversion through JS `Number` (language-level `BigInt` support is
+  tracked separately). Transport 64-bit identifiers as decimal strings across
+  the JS boundary:
+
+```moonbit
+let id : Int64 = 9007199254740993L
+let echoed : String = js_fn.call_as([id.to_string()])
+let round_tripped : Int64 = @string.parse_int64(echoed)
+```
+
+- **Explicit lossy truncation**: If a caller intentionally wants C/JS-style
+  truncation or saturation from a `Number`, opt in explicitly via `as_number()`:
+
+```moonbit
+let truncated_i32 : Int32 = val.as_number().to_int()
+let truncated_i64 : Int64 = val.as_number().to_int64()
+```
 
 ## Globals (`Realm::set` vs `Realm::define_global`)
 

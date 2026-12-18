@@ -1000,6 +1000,24 @@
       "symbol": "Value::promise_state",
       "category": "stable_embedding",
       "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "MIN_SAFE_INTEGER",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "MAX_SAFE_INTEGER",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "Value::as_int64",
+      "category": "stable_embedding",
+      "reason": "documented root embedding API surface"
     }
   ]
 }

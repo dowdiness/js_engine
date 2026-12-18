@@ -84,6 +84,63 @@ pub impl IntoValue for Bool with fn into_value(self, realm) raise EngineError {
 }
 
 ///|
+/// Minimum IEEE-754 binary64 safe integer (`-(2^53 - 1)`, `Number.MIN_SAFE_INTEGER`).
+pub const MIN_SAFE_INTEGER : Int64 = -9007199254740991L
+
+///|
+/// Maximum IEEE-754 binary64 safe integer (`2^53 - 1`, `Number.MAX_SAFE_INTEGER`).
+pub const MAX_SAFE_INTEGER : Int64 = 9007199254740991L
+
+///|
+const MIN_INT32_DOUBLE : Double = -2147483648.0
+
+///|
+const MAX_INT32_DOUBLE : Double = 2147483647.0
+
+///|
+const MIN_SAFE_INTEGER_DOUBLE : Double = -9007199254740991.0
+
+///|
+const MAX_SAFE_INTEGER_DOUBLE : Double = 9007199254740991.0
+
+///|
+fn[T] raise_conversion_failed(
+  realm : Realm,
+  message : String,
+) -> T raise EngineError {
+  raise ConversionFailed(
+    make_diagnostic(
+      kind=FailureKind::TypeError,
+      message~,
+      operation=Operation::Convert,
+      phase=Phase::Conversion,
+      integrity=EngineIntegrity::Reusable,
+      retained_effects=RetainedEffects::None,
+      pending_jobs=realm.agent.pending_jobs_snapshot(),
+    ),
+  )
+}
+
+///|
+fn require_exact_integer_double(
+  realm : Realm,
+  n : Double,
+) -> Unit raise EngineError {
+  if n.is_nan() || n.is_inf() {
+    raise_conversion_failed(
+      realm,
+      "Cannot convert non-finite number \{n} to an integer",
+    )
+  }
+  if n.trunc() != n {
+    raise_conversion_failed(
+      realm,
+      "Cannot convert non-integer number \{n} to an integer",
+    )
+  }
+}
+
+///|
 pub impl IntoValue for Int32 with fn into_value(self, realm) raise EngineError {
   realm.agent.require_live(Operation::Convert)
   { realm, raw: @runtime.Number(self.to_double()), }
@@ -92,6 +149,12 @@ pub impl IntoValue for Int32 with fn into_value(self, realm) raise EngineError {
 ///|
 pub impl IntoValue for Int64 with fn into_value(self, realm) raise EngineError {
   realm.agent.require_live(Operation::Convert)
+  if self < MIN_SAFE_INTEGER || self > MAX_SAFE_INTEGER {
+    raise_conversion_failed(
+      realm,
+      "Int64 \{self} is outside the IEEE-754 safe integer range [-9007199254740991, 9007199254740991]",
+    )
+  }
   { realm, raw: @runtime.Number(self.to_double()), }
 }
 
@@ -112,17 +175,7 @@ pub impl IntoValue for Json with fn into_value(self, realm) raise EngineError {
   realm.agent.require_live(Operation::Convert)
   let raw = @runtime.json_to_realm_value(realm.interp.realm_state, self) catch {
     @runtime.JsonBridgeFailure(message) =>
-      raise ConversionFailed(
-        make_diagnostic(
-          kind=FailureKind::TypeError,
-          message~,
-          operation=Operation::Convert,
-          phase=Phase::Conversion,
-          integrity=EngineIntegrity::Reusable,
-          retained_effects=RetainedEffects::None,
-          pending_jobs=realm.agent.pending_jobs_snapshot(),
-        ),
-      )
+      raise_conversion_failed(realm, message)
   }
   { realm, raw, }
 }
@@ -160,17 +213,7 @@ pub impl IntoValue for BytesView with fn into_value(self, realm) raise EngineErr
   match @runtime.make_arraybuffer_from_bytes(realm.interp.realm_state, self) {
     Some(raw) => { realm, raw, }
     None =>
-      raise ConversionFailed(
-        make_diagnostic(
-          kind=FailureKind::TypeError,
-          message="ArrayBuffer allocation size is too large",
-          operation=Operation::Convert,
-          phase=Phase::Conversion,
-          integrity=EngineIntegrity::Reusable,
-          retained_effects=RetainedEffects::None,
-          pending_jobs=realm.agent.pending_jobs_snapshot(),
-        ),
-      )
+      raise_conversion_failed(realm, "ArrayBuffer allocation size is too large")
   }
 }
 
@@ -215,7 +258,7 @@ pub impl FromValue for Int32 with fn from_value(value) raise EngineError {
 
 ///|
 pub impl FromValue for Int64 with fn from_value(value) raise EngineError {
-  value.as_number().to_int64()
+  value.as_int64()
 }
 
 ///|
@@ -262,16 +305,9 @@ pub impl FromValue for Bytes with fn from_value(value) raise EngineError {
     Err(@runtime.NotArrayBuffer) =>
       raise TypeMismatch(expected="ArrayBuffer", actual=value.kind())
     Err(@runtime.Detached) =>
-      raise ConversionFailed(
-        make_diagnostic(
-          kind=FailureKind::TypeError,
-          message="Cannot convert a detached ArrayBuffer to Bytes",
-          operation=Operation::Convert,
-          phase=Phase::Conversion,
-          integrity=EngineIntegrity::Reusable,
-          retained_effects=RetainedEffects::None,
-          pending_jobs=value.realm.agent.pending_jobs_snapshot(),
-        ),
+      raise_conversion_failed(
+        value.realm,
+        "Cannot convert a detached ArrayBuffer to Bytes",
       )
   }
 }
@@ -345,8 +381,33 @@ pub fn Value::as_number(self : Value) -> Double raise EngineError {
 }
 
 ///|
+/// Extract a finite, exact integer JavaScript `Number` in the `Int32` range
+/// `[-2147483648, 2147483647]` (accepting `-0.0` as `0`).
 pub fn Value::as_int(self : Value) -> Int32 raise EngineError {
-  self.as_number().to_int()
+  let n = self.as_number()
+  require_exact_integer_double(self.realm, n)
+  if n < MIN_INT32_DOUBLE || n > MAX_INT32_DOUBLE {
+    raise_conversion_failed(
+      self.realm,
+      "Number \{n} is outside the Int32 range [-2147483648, 2147483647]",
+    )
+  }
+  n.to_int()
+}
+
+///|
+/// Extract a finite, exact integer JavaScript `Number` in the IEEE-754 safe
+/// integer range `[MIN_SAFE_INTEGER, MAX_SAFE_INTEGER]` (accepting `-0.0` as `0L`).
+pub fn Value::as_int64(self : Value) -> Int64 raise EngineError {
+  let n = self.as_number()
+  require_exact_integer_double(self.realm, n)
+  if n < MIN_SAFE_INTEGER_DOUBLE || n > MAX_SAFE_INTEGER_DOUBLE {
+    raise_conversion_failed(
+      self.realm,
+      "Number \{n} is outside the IEEE-754 safe integer range [-9007199254740991, 9007199254740991]",
+    )
+  }
+  n.to_int64()
 }
 
 ///|
@@ -364,17 +425,7 @@ pub fn Value::to_json(self : Value) -> Json raise EngineError {
   self.realm.agent.require_live(Operation::Convert)
   @runtime.realm_value_to_json(self.realm.interp.realm_state, self.raw) catch {
     @runtime.JsonBridgeFailure(message) =>
-      raise ConversionFailed(
-        make_diagnostic(
-          kind=FailureKind::TypeError,
-          message~,
-          operation=Operation::Convert,
-          phase=Phase::Conversion,
-          integrity=EngineIntegrity::Reusable,
-          retained_effects=RetainedEffects::None,
-          pending_jobs=self.realm.agent.pending_jobs_snapshot(),
-        ),
-      )
+      raise_conversion_failed(self.realm, message)
   }
 }
 
