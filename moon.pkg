@@ -9,3 +9,8 @@ import {
   "dowdiness/js_engine/errors",
   "dowdiness/js_engine/token",
 }
+
+import {
+  "moonbitlang/core/json",
+  "moonbitlang/core/string",
+} for "test"
