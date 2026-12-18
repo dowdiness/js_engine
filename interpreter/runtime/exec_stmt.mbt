@@ -262,6 +262,28 @@ fn Interpreter::exec_stmt(
   env : Environment,
   label~ : String? = None,
 ) -> Signal raise Error {
+  let result : Result[Signal, Error] = Ok(
+    self.exec_stmt_inner(ctx, stmt, env, label~),
+  ) catch {
+    error => Err(error)
+  }
+  match result {
+    Ok(signal) => signal
+    Err(err) => {
+      record_source_failure_location(self.realm_state, err, Some(stmt.loc()))
+      raise err
+    }
+  }
+}
+
+///|
+fn Interpreter::exec_stmt_inner(
+  self : Interpreter,
+  ctx : ExecContext,
+  stmt : @ast.Stmt,
+  env : Environment,
+  label~ : String? = None,
+) -> Signal raise Error {
   self.observe_execution_step()
   match stmt {
     ExprStmt(expr, _) => Normal(self.eval_expr(ctx, expr, env))
@@ -612,9 +634,9 @@ fn Interpreter::exec_stmt(
     }
     BreakStmt(label, _) => BreakSignal(None, label)
     ContinueStmt(label, _) => ContinueSignal(None, label)
-    ThrowStmt(expr, _) => {
+    ThrowStmt(expr, loc) => {
       let value = self.eval_expr(ctx, expr, env)
-      raise JsException(value)
+      raise_js_exception(self.realm_state, value, loc~)
     }
     TryCatchStmt(try_body, catch_param, catch_body, finally_body, _) =>
       self.exec_try_catch(

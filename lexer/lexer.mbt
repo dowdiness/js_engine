@@ -170,10 +170,62 @@ fn resolve_keyword(s : String) -> @token.TokenKind {
 ///   for `Script` and `Module` goals, and rejected for `FunctionBody`.
 /// - Annex B §B.1.1 HTML-like comments (`<!--` and line-start `-->`) are
 ///   accepted for `Script` and `FunctionBody` goals and disallowed for `Module`.
+
+///|
+priv suberror LocatedLexError {
+  LocatedLexError(message~ : String, loc~ : @token.Loc)
+}
+
+///|
+fn[T] located_lex_error(
+  loc : @token.Loc,
+  message : String,
+) -> T raise LocatedLexError {
+  raise LocatedLexError(message~, loc~)
+}
+
+///|
 pub fn tokenize(
   source : String,
   goal~ : @token.ParseGoal,
 ) -> Array[@token.Token] raise Error {
+  tokenize_located(source, goal~) catch {
+    LocatedLexError(message~, loc=_) => raise @errors.SyntaxError(message~)
+  }
+}
+
+///|
+pub struct LexFailure {
+  cause_ : Error
+  loc_ : @token.Loc
+}
+
+///|
+pub fn LexFailure::cause(self : LexFailure) -> Error noraise {
+  self.cause_
+}
+
+///|
+pub fn LexFailure::loc(self : LexFailure) -> @token.Loc noraise {
+  self.loc_
+}
+
+///|
+pub fn tokenize_diagnostic(
+  source : String,
+  goal~ : @token.ParseGoal,
+) -> Result[Array[@token.Token], LexFailure] noraise {
+  Ok(tokenize_located(source, goal~)) catch {
+    LocatedLexError(message~, loc~) =>
+      Err({ cause_: @errors.SyntaxError(message~), loc_: loc, })
+  }
+}
+
+///|
+fn tokenize_located(
+  source : String,
+  goal~ : @token.ParseGoal,
+) -> Array[@token.Token] raise LocatedLexError {
   let tokens : Array[@token.Token] = []
   let mut line = 1
   let mut col = 1
@@ -256,7 +308,7 @@ pub fn tokenize(
   // Parse unicode escape after \u has been consumed.
   // offset should point at '{' or first hex digit.
   // Returns the code point as Int.
-  fn parse_unicode_escape() -> Int32 raise Error {
+  fn parse_unicode_escape() -> Int32 raise LocatedLexError {
     if offset < len && char_at(offset) == '{' {
       // \u{XXXXX} extended form
       offset += 1
@@ -269,21 +321,24 @@ pub fn tokenize(
       }
       let hex_str = hex_buf.to_string()
       if hex_str.length() == 0 || hex_str.length() > 6 {
-        raise @errors.SyntaxError(
-          message="Invalid Unicode escape sequence at line \{line}, col \{col}",
+        located_lex_error(
+          make_loc(),
+          "Invalid Unicode escape sequence at line \{line}, col \{col}",
         )
       }
       if offset >= len || char_at(offset) != '}' {
-        raise @errors.SyntaxError(
-          message="Invalid Unicode escape sequence at line \{line}, col \{col}",
+        located_lex_error(
+          make_loc(),
+          "Invalid Unicode escape sequence at line \{line}, col \{col}",
         )
       }
       offset += 1 // skip }
       col += 1
       let cp = parse_hex(hex_str).to_int()
       if cp > 0x10FFFF {
-        raise @errors.SyntaxError(
-          message="Undefined Unicode code-point at line \{line}, col \{col}",
+        located_lex_error(
+          make_loc(),
+          "Undefined Unicode code-point at line \{line}, col \{col}",
         )
       }
       cp
@@ -293,8 +348,9 @@ pub fn tokenize(
       let mut count = 0
       while count < 4 {
         if offset >= len || !is_hex_digit(char_at(offset)) {
-          raise @errors.SyntaxError(
-            message="Invalid Unicode escape sequence at line \{line}, col \{col}",
+          located_lex_error(
+            make_loc(),
+            "Invalid Unicode escape sequence at line \{line}, col \{col}",
           )
         }
         hex_buf.write_char(char_at(offset))
@@ -311,7 +367,7 @@ pub fn tokenize(
     (c == '\\' && offset + 1 < len && char_at(offset + 1) == 'u')
   }
 
-  fn scan_identifier(c : Char) -> (String, Bool) raise Error {
+  fn scan_identifier(c : Char) -> (String, Bool) raise LocatedLexError {
     let ident_buf = StringBuilder()
     let mut has_escape = false
     if c == '\\' {
@@ -321,8 +377,9 @@ pub fn tokenize(
       col += 2
       let cp = parse_unicode_escape()
       if !is_id_start_cp(cp) {
-        raise @errors.SyntaxError(
-          message="Invalid Unicode escape sequence at line \{line}, col \{col}",
+        located_lex_error(
+          make_loc(),
+          "Invalid Unicode escape sequence at line \{line}, col \{col}",
         )
       }
       write_code_point(ident_buf, cp)
@@ -343,8 +400,9 @@ pub fn tokenize(
         col += 2
         let cp = parse_unicode_escape()
         if !is_id_continue_cp(cp) {
-          raise @errors.SyntaxError(
-            message="Invalid Unicode escape sequence at line \{line}, col \{col}",
+          located_lex_error(
+            make_loc(),
+            "Invalid Unicode escape sequence at line \{line}, col \{col}",
           )
         }
         write_code_point(ident_buf, cp)
@@ -362,7 +420,7 @@ pub fn tokenize(
     is_valid : (Char) -> Bool,
     missing_msg : String,
     buf : StringBuilder,
-  ) -> Unit raise Error {
+  ) -> Unit raise LocatedLexError {
     let mut has_digits = false
     let mut prev_underscore = true // prevents a leading underscore
     while offset < len {
@@ -375,8 +433,9 @@ pub fn tokenize(
         prev_underscore = false
       } else if ch == '_' {
         if prev_underscore {
-          raise @errors.SyntaxError(
-            message="Numeric separator cannot appear consecutively at line \{line}, col \{col}",
+          located_lex_error(
+            make_loc(),
+            "Numeric separator cannot appear consecutively at line \{line}, col \{col}",
           )
         }
         prev_underscore = true
@@ -387,11 +446,12 @@ pub fn tokenize(
       }
     }
     if !has_digits {
-      raise @errors.SyntaxError(message=missing_msg)
+      located_lex_error(make_loc(), missing_msg)
     }
     if prev_underscore && buf.to_string().length() > 0 {
-      raise @errors.SyntaxError(
-        message="Numeric separator cannot appear at the end at line \{line}, col \{col - 1}",
+      located_lex_error(
+        make_loc(),
+        "Numeric separator cannot appear at the end at line \{line}, col \{col - 1}",
       )
     }
   }
@@ -399,7 +459,7 @@ pub fn tokenize(
   // Returns (raw, cooked, has_expr).
   // raw: verbatim template section with \r\n normalized to \n (TRV).
   // cooked: escape-processed value; None when any escape is invalid (NotEscapeSequence).
-  fn scan_template_string() -> (String, String?, Bool) raise Error {
+  fn scan_template_string() -> (String, String?, Bool) raise LocatedLexError {
     let cooked_buf = StringBuilder()
     let raw_buf = StringBuilder()
     let mut cooked_valid = true
@@ -582,8 +642,9 @@ pub fn tokenize(
         advance_char(tc)
       }
     }
-    raise @errors.SyntaxError(
-      message="Unterminated template literal at line \{line}, col \{col}",
+    located_lex_error(
+      make_loc(),
+      "Unterminated template literal at line \{line}, col \{col}",
     )
   }
 
@@ -750,8 +811,9 @@ pub fn tokenize(
             }
             // Line terminators are not allowed in regex literals
             if is_line_terminator(rc) {
-              raise @errors.SyntaxError(
-                message="Unterminated regex literal at line \{rloc.line}, col \{rloc.col}",
+              located_lex_error(
+                rloc,
+                "Unterminated regex literal at line \{rloc.line}, col \{rloc.col}",
               )
             }
             if rc == '[' {
@@ -775,8 +837,9 @@ pub fn tokenize(
             col += 1
           }
           if offset >= len {
-            raise @errors.SyntaxError(
-              message="Unterminated regex literal at line \{rloc.line}, col \{rloc.col}",
+            located_lex_error(
+              rloc,
+              "Unterminated regex literal at line \{rloc.line}, col \{rloc.col}",
             )
           }
           offset += 1 // skip closing /
@@ -790,7 +853,10 @@ pub fn tokenize(
           }
           let pattern = pattern_buf.to_string()
           let flags = flags_buf.to_string()
-          validate_regexp_literal_unicode_escapes(pattern, flags)
+          validate_regexp_literal_unicode_escapes(pattern, flags) catch {
+            @errors.SyntaxError(message~) => located_lex_error(rloc, message)
+            e => located_lex_error(rloc, e.to_string())
+          }
           tokens.push(
             @token.Token(
               Regex(pattern, flags),
@@ -919,12 +985,14 @@ pub fn tokenize(
             if offset < len {
               let ch = char_at(offset)
               if ch == '.' && offset + 1 < len && is_digit(char_at(offset + 1)) {
-                raise @errors.SyntaxError(
-                  message="Invalid number literal at line \{loc.line}, col \{loc.col}: leading-zero octal-style integer cannot be followed by a fractional part",
+                located_lex_error(
+                  loc,
+                  "Invalid number literal at line \{loc.line}, col \{loc.col}: leading-zero octal-style integer cannot be followed by a fractional part",
                 )
               } else if ch == 'e' || ch == 'E' {
-                raise @errors.SyntaxError(
-                  message="Invalid number literal at line \{loc.line}, col \{loc.col}: leading-zero octal-style integer cannot be followed by an exponent",
+                located_lex_error(
+                  loc,
+                  "Invalid number literal at line \{loc.line}, col \{loc.col}: leading-zero octal-style integer cannot be followed by an exponent",
                 )
               }
             }
@@ -958,8 +1026,9 @@ pub fn tokenize(
           prev_underscore = false
         } else if ch == '_' {
           if prev_underscore {
-            raise @errors.SyntaxError(
-              message="Numeric separator cannot appear consecutively at line \{loc.line}, col \{col}",
+            located_lex_error(
+              loc,
+              "Numeric separator cannot appear consecutively at line \{loc.line}, col \{col}",
             )
           }
           prev_underscore = true
@@ -973,8 +1042,9 @@ pub fn tokenize(
       if prev_underscore && buf.to_string().length() > 0 {
         // Peek if next is not a decimal point
         if offset >= len || char_at(offset) != '.' {
-          raise @errors.SyntaxError(
-            message="Numeric separator cannot appear at the end at line \{loc.line}, col \{col - 1}",
+          located_lex_error(
+            loc,
+            "Numeric separator cannot appear at the end at line \{loc.line}, col \{col - 1}",
           )
         }
       }
@@ -982,8 +1052,9 @@ pub fn tokenize(
       if offset < len && char_at(offset) == '.' {
         // Trailing underscore before '.' is actually invalid
         if prev_underscore && buf.to_string().length() > 0 {
-          raise @errors.SyntaxError(
-            message="Numeric separator cannot appear before decimal point at line \{loc.line}, col \{col - 1}",
+          located_lex_error(
+            loc,
+            "Numeric separator cannot appear before decimal point at line \{loc.line}, col \{col - 1}",
           )
         }
         // Per Annex B §B.1.1, NonOctalDecimalIntegerLiteral participates in
@@ -1003,8 +1074,9 @@ pub fn tokenize(
             prev_underscore = false
           } else if ch == '_' {
             if prev_underscore {
-              raise @errors.SyntaxError(
-                message="Numeric separator cannot appear consecutively at line \{loc.line}, col \{col}",
+              located_lex_error(
+                loc,
+                "Numeric separator cannot appear consecutively at line \{loc.line}, col \{col}",
               )
             }
             prev_underscore = true
@@ -1021,8 +1093,9 @@ pub fn tokenize(
           let last_is_dot = num_str_so_far.length() > 0 &&
             num_str_so_far.to_array()[num_str_so_far.length() - 1] == '.'
           if !last_is_dot {
-            raise @errors.SyntaxError(
-              message="Numeric separator cannot appear at the end at line \{loc.line}, col \{col - 1}",
+            located_lex_error(
+              loc,
+              "Numeric separator cannot appear at the end at line \{loc.line}, col \{col - 1}",
             )
           }
           // Reset prev_underscore since '.' is not actually a separator
@@ -1033,8 +1106,9 @@ pub fn tokenize(
       if offset < len && (char_at(offset) == 'e' || char_at(offset) == 'E') {
         // Check for trailing underscore before 'e'
         if prev_underscore && buf.to_string().length() > 0 {
-          raise @errors.SyntaxError(
-            message="Numeric separator cannot appear before exponent at line \{loc.line}, col \{col - 1}",
+          located_lex_error(
+            loc,
+            "Numeric separator cannot appear before exponent at line \{loc.line}, col \{col - 1}",
           )
         }
         // Annex B §B.1.1 again: `08e2` parses via DecimalLiteral but the
@@ -1060,8 +1134,9 @@ pub fn tokenize(
             prev_underscore = false
           } else if ch == '_' {
             if prev_underscore {
-              raise @errors.SyntaxError(
-                message="Numeric separator cannot appear consecutively at line \{loc.line}, col \{col}",
+              located_lex_error(
+                loc,
+                "Numeric separator cannot appear consecutively at line \{loc.line}, col \{col}",
               )
             }
             prev_underscore = true
@@ -1072,13 +1147,15 @@ pub fn tokenize(
           }
         }
         if !has_exp_digits {
-          raise @errors.SyntaxError(
-            message="Missing exponent digits at line \{loc.line}, col \{col}",
+          located_lex_error(
+            loc,
+            "Missing exponent digits at line \{loc.line}, col \{col}",
           )
         }
         if prev_underscore {
-          raise @errors.SyntaxError(
-            message="Numeric separator cannot appear at the end at line \{loc.line}, col \{col - 1}",
+          located_lex_error(
+            loc,
+            "Numeric separator cannot appear at the end at line \{loc.line}, col \{col - 1}",
           )
         }
       }
@@ -1088,7 +1165,13 @@ pub fn tokenize(
         col += 1
       }
       let raw = String::from_array(chars[start:offset])
-      let value = @string.parse_double(num_str)
+      let value = @string.parse_double(num_str) catch {
+        _ =>
+          located_lex_error(
+            loc,
+            "Invalid numeric literal at line \{loc.line}, col \{loc.col}",
+          )
+      }
       let lex_form : @token.LexForm = if is_non_octal_decimal_int {
         NumberNonOctalDecimalInt
       } else {
@@ -1251,8 +1334,9 @@ pub fn tokenize(
                 offset += 2
                 col += 2
               } else {
-                raise @errors.SyntaxError(
-                  message="Invalid hexadecimal escape sequence at line \{line}, col \{col}",
+                located_lex_error(
+                  make_loc(),
+                  "Invalid hexadecimal escape sequence at line \{line}, col \{col}",
                 )
               }
               continue
@@ -1298,8 +1382,9 @@ pub fn tokenize(
           let raw_ch = char_at(offset)
           let raw_cp = raw_ch.to_int()
           if raw_cp == 0x0A || raw_cp == 0x0D {
-            raise @errors.SyntaxError(
-              message="Unterminated string at line \{line}, col \{col}",
+            located_lex_error(
+              make_loc(),
+              "Unterminated string at line \{line}, col \{col}",
             )
           }
           col += 1
@@ -1308,8 +1393,9 @@ pub fn tokenize(
         }
       }
       if offset >= len {
-        raise @errors.SyntaxError(
-          message="Unterminated string at line \{loc.line}, col \{loc.col}",
+        located_lex_error(
+          loc,
+          "Unterminated string at line \{loc.line}, col \{loc.col}",
         )
       }
       offset += 1 // skip closing quote
@@ -1629,8 +1715,9 @@ pub fn tokenize(
         if char_at(offset) == '_' {
           // Numeric separator must be between digits
           if offset + 1 >= len || !is_digit(char_at(offset + 1)) {
-            raise @errors.SyntaxError(
-              message="Numeric separators are not allowed at the end of numeric literals at line \{line}, col \{col}",
+            located_lex_error(
+              make_loc(),
+              "Numeric separators are not allowed at the end of numeric literals at line \{line}, col \{col}",
             )
           }
         }
@@ -1650,8 +1737,9 @@ pub fn tokenize(
               (is_digit(char_at(offset)) || char_at(offset) == '_') {
           if char_at(offset) == '_' {
             if offset + 1 >= len || !is_digit(char_at(offset + 1)) {
-              raise @errors.SyntaxError(
-                message="Numeric separators are not allowed at the end of numeric literals at line \{line}, col \{col}",
+              located_lex_error(
+                make_loc(),
+                "Numeric separators are not allowed at the end of numeric literals at line \{line}, col \{col}",
               )
             }
           }
@@ -1660,8 +1748,9 @@ pub fn tokenize(
         }
         // Exponent must have at least one digit
         if offset == digit_start {
-          raise @errors.SyntaxError(
-            message="Invalid or unexpected token at line \{line}, col \{col}",
+          located_lex_error(
+            make_loc(),
+            "Invalid or unexpected token at line \{line}, col \{col}",
           )
         }
       }
@@ -1676,8 +1765,9 @@ pub fn tokenize(
       let num_str = buf.to_string()
       let value = @string.parse_double(num_str) catch {
         _ =>
-          raise @errors.SyntaxError(
-            message="Invalid or unexpected token at line \{line}, col \{col}",
+          located_lex_error(
+            make_loc(),
+            "Invalid or unexpected token at line \{line}, col \{col}",
           )
       }
       tokens.push(
@@ -1700,8 +1790,9 @@ pub fn tokenize(
       offset += 1
       col += 1
       guard offset < len && starts_identifier(char_at(offset)) else {
-        raise @errors.SyntaxError(
-          message="Invalid private name at line \{line}, col \{col}",
+        located_lex_error(
+          make_loc(),
+          "Invalid private name at line \{line}, col \{col}",
         )
       }
       let (name, _) = scan_identifier(char_at(offset))
@@ -1738,8 +1829,9 @@ pub fn tokenize(
       ':' => (Colon, ":")
       '?' => (Question, "?")
       _ =>
-        raise @errors.SyntaxError(
-          message="Unexpected character '\{c}' at line \{loc.line}, col \{loc.col}",
+        located_lex_error(
+          loc,
+          "Unexpected character '\{c}' at line \{loc.line}, col \{loc.col}",
         )
     }
     tokens.push(@token.Token(kind, loc, raw))

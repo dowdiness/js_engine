@@ -685,3 +685,48 @@ pub impl Show for Program with fn output(self, logger) {
 
 ///|
 pub extend Program with Show::{output, to_string}
+
+///|
+pub fn Stmt::loc(self : Stmt) -> @token.Loc noraise {
+  match self {
+    ExprStmt(_, loc)
+    | VarDecl(_, _, _, loc)
+    | Block(_, loc)
+    | StmtList(_, loc)
+    | IfStmt(_, _, _, loc)
+    | WhileStmt(_, _, loc)
+    | ForStmt(_, _, _, _, loc)
+    | ReturnStmt(_, loc)
+    | BreakStmt(_, loc)
+    | ContinueStmt(_, loc)
+    | ThrowStmt(_, loc)
+    | TryCatchStmt(_, _, _, _, loc)
+    | SwitchStmt(_, _, loc)
+    | DoWhileStmt(_, _, loc)
+    | ForInStmt(_, _, _, _, loc)
+    | ForOfStmt(_, _, _, _, loc)
+    | ForInStmtPat(_, _, _, _, loc)
+    | ForOfStmtPat(_, _, _, _, loc)
+    | ForInExpr(_, _, _, loc)
+    | ForOfExpr(_, _, _, loc)
+    | AsyncForOfStmt(_, _, _, _, loc)
+    | AsyncForOfStmtPat(_, _, _, _, loc)
+    | AsyncForOfExpr(_, _, _, loc)
+    | DestructureDecl(_, _, _, loc)
+    | LabeledStmt(_, _, loc)
+    | ExportDefaultDecl(_, loc)
+    | FuncDecl(_, _, _, loc, _)
+    | FuncDeclExt(_, _, _, _, loc, _)
+    | GeneratorDecl(_, _, _, loc, _)
+    | GeneratorDeclExt(_, _, _, _, loc, _)
+    | AsyncFuncDecl(_, _, _, loc, _)
+    | AsyncFuncDeclExt(_, _, _, _, loc, _)
+    | AsyncGeneratorDecl(_, _, _, loc, _)
+    | AsyncGeneratorDeclExt(_, _, _, _, loc, _)
+    | ClassDecl(_, _, _, loc, _)
+    | WithStmt(_, _, loc)
+    | ImportDecl(_, _, _, _, _, loc)
+    | ExportNamedDecl(_, _, _, _, loc)
+    | ExportAllDecl(_, _, _, loc) => loc
+  }
+}

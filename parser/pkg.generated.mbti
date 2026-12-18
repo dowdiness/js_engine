@@ -4,6 +4,7 @@ package "dowdiness/js_engine/parser"
 import {
   "dowdiness/js_engine/ast",
   "dowdiness/js_engine/token",
+  "moonbitlang/core/debug",
 }
 
 // Values
@@ -30,10 +31,18 @@ pub(all) enum DynamicFunctionParams {
 
 pub struct ParseFailure {
   cause_ : Error
-  span_ : @token.SourceSpan?
+  location_ : ParseLocation
 }
+pub fn ParseFailure::location(Self) -> ParseLocation
 pub fn ParseFailure::message(Self) -> String
-pub fn ParseFailure::source_span(Self) -> @token.SourceSpan?
+
+#derive(Eq, @debug.Debug)
+pub enum ParseLocation {
+  Span(@token.SourceSpan)
+  Point(@token.Loc)
+}
+pub fn ParseLocation::equal(Self, Self) -> Bool
+pub fn ParseLocation::not_equal(Self, Self) -> Bool
 
 pub(all) struct Parser {
   tokens : Array[@token.Token]

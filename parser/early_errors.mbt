@@ -140,14 +140,15 @@ fn pat_has_await(pat : @ast.Pattern) -> Bool {
 fn validate_object_lit_duplicate_proto(
   props : Array[@ast.Property],
   loc : @token.Loc,
-) -> Unit raise Error {
+) -> Unit raise LocatedParserError {
   let mut proto_count = 0
   for prop in props {
     if prop is @ast.ProtoSetter(_, _, _) {
       proto_count += 1
       if proto_count > 1 {
-        raise @errors.SyntaxError(
-          message="Duplicate __proto__ fields are not allowed in object literals at line \{loc.line}, col \{loc.col}",
+        located_syntax_error_at(
+          loc,
+          "Duplicate __proto__ fields are not allowed in object literals at line \{loc.line}, col \{loc.col}",
         )
       }
     }
@@ -155,7 +156,9 @@ fn validate_object_lit_duplicate_proto(
 }
 
 ///|
-fn validate_program_early_errors(stmts : Array[@ast.Stmt]) -> Unit raise Error {
+fn validate_program_early_errors(
+  stmts : Array[@ast.Stmt],
+) -> Unit raise LocatedParserError {
   let stmt_stack : Array[@ast.Stmt] = []
   let expr_stack : Array[@ast.Expr] = []
   let pat_stack : Array[@ast.Pattern] = []

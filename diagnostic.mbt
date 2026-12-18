@@ -366,18 +366,25 @@ fn make_diagnostic(
 }
 
 ///|
-fn parse_failure_location(failure : @parser.ParseFailure) -> SourceLocation? {
-  match failure.source_span() {
-    None => None
-    Some(span) => {
-      let s = span.start()
-      let e = span.end()
-      Some({
-        start: { line: s.line, column: s.col, offset: s.offset, },
-        end: Some({ line: e.line, column: e.col, offset: e.offset, }),
-      })
-    }
+fn loc_to_source_position(loc : @token.Loc) -> SourcePosition {
+  { line: loc.line, column: loc.col, offset: loc.offset, }
+}
+
+///|
+fn parse_failure_location(failure : @parser.ParseFailure) -> SourceLocation {
+  match failure.location() {
+    Span(span) =>
+      {
+        start: loc_to_source_position(span.start()),
+        end: Some(loc_to_source_position(span.end())),
+      }
+    Point(loc) => { start: loc_to_source_position(loc), end: None, }
   }
+}
+
+///|
+fn point_source_location(loc : @token.Loc?) -> SourceLocation? {
+  loc.map(l => { start: loc_to_source_position(l), end: None, })
 }
 
 ///|

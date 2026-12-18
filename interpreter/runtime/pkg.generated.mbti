@@ -447,9 +447,11 @@ pub fn proxy_set(Interpreter, ProxyData, String, Value, Value, Bool) -> Value ra
 
 pub fn proxy_set_prototype_of(Interpreter, ProxyData, Value) -> Bool raise
 
-pub fn raise_js_exception(Value) -> Unit raise
+pub fn[T] raise_js_exception(RealmState, Value, loc? : @token.Loc) -> T raise
 
 pub fn realm_value_to_json(RealmState, Value) -> @json.Json raise JsonBridgeError
+
+pub fn record_source_failure_location(RealmState, Error, @token.Loc?) -> Unit
 
 pub fn reflect_get_with_receiver(Interpreter, Value, Value, Value, @token.Loc) -> Value raise
 
@@ -1229,12 +1231,12 @@ pub(all) struct Microtask {
 }
 
 pub struct MicrotaskRunFailure {
-  cause_ : Error
-  source_identity_ : String?
+  failure_ : SourceObservedFailure
   interp_ : Interpreter?
 }
 pub fn MicrotaskRunFailure::cause(Self) -> Error
 pub fn MicrotaskRunFailure::interp(Self) -> Interpreter?
+pub fn MicrotaskRunFailure::location(Self) -> @token.Loc?
 pub fn MicrotaskRunFailure::source_identity(Self) -> String?
 
 pub struct NumericUpdatePlan {
@@ -1504,15 +1506,17 @@ pub(all) enum Signal {
   ContinueSignal(Value?, String?)
 }
 
-pub(all) struct SourceFailureObserver {
-  mut observed : (Error, String?)?
+pub struct SourceFailureObserver {
+  // private fields
 }
 
 pub struct SourceObservedFailure {
   cause_ : Error
   source_identity_ : String?
+  location_ : @token.Loc?
 }
 pub fn SourceObservedFailure::cause(Self) -> Error
+pub fn SourceObservedFailure::location(Self) -> @token.Loc?
 pub fn SourceObservedFailure::source_identity(Self) -> String?
 
 pub(all) struct StdlibHooks {

@@ -102,6 +102,7 @@ fn[T] Realm::run_agent_turn(
         operation~,
         phase~,
         source_name=failure_source,
+        location=point_source_location(failure.location()),
       )
     }
   }
@@ -116,14 +117,16 @@ fn[T] Realm::run_live_op(
 ) -> T raise EngineError {
   self.agent.require_live(operation)
   if self.agent.lifecycle == AgentState::Running {
-    body() catch {
-      err =>
+    match @runtime.observe_source_failure(self.interp.realm_state, body) {
+      Ok(value) => value
+      Err(failure) =>
         raise self.agent.classify_error(
           Some(self),
-          err,
+          failure.cause(),
           operation~,
           phase~,
-          source_name=None,
+          source_name=failure.source_identity(),
+          location=point_source_location(failure.location()),
         )
     }
   } else {
@@ -167,7 +170,7 @@ pub fn Realm::parse_script(
           operation=Operation::ParseScript,
           phase=Phase::Parse,
           source_name=name,
-          location=parse_failure_location(failure),
+          location=Some(parse_failure_location(failure)),
           integrity=EngineIntegrity::Reusable,
           retained_effects=RetainedEffects::None,
           pending_jobs=self.agent.pending_jobs_snapshot(),
@@ -240,7 +243,7 @@ pub fn Realm::parse_module(
           operation=Operation::ParseModule,
           phase=Phase::Parse,
           source_name=Some(specifier),
-          location=parse_failure_location(failure),
+          location=Some(parse_failure_location(failure)),
           integrity=EngineIntegrity::Reusable,
           retained_effects=RetainedEffects::None,
           pending_jobs=self.agent.pending_jobs_snapshot(),
@@ -525,13 +528,12 @@ fn Realm::dispatch_host_callback(
     self.agent.require_same_agent(val)
     val
   } catch {
-    Thrown(val, _) as err => {
+    Thrown(val, _) => {
       self.interp.check_hosted_execution()
       self.agent.require_same_agent(val) catch {
         e => self.interp.terminate_hosted_execution(HostCallbackError(e))
       }
-      @runtime.raise_js_exception(val.raw)
-      raise err
+      @runtime.raise_js_exception(self.interp.realm_state, val.raw)
     }
     Terminated(cause, _) as err => {
       self.interp.check_hosted_execution()

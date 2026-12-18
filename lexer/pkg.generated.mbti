@@ -8,9 +8,17 @@ import {
 // Values
 pub fn tokenize(String, goal~ : @token.ParseGoal) -> Array[@token.Token] raise
 
+pub fn tokenize_diagnostic(String, goal~ : @token.ParseGoal) -> Result[Array[@token.Token], LexFailure]
+
 // Errors
 
 // Types and methods
+pub struct LexFailure {
+  cause_ : Error
+  loc_ : @token.Loc
+}
+pub fn LexFailure::cause(Self) -> Error
+pub fn LexFailure::loc(Self) -> @token.Loc
 
 // Type aliases
 

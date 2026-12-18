@@ -26,9 +26,16 @@ fn RuntimeIteratorPrototypeCaches::RuntimeIteratorPrototypeCaches() -> RuntimeIt
 }
 
 ///|
+priv struct ObservedFailure {
+  error : Error
+  source_identity : String?
+  location : @token.Loc?
+}
+
+///|
 /// Active source-failure observation scope owned by a RealmState.
-pub(all) struct SourceFailureObserver {
-  mut observed : (Error, String?)?
+pub struct SourceFailureObserver {
+  priv mut observed : ObservedFailure?
 }
 
 ///|

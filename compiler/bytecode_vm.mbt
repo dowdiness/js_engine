@@ -39,6 +39,7 @@ priv struct BytecodeFrame {
   mut pending_continuation : BytecodeContinuation?
   candidate_route_activation : CandidateRouteActivation?
   mut candidate_route_completed : Bool
+  mut realm_state : @runtime.RealmState?
 }
 
 ///|
@@ -94,6 +95,7 @@ fn BytecodeFrame::BytecodeFrame(
     handlers: [],
     candidate_route_activation: None,
     candidate_route_completed: false,
+    realm_state: None,
   }
 }
 
@@ -142,6 +144,7 @@ fn BytecodeFrame::candidate(
     handlers: [],
     candidate_route_activation: Some(route_activation),
     candidate_route_completed: false,
+    realm_state: None,
   }
 }
 
@@ -716,6 +719,7 @@ fn BytecodeFrame::step_bytecode(
   frame : BytecodeFrame,
   interp : Interpreter,
 ) -> BytecodeFrameStep raise Error {
+  frame.realm_state = Some(interp.realm_state)
   while true {
     return frame.run_instructions(interp) catch {
       error => {
@@ -1911,7 +1915,7 @@ fn BytecodeFrame::run_instructions(
         }
       Throw => {
         let value = frame.pop()
-        @runtime.raise_js_exception(value)
+        @runtime.raise_js_exception(interp.realm_state, value)
       }
     }
   }
@@ -1975,8 +1979,19 @@ fn BytecodeFrame::transfer_completion(
   completion : BytecodeCompletion,
 ) -> BytecodeFrameStep? raise Error {
   match completion {
-    ThrowCompletion(error) if error is @errors.InternalError(_) ||
-      !@runtime.is_js_catchable_error(error) => raise error
+    ThrowCompletion(error) => {
+      if self.realm_state is Some(realm_state) {
+        @runtime.record_source_failure_location(
+          realm_state,
+          error,
+          self.func_def.instruction_loc(self.ip - 1),
+        )
+      }
+      if error is @errors.InternalError(_) ||
+        !@runtime.is_js_catchable_error(error) {
+        raise error
+      }
+    }
     _ => ()
   }
   while self.handlers.length() > 0 {

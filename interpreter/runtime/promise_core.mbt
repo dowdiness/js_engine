@@ -16,34 +16,41 @@ pub fn Interpreter::enqueue_microtask(
 ///|
 /// A microtask-run failure paired with trustworthy callback provenance.
 pub struct MicrotaskRunFailure {
-  cause_ : Error
-  source_identity_ : String?
+  failure_ : SourceObservedFailure
   interp_ : Interpreter?
 }
 
 ///|
 fn MicrotaskRunFailure::MicrotaskRunFailure(
-  cause : Error,
-  source_identity : String?,
+  failure : SourceObservedFailure,
   interp : Interpreter?,
 ) -> MicrotaskRunFailure {
-  { cause_: cause, source_identity_: source_identity, interp_: interp, }
+  { failure_: failure, interp_: interp, }
 }
 
 ///|
-pub fn MicrotaskRunFailure::cause(self : MicrotaskRunFailure) -> Error {
-  self.cause_
+pub fn MicrotaskRunFailure::cause(self : MicrotaskRunFailure) -> Error noraise {
+  self.failure_.cause()
 }
 
 ///|
 pub fn MicrotaskRunFailure::source_identity(
   self : MicrotaskRunFailure,
-) -> String? {
-  self.source_identity_
+) -> String? noraise {
+  self.failure_.source_identity()
 }
 
 ///|
-pub fn MicrotaskRunFailure::interp(self : MicrotaskRunFailure) -> Interpreter? {
+pub fn MicrotaskRunFailure::location(
+  self : MicrotaskRunFailure,
+) -> @token.Loc? noraise {
+  self.failure_.location()
+}
+
+///|
+pub fn MicrotaskRunFailure::interp(
+  self : MicrotaskRunFailure,
+) -> Interpreter? noraise {
   self.interp_
 }
 
@@ -98,13 +105,7 @@ fn drain_jobs_observed_impl(
                   Ok(_) => ()
                   Err(failure) => {
                     policy.fail_selected()
-                    return Err(
-                      MicrotaskRunFailure(
-                        failure.cause(),
-                        failure.source_identity(),
-                        Some(interp),
-                      ),
-                    )
+                    return Err(MicrotaskRunFailure(failure, Some(interp)))
                   }
                 }
               }

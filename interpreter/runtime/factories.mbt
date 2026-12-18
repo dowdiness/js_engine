@@ -800,26 +800,80 @@ pub fn function_source_identity(value : Value) -> String? {
 pub struct SourceObservedFailure {
   cause_ : Error
   source_identity_ : String?
+  location_ : @token.Loc?
 }
 
 ///|
 fn SourceObservedFailure::SourceObservedFailure(
   cause : Error,
   source_identity : String?,
+  location : @token.Loc?,
 ) -> SourceObservedFailure {
-  { cause_: cause, source_identity_: source_identity, }
+  { cause_: cause, source_identity_: source_identity, location_: location, }
 }
 
 ///|
-pub fn SourceObservedFailure::cause(self : SourceObservedFailure) -> Error {
+pub fn SourceObservedFailure::cause(
+  self : SourceObservedFailure,
+) -> Error noraise {
   self.cause_
 }
 
 ///|
 pub fn SourceObservedFailure::source_identity(
   self : SourceObservedFailure,
-) -> String? {
+) -> String? noraise {
   self.source_identity_
+}
+
+///|
+pub fn SourceObservedFailure::location(
+  self : SourceObservedFailure,
+) -> @token.Loc? noraise {
+  self.location_
+}
+
+///|
+fn record_source_failure(
+  realm_state : RealmState,
+  failure : Error,
+  source_identity~ : String?,
+  location~ : @token.Loc?,
+) -> Unit {
+  if realm_state.source_failure_observer is Some(observer) {
+    match observer.observed {
+      Some(prev) if physical_equal(prev.error, failure) =>
+        observer.observed = Some({
+          error: failure,
+          source_identity: match prev.source_identity {
+            Some(_) => prev.source_identity
+            None => source_identity
+          },
+          location: match prev.location {
+            Some(_) => prev.location
+            None => location
+          },
+        })
+      _ =>
+        observer.observed = Some({ error: failure, source_identity, location, })
+    }
+  }
+}
+
+///|
+/// Record the deepest attributable location and active source identity for an
+/// unwinding runtime failure on the current `SourceFailureObserver`.
+pub fn record_source_failure_location(
+  realm_state : RealmState,
+  failure : Error,
+  location : @token.Loc?,
+) -> Unit {
+  record_source_failure(
+    realm_state,
+    failure,
+    source_identity=realm_state.active_source_identity,
+    location~,
+  )
 }
 
 ///|
@@ -832,8 +886,12 @@ fn remap_observed_source_failure(
 ) -> Unit {
   if realm_state.source_failure_observer is Some(observer) {
     match observer.observed {
-      Some((observed, identity)) if physical_equal(observed, previous) =>
-        observer.observed = Some((translated, identity))
+      Some(prev) if physical_equal(prev.error, previous) =>
+        observer.observed = Some({
+          error: translated,
+          source_identity: prev.source_identity,
+          location: prev.location,
+        })
       _ => ()
     }
   }
@@ -853,19 +911,20 @@ pub fn[T] observe_source_failure(
   if previous_overrides is None {
     realm_state.active_overrides = Some(empty_function_realm_protos())
   }
-  let result : Result[T, SourceObservedFailure] = Ok(eval()) catch {
+  defer {
+    realm_state.source_failure_observer = previous_observer
+    realm_state.active_overrides = previous_overrides
+  }
+  Ok(eval()) catch {
     error => {
-      let source_identity = match observer.observed {
-        Some((observed, identity)) if physical_equal(observed, error) =>
-          identity
-        _ => None
+      let (source_identity, location) = match observer.observed {
+        Some(prev) if physical_equal(prev.error, error) =>
+          (prev.source_identity, prev.location)
+        _ => (None, None)
       }
-      Err(SourceObservedFailure(error, source_identity))
+      Err(SourceObservedFailure(error, source_identity, location))
     }
   }
-  realm_state.source_failure_observer = previous_observer
-  realm_state.active_overrides = previous_overrides
-  result
 }
 
 ///|
@@ -1411,15 +1470,13 @@ fn record_active_callee_source_failure(
   scope : ActiveCalleeRealmValueScope,
   failure : Error,
 ) -> Unit {
-  if realm_state.source_failure_observer is Some(observer) &&
-    scope.callee_source_identity is Some(_) {
-    let should_record = match observer.observed {
-      Some((observed, _)) => !physical_equal(observed, failure)
-      None => true
-    }
-    if should_record {
-      observer.observed = Some((failure, scope.callee_source_identity))
-    }
+  if scope.callee_source_identity is Some(_) {
+    record_source_failure(
+      realm_state,
+      failure,
+      source_identity=scope.callee_source_identity,
+      location=None,
+    )
   }
 }
 
