@@ -237,15 +237,17 @@ statement position is available, `Diagnostic.location` carries a
   `start` and `end` (half-open token span), while lexer errors and point
   early errors populate `start` (`end: None`), together with `source_name`
   when provided via `name~` or `specifier~`.
-- **Explicit runtime throws (`Thrown`)**: uncaught `throw` statements preserve
-  the original throw site (`start` set, `end: None`) and originating
-  `source_name`, even when invoked from another script, a queued job, or a
-  MoonBit `Value::call`. Re-throwing inside `catch` updates the location to the
-  re-throw site; unwinding through `finally` preserves the original site.
+- **Runtime failures (`Thrown` / `Terminated`)**: both explicit `throw`
+  statements and implicit runtime errors (`TypeError`, `ReferenceError`,
+  `RangeError`, etc.) preserve the deepest attributable JS failure site
+  (`start` set, `end: None`) and originating `source_name`, even when invoked
+  from another script, a queued job, or a MoonBit `Value::call`. Re-throwing
+  inside `catch` updates the location to the re-throw site; unwinding through
+  `finally` preserves the original site.
 - **When `location` is legitimately `None`**: the engine never guesses locations
-  or parses formatted messages. `location` is `None` for implicit runtime errors without a JS `throw` statement (such as
-  property access on `null`), host-thrown values (`CallContext::throw_value`),
-  and guardrail or lifecycle diagnostics without a single source site.
+  or parses formatted messages. `location` is `None` for direct host-callback
+  throws with no JS frame on the stack and for lifecycle or guardrail
+  diagnostics without a JS source site.
 
 ## Bounded execution (`ExecutionPolicy` and `InterruptionHandle`)
 

@@ -451,6 +451,8 @@ pub fn[T] raise_js_exception(RealmState, Value, loc? : @token.Loc) -> T raise
 
 pub fn realm_value_to_json(RealmState, Value) -> @json.Json raise JsonBridgeError
 
+pub fn record_source_failure_location(RealmState, Error, @token.Loc?) -> Unit
+
 pub fn reflect_get_with_receiver(Interpreter, Value, Value, Value, @token.Loc) -> Value raise
 
 pub fn reject_promise(Interpreter, PromiseData, Value) -> Unit
@@ -1229,9 +1231,7 @@ pub(all) struct Microtask {
 }
 
 pub struct MicrotaskRunFailure {
-  cause_ : Error
-  source_identity_ : String?
-  location_ : @token.Loc?
+  failure_ : SourceObservedFailure
   interp_ : Interpreter?
 }
 pub fn MicrotaskRunFailure::cause(Self) -> Error
@@ -1506,8 +1506,8 @@ pub(all) enum Signal {
   ContinueSignal(Value?, String?)
 }
 
-pub(all) struct SourceFailureObserver {
-  mut observed : (Error, String?, @token.Loc?)?
+pub struct SourceFailureObserver {
+  // private fields
 }
 
 pub struct SourceObservedFailure {

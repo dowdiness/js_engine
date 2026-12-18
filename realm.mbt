@@ -102,7 +102,7 @@ fn[T] Realm::run_agent_turn(
         operation~,
         phase~,
         source_name=failure_source,
-        location=runtime_failure_location(failure.location()),
+        location=point_source_location(failure.location()),
       )
     }
   }
@@ -126,7 +126,7 @@ fn[T] Realm::run_live_op(
           operation~,
           phase~,
           source_name=failure.source_identity(),
-          location=runtime_failure_location(failure.location()),
+          location=point_source_location(failure.location()),
         )
     }
   } else {

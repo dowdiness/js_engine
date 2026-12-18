@@ -193,14 +193,30 @@ pub fn tokenize(
 }
 
 ///|
+pub struct LexFailure {
+  cause_ : Error
+  loc_ : @token.Loc?
+}
+
+///|
+pub fn LexFailure::cause(self : LexFailure) -> Error {
+  self.cause_
+}
+
+///|
+pub fn LexFailure::loc(self : LexFailure) -> @token.Loc? {
+  self.loc_
+}
+
+///|
 pub fn tokenize_diagnostic(
   source : String,
   goal~ : @token.ParseGoal,
-) -> Result[Array[@token.Token], (Error, @token.Loc?)] {
+) -> Result[Array[@token.Token], LexFailure] {
   Ok(tokenize_located(source, goal~)) catch {
     LocatedLexError(message~, loc~) =>
-      Err((@errors.SyntaxError(message~), Some(loc)))
-    error => Err((error, None))
+      Err({ cause_: @errors.SyntaxError(message~), loc_: Some(loc), })
+    error => Err({ cause_: error, loc_: None, })
   }
 }
 

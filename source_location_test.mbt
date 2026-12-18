@@ -175,33 +175,46 @@ test "Issue #1135: non-ASCII, surrogate pairs, and CRLF coordinates match UTF-16
 }
 
 ///|
-test "Issue #1135: implicit runtime errors and host throws leave location legitimately absent" {
+test "Issue #1135: implicit runtime errors preserve location and direct host throws have None" {
   let agent = @js_engine.Agent()
   let realm = agent.create_realm()
 
-  // Implicit runtime TypeError (no explicit JS throw statement)
+  // Implicit runtime TypeError on line 2
   let r_type : Result[@js_engine.Value, @js_engine.EngineError] = Ok(
-    realm.eval("null.foo", name="implicit.js"),
+    realm.eval("let x = null;\nx.foo", name="implicit.js"),
   ) catch {
     e => Err(e)
   }
   guard r_type is Err(Thrown(_, d_type)) else {
-    fail("expected Thrown for null.foo")
+    fail("expected Thrown for x.foo")
   }
   assert_eq(d_type.source_name, Some("implicit.js"))
-  assert_eq(d_type.location, None)
+  assert_location(d_type.location, start=(2, 3, 16))
 
-  // Host callback throw_value (no JS throw statement)
+  // Implicit runtime ReferenceError on line 2
+  let r_ref : Result[@js_engine.Value, @js_engine.EngineError] = Ok(
+    realm.eval("const a = 1;\nmissingVar", name="ref.js"),
+  ) catch {
+    e => Err(e)
+  }
+  guard r_ref is Err(Thrown(_, d_ref)) else {
+    fail("expected Thrown for missingVar")
+  }
+  assert_eq(d_ref.source_name, Some("ref.js"))
+  assert_location(d_ref.location, start=(2, 1, 13))
+
+  // Direct host function call with no JS frame has legitimately absent location
   realm.define_function("hostThrow", fn(ctx, _args) raise {
     ctx.throw_value(@js_engine.IntoValue::into_value("from-host", ctx.realm()))
   })
+  let host_fn = realm.eval("hostThrow")
   let r_host : Result[@js_engine.Value, @js_engine.EngineError] = Ok(
-    realm.eval("hostThrow()", name="host-call.js"),
+    host_fn.call([]),
   ) catch {
     e => Err(e)
   }
   guard r_host is Err(Thrown(_, d_host)) else {
-    fail("expected Thrown from hostThrow")
+    fail("expected Thrown from direct hostThrow call")
   }
   assert_eq(d_host.location, None)
 }

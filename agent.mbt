@@ -407,7 +407,7 @@ pub fn Agent::drain_jobs(
         operation=Operation::DrainJobs,
         phase=Phase::JobDispatch,
         source_name=failure.source_identity(),
-        location=runtime_failure_location(failure.location()),
+        location=point_source_location(failure.location()),
       )
     }
   }

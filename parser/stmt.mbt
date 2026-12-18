@@ -163,7 +163,7 @@ fn Parser::parse_func_decl(self : Parser) -> @ast.Stmt raise Error {
           self.consume_source_text(tok.loc.offset),
         )
       } else {
-        raise @errors.SyntaxError(message=msg)
+        located_syntax_error(self.prev_token(), msg)
       }
     e => raise e
   }
@@ -205,8 +205,9 @@ fn Parser::parse_generator_decl(self : Parser) -> @ast.Stmt raise Error {
         // Wrap each inner call so cleanup runs even if parsing fails.
         let (ext_params, rest_param) = self.parse_params_ext()
         if params_contain_yield(ext_params) {
-          raise @errors.SyntaxError(
-            message="Generator formal parameters may not contain yield expressions",
+          located_syntax_error(
+            self.prev_token(),
+            "Generator formal parameters may not contain yield expressions",
           )
         }
         let body = self.parse_block_body()
@@ -221,7 +222,7 @@ fn Parser::parse_generator_decl(self : Parser) -> @ast.Stmt raise Error {
           self.consume_source_text(tok.loc.offset),
         )
       } else {
-        raise @errors.SyntaxError(message=msg)
+        located_syntax_error(self.prev_token(), msg)
       }
     e => raise e
   }
@@ -264,7 +265,7 @@ fn Parser::parse_async_func_decl(self : Parser) -> @ast.Stmt raise Error {
           self.consume_source_text(tok.loc.offset),
         )
       } else {
-        raise @errors.SyntaxError(message=msg)
+        located_syntax_error(self.prev_token(), msg)
       }
     e => raise e
   }
@@ -310,7 +311,7 @@ fn Parser::parse_async_generator_decl(self : Parser) -> @ast.Stmt raise Error {
           self.consume_source_text(tok.loc.offset),
         )
       } else {
-        raise @errors.SyntaxError(message=msg)
+        located_syntax_error(self.prev_token(), msg)
       }
     e => raise e
   }
@@ -534,10 +535,10 @@ fn Parser::parse_if_stmt(self : Parser) -> @ast.Stmt raise Error {
 ///|
 fn reject_lexical_decl_in_stmt_position(stmt : @ast.Stmt) -> Unit raise Error {
   match stmt {
-    VarDecl(LetKind | ConstKind, _, _, _)
-    | DestructureDecl(LetKind | ConstKind, _, _, _) =>
-      raise @errors.SyntaxError(
-        message="Lexical declaration in statement position is not allowed",
+    VarDecl(LetKind | ConstKind, _, _, loc)
+    | DestructureDecl(LetKind | ConstKind, _, _, loc) =>
+      located_syntax_error_at(
+        loc, "Lexical declaration in statement position is not allowed",
       )
     StmtList(stmts, _) =>
       for item in stmts {
@@ -550,16 +551,16 @@ fn reject_lexical_decl_in_stmt_position(stmt : @ast.Stmt) -> Unit raise Error {
 ///|
 fn reject_function_decl_in_stmt_position(stmt : @ast.Stmt) -> Unit raise Error {
   match stmt {
-    FuncDecl(_, _, _, _, _)
-    | FuncDeclExt(_, _, _, _, _, _)
-    | GeneratorDecl(_, _, _, _, _)
-    | GeneratorDeclExt(_, _, _, _, _, _)
-    | AsyncFuncDecl(_, _, _, _, _)
-    | AsyncFuncDeclExt(_, _, _, _, _, _)
-    | AsyncGeneratorDecl(_, _, _, _, _)
-    | AsyncGeneratorDeclExt(_, _, _, _, _, _) =>
-      raise @errors.SyntaxError(
-        message="Function declaration in statement position is not allowed",
+    FuncDecl(_, _, _, loc, _)
+    | FuncDeclExt(_, _, _, _, loc, _)
+    | GeneratorDecl(_, _, _, loc, _)
+    | GeneratorDeclExt(_, _, _, _, loc, _)
+    | AsyncFuncDecl(_, _, _, loc, _)
+    | AsyncFuncDeclExt(_, _, _, _, loc, _)
+    | AsyncGeneratorDecl(_, _, _, loc, _)
+    | AsyncGeneratorDeclExt(_, _, _, _, loc, _) =>
+      located_syntax_error_at(
+        loc, "Function declaration in statement position is not allowed",
       )
     _ => ()
   }
@@ -601,8 +602,9 @@ fn Parser::parse_for_stmt(self : Parser) -> @ast.Stmt raise Error {
   let is_async_for = self.peek_kind() is @token.TokenKind::Ident("await")
   if is_async_for {
     if !self.in_async() {
-      raise @errors.SyntaxError(
-        message="for await is only valid in async functions and async generators",
+      located_syntax_error(
+        self.peek(),
+        "for await is only valid in async functions and async generators",
       )
     }
     let _ = self.advance() // consume 'await'
@@ -731,7 +733,7 @@ fn Parser::parse_for_stmt(self : Parser) -> @ast.Stmt raise Error {
               Ident(name, _) =>
                 return AsyncForOfStmt(None, name, iterable, body, tok.loc)
               ArrayLit(_, _) | ObjectLit(_, _) => {
-                let pattern = expr_to_pattern(expr)
+                let pattern = expr_to_pattern(expr, self.prev_token().loc)
                 return AsyncForOfStmtPat(None, pattern, iterable, body, tok.loc)
               }
               Member(_, _, _) | ComputedMember(_, _, _) =>
@@ -749,7 +751,7 @@ fn Parser::parse_for_stmt(self : Parser) -> @ast.Stmt raise Error {
             Ident(name, _) =>
               return ForOfStmt(None, name, iterable, body, tok.loc)
             ArrayLit(_, _) | ObjectLit(_, _) => {
-              let pattern = expr_to_pattern(expr)
+              let pattern = expr_to_pattern(expr, self.prev_token().loc)
               return ForOfStmtPat(None, pattern, iterable, body, tok.loc)
             }
             Member(_, _, _) | ComputedMember(_, _, _) =>
@@ -763,8 +765,9 @@ fn Parser::parse_for_stmt(self : Parser) -> @ast.Stmt raise Error {
           }
         }
         if is_async_for {
-          raise @errors.SyntaxError(
-            message="for-await-of requires 'of' keyword",
+          located_syntax_error(
+            self.peek(),
+            "for-await-of requires 'of' keyword",
           )
         }
         if self.at(In) {
@@ -778,7 +781,7 @@ fn Parser::parse_for_stmt(self : Parser) -> @ast.Stmt raise Error {
           match expr {
             Ident(name, _) => return ForInStmt(None, name, obj, body, tok.loc)
             ArrayLit(_, _) | ObjectLit(_, _) => {
-              let pattern = expr_to_pattern(expr)
+              let pattern = expr_to_pattern(expr, self.prev_token().loc)
               return ForInStmtPat(None, pattern, obj, body, tok.loc)
             }
             Member(_, _, _) | ComputedMember(_, _, _) =>
@@ -798,7 +801,7 @@ fn Parser::parse_for_stmt(self : Parser) -> @ast.Stmt raise Error {
     }
   }
   if is_async_for {
-    raise @errors.SyntaxError(message="Invalid for-await-of syntax")
+    located_syntax_error(self.peek(), "Invalid for-await-of syntax")
   }
   // Regular for-loop
   let init : @ast.Stmt? = if self.at(Semicolon) {
@@ -1441,7 +1444,10 @@ fn Parser::parse_import_decl(self : Parser) -> @ast.Stmt raise Error {
   match namespace_import {
     Some(name) =>
       if bound_names.contains(name) {
-        raise @errors.SyntaxError(message="Duplicate import binding '\{name}'")
+        located_syntax_error(
+          self.prev_token(),
+          "Duplicate import binding '\{name}'",
+        )
       } else {
         bound_names.insert(name)
       }
@@ -1449,8 +1455,9 @@ fn Parser::parse_import_decl(self : Parser) -> @ast.Stmt raise Error {
   }
   for spec in specifiers {
     if bound_names.contains(spec.local_name) {
-      raise @errors.SyntaxError(
-        message="Duplicate import binding '\{spec.local_name}'",
+      located_syntax_error(
+        self.prev_token(),
+        "Duplicate import binding '\{spec.local_name}'",
       )
     }
     bound_names.insert(spec.local_name)

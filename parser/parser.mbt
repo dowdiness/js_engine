@@ -46,20 +46,29 @@ fn is_reserved_word(name : String) -> Bool {
 }
 
 ///|
-/// A parser failure with an optional trustworthy source span.
+/// Structured source location of a parse or lex failure.
+#derive(Eq, Debug)
+pub enum ParseLocation {
+  Span(@token.SourceSpan)
+  Point(@token.Loc)
+}
+
+///|
+pub extend ParseLocation with Eq::{equal, not_equal}
+
+///|
+/// A parser or lexer failure with an optional structured source location.
 pub struct ParseFailure {
   cause_ : Error
-  span_ : @token.SourceSpan?
-  loc_ : @token.Loc?
+  location_ : ParseLocation?
 }
 
 ///|
 fn ParseFailure::ParseFailure(
   cause : Error,
-  span : @token.SourceSpan?,
-  loc~ : @token.Loc? = None,
+  location : ParseLocation?,
 ) -> ParseFailure {
-  { cause_: cause, span_: span, loc_: loc, }
+  { cause_: cause, location_: location, }
 }
 
 ///|
@@ -68,16 +77,8 @@ pub fn ParseFailure::message(self : ParseFailure) -> String {
 }
 
 ///|
-pub fn ParseFailure::source_span(self : ParseFailure) -> @token.SourceSpan? {
-  self.span_
-}
-
-///|
-pub fn ParseFailure::source_loc(self : ParseFailure) -> @token.Loc? {
-  match self.span_ {
-    Some(span) => Some(span.start())
-    None => self.loc_
-  }
+pub fn ParseFailure::location(self : ParseFailure) -> ParseLocation? {
+  self.location_
 }
 
 ///|
@@ -174,6 +175,15 @@ fn Parser::push_async_context(self : Parser, is_async : Bool) -> Unit {
 ///|
 fn Parser::pop_async_context(self : Parser) -> Unit {
   let _ = self.async_depth.pop()
+}
+
+///|
+fn Parser::prev_token(self : Parser) -> @token.Token {
+  if self.pos > 0 && self.pos - 1 < self.tokens.length() {
+    self.tokens[self.pos - 1]
+  } else {
+    self.peek()
+  }
 }
 
 ///|
@@ -450,15 +460,21 @@ pub fn parse_diagnostic(
 ) -> Result[@ast.Program, ParseFailure] {
   let tokens = match @lexer.tokenize_diagnostic(source, goal~) {
     Ok(tokens) => tokens
-    Err((error, loc)) => return Err(ParseFailure(error, None, loc~))
+    Err(lex_failure) =>
+      return Err(
+        ParseFailure(lex_failure.cause(), lex_failure.loc().map(l => Point(l))),
+      )
   }
   Ok(parse_tokens_located(tokens, source~)) catch {
-    LocatedSyntaxError(message~, token~) =>
-      Err(
-        ParseFailure(@errors.SyntaxError(message~), token.source_span(source)),
-      )
+    LocatedSyntaxError(message~, token~) => {
+      let location : ParseLocation = match token.source_span(source) {
+        Some(span) => Span(span)
+        None => Point(token.loc)
+      }
+      Err(ParseFailure(@errors.SyntaxError(message~), Some(location)))
+    }
     LocatedSyntaxErrorAt(message~, loc~) =>
-      Err(ParseFailure(@errors.SyntaxError(message~), None, loc=Some(loc)))
+      Err(ParseFailure(@errors.SyntaxError(message~), Some(Point(loc))))
     error => Err(ParseFailure(error, None))
   }
 }
@@ -504,18 +520,20 @@ fn parse_dynamic_function_params_located(
         parser.pos = saved_pos
         let (ext_params, rest_param) = parser.parse_params_ext_until(EOF)
         if is_async && params_contain_await(ext_params) {
-          raise @errors.SyntaxError(
-            message="Async formal parameters may not contain await expressions",
+          located_syntax_error(
+            parser.prev_token(),
+            "Async formal parameters may not contain await expressions",
           )
         }
         if is_generator && params_contain_yield(ext_params) {
-          raise @errors.SyntaxError(
-            message="Generator formal parameters may not contain yield expressions",
+          located_syntax_error(
+            parser.prev_token(),
+            "Generator formal parameters may not contain yield expressions",
           )
         }
         return Extended(ext_params, rest_param)
       } else {
-        raise @errors.SyntaxError(message=msg)
+        located_syntax_error(parser.prev_token(), msg)
       }
     error => raise error
   }

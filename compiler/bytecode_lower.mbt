@@ -280,51 +280,6 @@ fn bytecode_expr_loc(expr : @ast.Expr) -> @token.Loc {
 }
 
 ///|
-fn bytecode_stmt_loc(stmt : @ast.Stmt) -> @token.Loc {
-  match stmt {
-    ExprStmt(_, loc)
-    | VarDecl(_, _, _, loc)
-    | Block(_, loc)
-    | StmtList(_, loc)
-    | IfStmt(_, _, _, loc)
-    | WhileStmt(_, _, loc)
-    | ForStmt(_, _, _, _, loc)
-    | ReturnStmt(_, loc)
-    | BreakStmt(_, loc)
-    | ContinueStmt(_, loc)
-    | ThrowStmt(_, loc)
-    | TryCatchStmt(_, _, _, _, loc)
-    | SwitchStmt(_, _, loc)
-    | DoWhileStmt(_, _, loc)
-    | ForInStmt(_, _, _, _, loc)
-    | ForOfStmt(_, _, _, _, loc)
-    | ForInStmtPat(_, _, _, _, loc)
-    | ForOfStmtPat(_, _, _, _, loc)
-    | ForInExpr(_, _, _, loc)
-    | ForOfExpr(_, _, _, loc)
-    | AsyncForOfStmt(_, _, _, _, loc)
-    | AsyncForOfStmtPat(_, _, _, _, loc)
-    | AsyncForOfExpr(_, _, _, loc)
-    | DestructureDecl(_, _, _, loc)
-    | LabeledStmt(_, _, loc)
-    | ExportDefaultDecl(_, loc) => loc
-    FuncDecl(_, _, _, loc, _)
-    | FuncDeclExt(_, _, _, _, loc, _)
-    | GeneratorDecl(_, _, _, loc, _)
-    | GeneratorDeclExt(_, _, _, _, loc, _)
-    | AsyncFuncDecl(_, _, _, loc, _)
-    | AsyncFuncDeclExt(_, _, _, _, loc, _)
-    | AsyncGeneratorDecl(_, _, _, loc, _)
-    | AsyncGeneratorDeclExt(_, _, _, _, loc, _)
-    | ClassDecl(_, _, _, loc, _) => loc
-    WithStmt(_, _, loc) => loc
-    ImportDecl(_, _, _, _, _, loc) => loc
-    ExportNamedDecl(_, _, _, _, loc) => loc
-    ExportAllDecl(_, _, _, loc) => loc
-  }
-}
-
-///|
 fn bytecode_is_direct_eval_callee(expr : @ast.Expr) -> Bool {
   match expr {
     Ident("eval", _) => true
@@ -376,7 +331,7 @@ fn first_decl_loc(
   is_decl : (@ast.Stmt) -> Bool,
 ) -> @token.Loc? {
   if is_decl(stmt) {
-    return Some(bytecode_stmt_loc(stmt))
+    return Some(stmt.loc())
   }
   match stmt {
     StmtList(stmts, _) | Block(stmts, _) => first_decl_in(stmts, is_decl)
@@ -2477,7 +2432,7 @@ fn BytecodeBuilder::compile_stmt(
   stmt : @ast.Stmt,
   declaration_updates_completion~ : Bool = true,
 ) -> Unit raise Error {
-  let _ = self.emit_statement_observation(bytecode_stmt_loc(stmt))
+  let _ = self.emit_statement_observation(stmt.loc())
   self.compile_stmt_body(stmt, declaration_updates_completion~)
   self.pop_observation()
 }
@@ -2734,7 +2689,7 @@ fn BytecodeBuilder::compile_stmt_body(
       self.function_declarations.push({
         name,
         child_index: fn_idx,
-        loc: bytecode_stmt_loc(stmt),
+        loc: stmt.loc(),
         source_identity: self.child_source_identity(
           fn_idx,
           DeclareFunctionConsumer(name),
@@ -2758,7 +2713,7 @@ fn BytecodeBuilder::compile_stmt_body(
       self.function_declarations.push({
         name,
         child_index: fn_idx,
-        loc: bytecode_stmt_loc(stmt),
+        loc: stmt.loc(),
         source_identity: self.child_source_identity(
           fn_idx,
           DeclareFunctionConsumer(name),
@@ -2780,9 +2735,7 @@ fn BytecodeBuilder::compile_stmt_body(
     ContinueStmt(label, _) => self.emit_loop_continue(label)
     ThrowStmt(expr, _) => {
       self.compile_expr(expr)
-      let _ = self.emit_with_source_locations(Throw, [
-        (Throw, bytecode_stmt_loc(stmt)),
-      ])
+      let _ = self.emit_with_source_locations(Throw, [(Throw, stmt.loc())])
     }
     TryCatchStmt(body, parameter, caught, finalizer, loc) => {
       let name = match parameter {
@@ -2955,13 +2908,13 @@ fn BytecodeBuilder::compile_for_init(
 ) -> Unit raise Error {
   match stmt {
     ExprStmt(expr, _) => {
-      let _ = self.emit_statement_observation(bytecode_stmt_loc(stmt))
+      let _ = self.emit_statement_observation(stmt.loc())
       self.compile_expr_for_effect(expr)
       self.pop_observation()
     }
     VarDecl(_, _, _, _) | StmtList(_, _) => self.compile_stmt(stmt)
     _ => {
-      let loc = bytecode_stmt_loc(stmt)
+      let loc = stmt.loc()
       raise @errors.InternalError(
         message="bytecode for initializer shape invariant violated at line " +
           loc.line.to_string() +
