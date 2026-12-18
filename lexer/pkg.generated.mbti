@@ -8,6 +8,8 @@ import {
 // Values
 pub fn tokenize(String, goal~ : @token.ParseGoal) -> Array[@token.Token] raise
 
+pub fn tokenize_diagnostic(String, goal~ : @token.ParseGoal) -> Result[Array[@token.Token], (Error, @token.Loc?)]
+
 // Errors
 
 // Types and methods

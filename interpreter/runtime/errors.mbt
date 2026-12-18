@@ -182,23 +182,18 @@ pub fn js_error_to_throw_value(err : Error) -> Value {
 }
 
 ///|
-/// Raise a JavaScript exception with the given value.
-/// This is the only way for external packages to raise JsException since
-/// suberror constructors from other packages are read-only in MoonBit.
-pub fn raise_js_exception(value : Value) -> Unit raise Error {
-  raise JsException(value)
-}
-
-///|
-/// Raise a JavaScript exception while recording the attributable throw site
-/// and active source identity on the current `SourceFailureObserver`.
-pub fn[T] raise_js_exception_at(
+/// Raise a JavaScript exception with the given value while recording an
+/// optional attributable throw site and active source identity on the current
+/// `SourceFailureObserver`.
+pub fn[T] raise_js_exception(
   realm_state : RealmState,
   value : Value,
-  loc : @token.Loc?,
+  loc? : @token.Loc,
 ) -> T raise Error {
   let err : Error = JsException(value)
-  record_source_failure_location(realm_state, err, loc)
+  if loc is Some(_) {
+    record_source_failure_location(realm_state, err, loc)
+  }
   raise err
 }
 

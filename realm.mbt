@@ -528,13 +528,12 @@ fn Realm::dispatch_host_callback(
     self.agent.require_same_agent(val)
     val
   } catch {
-    Thrown(val, _) as err => {
+    Thrown(val, _) => {
       self.interp.check_hosted_execution()
       self.agent.require_same_agent(val) catch {
         e => self.interp.terminate_hosted_execution(HostCallbackError(e))
       }
-      @runtime.raise_js_exception(val.raw)
-      raise err
+      @runtime.raise_js_exception(self.interp.realm_state, val.raw)
     }
     Terminated(cause, _) as err => {
       self.interp.check_hosted_execution()

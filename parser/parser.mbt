@@ -50,14 +50,16 @@ fn is_reserved_word(name : String) -> Bool {
 pub struct ParseFailure {
   cause_ : Error
   span_ : @token.SourceSpan?
+  loc_ : @token.Loc?
 }
 
 ///|
 fn ParseFailure::ParseFailure(
   cause : Error,
   span : @token.SourceSpan?,
+  loc~ : @token.Loc? = None,
 ) -> ParseFailure {
-  { cause_: cause, span_: span, }
+  { cause_: cause, span_: span, loc_: loc, }
 }
 
 ///|
@@ -71,9 +73,18 @@ pub fn ParseFailure::source_span(self : ParseFailure) -> @token.SourceSpan? {
 }
 
 ///|
+pub fn ParseFailure::source_loc(self : ParseFailure) -> @token.Loc? {
+  match self.span_ {
+    Some(span) => Some(span.start())
+    None => self.loc_
+  }
+}
+
+///|
 #derive(Debug)
 priv suberror LocatedParserError {
   LocatedSyntaxError(message~ : String, token~ : @token.Token)
+  LocatedSyntaxErrorAt(message~ : String, loc~ : @token.Loc)
 }
 
 ///|
@@ -82,6 +93,14 @@ fn[T] located_syntax_error(
   message : String,
 ) -> T raise Error {
   raise LocatedSyntaxError(message~, token~)
+}
+
+///|
+fn[T] located_syntax_error_at(
+  loc : @token.Loc,
+  message : String,
+) -> T raise Error {
+  raise LocatedSyntaxErrorAt(message~, loc~)
 }
 
 ///|
@@ -417,7 +436,9 @@ pub fn parse_tokens(
   source~ : String = "",
 ) -> @ast.Program raise Error {
   parse_tokens_located(tokens, source~) catch {
-    LocatedSyntaxError(message~, token=_) => raise @errors.SyntaxError(message~)
+    LocatedSyntaxError(message~, token=_)
+    | LocatedSyntaxErrorAt(message~, loc=_) =>
+      raise @errors.SyntaxError(message~)
     error => raise error
   }
 }
@@ -427,14 +448,17 @@ pub fn parse_diagnostic(
   source : String,
   goal~ : @token.ParseGoal,
 ) -> Result[@ast.Program, ParseFailure] {
-  let tokens = @lexer.tokenize(source, goal~) catch {
-    error => return Err(ParseFailure(error, None))
+  let tokens = match @lexer.tokenize_diagnostic(source, goal~) {
+    Ok(tokens) => tokens
+    Err((error, loc)) => return Err(ParseFailure(error, None, loc~))
   }
   Ok(parse_tokens_located(tokens, source~)) catch {
     LocatedSyntaxError(message~, token~) =>
       Err(
         ParseFailure(@errors.SyntaxError(message~), token.source_span(source)),
       )
+    LocatedSyntaxErrorAt(message~, loc~) =>
+      Err(ParseFailure(@errors.SyntaxError(message~), None, loc=Some(loc)))
     error => Err(ParseFailure(error, None))
   }
 }
@@ -534,7 +558,9 @@ pub fn parse_dynamic_function(
     is_async~,
     is_generator~,
   ) catch {
-    LocatedSyntaxError(message~, token=_) => raise @errors.SyntaxError(message~)
+    LocatedSyntaxError(message~, token=_)
+    | LocatedSyntaxErrorAt(message~, loc=_) =>
+      raise @errors.SyntaxError(message~)
     error => raise error
   }
   let body_tokens = @lexer.tokenize(body_src, goal=@token.FunctionBody)
@@ -544,7 +570,9 @@ pub fn parse_dynamic_function(
     is_async~,
     is_generator~,
   ) catch {
-    LocatedSyntaxError(message~, token=_) => raise @errors.SyntaxError(message~)
+    LocatedSyntaxError(message~, token=_)
+    | LocatedSyntaxErrorAt(message~, loc=_) =>
+      raise @errors.SyntaxError(message~)
     error => raise error
   }
   { params, body, }

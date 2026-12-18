@@ -614,7 +614,7 @@ fn Interpreter::exec_stmt(
     ContinueStmt(label, _) => ContinueSignal(None, label)
     ThrowStmt(expr, loc) => {
       let value = self.eval_expr(ctx, expr, env)
-      raise_js_exception_at(self.realm_state, value, Some(loc))
+      raise_js_exception(self.realm_state, value, loc~)
     }
     TryCatchStmt(try_body, catch_param, catch_body, finally_body, _) =>
       self.exec_try_catch(

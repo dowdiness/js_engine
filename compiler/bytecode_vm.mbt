@@ -1911,10 +1911,10 @@ fn BytecodeFrame::run_instructions(
         }
       Throw => {
         let value = frame.pop()
-        @runtime.raise_js_exception_at(
+        @runtime.raise_js_exception(
           interp.realm_state,
           value,
-          frame.func_def.instruction_loc(frame.ip - 1),
+          loc?=frame.func_def.instruction_loc(frame.ip - 1),
         )
       }
     }

@@ -86,7 +86,10 @@ test "candidate String.concat coerces a throwing first argument before output" {
         _args,
       ) raise {
         first_calls.val += 1
-        @runtime.raise_js_exception(Value::String_("concat-first-arg"))
+        @runtime.raise_js_exception(
+          interp.realm_state,
+          Value::String_("concat-first-arg"),
+        )
         Value::Undefined
       }),
     ),

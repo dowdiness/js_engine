@@ -205,3 +205,57 @@ test "Issue #1135: implicit runtime errors and host throws leave location legiti
   }
   assert_eq(d_host.location, None)
 }
+
+///|
+test "Issue #1135: lexer errors and point syntax errors preserve start source location" {
+  let agent = @js_engine.Agent()
+  let realm = agent.create_realm()
+
+  // Lexer: unexpected character '@' on line 2, column 3
+  let r_lex_char : Result[@js_engine.Value, @js_engine.EngineError] = Ok(
+    realm.eval("let a = 1;\n  @", name="lex-char.js"),
+  ) catch {
+    e => Err(e)
+  }
+  guard r_lex_char is Err(ParseFailed(d_char)) else {
+    fail("expected ParseFailed for unexpected character")
+  }
+  assert_eq(d_char.source_name, Some("lex-char.js"))
+  assert_location(d_char.location, start=(2, 3, 13))
+
+  // Lexer: unterminated string literal
+  let r_lex_str : Result[@js_engine.Value, @js_engine.EngineError] = Ok(
+    realm.eval("const s = \"hello", name="lex-str.js"),
+  ) catch {
+    e => Err(e)
+  }
+  guard r_lex_str is Err(ParseFailed(d_str)) else {
+    fail("expected ParseFailed for unterminated string")
+  }
+  assert_eq(d_str.source_name, Some("lex-str.js"))
+  assert_location(d_str.location, start=(1, 11, 10))
+
+  // Point syntax error: invalid assignment target (`1 = 2`)
+  let r_assign : Result[@js_engine.Value, @js_engine.EngineError] = Ok(
+    realm.eval("1 = 2", name="assign.js"),
+  ) catch {
+    e => Err(e)
+  }
+  guard r_assign is Err(ParseFailed(d_assign)) else {
+    fail("expected ParseFailed for invalid assignment target")
+  }
+  assert_eq(d_assign.source_name, Some("assign.js"))
+  assert_location(d_assign.location, start=(1, 3, 2))
+
+  // Point early error: duplicate __proto__
+  let r_proto : Result[@js_engine.Value, @js_engine.EngineError] = Ok(
+    realm.eval("({ __proto__: null, __proto__: null })", name="proto.js"),
+  ) catch {
+    e => Err(e)
+  }
+  guard r_proto is Err(ParseFailed(d_proto)) else {
+    fail("expected ParseFailed for duplicate __proto__")
+  }
+  assert_eq(d_proto.source_name, Some("proto.js"))
+  assert_true(d_proto.location is Some(_))
+}

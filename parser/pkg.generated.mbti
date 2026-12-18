@@ -31,8 +31,10 @@ pub(all) enum DynamicFunctionParams {
 pub struct ParseFailure {
   cause_ : Error
   span_ : @token.SourceSpan?
+  loc_ : @token.Loc?
 }
 pub fn ParseFailure::message(Self) -> String
+pub fn ParseFailure::source_loc(Self) -> @token.Loc?
 pub fn ParseFailure::source_span(Self) -> @token.SourceSpan?
 
 pub(all) struct Parser {

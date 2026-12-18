@@ -236,8 +236,9 @@ fn Parser::parse_assignment(self : Parser) -> @ast.Expr raise Error {
             )
         }
       _ =>
-        raise @errors.SyntaxError(
-          message="Invalid assignment target at line \{loc.line}, col \{loc.col}",
+        located_syntax_error_at(
+          loc,
+          "Invalid assignment target at line \{loc.line}, col \{loc.col}",
         )
     }
   }

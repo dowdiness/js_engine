@@ -146,8 +146,9 @@ fn validate_object_lit_duplicate_proto(
     if prop is @ast.ProtoSetter(_, _, _) {
       proto_count += 1
       if proto_count > 1 {
-        raise @errors.SyntaxError(
-          message="Duplicate __proto__ fields are not allowed in object literals at line \{loc.line}, col \{loc.col}",
+        located_syntax_error_at(
+          loc,
+          "Duplicate __proto__ fields are not allowed in object literals at line \{loc.line}, col \{loc.col}",
         )
       }
     }

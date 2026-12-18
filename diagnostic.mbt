@@ -368,7 +368,6 @@ fn make_diagnostic(
 ///|
 fn parse_failure_location(failure : @parser.ParseFailure) -> SourceLocation? {
   match failure.source_span() {
-    None => None
     Some(span) => {
       let s = span.start()
       let e = span.end()
@@ -377,6 +376,7 @@ fn parse_failure_location(failure : @parser.ParseFailure) -> SourceLocation? {
         end: Some({ line: e.line, column: e.col, offset: e.offset, }),
       })
     }
+    None => runtime_failure_location(failure.source_loc())
   }
 }
 

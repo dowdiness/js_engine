@@ -1226,7 +1226,7 @@ fn compile_stmt(
       let expr_fn = compile_expr_to_closure_inner(expr)
       fn(interp, ctx, env) raise {
         let value = expr_fn(interp, ctx, env)
-        @runtime.raise_js_exception_at(interp.realm_state, value, Some(loc))
+        @runtime.raise_js_exception(interp.realm_state, value, loc~)
         Signal::Normal(Value::Undefined)
       }
     }

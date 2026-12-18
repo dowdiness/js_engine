@@ -384,9 +384,8 @@ pub fn setup_promise(
         let throw_reason_thunk = @runtime.make_interp_method_func(
           name="",
           length=0,
-          fn(_i2, _t, _a) raise {
-            @runtime.raise_js_exception(reason)
-            Undefined
+          fn(i2, _t, _a) raise {
+            @runtime.raise_js_exception(i2.realm_state, reason)
           },
         )
         // Chain: Promise.resolve(finally_result).then(() => { throw reason })

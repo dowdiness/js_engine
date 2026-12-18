@@ -190,7 +190,7 @@ Native callbacks use MoonBit `raise`.
    (also `RangeError`, `ReferenceError`, …). At JS `try` / `catch` boundaries
    (and if still uncaught when `Interpreter::run` finishes), these become
    proper JS Error objects (with realm prototypes when available).
-2. **Throw an arbitrary JS value:** `@runtime.raise_js_exception(value)`.
+2. **Throw an arbitrary JS value:** `@runtime.raise_js_exception(interp.realm_state, value)`.
 3. **`abort` / non-JsError:** not a JS exception — engine defect. Do not use
    `abort` for expected host validation failures.
 
