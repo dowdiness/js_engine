@@ -1,0 +1,872 @@
+{
+  "schema_version": 1,
+  "metadata": {
+    "date_utc": "2026-12-19T05:42:13Z",
+    "git_commit": "236ecfd84a904652bc38e0b36ee38ada225ba64c",
+    "git_commit_short": "236ecfd",
+    "moon_version": "moon 0.1.20261207 (454d7df 2026-12-07)",
+    "moonc_version": "v1.0.0-rc2+ca74ebe6d (2026-12-04)",
+    "node_version": "v18.20.4",
+    "os": "Linux 6.12.105+",
+    "arch": "x86_64",
+    "cpu_model": "Intel(R) Xeon(R) Platinum 8481C",
+    "cpu_count": 2,
+    "build_flags": [
+      "--release"
+    ],
+    "targets": [
+      "native",
+      "js",
+      "wasm",
+      "wasm-gc"
+    ],
+    "sampling_policy": {
+      "micro_and_medium": "10 outer runs (`count=10`), auto-calibrated inner runs (`moon bench --release`)",
+      "large_1mb_and_hono_cold": "5 outer runs (`count=5`), auto-calibrated inner runs (`moon bench --release`)",
+      "warmup": "`@bench.T` automatic calibration + pre-timing correctness assertion per row",
+      "process_startup": "10 sequential invocations for median wall-clock startup (min/max recorded in JSON) and 5 invocations for median memory"
+    },
+    "workloads": {
+      "load_1kb_bytes": 1024,
+      "load_100kb_bytes": 102400,
+      "load_1mb_bytes": 1048576,
+      "json_small_bytes": 115,
+      "json_medium_bytes": 3328,
+      "json_large_bytes": 54109,
+      "hono_version": "4.12.31",
+      "hono_bundle_bytes": 65441,
+      "hono_bundle_sha256": "124d47855cb3c634399e04819f8bdeb5da8848b17d989d9099b98bd3e2f16603"
+    }
+  },
+  "benchmarks": {
+    "native": {
+      "status": "ok",
+      "row_count": 19,
+      "rows": {
+        "embedding/one_shot/run_rule": {
+          "mean_ns": 1200000.0,
+          "sigma_ns": 24040.0,
+          "min_ns": 1180000.0,
+          "max_ns": 1250000.0,
+          "outer_runs": 10,
+          "inner_runs": 83,
+          "display": "1.20 ms \u00b1 24.04 \u00b5s"
+        },
+        "embedding/persistent/call_json_rule": {
+          "mean_ns": 7410.0,
+          "sigma_ns": 165.0,
+          "min_ns": 7190.0,
+          "max_ns": 7620.0,
+          "outer_runs": 10,
+          "inner_runs": 12978,
+          "display": "7.41 \u00b5s \u00b1 165.00 ns"
+        },
+        "embedding/startup/agent_new": {
+          "mean_ns": 75.2,
+          "sigma_ns": 1.39,
+          "min_ns": 73.68,
+          "max_ns": 77.64,
+          "outer_runs": 10,
+          "inner_runs": 100000,
+          "display": "75.20 ns \u00b1 1.39 ns"
+        },
+        "embedding/startup/first_realm": {
+          "mean_ns": 887430.0,
+          "sigma_ns": 21140.0,
+          "min_ns": 857820.0,
+          "max_ns": 917200.0,
+          "outer_runs": 10,
+          "inner_runs": 116,
+          "display": "887.43 \u00b5s \u00b1 21.14 \u00b5s"
+        },
+        "embedding/startup/additional_realm": {
+          "mean_ns": 857770.0,
+          "sigma_ns": 23160.0,
+          "min_ns": 823890.0,
+          "max_ns": 891520.0,
+          "outer_runs": 10,
+          "inner_runs": 114,
+          "display": "857.77 \u00b5s \u00b1 23.16 \u00b5s"
+        },
+        "embedding/startup/first_usable_result": {
+          "mean_ns": 938510.0,
+          "sigma_ns": 74150.0,
+          "min_ns": 847800.0,
+          "max_ns": 1110000.0,
+          "outer_runs": 10,
+          "inner_runs": 110,
+          "display": "938.51 \u00b5s \u00b1 74.15 \u00b5s"
+        },
+        "embedding/load/parse_1kb": {
+          "mean_ns": 79620.0,
+          "sigma_ns": 1370.0,
+          "min_ns": 77540.0,
+          "max_ns": 81980.0,
+          "outer_runs": 10,
+          "inner_runs": 1319,
+          "display": "79.62 \u00b5s \u00b1 1.37 \u00b5s"
+        },
+        "embedding/load/eval_1kb": {
+          "mean_ns": 2010000.0,
+          "sigma_ns": 52150.0,
+          "min_ns": 1940000.0,
+          "max_ns": 2100000.0,
+          "outer_runs": 10,
+          "inner_runs": 49,
+          "display": "2.01 ms \u00b1 52.15 \u00b5s"
+        },
+        "embedding/load/parse_100kb": {
+          "mean_ns": 8560000.0,
+          "sigma_ns": 128590.0,
+          "min_ns": 8340000.0,
+          "max_ns": 8780000.0,
+          "outer_runs": 10,
+          "inner_runs": 12,
+          "display": "8.56 ms \u00b1 128.59 \u00b5s"
+        },
+        "embedding/load/eval_100kb": {
+          "mean_ns": 285420000.0,
+          "sigma_ns": 11840000.0,
+          "min_ns": 270840000.0,
+          "max_ns": 310530000.0,
+          "outer_runs": 10,
+          "inner_runs": 1,
+          "display": "285.42 ms \u00b1 11.84 ms"
+        },
+        "embedding/load/parse_1mb": {
+          "mean_ns": 141050000.0,
+          "sigma_ns": 10920000.0,
+          "min_ns": 126440000.0,
+          "max_ns": 154670000.0,
+          "outer_runs": 5,
+          "inner_runs": 1,
+          "display": "141.05 ms \u00b1 10.92 ms"
+        },
+        "embedding/load/eval_1mb": {
+          "mean_ns": 4330000000.0,
+          "sigma_ns": 74380000.0,
+          "min_ns": 4240000000.0,
+          "max_ns": 4400000000.0,
+          "outer_runs": 5,
+          "inner_runs": 1,
+          "display": "4.33 s \u00b1 74.38 ms"
+        },
+        "embedding/interop/call_retained_int": {
+          "mean_ns": 1490.0,
+          "sigma_ns": 10.0,
+          "min_ns": 1480.0,
+          "max_ns": 1510.0,
+          "outer_runs": 10,
+          "inner_runs": 67680,
+          "display": "1.49 \u00b5s \u00b1 10.00 ns"
+        },
+        "embedding/interop/host_callback": {
+          "mean_ns": 1960.0,
+          "sigma_ns": 22.2,
+          "min_ns": 1940.0,
+          "max_ns": 2010.0,
+          "outer_runs": 10,
+          "inner_runs": 51545,
+          "display": "1.96 \u00b5s \u00b1 22.20 ns"
+        },
+        "embedding/interop/json_roundtrip_small": {
+          "mean_ns": 3140.0,
+          "sigma_ns": 50.34,
+          "min_ns": 3080.0,
+          "max_ns": 3220.0,
+          "outer_runs": 10,
+          "inner_runs": 32321,
+          "display": "3.14 \u00b5s \u00b1 50.34 ns"
+        },
+        "embedding/interop/json_roundtrip_medium": {
+          "mean_ns": 34340.0,
+          "sigma_ns": 540.71,
+          "min_ns": 33740.0,
+          "max_ns": 35460.0,
+          "outer_runs": 10,
+          "inner_runs": 2923,
+          "display": "34.34 \u00b5s \u00b1 540.71 ns"
+        },
+        "embedding/interop/json_roundtrip_large": {
+          "mean_ns": 504950.0,
+          "sigma_ns": 4550.0,
+          "min_ns": 497870.0,
+          "max_ns": 515220.0,
+          "outer_runs": 10,
+          "inner_runs": 195,
+          "display": "504.95 \u00b5s \u00b1 4.55 \u00b5s"
+        },
+        "embedding/app/hono_cold_load": {
+          "mean_ns": 19090000.0,
+          "sigma_ns": 318230.0,
+          "min_ns": 18710000.0,
+          "max_ns": 19380000.0,
+          "outer_runs": 5,
+          "inner_runs": 6,
+          "display": "19.09 ms \u00b1 318.23 \u00b5s"
+        },
+        "embedding/app/hono_request": {
+          "mean_ns": 729180.0,
+          "sigma_ns": 21640.0,
+          "min_ns": 702140.0,
+          "max_ns": 767540.0,
+          "outer_runs": 10,
+          "inner_runs": 139,
+          "display": "729.18 \u00b5s \u00b1 21.64 \u00b5s"
+        }
+      }
+    },
+    "js": {
+      "status": "ok",
+      "row_count": 19,
+      "rows": {
+        "embedding/one_shot/run_rule": {
+          "mean_ns": 2640000.0,
+          "sigma_ns": 419010.0,
+          "min_ns": 2190000.0,
+          "max_ns": 3450000.0,
+          "outer_runs": 10,
+          "inner_runs": 27,
+          "display": "2.64 ms \u00b1 419.01 \u00b5s"
+        },
+        "embedding/persistent/call_json_rule": {
+          "mean_ns": 7940.0,
+          "sigma_ns": 344.81,
+          "min_ns": 7570.0,
+          "max_ns": 8480.0,
+          "outer_runs": 10,
+          "inner_runs": 12720,
+          "display": "7.94 \u00b5s \u00b1 344.81 ns"
+        },
+        "embedding/startup/agent_new": {
+          "mean_ns": 45.3,
+          "sigma_ns": 1.11,
+          "min_ns": 43.85,
+          "max_ns": 47.05,
+          "outer_runs": 10,
+          "inner_runs": 100000,
+          "display": "45.30 ns \u00b1 1.11 ns"
+        },
+        "embedding/startup/first_realm": {
+          "mean_ns": 1380000.0,
+          "sigma_ns": 109880.0,
+          "min_ns": 1270000.0,
+          "max_ns": 1590000.0,
+          "outer_runs": 10,
+          "inner_runs": 62,
+          "display": "1.38 ms \u00b1 109.88 \u00b5s"
+        },
+        "embedding/startup/additional_realm": {
+          "mean_ns": 1300000.0,
+          "sigma_ns": 107650.0,
+          "min_ns": 1160000.0,
+          "max_ns": 1460000.0,
+          "outer_runs": 10,
+          "inner_runs": 53,
+          "display": "1.30 ms \u00b1 107.65 \u00b5s"
+        },
+        "embedding/startup/first_usable_result": {
+          "mean_ns": 1660000.0,
+          "sigma_ns": 187660.0,
+          "min_ns": 1420000.0,
+          "max_ns": 1940000.0,
+          "outer_runs": 10,
+          "inner_runs": 39,
+          "display": "1.66 ms \u00b1 187.66 \u00b5s"
+        },
+        "embedding/load/parse_1kb": {
+          "mean_ns": 181060.0,
+          "sigma_ns": 2510.0,
+          "min_ns": 178600.0,
+          "max_ns": 186480.0,
+          "outer_runs": 10,
+          "inner_runs": 561,
+          "display": "181.06 \u00b5s \u00b1 2.51 \u00b5s"
+        },
+        "embedding/load/eval_1kb": {
+          "mean_ns": 3890000.0,
+          "sigma_ns": 362170.0,
+          "min_ns": 3410000.0,
+          "max_ns": 4440000.0,
+          "outer_runs": 10,
+          "inner_runs": 22,
+          "display": "3.89 ms \u00b1 362.17 \u00b5s"
+        },
+        "embedding/load/parse_100kb": {
+          "mean_ns": 42930000.0,
+          "sigma_ns": 15070000.0,
+          "min_ns": 32610000.0,
+          "max_ns": 67970000.0,
+          "outer_runs": 10,
+          "inner_runs": 1,
+          "display": "42.93 ms \u00b1 15.07 ms"
+        },
+        "embedding/load/eval_100kb": {
+          "mean_ns": 679290000.0,
+          "sigma_ns": 64540000.0,
+          "min_ns": 608670000.0,
+          "max_ns": 828670000.0,
+          "outer_runs": 10,
+          "inner_runs": 1,
+          "display": "679.29 ms \u00b1 64.54 ms"
+        },
+        "embedding/load/parse_1mb": {
+          "mean_ns": 389020000.0,
+          "sigma_ns": 64350000.0,
+          "min_ns": 337180000.0,
+          "max_ns": 487830000.0,
+          "outer_runs": 5,
+          "inner_runs": 1,
+          "display": "389.02 ms \u00b1 64.35 ms"
+        },
+        "embedding/load/eval_1mb": {
+          "mean_ns": 9800000000.0,
+          "sigma_ns": 233580000.0,
+          "min_ns": 9520000000.0,
+          "max_ns": 10070000000.0,
+          "outer_runs": 5,
+          "inner_runs": 1,
+          "display": "9.80 s \u00b1 233.58 ms"
+        },
+        "embedding/interop/call_retained_int": {
+          "mean_ns": 1680.0,
+          "sigma_ns": 51.03,
+          "min_ns": 1590.0,
+          "max_ns": 1760.0,
+          "outer_runs": 10,
+          "inner_runs": 56510,
+          "display": "1.68 \u00b5s \u00b1 51.03 ns"
+        },
+        "embedding/interop/host_callback": {
+          "mean_ns": 1880.0,
+          "sigma_ns": 38.02,
+          "min_ns": 1840.0,
+          "max_ns": 1960.0,
+          "outer_runs": 10,
+          "inner_runs": 53781,
+          "display": "1.88 \u00b5s \u00b1 38.02 ns"
+        },
+        "embedding/interop/json_roundtrip_small": {
+          "mean_ns": 3520.0,
+          "sigma_ns": 80.96,
+          "min_ns": 3410.0,
+          "max_ns": 3630.0,
+          "outer_runs": 10,
+          "inner_runs": 28775,
+          "display": "3.52 \u00b5s \u00b1 80.96 ns"
+        },
+        "embedding/interop/json_roundtrip_medium": {
+          "mean_ns": 45950.0,
+          "sigma_ns": 3120.0,
+          "min_ns": 41700.0,
+          "max_ns": 50280.0,
+          "outer_runs": 10,
+          "inner_runs": 1910,
+          "display": "45.95 \u00b5s \u00b1 3.12 \u00b5s"
+        },
+        "embedding/interop/json_roundtrip_large": {
+          "mean_ns": 868470.0,
+          "sigma_ns": 27360.0,
+          "min_ns": 837710.0,
+          "max_ns": 930840.0,
+          "outer_runs": 10,
+          "inner_runs": 112,
+          "display": "868.47 \u00b5s \u00b1 27.36 \u00b5s"
+        },
+        "embedding/app/hono_cold_load": {
+          "mean_ns": 86070000.0,
+          "sigma_ns": 26210000.0,
+          "min_ns": 64480000.0,
+          "max_ns": 128350000.0,
+          "outer_runs": 5,
+          "inner_runs": 1,
+          "display": "86.07 ms \u00b1 26.21 ms"
+        },
+        "embedding/app/hono_request": {
+          "mean_ns": 2470000.0,
+          "sigma_ns": 553110.0,
+          "min_ns": 2010000.0,
+          "max_ns": 3760000.0,
+          "outer_runs": 10,
+          "inner_runs": 26,
+          "display": "2.47 ms \u00b1 553.11 \u00b5s"
+        }
+      }
+    },
+    "wasm": {
+      "status": "ok",
+      "row_count": 19,
+      "rows": {
+        "embedding/one_shot/run_rule": {
+          "mean_ns": 3390000.0,
+          "sigma_ns": 494430.0,
+          "min_ns": 3100000.0,
+          "max_ns": 4600000.0,
+          "outer_runs": 10,
+          "inner_runs": 19,
+          "display": "3.39 ms \u00b1 494.43 \u00b5s"
+        },
+        "embedding/persistent/call_json_rule": {
+          "mean_ns": 17320.0,
+          "sigma_ns": 613.56,
+          "min_ns": 16540.0,
+          "max_ns": 18300.0,
+          "outer_runs": 10,
+          "inner_runs": 5312,
+          "display": "17.32 \u00b5s \u00b1 613.56 ns"
+        },
+        "embedding/startup/agent_new": {
+          "mean_ns": 213.11,
+          "sigma_ns": 7.92,
+          "min_ns": 200.25,
+          "max_ns": 222.03,
+          "outer_runs": 10,
+          "inner_runs": 100000,
+          "display": "213.11 ns \u00b1 7.92 ns"
+        },
+        "embedding/startup/first_realm": {
+          "mean_ns": 2090000.0,
+          "sigma_ns": 37700.0,
+          "min_ns": 2020000.0,
+          "max_ns": 2140000.0,
+          "outer_runs": 10,
+          "inner_runs": 46,
+          "display": "2.09 ms \u00b1 37.70 \u00b5s"
+        },
+        "embedding/startup/additional_realm": {
+          "mean_ns": 2100000.0,
+          "sigma_ns": 44480.0,
+          "min_ns": 2050000.0,
+          "max_ns": 2170000.0,
+          "outer_runs": 10,
+          "inner_runs": 46,
+          "display": "2.10 ms \u00b1 44.48 \u00b5s"
+        },
+        "embedding/startup/first_usable_result": {
+          "mean_ns": 2310000.0,
+          "sigma_ns": 35680.0,
+          "min_ns": 2260000.0,
+          "max_ns": 2370000.0,
+          "outer_runs": 10,
+          "inner_runs": 40,
+          "display": "2.31 ms \u00b1 35.68 \u00b5s"
+        },
+        "embedding/load/parse_1kb": {
+          "mean_ns": 302200.0,
+          "sigma_ns": 5890.0,
+          "min_ns": 295210.0,
+          "max_ns": 314450.0,
+          "outer_runs": 10,
+          "inner_runs": 324,
+          "display": "302.20 \u00b5s \u00b1 5.89 \u00b5s"
+        },
+        "embedding/load/eval_1kb": {
+          "mean_ns": 6970000.0,
+          "sigma_ns": 106400.0,
+          "min_ns": 6830000.0,
+          "max_ns": 7170000.0,
+          "outer_runs": 10,
+          "inner_runs": 14,
+          "display": "6.97 ms \u00b1 106.40 \u00b5s"
+        },
+        "embedding/load/parse_100kb": {
+          "mean_ns": 28080000.0,
+          "sigma_ns": 433290.0,
+          "min_ns": 27330000.0,
+          "max_ns": 28690000.0,
+          "outer_runs": 10,
+          "inner_runs": 4,
+          "display": "28.08 ms \u00b1 433.29 \u00b5s"
+        },
+        "embedding/load/eval_100kb": {
+          "mean_ns": 716250000.0,
+          "sigma_ns": 20770000.0,
+          "min_ns": 692510000.0,
+          "max_ns": 747140000.0,
+          "outer_runs": 10,
+          "inner_runs": 1,
+          "display": "716.25 ms \u00b1 20.77 ms"
+        },
+        "embedding/load/parse_1mb": {
+          "mean_ns": 443580000.0,
+          "sigma_ns": 28470000.0,
+          "min_ns": 396190000.0,
+          "max_ns": 468140000.0,
+          "outer_runs": 5,
+          "inner_runs": 1,
+          "display": "443.58 ms \u00b1 28.47 ms"
+        },
+        "embedding/load/eval_1mb": {
+          "mean_ns": 11890000000.0,
+          "sigma_ns": 603260000.0,
+          "min_ns": 11350000000.0,
+          "max_ns": 12660000000.0,
+          "outer_runs": 5,
+          "inner_runs": 1,
+          "display": "11.89 s \u00b1 603.26 ms"
+        },
+        "embedding/interop/call_retained_int": {
+          "mean_ns": 4060.0,
+          "sigma_ns": 65.88,
+          "min_ns": 3970.0,
+          "max_ns": 4180.0,
+          "outer_runs": 10,
+          "inner_runs": 24351,
+          "display": "4.06 \u00b5s \u00b1 65.88 ns"
+        },
+        "embedding/interop/host_callback": {
+          "mean_ns": 5620.0,
+          "sigma_ns": 129.88,
+          "min_ns": 5450.0,
+          "max_ns": 5790.0,
+          "outer_runs": 10,
+          "inner_runs": 18249,
+          "display": "5.62 \u00b5s \u00b1 129.88 ns"
+        },
+        "embedding/interop/json_roundtrip_small": {
+          "mean_ns": 9250.0,
+          "sigma_ns": 226.97,
+          "min_ns": 9020.0,
+          "max_ns": 9710.0,
+          "outer_runs": 10,
+          "inner_runs": 10087,
+          "display": "9.25 \u00b5s \u00b1 226.97 ns"
+        },
+        "embedding/interop/json_roundtrip_medium": {
+          "mean_ns": 106860.0,
+          "sigma_ns": 3220.0,
+          "min_ns": 102930.0,
+          "max_ns": 112760.0,
+          "outer_runs": 10,
+          "inner_runs": 930,
+          "display": "106.86 \u00b5s \u00b1 3.22 \u00b5s"
+        },
+        "embedding/interop/json_roundtrip_large": {
+          "mean_ns": 1510000.0,
+          "sigma_ns": 35020.0,
+          "min_ns": 1480000.0,
+          "max_ns": 1570000.0,
+          "outer_runs": 10,
+          "inner_runs": 67,
+          "display": "1.51 ms \u00b1 35.02 \u00b5s"
+        },
+        "embedding/app/hono_cold_load": {
+          "mean_ns": 53210000.0,
+          "sigma_ns": 2870000.0,
+          "min_ns": 50580000.0,
+          "max_ns": 57500000.0,
+          "outer_runs": 5,
+          "inner_runs": 1,
+          "display": "53.21 ms \u00b1 2.87 ms"
+        },
+        "embedding/app/hono_request": {
+          "mean_ns": 2340000.0,
+          "sigma_ns": 68950.0,
+          "min_ns": 2240000.0,
+          "max_ns": 2440000.0,
+          "outer_runs": 10,
+          "inner_runs": 27,
+          "display": "2.34 ms \u00b1 68.95 \u00b5s"
+        }
+      }
+    },
+    "wasm-gc": {
+      "status": "ok",
+      "row_count": 19,
+      "rows": {
+        "embedding/one_shot/run_rule": {
+          "mean_ns": 1140000.0,
+          "sigma_ns": 282460.0,
+          "min_ns": 945300.0,
+          "max_ns": 1860000.0,
+          "outer_runs": 10,
+          "inner_runs": 40,
+          "display": "1.14 ms \u00b1 282.46 \u00b5s"
+        },
+        "embedding/persistent/call_json_rule": {
+          "mean_ns": 3820.0,
+          "sigma_ns": 111.33,
+          "min_ns": 3670.0,
+          "max_ns": 3990.0,
+          "outer_runs": 10,
+          "inner_runs": 26169,
+          "display": "3.82 \u00b5s \u00b1 111.33 ns"
+        },
+        "embedding/startup/agent_new": {
+          "mean_ns": 27.57,
+          "sigma_ns": 0.94,
+          "min_ns": 26.26,
+          "max_ns": 29.47,
+          "outer_runs": 10,
+          "inner_runs": 100000,
+          "display": "27.57 ns \u00b1 0.94 ns"
+        },
+        "embedding/startup/first_realm": {
+          "mean_ns": 704660.0,
+          "sigma_ns": 62020.0,
+          "min_ns": 633900.0,
+          "max_ns": 800250.0,
+          "outer_runs": 10,
+          "inner_runs": 112,
+          "display": "704.66 \u00b5s \u00b1 62.02 \u00b5s"
+        },
+        "embedding/startup/additional_realm": {
+          "mean_ns": 671010.0,
+          "sigma_ns": 57430.0,
+          "min_ns": 622490.0,
+          "max_ns": 776460.0,
+          "outer_runs": 10,
+          "inner_runs": 122,
+          "display": "671.01 \u00b5s \u00b1 57.43 \u00b5s"
+        },
+        "embedding/startup/first_usable_result": {
+          "mean_ns": 666000.0,
+          "sigma_ns": 45120.0,
+          "min_ns": 621010.0,
+          "max_ns": 745800.0,
+          "outer_runs": 10,
+          "inner_runs": 126,
+          "display": "666.00 \u00b5s \u00b1 45.12 \u00b5s"
+        },
+        "embedding/load/parse_1kb": {
+          "mean_ns": 99880.0,
+          "sigma_ns": 5140.0,
+          "min_ns": 94050.0,
+          "max_ns": 109930.0,
+          "outer_runs": 10,
+          "inner_runs": 951,
+          "display": "99.88 \u00b5s \u00b1 5.14 \u00b5s"
+        },
+        "embedding/load/eval_1kb": {
+          "mean_ns": 1750000.0,
+          "sigma_ns": 126200.0,
+          "min_ns": 1640000.0,
+          "max_ns": 2040000.0,
+          "outer_runs": 10,
+          "inner_runs": 27,
+          "display": "1.75 ms \u00b1 126.20 \u00b5s"
+        },
+        "embedding/load/parse_100kb": {
+          "mean_ns": 15140000.0,
+          "sigma_ns": 1020000.0,
+          "min_ns": 13810000.0,
+          "max_ns": 16570000.0,
+          "outer_runs": 10,
+          "inner_runs": 7,
+          "display": "15.14 ms \u00b1 1.02 ms"
+        },
+        "embedding/load/eval_100kb": {
+          "mean_ns": 314320000.0,
+          "sigma_ns": 22960000.0,
+          "min_ns": 287500000.0,
+          "max_ns": 359320000.0,
+          "outer_runs": 10,
+          "inner_runs": 1,
+          "display": "314.32 ms \u00b1 22.96 ms"
+        },
+        "embedding/load/parse_1mb": {
+          "mean_ns": 255680000.0,
+          "sigma_ns": 35110000.0,
+          "min_ns": 214130000.0,
+          "max_ns": 293940000.0,
+          "outer_runs": 5,
+          "inner_runs": 1,
+          "display": "255.68 ms \u00b1 35.11 ms"
+        },
+        "embedding/load/eval_1mb": {
+          "mean_ns": 5350000000.0,
+          "sigma_ns": 198010000.0,
+          "min_ns": 5130000000.0,
+          "max_ns": 5580000000.0,
+          "outer_runs": 5,
+          "inner_runs": 1,
+          "display": "5.35 s \u00b1 198.01 ms"
+        },
+        "embedding/interop/call_retained_int": {
+          "mean_ns": 720.53,
+          "sigma_ns": 19.57,
+          "min_ns": 693.22,
+          "max_ns": 748.22,
+          "outer_runs": 10,
+          "inner_runs": 100000,
+          "display": "720.53 ns \u00b1 19.57 ns"
+        },
+        "embedding/interop/host_callback": {
+          "mean_ns": 1060.0,
+          "sigma_ns": 19.28,
+          "min_ns": 1040.0,
+          "max_ns": 1090.0,
+          "outer_runs": 10,
+          "inner_runs": 92837,
+          "display": "1.06 \u00b5s \u00b1 19.28 ns"
+        },
+        "embedding/interop/json_roundtrip_small": {
+          "mean_ns": 1660.0,
+          "sigma_ns": 32.58,
+          "min_ns": 1620.0,
+          "max_ns": 1720.0,
+          "outer_runs": 10,
+          "inner_runs": 61086,
+          "display": "1.66 \u00b5s \u00b1 32.58 ns"
+        },
+        "embedding/interop/json_roundtrip_medium": {
+          "mean_ns": 24170.0,
+          "sigma_ns": 2780.0,
+          "min_ns": 21390.0,
+          "max_ns": 28770.0,
+          "outer_runs": 10,
+          "inner_runs": 4738,
+          "display": "24.17 \u00b5s \u00b1 2.78 \u00b5s"
+        },
+        "embedding/interop/json_roundtrip_large": {
+          "mean_ns": 403060.0,
+          "sigma_ns": 32080.0,
+          "min_ns": 381530.0,
+          "max_ns": 476550.0,
+          "outer_runs": 10,
+          "inner_runs": 231,
+          "display": "403.06 \u00b5s \u00b1 32.08 \u00b5s"
+        },
+        "embedding/app/hono_cold_load": {
+          "mean_ns": 26880000.0,
+          "sigma_ns": 3490000.0,
+          "min_ns": 23540000.0,
+          "max_ns": 32090000.0,
+          "outer_runs": 5,
+          "inner_runs": 2,
+          "display": "26.88 ms \u00b1 3.49 ms"
+        },
+        "embedding/app/hono_request": {
+          "mean_ns": 698370.0,
+          "sigma_ns": 137950.0,
+          "min_ns": 617010.0,
+          "max_ns": 1080000.0,
+          "outer_runs": 10,
+          "inner_runs": 50,
+          "display": "698.37 \u00b5s \u00b1 137.95 \u00b5s"
+        }
+      }
+    }
+  },
+  "footprint": {
+    "native": {
+      "status": "ok",
+      "artifact_ext": ".exe",
+      "minimal_bytes": 471664,
+      "embedded_bytes": 5913216,
+      "delta_bytes": 5441552,
+      "minimal_gzip_bytes": 191061,
+      "embedded_gzip_bytes": 1991715,
+      "delta_gzip_bytes": 1800654
+    },
+    "js": {
+      "status": "ok",
+      "artifact_ext": ".js",
+      "minimal_bytes": 104,
+      "embedded_bytes": 11767206,
+      "delta_bytes": 11767102,
+      "minimal_gzip_bytes": 96,
+      "embedded_gzip_bytes": 1100403,
+      "delta_gzip_bytes": 1100307
+    },
+    "wasm": {
+      "status": "ok",
+      "artifact_ext": ".wasm",
+      "minimal_bytes": 2568,
+      "embedded_bytes": 2773974,
+      "delta_bytes": 2771406,
+      "minimal_gzip_bytes": 1432,
+      "embedded_gzip_bytes": 1073299,
+      "delta_gzip_bytes": 1071867
+    },
+    "wasm-gc": {
+      "status": "ok",
+      "artifact_ext": ".wasm",
+      "minimal_bytes": 343,
+      "embedded_bytes": 2111167,
+      "delta_bytes": 2110824,
+      "minimal_gzip_bytes": 301,
+      "embedded_gzip_bytes": 723635,
+      "delta_gzip_bytes": 723334
+    }
+  },
+  "process_and_memory": {
+    "native": {
+      "status": "ok",
+      "minimal": {
+        "status": "ok",
+        "runs": 10,
+        "startup_median_ms": 0.595,
+        "startup_min_ms": 0.545,
+        "startup_max_ms": 0.831,
+        "peak_rss_kib_median": 276,
+        "peak_rss_mib_median": 0.27,
+        "memory_metric": "Peak RSS via tiny C `wait4()` `ru_maxrss` helper"
+      },
+      "embedded_1realm": {
+        "status": "ok",
+        "runs": 10,
+        "startup_median_ms": 2.034,
+        "startup_min_ms": 1.961,
+        "startup_max_ms": 2.408,
+        "peak_rss_kib_median": 4032,
+        "peak_rss_mib_median": 3.94,
+        "memory_metric": "Peak RSS via tiny C `wait4()` `ru_maxrss` helper"
+      },
+      "embedded_10realms": {
+        "status": "ok",
+        "runs": 10,
+        "startup_median_ms": 11.195,
+        "startup_min_ms": 10.709,
+        "startup_max_ms": 12.027,
+        "peak_rss_kib_median": 11284,
+        "peak_rss_mib_median": 11.02,
+        "memory_metric": "Peak RSS via tiny C `wait4()` `ru_maxrss` helper"
+      }
+    },
+    "js": {
+      "status": "ok",
+      "minimal": {
+        "status": "ok",
+        "runs": 10,
+        "startup_median_ms": 130.279,
+        "startup_min_ms": 125.535,
+        "startup_max_ms": 136.097,
+        "rss_mib_median": 14.31,
+        "heap_used_mib_median": 3.55,
+        "heap_total_mib_median": 7.53,
+        "memory_metric": "`process.memoryUsage()` at `beforeExit` (`rss` / `heapUsed`)"
+      },
+      "embedded_1realm": {
+        "status": "ok",
+        "runs": 10,
+        "startup_median_ms": 365.239,
+        "startup_min_ms": 358.8,
+        "startup_max_ms": 391.833,
+        "rss_mib_median": 65.77,
+        "heap_used_mib_median": 32.74,
+        "heap_total_mib_median": 39.54,
+        "memory_metric": "`process.memoryUsage()` at `beforeExit` (`rss` / `heapUsed`)"
+      },
+      "embedded_10realms": {
+        "status": "ok",
+        "runs": 10,
+        "startup_median_ms": 484.365,
+        "startup_min_ms": 475.376,
+        "startup_max_ms": 508.949,
+        "rss_mib_median": 89.46,
+        "heap_used_mib_median": 44.9,
+        "heap_total_mib_median": 74.04,
+        "memory_metric": "`process.memoryUsage()` at `beforeExit` (`rss` / `heapUsed`)"
+      }
+    },
+    "wasm": {
+      "status": "unavailable",
+      "reason": "Standalone wasm process startup and host-isolated memory require an external Wasm/Wasm-GC runtime CLI (such as `wasmtime` or a dedicated browser/Node instantiation harness for MoonBit's `spectest` imports); measuring via `moon run` would mix MoonBit toolchain startup overhead into the result."
+    },
+    "wasm-gc": {
+      "status": "unavailable",
+      "reason": "Standalone wasm-gc process startup and host-isolated memory require an external Wasm/Wasm-GC runtime CLI (such as `wasmtime` or a dedicated browser/Node instantiation harness for MoonBit's `spectest` imports); measuring via `moon run` would mix MoonBit toolchain startup overhead into the result."
+    }
+  }
+}

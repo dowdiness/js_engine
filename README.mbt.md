@@ -4,7 +4,7 @@ A pure [MoonBit](https://www.moonbitlang.com/), cross-target embedded JavaScript
 
 - Conformance on [test262](https://github.com/tc39/test262): each file is run in strict and non-strict modes and reported per mode. Do not sum the modes. Generate current numbers from CI artifacts with `make test262-report`; see [docs/TEST262.md](docs/TEST262.md).
 - Cross-target embedding: the `Agent` / `Realm` embedding API is tested on `native`, `js`, `wasm`, and `wasm-gc`.
-- Benchmark dashboard: https://dowdiness.github.io/js_engine/benchmarks/
+- Benchmark dashboard: https://dowdiness.github.io/js_engine/benchmarks/ ([embedding benchmarks & footprint](docs/EMBEDDING_BENCHMARKS.md))
 - Interactive [JavaScript Playground](https://dowdiness.github.io/js_engine/playground/).
 
 ## Quick Start
@@ -200,6 +200,7 @@ Run the test262 conformance suite with `make test262`. See [docs/TEST262.md](doc
 
 - [docs/README.md](docs/README.md) — documentation index
 - [docs/EMBEDDING.md](docs/EMBEDDING.md) — embedding guide for `Agent`, `Realm`, `Value`, `HostHooks`, and `web_apis`
+- [docs/EMBEDDING_BENCHMARKS.md](docs/EMBEDDING_BENCHMARKS.md) — four-target embedding startup, script loading, interop, memory, and artifact footprint benchmarks
 - [docs/advanced-embedding.md](docs/advanced-embedding.md) — low-level `@interpreter` and `@runtime` host-object cookbook
 - [docs/development.md](docs/development.md) — maintainer workflow, benchmarks, and generated files
 - [docs/ROADMAP.md](docs/ROADMAP.md) — current conformance status and active priorities

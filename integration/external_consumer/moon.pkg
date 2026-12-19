@@ -1,4 +1,5 @@
 import {
   "dowdiness/js_engine",
   "dowdiness/js_engine/web_apis",
+  "moonbitlang/core/bench",
 } for "test"
