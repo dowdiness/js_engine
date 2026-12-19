@@ -1,15 +1,27 @@
 // Cross-target embedding startup, script-loading, interop, and pinned Hono
 // application benchmarks (Issue #1137).
 //
-// Kept in a `*_wbtest.mbt` file so test-only fixtures (including the 65 KB
-// pinned Hono bundle) are never compiled into the `benchmarks` CLI binary and
-// `make embedding-baseline` stays fast.
+// Lives in `integration/external_consumer` so that:
+//   1. Benchmarks exercise strictly the public `dowdiness/js_engine` facade.
+//   2. Pinned Hono 4.12.31 (`HONO_4_12_31_BUNDLE`) and `WEB_SHIM` are shared
+//      directly with `hono_acceptance_test.mbt` without duplicating the bundle.
+//   3. `moon test` skips `@bench.T` entries, keeping acceptance tests fast.
 
 ///|
-fn expect_embedding_int(name : String, got : Int32, want : Int32) -> Unit {
+fn expect_bench_int(name : String, got : Int32, want : Int32) -> Unit {
   guard got == want else {
     abort(
       "[\{name}] bench correctness check failed\n  expected: \{want}\n  got:      \{got}",
+    )
+  }
+}
+
+///|
+fn expect_bench_json(name : String, got : Json, want : String) -> Unit {
+  let actual = got.stringify()
+  guard actual == want else {
+    abort(
+      "[\{name}] bench correctness check failed\n  expected: \{want}\n  got:      \{actual}",
     )
   }
 }
@@ -85,20 +97,18 @@ fn bench_parse_script(
   name : String,
   target_bytes : Int32,
   count : UInt32,
-) -> Unit {
+) -> Unit raise @js_engine.EngineError {
   let (source, expected) = make_deterministic_script(target_bytes)
-  let agent = @lib.Agent()
-  let realm = agent.create_realm() catch { _ => abort("\{name} setup") }
-  let parsed = realm.parse_script(source) catch {
-    _ => abort("\{name} precheck parse")
-  }
-  let got = realm.evaluate_script(parsed).as_int() catch {
-      _ => abort("\{name} precheck eval")
-    }
-  expect_embedding_int(name, got, expected)
+  let agent = @js_engine.Agent()
+  let realm = agent.create_realm()
+  let parsed = realm.parse_script(source)
+  let got = realm.evaluate_script(parsed).as_int()
+  expect_bench_int(name, got, expected)
   b.bench(
     fn() {
-      let s = realm.parse_script(source) catch { _ => abort(name) }
+      let s = realm.parse_script(source) catch {
+        err => abort("[\{name}] \{err}")
+      }
       b.keep(s)
     },
     count~,
@@ -111,19 +121,19 @@ fn bench_eval_script(
   name : String,
   target_bytes : Int32,
   count : UInt32,
-) -> Unit {
+) -> Unit raise @js_engine.EngineError {
   let (source, expected) = make_deterministic_script(target_bytes)
-  let agent = @lib.Agent()
-  let realm = agent.create_realm() catch { _ => abort("\{name} setup") }
-  let parsed = realm.parse_script(source) catch { _ => abort("\{name} parse") }
-  let got = realm.evaluate_script(parsed).as_int() catch {
-      _ => abort("\{name} precheck")
-    }
-  expect_embedding_int(name, got, expected)
+  let agent = @js_engine.Agent()
+  let realm = agent.create_realm()
+  let parsed = realm.parse_script(source)
+  let got = realm.evaluate_script(parsed).as_int()
+  expect_bench_int(name, got, expected)
   b.bench(
     fn() {
-      let n = realm.evaluate_script(parsed).as_int() catch { _ => abort(name) }
-      b.keep(n)
+      let v = realm.evaluate_script(parsed) catch {
+        err => abort("[\{name}] \{err}")
+      }
+      b.keep(v)
     },
     count~,
   )
@@ -134,71 +144,24 @@ fn bench_json_roundtrip(
   b : @bench.T,
   name : String,
   item_count : Int32,
-) -> Unit {
-  let agent = @lib.Agent()
-  let realm = agent.create_realm() catch { _ => abort("\{name} setup") }
-  let id = realm.eval("x => x") catch { _ => abort("\{name} id") }
+) -> Unit raise @js_engine.EngineError {
+  let agent = @js_engine.Agent()
+  let realm = agent.create_realm()
+  let id = realm.eval("x => x")
   let payload = make_json_payload(item_count)
   let expected = payload.stringify()
-  let got = id.call([payload]).to_json() catch {
-      _ => abort("\{name} precheck")
-    }
-  expect_embedding_json(name, got, expected)
+  let got = id.call([payload]).to_json()
+  expect_bench_json(name, got, expected)
   b.bench(
     fn() {
-      let out = id.call([payload]).to_json() catch { _ => abort(name) }
+      let out = id.call([payload]).to_json() catch {
+          err => abort("[\{name}] \{err}")
+        }
       b.keep(out)
     },
     count=10,
   )
 }
-
-///|
-const EMBEDDING_HONO_WEB_SHIM =
-  #|globalThis.Headers = class Headers {
-  #|  #values = new Map();
-  #|  constructor(init) {
-  #|    if (init instanceof Headers) {
-  #|      init.forEach((value, name) => this.set(name, value));
-  #|    } else if (Array.isArray(init)) {
-  #|      for (const [name, value] of init) this.append(name, value);
-  #|    } else if (init != null) {
-  #|      for (const [name, value] of Object.entries(init)) this.set(name, value);
-  #|    }
-  #|  }
-  #|  #name(name) { return String(name).toLowerCase(); }
-  #|  append(name, value) {
-  #|    const key = this.#name(name);
-  #|    const text = String(value);
-  #|    this.#values.set(key, this.#values.has(key) ? `${this.#values.get(key)}, ${text}` : text);
-  #|  }
-  #|  delete(name) { this.#values.delete(this.#name(name)); }
-  #|  get(name) { return this.#values.get(this.#name(name)) ?? null; }
-  #|  has(name) { return this.#values.has(this.#name(name)); }
-  #|  set(name, value) { this.#values.set(this.#name(name), String(value)); }
-  #|  entries() { return this.#values.entries(); }
-  #|  forEach(callback, thisArg) {
-  #|    this.#values.forEach((value, name) => callback.call(thisArg, value, name, this));
-  #|  }
-  #|  [Symbol.iterator]() { return this.entries(); }
-  #|};
-  #|globalThis.Request = class Request {
-  #|  constructor(input, init = {}) {
-  #|    const source = input instanceof Request ? input : null;
-  #|    this.url = source ? source.url : String(input);
-  #|    this.method = String(init.method ?? source?.method ?? "GET").toUpperCase();
-  #|    this.headers = new Headers(init.headers ?? source?.headers);
-  #|    this.body = init.body !== undefined ? init.body : source?.body ?? null;
-  #|  }
-  #|};
-  #|globalThis.Response = class Response {
-  #|  constructor(body = null, init = {}) {
-  #|    this.body = body;
-  #|    this.status = init.status ?? 200;
-  #|    this.headers = new Headers(init.headers);
-  #|  }
-  #|  text() { return Promise.resolve(this.body == null ? "" : String(this.body)); }
-  #|};
 
 ///|
 const EMBEDDING_HONO_APP_SETUP =
@@ -225,10 +188,10 @@ const EMBEDDING_HONO_APP_SETUP =
   #|};
 
 ///|
-fn setup_hono_agent() -> (@lib.Agent, @lib.Realm, @lib.Value) raise @lib.EngineError {
-  let agent = @lib.Agent()
+fn setup_hono_agent() -> (@js_engine.Agent, @js_engine.Realm, @js_engine.Value) raise @js_engine.EngineError {
+  let agent = @js_engine.Agent()
   let realm = agent.create_realm()
-  ignore(realm.eval(EMBEDDING_HONO_WEB_SHIM))
+  ignore(realm.eval(WEB_SHIM))
   ignore(realm.eval(HONO_4_12_31_BUNDLE))
   ignore(realm.eval(EMBEDDING_HONO_APP_SETUP))
   let handle = realm["__honoHandle"]
@@ -237,9 +200,9 @@ fn setup_hono_agent() -> (@lib.Agent, @lib.Realm, @lib.Value) raise @lib.EngineE
 
 ///|
 fn run_hono_request(
-  agent : @lib.Agent,
-  handle : @lib.Value,
-) -> (Int32, String) raise @lib.EngineError {
+  agent : @js_engine.Agent,
+  handle : @js_engine.Value,
+) -> (Int32, String) raise @js_engine.EngineError {
   let response_promise = handle.call(["http://localhost/hello/Ada?lang=moon"])
   ignore(agent.drain_jobs())
   guard response_promise.promise_state() is Some(Fulfilled(response)) else {
@@ -259,13 +222,13 @@ fn run_hono_request(
 
 ///|
 test "embedding/startup/agent_new" (b : @bench.T) {
-  let check = @lib.Agent()
-  guard check.state() == @lib.AgentState::Available else {
+  let check = @js_engine.Agent()
+  guard check.state() == @js_engine.AgentState::Available else {
     abort("Agent() did not start in Available state")
   }
   b.bench(
     fn() {
-      let agent = @lib.Agent()
+      let agent = @js_engine.Agent()
       b.keep(agent)
     },
     count=10,
@@ -274,15 +237,15 @@ test "embedding/startup/agent_new" (b : @bench.T) {
 
 ///|
 test "embedding/startup/first_realm" (b : @bench.T) {
-  let agent = @lib.Agent()
-  let realm = agent.create_realm() catch {
-    _ => abort("first_realm precheck raised")
-  }
+  let agent = @js_engine.Agent()
+  let realm = agent.create_realm()
   ignore(realm.global_this())
   b.bench(
     fn() {
-      let a = @lib.Agent()
-      let r = a.create_realm() catch { _ => abort("first_realm raised") }
+      let a = @js_engine.Agent()
+      let r = a.create_realm() catch {
+        err => abort("[embedding/startup/first_realm] \{err}")
+      }
       b.keep(r)
     },
     count=10,
@@ -291,16 +254,12 @@ test "embedding/startup/first_realm" (b : @bench.T) {
 
 ///|
 test "embedding/startup/additional_realm" (b : @bench.T) {
-  let agent = @lib.Agent()
-  ignore(
-    agent.create_realm() catch {
-      _ => abort("additional_realm warm realm raised")
-    },
-  )
+  let agent = @js_engine.Agent()
+  ignore(agent.create_realm())
   b.bench(
     fn() {
       let r = agent.create_realm() catch {
-        _ => abort("additional_realm raised")
+        err => abort("[embedding/startup/additional_realm] \{err}")
       }
       b.keep(r)
     },
@@ -310,22 +269,20 @@ test "embedding/startup/additional_realm" (b : @bench.T) {
 
 ///|
 test "embedding/startup/first_usable_result" (b : @bench.T) {
-  let check = try {
-    let a = @lib.Agent()
+  let check = {
+    let a = @js_engine.Agent()
     let r = a.create_realm()
     r.eval("1 + 2").as_int()
-  } catch {
-    _ => abort("first_usable_result precheck raised")
   }
-  expect_embedding_int("embedding/startup/first_usable_result", check, 3)
+  expect_bench_int("embedding/startup/first_usable_result", check, 3)
   b.bench(
     fn() {
       let result = try {
-        let a = @lib.Agent()
+        let a = @js_engine.Agent()
         let r = a.create_realm()
         r.eval("1 + 2").as_int()
       } catch {
-        _ => abort("first_usable_result raised")
+        err => abort("[embedding/startup/first_usable_result] \{err}")
       }
       b.keep(result)
     },
@@ -373,21 +330,15 @@ test "embedding/load/eval_1mb" (b : @bench.T) {
 
 ///|
 test "embedding/interop/call_retained_int" (b : @bench.T) {
-  let agent = @lib.Agent()
-  let realm = agent.create_realm() catch {
-    _ => abort("call_retained_int setup")
-  }
-  let add = realm.eval("(a, b) => a + b") catch {
-    _ => abort("call_retained_int eval")
-  }
-  let precheck : Int32 = add.call_as([20, 22]) catch {
-    _ => abort("call_retained_int precheck")
-  }
-  expect_embedding_int("embedding/interop/call_retained_int", precheck, 42)
+  let agent = @js_engine.Agent()
+  let realm = agent.create_realm()
+  let add = realm.eval("(a, b) => a + b")
+  let precheck : Int32 = add.call_as([20, 22])
+  expect_bench_int("embedding/interop/call_retained_int", precheck, 42)
   b.bench(
     fn() {
       let n : Int32 = add.call_as([20, 22]) catch {
-        _ => abort("call_retained_int")
+        err => abort("[embedding/interop/call_retained_int] \{err}")
       }
       b.keep(n)
     },
@@ -397,25 +348,21 @@ test "embedding/interop/call_retained_int" (b : @bench.T) {
 
 ///|
 test "embedding/interop/host_callback" (b : @bench.T) {
-  let agent = @lib.Agent()
-  let realm = agent.create_realm() catch { _ => abort("host_callback setup") }
+  let agent = @js_engine.Agent()
+  let realm = agent.create_realm()
   realm.define_function("hostAdd", fn(ctx, args) raise {
     let a = args[0].as_int()
     let b = args[1].as_int()
-    @lib.IntoValue::into_value(a + b, ctx.realm())
-  }) catch {
-    _ => abort("host_callback define_function")
-  }
-  let invoke = realm.eval("() => hostAdd(20, 22)") catch {
-    _ => abort("host_callback eval")
-  }
-  let precheck : Int32 = invoke.call_as([]) catch {
-    _ => abort("host_callback precheck")
-  }
-  expect_embedding_int("embedding/interop/host_callback", precheck, 42)
+    @js_engine.IntoValue::into_value(a + b, ctx.realm())
+  })
+  let invoke = realm.eval("() => hostAdd(20, 22)")
+  let precheck : Int32 = invoke.call_as([])
+  expect_bench_int("embedding/interop/host_callback", precheck, 42)
   b.bench(
     fn() {
-      let n : Int32 = invoke.call_as([]) catch { _ => abort("host_callback") }
+      let n : Int32 = invoke.call_as([]) catch {
+        err => abort("[embedding/interop/host_callback] \{err}")
+      }
       b.keep(n)
     },
     count=10,
@@ -443,19 +390,17 @@ test "embedding/interop/json_roundtrip_large" (b : @bench.T) {
 
 ///|
 test "embedding/app/hono_cold_load" (b : @bench.T) {
-  let (agent, _, handle) = setup_hono_agent() catch {
-    _ => abort("hono_cold_load precheck setup")
-  }
-  let (status, body) = run_hono_request(agent, handle) catch {
-    _ => abort("hono_cold_load precheck request")
-  }
-  expect_embedding_int("embedding/app/hono_cold_load", status, 200)
+  let (agent, _, handle) = setup_hono_agent()
+  let (status, body) = run_hono_request(agent, handle)
+  expect_bench_int("embedding/app/hono_cold_load", status, 200)
   guard body == "{\"message\":\"Hello Ada\",\"lang\":\"moon\"}" else {
     abort("hono_cold_load unexpected body: \{body}")
   }
   b.bench(
     fn() {
-      let (_, _, h) = setup_hono_agent() catch { _ => abort("hono_cold_load") }
+      let (_, _, h) = setup_hono_agent() catch {
+        err => abort("[embedding/app/hono_cold_load] \{err}")
+      }
       b.keep(h)
     },
     count=5,
@@ -464,20 +409,16 @@ test "embedding/app/hono_cold_load" (b : @bench.T) {
 
 ///|
 test "embedding/app/hono_request" (b : @bench.T) {
-  let (agent, _, handle) = setup_hono_agent() catch {
-    _ => abort("hono_request setup")
-  }
-  let (status, body) = run_hono_request(agent, handle) catch {
-    _ => abort("hono_request precheck")
-  }
-  expect_embedding_int("embedding/app/hono_request", status, 200)
+  let (agent, _, handle) = setup_hono_agent()
+  let (status, body) = run_hono_request(agent, handle)
+  expect_bench_int("embedding/app/hono_request", status, 200)
   guard body == "{\"message\":\"Hello Ada\",\"lang\":\"moon\"}" else {
     abort("hono_request unexpected body: \{body}")
   }
   b.bench(
     fn() {
       let res = run_hono_request(agent, handle) catch {
-        _ => abort("hono_request")
+        err => abort("[embedding/app/hono_request] \{err}")
       }
       b.keep(res)
     },
