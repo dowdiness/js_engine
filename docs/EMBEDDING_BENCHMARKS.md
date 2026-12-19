@@ -14,7 +14,7 @@ runs establish comparability and noise floors.
 ## Run Metadata
 
 - **Date (UTC):** `2026-12-19`
-- **Commit:** `9ac38a2` (`9ac38a214c8efd0f11c902984c231138b7125562`)
+- **Commit:** `236ecfd` (`236ecfd84a904652bc38e0b36ee38ada225ba64c`)
 - **Toolchain:** `moon 0.1.20261207 (454d7df 2026-12-07)`, `moonc v1.0.0-rc2+ca74ebe6d (2026-12-04)`
 - **JS Runtime:** Node.js `v18.20.4`
 - **Host:** Linux 6.12.105+ (`x86_64`), Intel(R) Xeon(R) Platinum 8481C (2 vCPUs)
@@ -33,7 +33,7 @@ python3 scripts/run_embedding_benchmark.py \
   --markdown docs/EMBEDDING_BENCHMARKS.md
 ```
 
-For a quick single-target timing check on the JS backend (existing 2-row baseline):
+For a quick single-target timing check on the JS backend (the 2 usage baselines):
 
 ```sh
 make embedding-baseline
@@ -41,30 +41,28 @@ make embedding-baseline
 
 ### Sampling & Warm-Up Policy
 
-- **Timing (`moon bench --release`):** 10 outer runs (`count=10`) with
-  auto-calibrated inner runs for micro/medium workloads; 5 outer runs
-  (`count=5`) for 1 MB script loading and cold Hono initialization. Every row
-  executes a pre-timing correctness assertion before `@bench.T` calibration and
-  warm-up.
-- **Process startup & memory:** 10 sequential invocations for median wall-clock
-  startup (min/max recorded in JSON) and 5 invocations for median memory.
+- **Micro & medium workloads:** 10 outer runs (`count=10`), auto-calibrated inner runs (`moon bench --release`)
+- **Large 1 MB & cold Hono workloads:** 5 outer runs (`count=5`), auto-calibrated inner runs (`moon bench --release`)
+- **Warm-up & correctness:** `@bench.T` automatic calibration + pre-timing correctness assertion per row
+- **Process startup & memory:** 10 sequential invocations for median wall-clock startup (min/max recorded in JSON) and 5 invocations for median memory
 - **Separation of concerns:** OS/VM process startup is reported separately from
   in-process `Agent`/`Realm` initialization; cold load is separated from
   steady-state calls; `x => x` JSON round-trips isolate data conversion from
   guest logic; `one_shot` and `persistent` rows measure different usage
   envelopes and must not be divided to claim a speedup.
 
-## 1. Existing Usage Baselines
+## 1. Usage Baselines
 
-Preserved from `benchmarks/embedding_baseline.mbt`. Do not divide one row by the
-other: `one_shot/run_rule` creates a fresh runtime, parses, evaluates, and
-formats to string; `persistent/call_json_rule` reuses a loaded `Realm` and
-measures one synchronous call plus strict `Json` conversion in both directions.
+From `integration/external_consumer/embedding_benchmarks_test.mbt` (indices `0-2`).
+Do not divide one row by the other: `one_shot/run_rule` creates a fresh runtime,
+installs Web APIs, parses, evaluates, and formats to string; `persistent/call_json_rule`
+reuses a loaded `Realm` and measures one synchronous call plus strict `Json` conversion
+in both directions.
 
 | Row | `native` | `js` | `wasm` | `wasm-gc` |
 |---|---:|---:|---:|---:|
-| `embedding/one_shot/run_rule` | 1.25 ms ± 27.09 µs | 2.84 ms ± 559.78 µs | 3.26 ms ± 283.32 µs | 1.04 ms ± 253.83 µs |
-| `embedding/persistent/call_json_rule` | 7.58 µs ± 300.88 ns | 7.60 µs ± 221.63 ns | 17.44 µs ± 539.33 ns | 3.50 µs ± 135.87 ns |
+| `embedding/one_shot/run_rule` | 1.20 ms ± 24.04 µs | 2.64 ms ± 419.01 µs | 3.39 ms ± 494.43 µs | 1.14 ms ± 282.46 µs |
+| `embedding/persistent/call_json_rule` | 7.41 µs ± 165.00 ns | 7.94 µs ± 344.81 ns | 17.32 µs ± 613.56 ns | 3.82 µs ± 111.33 ns |
 
 ## 2. Startup (In-Process Engine Initialization)
 
@@ -72,10 +70,10 @@ Excludes OS or VM process startup (see Section 7 for process startup).
 
 | Row | What it measures | `native` | `js` | `wasm` | `wasm-gc` |
 |---|---|---:|---:|---:|---:|
-| `embedding/startup/agent_new` | `@js_engine.Agent()` | 67.38 ns ± 3.18 ns | 51.50 ns ± 1.36 ns | 209.93 ns ± 7.07 ns | 29.65 ns ± 0.45 ns |
-| `embedding/startup/first_realm` | `Agent()` + first `create_realm()` | 879.74 µs ± 23.41 µs | 1.28 ms ± 173.00 µs | 2.08 ms ± 56.69 µs | 649.69 µs ± 45.80 µs |
-| `embedding/startup/additional_realm` | `create_realm()` on existing `Agent` | 897.26 µs ± 21.56 µs | 1.51 ms ± 196.84 µs | 2.06 ms ± 57.21 µs | 672.63 µs ± 36.93 µs |
-| `embedding/startup/first_usable_result` | `Agent()` + `create_realm()` + `eval("1 + 2").as_int()` | 942.88 µs ± 54.72 µs | 2.05 ms ± 739.61 µs | 2.24 ms ± 55.12 µs | 670.93 µs ± 46.43 µs |
+| `embedding/startup/agent_new` | `@js_engine.Agent()` | 75.20 ns ± 1.39 ns | 45.30 ns ± 1.11 ns | 213.11 ns ± 7.92 ns | 27.57 ns ± 0.94 ns |
+| `embedding/startup/first_realm` | `Agent()` + first `create_realm()` | 887.43 µs ± 21.14 µs | 1.38 ms ± 109.88 µs | 2.09 ms ± 37.70 µs | 704.66 µs ± 62.02 µs |
+| `embedding/startup/additional_realm` | `create_realm()` on existing `Agent` | 857.77 µs ± 23.16 µs | 1.30 ms ± 107.65 µs | 2.10 ms ± 44.48 µs | 671.01 µs ± 57.43 µs |
+| `embedding/startup/first_usable_result` | `Agent()` + `create_realm()` + `eval("1 + 2").as_int()` | 938.51 µs ± 74.15 µs | 1.66 ms ± 187.66 µs | 2.31 ms ± 35.68 µs | 666.00 µs ± 45.12 µs |
 
 ## 3. Script Loading (Parse vs. Evaluate)
 
@@ -83,12 +81,12 @@ Deterministic pure-ASCII JavaScript IIFE sources constructed to exact byte lengt
 
 | Row | Exact size | `native` | `js` | `wasm` | `wasm-gc` |
 |---|---:|---:|---:|---:|---:|
-| `embedding/load/parse_1kb` | 1,024 B | 76.00 µs ± 1.75 µs | 169.31 µs ± 4.68 µs | 297.41 µs ± 8.47 µs | 90.03 µs ± 6.50 µs |
-| `embedding/load/eval_1kb` | 1,024 B | 1.93 ms ± 61.13 µs | 4.08 ms ± 519.93 µs | 6.85 ms ± 163.53 µs | 1.48 ms ± 144.01 µs |
-| `embedding/load/parse_100kb` | 102,400 B | 8.41 ms ± 262.32 µs | 40.35 ms ± 2.70 ms | 29.34 ms ± 650.94 µs | 14.73 ms ± 795.51 µs |
-| `embedding/load/eval_100kb` | 102,400 B | 271.27 ms ± 7.55 ms | 740.61 ms ± 49.32 ms | 681.64 ms ± 14.54 ms | 350.62 ms ± 25.47 ms |
-| `embedding/load/parse_1mb` | 1,048,576 B | 125.33 ms ± 12.65 ms | 460.67 ms ± 80.47 ms | 408.17 ms ± 35.06 ms | 301.34 ms ± 53.93 ms |
-| `embedding/load/eval_1mb` | 1,048,576 B | 4.48 s ± 41.99 ms | 10.94 s ± 637.85 ms | 10.26 s ± 54.61 ms | 6.44 s ± 338.37 ms |
+| `embedding/load/parse_1kb` | 1,024 B | 79.62 µs ± 1.37 µs | 181.06 µs ± 2.51 µs | 302.20 µs ± 5.89 µs | 99.88 µs ± 5.14 µs |
+| `embedding/load/eval_1kb` | 1,024 B | 2.01 ms ± 52.15 µs | 3.89 ms ± 362.17 µs | 6.97 ms ± 106.40 µs | 1.75 ms ± 126.20 µs |
+| `embedding/load/parse_100kb` | 102,400 B | 8.56 ms ± 128.59 µs | 42.93 ms ± 15.07 ms | 28.08 ms ± 433.29 µs | 15.14 ms ± 1.02 ms |
+| `embedding/load/eval_100kb` | 102,400 B | 285.42 ms ± 11.84 ms | 679.29 ms ± 64.54 ms | 716.25 ms ± 20.77 ms | 314.32 ms ± 22.96 ms |
+| `embedding/load/parse_1mb` | 1,048,576 B | 141.05 ms ± 10.92 ms | 389.02 ms ± 64.35 ms | 443.58 ms ± 28.47 ms | 255.68 ms ± 35.11 ms |
+| `embedding/load/eval_1mb` | 1,048,576 B | 4.33 s ± 74.38 ms | 9.80 s ± 233.58 ms | 11.89 s ± 603.26 ms | 5.35 s ± 198.01 ms |
 
 ## 4. Interop (Calls, Host Callbacks, and JSON Round-Trips)
 
@@ -96,11 +94,11 @@ Deterministic pure-ASCII JavaScript IIFE sources constructed to exact byte lengt
 
 | Row | Payload / Work | `native` | `js` | `wasm` | `wasm-gc` |
 |---|---|---:|---:|---:|---:|
-| `embedding/interop/call_retained_int` | `(a, b) => a + b` (`Int32`) | 1.52 µs ± 30.51 ns | 1.28 µs ± 44.47 ns | 3.99 µs ± 71.28 ns | 711.89 ns ± 35.38 ns |
-| `embedding/interop/host_callback` | `() => hostAdd(20, 22)` (`define_function`) | 1.96 µs ± 34.18 ns | 1.77 µs ± 59.40 ns | 5.37 µs ± 112.07 ns | 1.04 µs ± 19.05 ns |
-| `embedding/interop/json_roundtrip_small` | `x => x` (`115 B`, 1 item) | 3.21 µs ± 57.15 ns | 3.51 µs ± 109.08 ns | 8.70 µs ± 244.80 ns | 1.71 µs ± 37.03 ns |
-| `embedding/interop/json_roundtrip_medium` | `x => x` (`3,328 B`, 40 items) | 34.17 µs ± 1.25 µs | 44.90 µs ± 2.99 µs | 101.58 µs ± 2.75 µs | 18.70 µs ± 1.48 µs |
-| `embedding/interop/json_roundtrip_large` | `x => x` (`54,109 B`, 640 items) | 515.85 µs ± 14.45 µs | 993.07 µs ± 55.81 µs | 1.47 ms ± 33.88 µs | 452.04 µs ± 26.47 µs |
+| `embedding/interop/call_retained_int` | `(a, b) => a + b` (`Int32`) | 1.49 µs ± 10.00 ns | 1.68 µs ± 51.03 ns | 4.06 µs ± 65.88 ns | 720.53 ns ± 19.57 ns |
+| `embedding/interop/host_callback` | `() => hostAdd(20, 22)` (`define_function`) | 1.96 µs ± 22.20 ns | 1.88 µs ± 38.02 ns | 5.62 µs ± 129.88 ns | 1.06 µs ± 19.28 ns |
+| `embedding/interop/json_roundtrip_small` | `x => x` (`115 B`, 1 item) | 3.14 µs ± 50.34 ns | 3.52 µs ± 80.96 ns | 9.25 µs ± 226.97 ns | 1.66 µs ± 32.58 ns |
+| `embedding/interop/json_roundtrip_medium` | `x => x` (`3,328 B`, 40 items) | 34.34 µs ± 540.71 ns | 45.95 µs ± 3.12 µs | 106.86 µs ± 3.22 µs | 24.17 µs ± 2.78 µs |
+| `embedding/interop/json_roundtrip_large` | `x => x` (`54,109 B`, 640 items) | 504.95 µs ± 4.55 µs | 868.47 µs ± 27.36 µs | 1.51 ms ± 35.02 µs | 403.06 µs ± 32.08 µs |
 
 ## 5. Application Workload (Pinned Hono 4.12.31)
 
@@ -108,8 +106,8 @@ Pinned `hono@4.12.31` IIFE bundle (`65,441 B`, SHA-256 `124d47855cb3c634399e0481
 
 | Row | What it measures | `native` | `js` | `wasm` | `wasm-gc` |
 |---|---|---:|---:|---:|---:|
-| `embedding/app/hono_cold_load` | Fresh `Agent` + `Realm` + shims + 65 KB Hono bundle + route setup | 19.64 ms ± 569.05 µs | 94.17 ms ± 29.64 ms | 46.99 ms ± 912.33 µs | 28.51 ms ± 3.12 ms |
-| `embedding/app/hono_request` | Warm `app.request(...)` + `drain_jobs()` + `PromiseState` + `response.text()` | 699.63 µs ± 11.49 µs | 3.05 ms ± 831.07 µs | 2.28 ms ± 50.55 µs | 672.16 µs ± 153.70 µs |
+| `embedding/app/hono_cold_load` | Fresh `Agent` + `Realm` + shims + 65 KB Hono bundle + route setup | 19.09 ms ± 318.23 µs | 86.07 ms ± 26.21 ms | 53.21 ms ± 2.87 ms | 26.88 ms ± 3.49 ms |
+| `embedding/app/hono_request` | Warm `app.request(...)` + `drain_jobs()` + `PromiseState` + `response.text()` | 729.18 µs ± 21.64 µs | 2.47 ms ± 553.11 µs | 2.34 ms ± 68.95 µs | 698.37 µs ± 137.95 µs |
 
 ## 6. Deployment Artifact Footprint (`--release`)
 
@@ -119,7 +117,7 @@ an `Agent` and `Realm` and evaluating `"1 + 2"` (resolved via `moon build --outp
 
 | Target | Artifact | Minimal (raw) | Embedded (raw) | Delta (raw) | Minimal (gzip -9) | Embedded (gzip -9) | Delta (gzip -9) |
 |---|---|---:|---:|---:|---:|---:|---:|
-| `native` | `.exe` | 471,664 B (461 KiB) | 5,913,216 B (5.64 MiB) | **+5,441,552 B (+5.19 MiB)** | 191,059 B (187 KiB) | 1,991,711 B (1.90 MiB) | **+1,800,652 B (+1.72 MiB)** |
+| `native` | `.exe` | 471,664 B (461 KiB) | 5,913,216 B (5.64 MiB) | **+5,441,552 B (+5.19 MiB)** | 191,061 B (187 KiB) | 1,991,715 B (1.90 MiB) | **+1,800,654 B (+1.72 MiB)** |
 | `js` | `.js` | 104 B | 11,767,206 B (11.22 MiB) | **+11,767,102 B (+11.22 MiB)** | 96 B | 1,100,403 B (1.05 MiB) | **+1,100,307 B (+1.05 MiB)** |
 | `wasm` | `.wasm` | 2,568 B (3 KiB) | 2,773,974 B (2.65 MiB) | **+2,771,406 B (+2.64 MiB)** | 1,432 B (1 KiB) | 1,073,299 B (1.02 MiB) | **+1,071,867 B (+1.02 MiB)** |
 | `wasm-gc` | `.wasm` | 343 B | 2,111,167 B (2.01 MiB) | **+2,110,824 B (+2.01 MiB)** | 301 B | 723,635 B (707 KiB) | **+723,334 B (+706 KiB)** |
@@ -132,16 +130,15 @@ matched executables: `minimal` (0 Realms, no `js_engine`), `embedded_1realm`
 
 | Target | Memory Metric & Method | `minimal` (0 Realms) | `embedded_1realm` (1 Realm) | `embedded_10realms` (10 Realms) | Marginal cost / extra Realm |
 |---|---|---:|---:|---:|---:|
-| `native` | Startup (median of 10) / Peak RSS via tiny C `wait4()` `ru_maxrss` helper | 0.54 ms / **0.27 MiB** (276 KiB) | 1.77 ms / **4.00 MiB** (4,096 KiB) | 9.97 ms / **11.01 MiB** (11,276 KiB) | ~0.91 ms / **~0.78 MiB** |
-| `js` (Node.js `v18.20.4`) | Startup (median of 10) / `process.memoryUsage()` at `beforeExit` (`rss` / `heapUsed`) | 123.14 ms / 14.31 MiB RSS (3.55 MiB heap) | 345.92 ms / 65.77 MiB RSS (32.83 MiB heap) | 452.68 ms / 89.42 MiB RSS (45.12 MiB heap) | ~11.9 ms / **~1.37 MiB heap** (~2.63 MiB RSS) |
+| `native` | Startup (median of 10) / Peak RSS via tiny C `wait4()` `ru_maxrss` helper | 0.59 ms / **0.27 MiB** (276 KiB) | 2.03 ms / **3.94 MiB** (4,032 KiB) | 11.20 ms / **11.02 MiB** (11,284 KiB) | ~1.02 ms / **~0.79 MiB** |
+| `js` (Node.js `v18.20.4`) | Startup (median of 10) / `process.memoryUsage()` at `beforeExit` (`rss` / `heapUsed`) | 130.28 ms / 14.31 MiB RSS (3.55 MiB heap) | 365.24 ms / 65.77 MiB RSS (32.74 MiB heap) | 484.37 ms / 89.46 MiB RSS (44.90 MiB heap) | ~13.2 ms / **~1.35 MiB heap** (~2.63 MiB RSS) |
 | `wasm` | Unavailable on this host | N/A | N/A | N/A | N/A — see note below |
 | `wasm-gc` | Unavailable on this host | N/A | N/A | N/A | N/A — see note below |
 
-**Why `wasm` and `wasm-gc` process/memory cells are `N/A`:** No standalone
-Wasm/Wasm-GC CLI runtime (such as `wasmtime` or a dedicated browser/Node
-instantiation harness for MoonBit's `spectest` imports) is installed on the
-measurement host. Measuring via `moon run` would mix MoonBit toolchain startup
-and runner overhead into the result and produce misleading numbers.
+Unavailable process/memory targets:
+
+- **`wasm`:** Standalone wasm process startup and host-isolated memory require an external Wasm/Wasm-GC runtime CLI (such as `wasmtime` or a dedicated browser/Node instantiation harness for MoonBit's `spectest` imports); measuring via `moon run` would mix MoonBit toolchain startup overhead into the result.
+- **`wasm-gc`:** Standalone wasm-gc process startup and host-isolated memory require an external Wasm/Wasm-GC runtime CLI (such as `wasmtime` or a dedicated browser/Node instantiation harness for MoonBit's `spectest` imports); measuring via `moon run` would mix MoonBit toolchain startup overhead into the result.
 
 ## Workload Limits & Variation Notes
 

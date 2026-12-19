@@ -2,9 +2,7 @@
 """Reproducible cross-target embedding benchmark, artifact footprint, and memory harness.
 
 Covers Issue #1137:
-  - Existing baselines (benchmarks/embedding_baseline.mbt)
-  - Startup, script loading (1 KB / 100 KB / 1 MB), interop, and pinned Hono 4.12.31
-    (integration/external_consumer/embedding_footprint_test.mbt)
+  - All 19 embedding benchmarks in integration/external_consumer/embedding_benchmarks_test.mbt
   - Release artifact size delta (matched minimal vs embedded moon.work probes,
     resolved via `moon build --output-json`)
   - Process startup and live-Realm memory (0 / 1 / 10 Realms where measurable)
@@ -188,10 +186,10 @@ def collect_metadata(repo_root: Path, targets: list[str]) -> dict[str, Any]:
         "build_flags": ["--release"],
         "targets": targets,
         "sampling_policy": {
-            "micro_and_medium": "10 outer runs, auto-calibrated inner runs (moon bench --release)",
-            "large_1mb_and_hono_cold": "5 outer runs, auto-calibrated inner runs (moon bench --release)",
-            "warmup": "@bench.T automatic calibration + pre-timing correctness assertion per row",
-            "process_startup": "10 sequential invocations, median + min/max wall-clock",
+            "micro_and_medium": "10 outer runs (`count=10`), auto-calibrated inner runs (`moon bench --release`)",
+            "large_1mb_and_hono_cold": "5 outer runs (`count=5`), auto-calibrated inner runs (`moon bench --release`)",
+            "warmup": "`@bench.T` automatic calibration + pre-timing correctness assertion per row",
+            "process_startup": "10 sequential invocations for median wall-clock startup (min/max recorded in JSON) and 5 invocations for median memory",
         },
         "workloads": {
             "load_1kb_bytes": 1024,
@@ -206,30 +204,34 @@ def collect_metadata(repo_root: Path, targets: list[str]) -> dict[str, Any]:
 
 
 def run_moon_benchmarks(repo_root: Path, targets: list[str]) -> dict[str, Any]:
-    suites = [
-        (repo_root, ["-p", "dowdiness/js_engine/benchmarks", "-f", "embedding_baseline.mbt"]),
-        (repo_root / "integration" / "external_consumer", ["-p", "dowdiness/js_engine_external_consumer", "-f", "embedding_footprint_test.mbt"]),
-    ]
+    consumer_dir = repo_root / "integration" / "external_consumer"
     results: dict[str, Any] = {}
     for target in targets:
         print(f"[bench] Running moon bench ({target}, --release)...", file=sys.stderr)
-        merged: dict[str, dict[str, Any]] = {}
-        failed_err: str | None = None
-        for cwd, suite_args in suites:
-            cmd = ["moon", "bench", *suite_args, "--target", target, "--release"]
-            res = run_cmd(cmd, cwd=cwd, check=False)
-            if res.returncode != 0:
-                failed_err = f"{suite_args[-1]}: {(res.stderr or res.stdout).strip()[-1000:]}"
-                break
-            merged.update(parse_moon_bench_output(res.stdout + "\n" + res.stderr))
-        if failed_err is not None:
-            results[target] = {"status": "failed", "error": failed_err}
-        else:
+        cmd = [
+            "moon",
+            "bench",
+            "-p",
+            "dowdiness/js_engine_external_consumer",
+            "-f",
+            "embedding_benchmarks_test.mbt",
+            "--target",
+            target,
+            "--release",
+        ]
+        res = run_cmd(cmd, cwd=consumer_dir, check=False)
+        if res.returncode != 0:
             results[target] = {
-                "status": "ok",
-                "row_count": len(merged),
-                "rows": merged,
+                "status": "failed",
+                "error": (res.stderr or res.stdout).strip()[-1000:],
             }
+            continue
+        rows = parse_moon_bench_output(res.stdout + "\n" + res.stderr)
+        results[target] = {
+            "status": "ok",
+            "row_count": len(rows),
+            "rows": rows,
+        }
     return results
 
 
@@ -264,11 +266,11 @@ def create_probe(
     return proj
 
 
-def build_and_resolve_artifact(cmd: list[str], cwd: Path) -> tuple[Path | None, str | None]:
-    """Run `moon build ... --output-json` and extract the built executable path."""
+def build_and_resolve_artifact(cmd: list[str], cwd: Path) -> Path:
+    """Run `moon build ... --output-json` and return the built executable path."""
     res = run_cmd(cmd + ["--output-json"], cwd=cwd, check=False)
     if res.returncode != 0:
-        return None, (res.stderr or res.stdout).strip()[-500:]
+        raise RuntimeError((res.stderr or res.stdout).strip()[-500:])
     for line in res.stdout.splitlines():
         line = line.strip()
         if not line.startswith("{"):
@@ -278,8 +280,8 @@ def build_and_resolve_artifact(cmd: list[str], cwd: Path) -> tuple[Path | None, 
         except json.JSONDecodeError:
             continue
         if msg.get("$message_type") == "artifact" and "path" in msg:
-            return Path(msg["path"]), None
-    return None, f"No artifact JSON message returned by {' '.join(cmd)}"
+            return Path(msg["path"])
+    raise RuntimeError(f"No artifact JSON message returned by {' '.join(cmd)}")
 
 
 def gzip_size(path: Path) -> int:
@@ -333,7 +335,7 @@ def measure_native_process(
         "startup_max_ms": round(max(times_ms), 3),
         "peak_rss_kib_median": int(med_kib),
         "peak_rss_mib_median": round(med_kib / 1024.0, 2),
-        "memory_metric": "Tiny C wait4() rusage.ru_maxrss helper (per-process peak RSS)",
+        "memory_metric": "Peak RSS via tiny C `wait4()` `ru_maxrss` helper",
     }
 
 
@@ -372,6 +374,9 @@ def measure_js_process(script: Path, expected_stdout: str, runs: int = 10) -> di
     finally:
         preload_path.unlink(missing_ok=True)
 
+    if not rss_bytes:
+        raise RuntimeError(f"Node.js preload returned no __MEM__ metric for {script}")
+
     return {
         "status": "ok",
         "runs": runs,
@@ -381,7 +386,7 @@ def measure_js_process(script: Path, expected_stdout: str, runs: int = 10) -> di
         "rss_mib_median": round(statistics.median(rss_bytes) / (1024 * 1024), 2),
         "heap_used_mib_median": round(statistics.median(heap_used_bytes) / (1024 * 1024), 2),
         "heap_total_mib_median": round(statistics.median(heap_total_bytes) / (1024 * 1024), 2),
-        "memory_metric": "Node.js process.memoryUsage() at beforeExit (rss, heapUsed, heapTotal)",
+        "memory_metric": "`process.memoryUsage()` at `beforeExit` (`rss` / `heapUsed`)",
     }
 
 
@@ -415,20 +420,15 @@ def measure_footprint_and_memory(repo_root: Path, targets: list[str]) -> tuple[d
             print(f"[footprint] Building release probes for {target}...", file=sys.stderr)
             artifacts: dict[str, Path] = {}
             expected: dict[str, str] = {}
-            build_error: str | None = None
-            for pname, pdir, exp_out in probe_specs:
-                art, err = build_and_resolve_artifact(
-                    ["moon", "build", str(pdir), "--target", target, "--release"], cwd=ws
-                )
-                if err or art is None:
-                    build_error = f"{pname}: {err}"
-                    break
-                artifacts[pname] = art
-                expected[pname] = exp_out
-
-            if build_error:
-                footprint[target] = {"status": "failed", "error": build_error}
-                process_memory[target] = {"status": "failed", "error": build_error}
+            try:
+                for pname, pdir, exp_out in probe_specs:
+                    artifacts[pname] = build_and_resolve_artifact(
+                        ["moon", "build", str(pdir), "--target", target, "--release"], cwd=ws
+                    )
+                    expected[pname] = exp_out
+            except RuntimeError as exc:
+                footprint[target] = {"status": "failed", "error": str(exc)}
+                process_memory[target] = {"status": "failed", "error": str(exc)}
                 continue
 
             min_size = artifacts["minimal"].stat().st_size
@@ -474,8 +474,9 @@ def measure_footprint_and_memory(repo_root: Path, targets: list[str]) -> tuple[d
                     "status": "unavailable",
                     "reason": (
                         f"Standalone {target} process startup and host-isolated memory require an external "
-                        "Wasm/Wasm-GC runtime CLI (e.g. wasmtime or browser/Node host harness with spectest/WASI "
-                        "imports); moon run includes toolchain wrapper overhead and is omitted to avoid misleading numbers."
+                        "Wasm/Wasm-GC runtime CLI (such as `wasmtime` or a dedicated browser/Node instantiation "
+                        "harness for MoonBit's `spectest` imports); measuring via `moon run` would mix MoonBit "
+                        "toolchain startup overhead into the result."
                     ),
                 }
 

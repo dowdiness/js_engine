@@ -1,30 +1,114 @@
-// Cross-target embedding startup, script-loading, interop, and pinned Hono
-// application benchmarks (Issue #1137).
+// Cross-target embedding benchmarks (Issue #1137).
 //
-// Lives in `integration/external_consumer` so that:
-//   1. Benchmarks exercise strictly the public `dowdiness/js_engine` facade.
-//   2. Pinned Hono 4.12.31 (`HONO_4_12_31_BUNDLE`) and `WEB_SHIM` are shared
-//      directly with `hono_acceptance_test.mbt` without duplicating the bundle.
-//   3. `moon test` skips `@bench.T` entries, keeping acceptance tests fast.
+// All 19 embedding benchmark rows live here in `integration/external_consumer`:
+//   - Indices 0..2 (`make embedding-baseline`): one-shot vs. persistent rule
+//     usage baselines (measure different usage envelopes; do not divide one by
+//     the other to claim a speedup).
+//   - Indices 2..19: startup, deterministic script loading (parse vs. eval),
+//     interop, and pinned Hono 4.12.31 application workloads.
+//
+// Hosting in `integration/external_consumer` enforces strictly public
+// `dowdiness/js_engine` facade usage, shares `HONO_4_12_31_BUNDLE`, `WEB_SHIM`,
+// and `HONO_DIRECT_PROMISE_SCENARIO` directly with `hono_acceptance_test.mbt`,
+// and leaves `moon test` unaffected (`@bench.T` entries run only under
+// `moon bench`).
+
+// ============================================================================
+// Usage baselines (indices 0..2; run individually with `make embedding-baseline`)
+// ============================================================================
 
 ///|
-fn expect_bench_int(name : String, got : Int32, want : Int32) -> Unit {
-  guard got == want else {
-    abort(
-      "[\{name}] bench correctness check failed\n  expected: \{want}\n  got:      \{got}",
-    )
-  }
+const EMBEDDING_RULE_SOURCE =
+  #|let evaluationCount = 0;
+  #|function allow(request) {
+  #|  evaluationCount += 1;
+  #|  const allowed = request.role === "admin" || request.action === "read";
+  #|  return { allowed, evaluationCount };
+  #|}
+
+///|
+const EMBEDDING_ONE_SHOT_SOURCE =
+  #|let evaluationCount = 0;
+  #|function allow(request) {
+  #|  evaluationCount += 1;
+  #|  const allowed = request.role === "admin" || request.action === "read";
+  #|  return { allowed, evaluationCount };
+  #|}
+  #|allow({ role: "member", action: "read" }).evaluationCount;
+
+///|
+fn run_one_shot(source : String) -> String raise @js_engine.EngineError {
+  let agent = @js_engine.Agent()
+  let realm = agent.create_realm()
+  let (_, timers) = @web_apis.install_all(realm)
+  let result = realm.eval(source)
+  ignore(agent.drain_jobs())
+  timers.run_all()
+  result.to_string()
 }
 
 ///|
-fn expect_bench_json(name : String, got : Json, want : String) -> Unit {
-  let actual = got.stringify()
-  guard actual == want else {
-    abort(
-      "[\{name}] bench correctness check failed\n  expected: \{want}\n  got:      \{actual}",
-    )
-  }
+fn embedding_rule_request() -> Json {
+  Json::object({
+    "role": Json::string("member"),
+    "action": Json::string("read"),
+  })
 }
+
+///|
+fn load_embedding_rule_realm() -> @js_engine.Realm raise @js_engine.EngineError {
+  let agent = @js_engine.Agent()
+  let realm = agent.create_realm()
+  ignore(realm.eval(EMBEDDING_RULE_SOURCE))
+  realm
+}
+
+///|
+/// One-shot trusted-rule execution baseline.
+///
+/// Includes fresh runtime construction, builtin + Web API setup, parse,
+/// evaluation, and display-string conversion. Excludes MoonBit process startup.
+test "embedding/one_shot/run_rule" (b : @bench.T) {
+  assert_eq(run_one_shot(EMBEDDING_ONE_SHOT_SOURCE), "1")
+  b.bench(
+    fn() {
+      let result = run_one_shot(EMBEDDING_ONE_SHOT_SOURCE) catch {
+        err => abort("[embedding/one_shot/run_rule] \{err}")
+      }
+      b.keep(result)
+    },
+    count=10,
+  )
+}
+
+///|
+/// Repeated persistent Engine call baseline.
+///
+/// Engine construction and rule-source evaluation happen before timing. Each
+/// measured operation converts one fixed MoonBit Json request into JavaScript,
+/// calls the synchronous rule, mutates Engine-owned state, and converts the
+/// plain-object result back to Json.
+test "embedding/persistent/call_json_rule" (b : @bench.T) {
+  let precheck = load_embedding_rule_realm()
+  let request = embedding_rule_request()
+  let first = precheck["allow"].call([request]).to_json()
+  assert_eq(first.stringify(), "{\"allowed\":true,\"evaluationCount\":1}")
+  let realm = load_embedding_rule_realm()
+  let allow = realm["allow"]
+  b.bench(
+    fn() {
+      let result = allow.call([request]).to_json() catch {
+        err => abort("[embedding/persistent/call_json_rule] \{err}")
+      }
+      b.keep(result)
+    },
+    count=10,
+  )
+}
+
+// ============================================================================
+// Workload generators & helpers
+// ============================================================================
 
 ///|
 /// Build a deterministic ASCII JavaScript IIFE whose exact UTF-8 byte length is
@@ -97,13 +181,12 @@ fn bench_parse_script(
   name : String,
   target_bytes : Int32,
   count : UInt32,
-) -> Unit raise @js_engine.EngineError {
+) -> Unit raise {
   let (source, expected) = make_deterministic_script(target_bytes)
   let agent = @js_engine.Agent()
   let realm = agent.create_realm()
   let parsed = realm.parse_script(source)
-  let got = realm.evaluate_script(parsed).as_int()
-  expect_bench_int(name, got, expected)
+  assert_eq(realm.evaluate_script(parsed).as_int(), expected)
   b.bench(
     fn() {
       let s = realm.parse_script(source) catch {
@@ -121,13 +204,12 @@ fn bench_eval_script(
   name : String,
   target_bytes : Int32,
   count : UInt32,
-) -> Unit raise @js_engine.EngineError {
+) -> Unit raise {
   let (source, expected) = make_deterministic_script(target_bytes)
   let agent = @js_engine.Agent()
   let realm = agent.create_realm()
   let parsed = realm.parse_script(source)
-  let got = realm.evaluate_script(parsed).as_int()
-  expect_bench_int(name, got, expected)
+  assert_eq(realm.evaluate_script(parsed).as_int(), expected)
   b.bench(
     fn() {
       let v = realm.evaluate_script(parsed) catch {
@@ -144,19 +226,17 @@ fn bench_json_roundtrip(
   b : @bench.T,
   name : String,
   item_count : Int32,
-) -> Unit raise @js_engine.EngineError {
+) -> Unit raise {
   let agent = @js_engine.Agent()
   let realm = agent.create_realm()
   let id = realm.eval("x => x")
   let payload = make_json_payload(item_count)
-  let expected = payload.stringify()
-  let got = id.call([payload]).to_json()
-  expect_bench_json(name, got, expected)
+  assert_eq(id.call([payload]).to_json().stringify(), payload.stringify())
   b.bench(
     fn() {
       let out = id.call([payload]).to_json() catch {
-          err => abort("[\{name}] \{err}")
-        }
+        err => abort("[\{name}] \{err}")
+      }
       b.keep(out)
     },
     count=10,
@@ -164,37 +244,15 @@ fn bench_json_roundtrip(
 }
 
 ///|
-const EMBEDDING_HONO_APP_SETUP =
-  #|const { Hono } = globalThis.__HonoAcceptance;
-  #|const app = new Hono();
-  #|app.onError((error) => { throw error; });
-  #|const middlewareOrder = [];
-  #|app.use("*", async (c, next) => {
-  #|  middlewareOrder.push("before");
-  #|  await Promise.resolve();
-  #|  await next();
-  #|  middlewareOrder.push("after");
-  #|});
-  #|app.get("/hello/:name", (c) => {
-  #|  middlewareOrder.push("handler");
-  #|  return c.json({
-  #|    message: `Hello ${c.req.param("name")}`,
-  #|    lang: c.req.query("lang"),
-  #|  });
-  #|});
-  #|globalThis.__honoHandle = function(url) {
-  #|  middlewareOrder.length = 0;
-  #|  return app.request(url);
-  #|};
-
-///|
 fn setup_hono_agent() -> (@js_engine.Agent, @js_engine.Realm, @js_engine.Value) raise @js_engine.EngineError {
   let agent = @js_engine.Agent()
   let realm = agent.create_realm()
   ignore(realm.eval(WEB_SHIM))
   ignore(realm.eval(HONO_4_12_31_BUNDLE))
-  ignore(realm.eval(EMBEDDING_HONO_APP_SETUP))
-  let handle = realm["__honoHandle"]
+  ignore(realm.eval(HONO_DIRECT_PROMISE_SCENARIO))
+  let handle = realm.eval(
+    "(url) => { globalThis.__honoOrder.length = 0; return globalThis.__honoApp.request(url); }",
+  )
   (agent, realm, handle)
 }
 
@@ -222,10 +280,7 @@ fn run_hono_request(
 
 ///|
 test "embedding/startup/agent_new" (b : @bench.T) {
-  let check = @js_engine.Agent()
-  guard check.state() == @js_engine.AgentState::Available else {
-    abort("Agent() did not start in Available state")
-  }
+  assert_eq(@js_engine.Agent().state(), @js_engine.AgentState::Available)
   b.bench(
     fn() {
       let agent = @js_engine.Agent()
@@ -274,7 +329,7 @@ test "embedding/startup/first_usable_result" (b : @bench.T) {
     let r = a.create_realm()
     r.eval("1 + 2").as_int()
   }
-  expect_bench_int("embedding/startup/first_usable_result", check, 3)
+  assert_eq(check, 3)
   b.bench(
     fn() {
       let result = try {
@@ -334,7 +389,7 @@ test "embedding/interop/call_retained_int" (b : @bench.T) {
   let realm = agent.create_realm()
   let add = realm.eval("(a, b) => a + b")
   let precheck : Int32 = add.call_as([20, 22])
-  expect_bench_int("embedding/interop/call_retained_int", precheck, 42)
+  assert_eq(precheck, 42)
   b.bench(
     fn() {
       let n : Int32 = add.call_as([20, 22]) catch {
@@ -357,7 +412,7 @@ test "embedding/interop/host_callback" (b : @bench.T) {
   })
   let invoke = realm.eval("() => hostAdd(20, 22)")
   let precheck : Int32 = invoke.call_as([])
-  expect_bench_int("embedding/interop/host_callback", precheck, 42)
+  assert_eq(precheck, 42)
   b.bench(
     fn() {
       let n : Int32 = invoke.call_as([]) catch {
@@ -392,10 +447,8 @@ test "embedding/interop/json_roundtrip_large" (b : @bench.T) {
 test "embedding/app/hono_cold_load" (b : @bench.T) {
   let (agent, _, handle) = setup_hono_agent()
   let (status, body) = run_hono_request(agent, handle)
-  expect_bench_int("embedding/app/hono_cold_load", status, 200)
-  guard body == "{\"message\":\"Hello Ada\",\"lang\":\"moon\"}" else {
-    abort("hono_cold_load unexpected body: \{body}")
-  }
+  assert_eq(status, 200)
+  assert_eq(body, "{\"message\":\"Hello Ada\",\"lang\":\"moon\"}")
   b.bench(
     fn() {
       let (_, _, h) = setup_hono_agent() catch {
@@ -411,10 +464,8 @@ test "embedding/app/hono_cold_load" (b : @bench.T) {
 test "embedding/app/hono_request" (b : @bench.T) {
   let (agent, _, handle) = setup_hono_agent()
   let (status, body) = run_hono_request(agent, handle)
-  expect_bench_int("embedding/app/hono_request", status, 200)
-  guard body == "{\"message\":\"Hello Ada\",\"lang\":\"moon\"}" else {
-    abort("hono_request unexpected body: \{body}")
-  }
+  assert_eq(status, 200)
+  assert_eq(body, "{\"message\":\"Hello Ada\",\"lang\":\"moon\"}")
   b.bench(
     fn() {
       let res = run_hono_request(agent, handle) catch {

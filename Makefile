@@ -115,8 +115,10 @@ embedding-baseline:
 	@echo "Target: js"
 	@echo "Mode: release"
 	@echo "Sampling: 10 outer runs, auto-calibrated inner runs"
-	moon bench -p dowdiness/js_engine/benchmarks \
-		-f embedding_baseline.mbt \
+	cd integration/external_consumer && moon bench \
+		-p dowdiness/js_engine_external_consumer \
+		-f embedding_benchmarks_test.mbt \
+		-i 0-2 \
 		--target js \
 		--release
 

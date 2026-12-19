@@ -41,6 +41,7 @@ def fmt_delta_bytes(n: int) -> str:
 def render_markdown(report: dict[str, Any]) -> str:
     meta = report["metadata"]
     wl = meta["workloads"]
+    policy = meta["sampling_policy"]
     benches = report.get("benchmarks", {})
     fp = report.get("footprint", {})
     pm = report.get("process_and_memory", {})
@@ -89,7 +90,7 @@ def render_markdown(report: dict[str, Any]) -> str:
         "  --markdown docs/EMBEDDING_BENCHMARKS.md",
         "```",
         "",
-        "For a quick single-target timing check on the JS backend (existing 2-row baseline):",
+        "For a quick single-target timing check on the JS backend (the 2 usage baselines):",
         "",
         "```sh",
         "make embedding-baseline",
@@ -97,25 +98,23 @@ def render_markdown(report: dict[str, Any]) -> str:
         "",
         "### Sampling & Warm-Up Policy",
         "",
-        "- **Timing (`moon bench --release`):** 10 outer runs (`count=10`) with",
-        "  auto-calibrated inner runs for micro/medium workloads; 5 outer runs",
-        "  (`count=5`) for 1 MB script loading and cold Hono initialization. Every row",
-        "  executes a pre-timing correctness assertion before `@bench.T` calibration and",
-        "  warm-up.",
-        "- **Process startup & memory:** 10 sequential invocations for median wall-clock",
-        "  startup (min/max recorded in JSON) and 5 invocations for median memory.",
+        f"- **Micro & medium workloads:** {policy['micro_and_medium']}",
+        f"- **Large 1 MB & cold Hono workloads:** {policy['large_1mb_and_hono_cold']}",
+        f"- **Warm-up & correctness:** {policy['warmup']}",
+        f"- **Process startup & memory:** {policy['process_startup']}",
         "- **Separation of concerns:** OS/VM process startup is reported separately from",
         "  in-process `Agent`/`Realm` initialization; cold load is separated from",
         "  steady-state calls; `x => x` JSON round-trips isolate data conversion from",
         "  guest logic; `one_shot` and `persistent` rows measure different usage",
         "  envelopes and must not be divided to claim a speedup.",
         "",
-        "## 1. Existing Usage Baselines",
+        "## 1. Usage Baselines",
         "",
-        "Preserved from `benchmarks/embedding_baseline.mbt`. Do not divide one row by the",
-        "other: `one_shot/run_rule` creates a fresh runtime, parses, evaluates, and",
-        "formats to string; `persistent/call_json_rule` reuses a loaded `Realm` and",
-        "measures one synchronous call plus strict `Json` conversion in both directions.",
+        "From `integration/external_consumer/embedding_benchmarks_test.mbt` (indices `0-2`).",
+        "Do not divide one row by the other: `one_shot/run_rule` creates a fresh runtime,",
+        "installs Web APIs, parses, evaluates, and formats to string; `persistent/call_json_rule`",
+        "reuses a loaded `Realm` and measures one synchronous call plus strict `Json` conversion",
+        "in both directions.",
         "",
         "| Row | `native` | `js` | `wasm` | `wasm-gc` |",
         "|---|---:|---:|---:|---:|",
@@ -246,7 +245,7 @@ def render_markdown(report: dict[str, Any]) -> str:
         dt = (m10["startup_median_ms"] - m1["startup_median_ms"]) / 9.0
         dm = (m10["peak_rss_mib_median"] - m1["peak_rss_mib_median"]) / 9.0
         lines.append(
-            f"| `native` | Startup (median of {m0['runs']}) / Peak RSS via tiny C `wait4()` `ru_maxrss` helper | "
+            f"| `native` | Startup (median of {m0['runs']}) / {m0['memory_metric']} | "
             f"{m0['startup_median_ms']:.2f} ms / **{m0['peak_rss_mib_median']:.2f} MiB** ({m0['peak_rss_kib_median']:,} KiB) | "
             f"{m1['startup_median_ms']:.2f} ms / **{m1['peak_rss_mib_median']:.2f} MiB** ({m1['peak_rss_kib_median']:,} KiB) | "
             f"{m10['startup_median_ms']:.2f} ms / **{m10['peak_rss_mib_median']:.2f} MiB** ({m10['peak_rss_kib_median']:,} KiB) | "
@@ -262,7 +261,7 @@ def render_markdown(report: dict[str, Any]) -> str:
         dh = (m10["heap_used_mib_median"] - m1["heap_used_mib_median"]) / 9.0
         dr = (m10["rss_mib_median"] - m1["rss_mib_median"]) / 9.0
         lines.append(
-            f"| `js` (Node.js `{meta['node_version']}`) | Startup (median of {m0['runs']}) / `process.memoryUsage()` at `beforeExit` (`rss` / `heapUsed`) | "
+            f"| `js` (Node.js `{meta['node_version']}`) | Startup (median of {m0['runs']}) / {m0['memory_metric']} | "
             f"{m0['startup_median_ms']:.2f} ms / {m0['rss_mib_median']:.2f} MiB RSS ({m0['heap_used_mib_median']:.2f} MiB heap) | "
             f"{m1['startup_median_ms']:.2f} ms / {m1['rss_mib_median']:.2f} MiB RSS ({m1['heap_used_mib_median']:.2f} MiB heap) | "
             f"{m10['startup_median_ms']:.2f} ms / {m10['rss_mib_median']:.2f} MiB RSS ({m10['heap_used_mib_median']:.2f} MiB heap) | "
@@ -271,16 +270,18 @@ def render_markdown(report: dict[str, Any]) -> str:
     else:
         lines.append("| `js` | Unavailable | N/A | N/A | N/A | N/A |")
 
+    unavailable_notes: list[str] = []
     for wt in ("wasm", "wasm-gc"):
+        wt_entry = pm.get(wt, {})
         lines.append(f"| `{wt}` | Unavailable on this host | N/A | N/A | N/A | N/A — see note below |")
+        if wt_entry.get("reason"):
+            unavailable_notes.append(f"- **`{wt}`:** {wt_entry['reason']}")
+
+    if unavailable_notes:
+        lines.extend(["", "Unavailable process/memory targets:", ""])
+        lines.extend(unavailable_notes)
 
     lines.extend([
-        "",
-        "**Why `wasm` and `wasm-gc` process/memory cells are `N/A`:** No standalone",
-        "Wasm/Wasm-GC CLI runtime (such as `wasmtime` or a dedicated browser/Node",
-        "instantiation harness for MoonBit's `spectest` imports) is installed on the",
-        "measurement host. Measuring via `moon run` would mix MoonBit toolchain startup",
-        "and runner overhead into the result and produce misleading numbers.",
         "",
         "## Workload Limits & Variation Notes",
         "",
