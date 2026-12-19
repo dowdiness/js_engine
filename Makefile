@@ -122,7 +122,7 @@ embedding-baseline:
 
 # Reproduce the full four-target embedding benchmark, artifact footprint, and memory report.
 embedding-benchmark:
-	python3 scripts/run_embedding_benchmark.py --output target/embedding_benchmark_report.json
+	python3 scripts/run_embedding_benchmark.py --output target/embedding_benchmark_report.json --markdown target/EMBEDDING_BENCHMARKS.md
 
 # Ensure the native core bundle exists (required for `moon build --target native`).
 # Runs `moon bundle` on the installed core library, which links individual .core

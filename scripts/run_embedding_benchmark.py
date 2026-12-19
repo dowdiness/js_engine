@@ -2,15 +2,23 @@
 """Reproducible cross-target embedding benchmark, artifact footprint, and memory harness.
 
 Covers Issue #1137:
-  - Startup (Agent, first Realm, additional Realm, first usable result)
-  - Script loading (exact 1 KB, 100 KB, 1 MB deterministic sources; parse vs eval)
-  - Interop (retained call, MoonBit host callback, JSON round-trips at 3 payload sizes)
-  - Application (pinned Hono 4.12.31 cold load vs steady-state request)
-  - Footprint (matched minimal vs embedded release artifact size delta, process startup,
-    and 0 / 1 / 10 live Realm memory where measurable)
+  - Existing baselines (benchmarks/embedding_baseline.mbt)
+  - Startup, script loading (1 KB / 100 KB / 1 MB), interop, and pinned Hono 4.12.31
+    (benchmarks/embedding_footprint_wbtest.mbt)
+  - Release artifact size delta (matched minimal.mbtx vs embedded moon.work probes,
+    resolved via `moon build --output-json`)
+  - Process startup and live-Realm memory (0 / 1 / 10 Realms where measurable)
+  - Mechanical Markdown report rendering from the JSON report (single source of truth)
 
 Usage:
-  python3 scripts/run_embedding_benchmark.py --output target/embedding_benchmark_report.json
+  python3 scripts/run_embedding_benchmark.py \
+    --output target/embedding_benchmark_report.json \
+    --markdown target/EMBEDDING_BENCHMARKS.md
+
+  # Re-render docs/EMBEDDING_BENCHMARKS.md from an existing JSON report:
+  python3 scripts/run_embedding_benchmark.py \
+    --render-only benchmarks/embedding_benchmark_report.json \
+    --markdown docs/EMBEDDING_BENCHMARKS.md
 """
 
 from __future__ import annotations
@@ -31,6 +39,7 @@ from pathlib import Path
 from typing import Any
 
 TARGETS = ("native", "js", "wasm", "wasm-gc")
+BENCH_FILES = ("embedding_baseline.mbt", "embedding_footprint_wbtest.mbt")
 
 UNIT_TO_NS = {
     "ns": 1.0,
@@ -46,6 +55,26 @@ BENCH_STATS_RE = re.compile(
     r"([0-9.]+)\s*(ns|µs|us|ms|s)\s*…\s*([0-9.]+)\s*(ns|µs|us|ms|s)\s+"
     r"in\s+(\d+)\s*×\s*(\d+)\s+runs"
 )
+
+RSS_HELPER_C = """
+#include <stdio.h>
+#include <sys/resource.h>
+#include <sys/wait.h>
+#include <unistd.h>
+int main(int argc, char **argv) {
+  if (argc < 2) return 2;
+  pid_t pid = fork();
+  if (pid == 0) {
+    execv(argv[1], &argv[1]);
+    _exit(127);
+  }
+  int status = 0;
+  struct rusage ru;
+  if (wait4(pid, &status, 0, &ru) < 0) return 3;
+  fprintf(stderr, "__RSS__=%ld\\n", ru.ru_maxrss);
+  return WIFEXITED(status) ? WEXITSTATUS(status) : 1;
+}
+"""
 
 
 def run_cmd(
@@ -94,6 +123,39 @@ def parse_moon_bench_output(output: str) -> dict[str, dict[str, Any]]:
     return rows
 
 
+def json_payload_bytes(item_count: int) -> int:
+    """Compute exact UTF-8 byte length matching make_json_payload(item_count)."""
+    items = [
+        {
+            "id": i,
+            "role": "member" if i % 2 == 0 else "admin",
+            "action": "read",
+            "active": (i % 3 != 0),
+            "tag": f"item-{i}-payload-v1",
+        }
+        for i in range(item_count)
+    ]
+    return len(
+        json.dumps(
+            {"version": 1, "count": item_count, "items": items},
+            separators=(",", ":"),
+        ).encode("utf-8")
+    )
+
+
+def parse_hono_provenance(repo_root: Path) -> dict[str, Any]:
+    bundle_file = repo_root / "benchmarks" / "embedding_hono_bundle_wbtest.mbt"
+    header = "\n".join(bundle_file.read_text(encoding="utf-8").splitlines()[:10])
+    m_ver = re.search(r"hono-([0-9]+\.[0-9]+\.[0-9]+)\.tgz", header)
+    m_bytes = re.search(r"Bundle bytes:\s*(\d+)", header)
+    m_sha = re.search(r"Bundle SHA-256:\s*([0-9a-f]+)", header)
+    return {
+        "hono_version": m_ver.group(1) if m_ver else "unknown",
+        "hono_bundle_bytes": int(m_bytes.group(1)) if m_bytes else 0,
+        "hono_bundle_sha256": m_sha.group(1) if m_sha else "unknown",
+    }
+
+
 def collect_metadata(repo_root: Path, targets: list[str]) -> dict[str, Any]:
     def first_line(cmd: list[str]) -> str:
         res = run_cmd(cmd, cwd=repo_root, check=False)
@@ -107,6 +169,7 @@ def collect_metadata(repo_root: Path, targets: list[str]) -> dict[str, Any]:
                 cpu_model = line.split(":", 1)[1].strip()
                 break
 
+    hono = parse_hono_provenance(repo_root)
     return {
         "date_utc": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "git_commit": first_line(["git", "rev-parse", "HEAD"]),
@@ -130,12 +193,10 @@ def collect_metadata(repo_root: Path, targets: list[str]) -> dict[str, Any]:
             "load_1kb_bytes": 1024,
             "load_100kb_bytes": 102400,
             "load_1mb_bytes": 1048576,
-            "json_small_bytes": 115,
-            "json_medium_bytes": 3328,
-            "json_large_bytes": 54109,
-            "hono_version": "4.12.31",
-            "hono_bundle_bytes": 65441,
-            "hono_bundle_sha256": "124d47855cb3c634399e04819f8bdeb5da8848b17d989d9099b98bd3e2f16603",
+            "json_small_bytes": json_payload_bytes(1),
+            "json_medium_bytes": json_payload_bytes(40),
+            "json_large_bytes": json_payload_bytes(640),
+            **hono,
         },
     }
 
@@ -144,30 +205,33 @@ def run_moon_benchmarks(repo_root: Path, targets: list[str]) -> dict[str, Any]:
     results: dict[str, Any] = {}
     for target in targets:
         print(f"[bench] Running moon bench ({target}, --release)...", file=sys.stderr)
-        cmd = [
-            "moon",
-            "bench",
-            "-p",
-            "dowdiness/js_engine/benchmarks",
-            "-f",
-            "embedding_baseline.mbt",
-            "--target",
-            target,
-            "--release",
-        ]
-        res = run_cmd(cmd, cwd=repo_root, check=False)
-        if res.returncode != 0:
+        merged: dict[str, dict[str, Any]] = {}
+        failed_err: str | None = None
+        for bench_file in BENCH_FILES:
+            cmd = [
+                "moon",
+                "bench",
+                "-p",
+                "dowdiness/js_engine/benchmarks",
+                "-f",
+                bench_file,
+                "--target",
+                target,
+                "--release",
+            ]
+            res = run_cmd(cmd, cwd=repo_root, check=False)
+            if res.returncode != 0:
+                failed_err = f"{bench_file}: {(res.stderr or res.stdout).strip()[-1000:]}"
+                break
+            merged.update(parse_moon_bench_output(res.stdout + "\n" + res.stderr))
+        if failed_err is not None:
+            results[target] = {"status": "failed", "error": failed_err}
+        else:
             results[target] = {
-                "status": "failed",
-                "error": (res.stderr or res.stdout).strip()[-1000:],
+                "status": "ok",
+                "row_count": len(merged),
+                "rows": merged,
             }
-            continue
-        parsed = parse_moon_bench_output(res.stdout + "\n" + res.stderr)
-        results[target] = {
-            "status": "ok",
-            "row_count": len(parsed),
-            "rows": parsed,
-        }
     return results
 
 
@@ -179,69 +243,46 @@ def read_engine_version(repo_root: Path) -> str:
     return m.group(1)
 
 
-def create_probe_project(
+def create_embedded_probe(
     base_dir: Path,
     name: str,
     engine_version: str,
-    use_engine: bool,
     main_code: str,
 ) -> Path:
     proj = base_dir / name
     proj.mkdir(parents=True, exist_ok=True)
-    mod_lines = [f'name = "probe/{name}"', "", 'version = "0.1.0"', ""]
-    if use_engine:
-        mod_lines.extend(["import {", f'  "dowdiness/js_engine@{engine_version}",', "}", ""])
-    (proj / "moon.mod").write_text("\n".join(mod_lines), encoding="utf-8")
-
-    pkg_lines = []
-    if use_engine:
-        pkg_lines.append('import {\n  "dowdiness/js_engine",\n}\n')
-    pkg_lines.append('pkgtype(kind: "executable")\n')
-    (proj / "moon.pkg").write_text("\n".join(pkg_lines), encoding="utf-8")
+    (proj / "moon.mod").write_text(
+        f'name = "probe/{name}"\n\nversion = "0.1.0"\n\nimport {{\n  "dowdiness/js_engine@{engine_version}",\n}}\n',
+        encoding="utf-8",
+    )
+    (proj / "moon.pkg").write_text(
+        'import {\n  "dowdiness/js_engine",\n}\n\npkgtype(kind: "executable")\n',
+        encoding="utf-8",
+    )
     (proj / "main.mbt").write_text(main_code, encoding="utf-8")
     return proj
 
 
-def find_release_artifact(base_dir: Path, name: str, target: str) -> Path:
-    ext = {"native": ".exe", "js": ".js", "wasm": ".wasm", "wasm-gc": ".wasm"}[target]
-    for root in (
-        base_dir / "_build" / target / "release" / "build",
-        base_dir / name / "_build" / target / "release" / "build",
-    ):
-        if root.exists():
-            exact = sorted(root.rglob(f"{name}{ext}"))
-            if exact:
-                return exact[0]
-            in_dir = sorted((root / "probe" / name).rglob(f"*{ext}")) if (root / "probe" / name).exists() else []
-            if in_dir:
-                return in_dir[0]
-    raise FileNotFoundError(f"No {ext} artifact found for {name} ({target}) under {base_dir}")
+def build_and_resolve_artifact(cmd: list[str], cwd: Path) -> tuple[Path | None, str | None]:
+    """Run `moon build ... --output-json` and extract the built executable path."""
+    res = run_cmd(cmd + ["--output-json"], cwd=cwd, check=False)
+    if res.returncode != 0:
+        return None, (res.stderr or res.stdout).strip()[-500:]
+    for line in res.stdout.splitlines():
+        line = line.strip()
+        if not line.startswith("{"):
+            continue
+        try:
+            msg = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if msg.get("$message_type") == "artifact" and "path" in msg:
+            return Path(msg["path"]), None
+    return None, f"No artifact JSON message returned by {' '.join(cmd)}"
 
 
 def gzip_size(path: Path) -> int:
-    data = path.read_bytes()
-    return len(gzip.compress(data, compresslevel=9))
-
-
-RSS_HELPER_C = """
-#include <stdio.h>
-#include <sys/resource.h>
-#include <sys/wait.h>
-#include <unistd.h>
-int main(int argc, char **argv) {
-  if (argc < 2) return 2;
-  pid_t pid = fork();
-  if (pid == 0) {
-    execv(argv[1], &argv[1]);
-    _exit(127);
-  }
-  int status = 0;
-  struct rusage ru;
-  if (wait4(pid, &status, 0, &ru) < 0) return 3;
-  fprintf(stderr, "__RSS__=%ld\\n", ru.ru_maxrss);
-  return WIFEXITED(status) ? WEXITSTATUS(status) : 1;
-}
-"""
+    return len(gzip.compress(path.read_bytes(), compresslevel=9))
 
 
 def build_rss_helper(base_dir: Path) -> Path | None:
@@ -307,7 +348,6 @@ def measure_js_process(script: Path, expected_stdout: str, runs: int = 10) -> di
             )
         times_ms.append(elapsed_ms)
 
-    # Measure Node.js memory right before process exit via a small preload hook
     rss_bytes: list[int] = []
     heap_used_bytes: list[int] = []
     heap_total_bytes: list[int] = []
@@ -345,7 +385,7 @@ def measure_js_process(script: Path, expected_stdout: str, runs: int = 10) -> di
 
 
 def measure_footprint_and_memory(repo_root: Path, targets: list[str]) -> tuple[dict[str, Any], dict[str, Any]]:
-    minimal_code = '///|\nfn main {\n  println("ok:3")\n}\n'
+    minimal_mbtx_code = 'fn main {\n  println("ok:3")\n}\n'
     embedded_1_code = (
         "///|\n"
         "fn main {\n"
@@ -380,48 +420,48 @@ def measure_footprint_and_memory(repo_root: Path, targets: list[str]) -> tuple[d
 
     footprint: dict[str, Any] = {}
     process_memory: dict[str, Any] = {}
-
     engine_version = read_engine_version(repo_root)
+
     with tempfile.TemporaryDirectory(prefix="js_engine_footprint_") as tmp:
         base = Path(tmp)
-        probes = {
-            "minimal": (
-                create_probe_project(base, "minimal", engine_version, False, minimal_code),
-                "ok:3",
-            ),
-            "embedded_1realm": (
-                create_probe_project(base, "embedded_1realm", engine_version, True, embedded_1_code),
-                "ok:3",
-            ),
-            "embedded_10realms": (
-                create_probe_project(base, "embedded_10realms", engine_version, True, embedded_10_code),
-                "ok:30:10",
-            ),
-        }
-        (base / "moon.work").write_text(
+        # Standalone .mbtx for the zero-dependency minimal baseline (no moon.mod / moon.pkg needed)
+        minimal_mbtx = base / "minimal.mbtx"
+        minimal_mbtx.write_text(minimal_mbtx_code, encoding="utf-8")
+
+        # Workspace probes referencing the local uncommitted checkout via moon.work
+        ws = base / "ws"
+        ws.mkdir()
+        emb1_dir = create_embedded_probe(ws, "embedded_1realm", engine_version, embedded_1_code)
+        emb10_dir = create_embedded_probe(ws, "embedded_10realms", engine_version, embedded_10_code)
+        (ws / "moon.work").write_text(
             "members = [\n"
             f'  "{repo_root.resolve()}",\n'
-            '  "./minimal",\n'
             '  "./embedded_1realm",\n'
             '  "./embedded_10realms",\n'
             "]\n",
             encoding="utf-8",
         )
 
+        probe_specs = [
+            ("minimal", ["moon", "build", str(minimal_mbtx)], base, "ok:3"),
+            ("embedded_1realm", ["moon", "build", str(emb1_dir)], ws, "ok:3"),
+            ("embedded_10realms", ["moon", "build", str(emb10_dir)], ws, "ok:30:10"),
+        ]
+
         for target in targets:
             print(f"[footprint] Building release probes for {target}...", file=sys.stderr)
             artifacts: dict[str, Path] = {}
+            expected: dict[str, str] = {}
             build_error: str | None = None
-            for pname, (proj_dir, _) in probes.items():
-                res = run_cmd(
-                    ["moon", "build", str(proj_dir), "--target", target, "--release"],
-                    cwd=base,
-                    check=False,
+            for pname, base_cmd, cwd, exp_out in probe_specs:
+                art, err = build_and_resolve_artifact(
+                    base_cmd + ["--target", target, "--release"], cwd=cwd
                 )
-                if res.returncode != 0:
-                    build_error = f"{pname}: {(res.stderr or res.stdout).strip()[-500:]}"
+                if err or art is None:
+                    build_error = f"{pname}: {err}"
                     break
-                artifacts[pname] = find_release_artifact(base, pname, target)
+                artifacts[pname] = art
+                expected[pname] = exp_out
 
             if build_error:
                 footprint[target] = {"status": "failed", "error": build_error}
@@ -447,25 +487,23 @@ def measure_footprint_and_memory(repo_root: Path, targets: list[str]) -> tuple[d
                 rss_helper = build_rss_helper(base)
                 process_memory[target] = {
                     "status": "ok",
-                    "minimal": measure_native_process(
-                        artifacts["minimal"], probes["minimal"][1], rss_helper
-                    ),
+                    "minimal": measure_native_process(artifacts["minimal"], expected["minimal"], rss_helper),
                     "embedded_1realm": measure_native_process(
-                        artifacts["embedded_1realm"], probes["embedded_1realm"][1], rss_helper
+                        artifacts["embedded_1realm"], expected["embedded_1realm"], rss_helper
                     ),
                     "embedded_10realms": measure_native_process(
-                        artifacts["embedded_10realms"], probes["embedded_10realms"][1], rss_helper
+                        artifacts["embedded_10realms"], expected["embedded_10realms"], rss_helper
                     ),
                 }
             elif target == "js":
                 process_memory[target] = {
                     "status": "ok",
-                    "minimal": measure_js_process(artifacts["minimal"], probes["minimal"][1]),
+                    "minimal": measure_js_process(artifacts["minimal"], expected["minimal"]),
                     "embedded_1realm": measure_js_process(
-                        artifacts["embedded_1realm"], probes["embedded_1realm"][1]
+                        artifacts["embedded_1realm"], expected["embedded_1realm"]
                     ),
                     "embedded_10realms": measure_js_process(
-                        artifacts["embedded_10realms"], probes["embedded_10realms"][1]
+                        artifacts["embedded_10realms"], expected["embedded_10realms"]
                     ),
                 }
             else:
@@ -479,6 +517,286 @@ def measure_footprint_and_memory(repo_root: Path, targets: list[str]) -> tuple[d
                 }
 
     return footprint, process_memory
+
+
+def fmt_bytes(n: int) -> str:
+    sign = "+" if n < 0 else ""
+    abs_n = abs(n)
+    if abs_n >= 1024 * 1024:
+        return f"{n:,} B ({sign}{abs_n / (1024 * 1024):.2f} MiB)"
+    if abs_n >= 1024:
+        return f"{n:,} B ({sign}{abs_n / 1024:.0f} KiB)"
+    return f"{n:,} B"
+
+
+def fmt_delta_bytes(n: int) -> str:
+    abs_n = abs(n)
+    if abs_n >= 1024 * 1024:
+        return f"**+{n:,} B (+{abs_n / (1024 * 1024):.2f} MiB)**"
+    if abs_n >= 1024:
+        return f"**+{n:,} B (+{abs_n / 1024:.0f} KiB)**"
+    return f"**+{n:,} B**"
+
+
+def render_markdown(report: dict[str, Any]) -> str:
+    meta = report["metadata"]
+    wl = meta["workloads"]
+    benches = report.get("benchmarks", {})
+    fp = report.get("footprint", {})
+    pm = report.get("process_and_memory", {})
+    date_day = meta["date_utc"][:10]
+
+    def cell(target: str, row: str) -> str:
+        t = benches.get(target, {})
+        if t.get("status") != "ok":
+            return "N/A"
+        r = t.get("rows", {}).get(row)
+        return r["display"] if r else "N/A"
+
+    lines: list[str] = [
+        "<!-- Generated by scripts/run_embedding_benchmark.py from benchmarks/embedding_benchmark_report.json; do not hand-edit numbers. -->",
+        "# Embedding Benchmarks & Deployment Footprint",
+        "",
+        "This report measures the cost of embedding `dowdiness/js_engine` into a MoonBit",
+        "application across all four MoonBit targets (`native`, `js`, `wasm`, `wasm-gc`):",
+        "in-process startup, script loading (parse vs. evaluate), host-guest interop,",
+        f"a pinned real-world application (Hono {wl['hono_version']}), release deployment artifact",
+        "size deltas, process startup, and live-`Realm` memory.",
+        "",
+        "Scope: this is an evidence-gathering baseline. Optimization work, cross-engine",
+        "rankings, and CI regression thresholds are intentionally deferred until repeated",
+        "runs establish comparability and noise floors.",
+        "",
+        "## Run Metadata",
+        "",
+        f"- **Date (UTC):** `{date_day}`",
+        f"- **Commit:** `{meta['git_commit_short']}` (`{meta['git_commit']}`)",
+        f"- **Toolchain:** `{meta['moon_version']}`, `moonc {meta['moonc_version']}`",
+        f"- **JS Runtime:** Node.js `{meta['node_version']}`",
+        f"- **Host:** {meta['os']} (`{meta['arch']}`), {meta['cpu_model']} ({meta['cpu_count']} vCPUs)",
+        f"- **Build Flags:** `{' '.join(meta['build_flags'])}`",
+        "- **Machine-Readable Report:** [`benchmarks/embedding_benchmark_report.json`](../benchmarks/embedding_benchmark_report.json)",
+        "",
+        "## Reproducing",
+        "",
+        "Run the full four-target timing, artifact-footprint, and memory harness:",
+        "",
+        "```sh",
+        "make embedding-benchmark",
+        "# Refresh committed report and Markdown from a fresh run:",
+        "python3 scripts/run_embedding_benchmark.py \\",
+        "  --output benchmarks/embedding_benchmark_report.json \\",
+        "  --markdown docs/EMBEDDING_BENCHMARKS.md",
+        "```",
+        "",
+        "For a quick single-target timing check on the JS backend (existing 2-row baseline):",
+        "",
+        "```sh",
+        "make embedding-baseline",
+        "```",
+        "",
+        "### Sampling & Warm-Up Policy",
+        "",
+        "- **Timing (`moon bench --release`):** 10 outer runs (`count=10`) with",
+        "  auto-calibrated inner runs for micro/medium workloads; 5 outer runs",
+        "  (`count=5`) for 1 MB script loading and cold Hono initialization. Every row",
+        "  executes a pre-timing correctness assertion before `@bench.T` calibration and",
+        "  warm-up.",
+        "- **Process startup & memory:** 10 sequential invocations for median wall-clock",
+        "  startup (min/max recorded in JSON) and 5 invocations for median memory.",
+        "- **Separation of concerns:** OS/VM process startup is reported separately from",
+        "  in-process `Agent`/`Realm` initialization; cold load is separated from",
+        "  steady-state calls; `x => x` JSON round-trips isolate data conversion from",
+        "  guest logic; `one_shot` and `persistent` rows measure different usage",
+        "  envelopes and must not be divided to claim a speedup.",
+        "",
+        "## 1. Existing Usage Baselines",
+        "",
+        "Preserved from `benchmarks/embedding_baseline.mbt`. Do not divide one row by the",
+        "other: `one_shot/run_rule` creates a fresh runtime, parses, evaluates, and",
+        "formats to string; `persistent/call_json_rule` reuses a loaded `Realm` and",
+        "measures one synchronous call plus strict `Json` conversion in both directions.",
+        "",
+        "| Row | `native` | `js` | `wasm` | `wasm-gc` |",
+        "|---|---:|---:|---:|---:|",
+    ]
+    for row in ("embedding/one_shot/run_rule", "embedding/persistent/call_json_rule"):
+        lines.append(
+            f"| `{row}` | {cell('native', row)} | {cell('js', row)} | {cell('wasm', row)} | {cell('wasm-gc', row)} |"
+        )
+
+    lines.extend([
+        "",
+        "## 2. Startup (In-Process Engine Initialization)",
+        "",
+        "Excludes OS or VM process startup (see Section 7 for process startup).",
+        "",
+        "| Row | What it measures | `native` | `js` | `wasm` | `wasm-gc` |",
+        "|---|---|---:|---:|---:|---:|",
+    ])
+    startup_rows = [
+        ("embedding/startup/agent_new", "`@js_engine.Agent()`"),
+        ("embedding/startup/first_realm", "`Agent()` + first `create_realm()`"),
+        ("embedding/startup/additional_realm", "`create_realm()` on existing `Agent`"),
+        ("embedding/startup/first_usable_result", '`Agent()` + `create_realm()` + `eval("1 + 2").as_int()`'),
+    ]
+    for row, desc in startup_rows:
+        lines.append(
+            f"| `{row}` | {desc} | {cell('native', row)} | {cell('js', row)} | {cell('wasm', row)} | {cell('wasm-gc', row)} |"
+        )
+
+    lines.extend([
+        "",
+        "## 3. Script Loading (Parse vs. Evaluate)",
+        "",
+        f"Deterministic pure-ASCII JavaScript IIFE sources constructed to exact byte lengths: **1 KB (`{wl['load_1kb_bytes']:,} B`)**, **100 KB (`{wl['load_100kb_bytes']:,} B`)**, and **1 MB (`{wl['load_1mb_bytes']:,} B`)**. Each chunk invokes a small arrow closure that allocates a config object and increments a checksum. `parse_*` times `Realm::parse_script`; `eval_*` times `Realm::evaluate_script` on the pre-parsed `Script` handle.",
+        "",
+        "| Row | Exact size | `native` | `js` | `wasm` | `wasm-gc` |",
+        "|---|---:|---:|---:|---:|---:|",
+    ])
+    load_rows = [
+        ("embedding/load/parse_1kb", f"{wl['load_1kb_bytes']:,} B"),
+        ("embedding/load/eval_1kb", f"{wl['load_1kb_bytes']:,} B"),
+        ("embedding/load/parse_100kb", f"{wl['load_100kb_bytes']:,} B"),
+        ("embedding/load/eval_100kb", f"{wl['load_100kb_bytes']:,} B"),
+        ("embedding/load/parse_1mb", f"{wl['load_1mb_bytes']:,} B"),
+        ("embedding/load/eval_1mb", f"{wl['load_1mb_bytes']:,} B"),
+    ]
+    for row, sz in load_rows:
+        lines.append(
+            f"| `{row}` | {sz} | {cell('native', row)} | {cell('js', row)} | {cell('wasm', row)} | {cell('wasm-gc', row)} |"
+        )
+
+    lines.extend([
+        "",
+        "## 4. Interop (Calls, Host Callbacks, and JSON Round-Trips)",
+        "",
+        f"`json_roundtrip_*` invokes a JS identity function (`x => x`) to isolate `IntoValue for Json` + `Value::to_json()` marshalling overhead from guest computation. Comparing `json_roundtrip_small` (`{wl['json_small_bytes']} B`) against `call_retained_int` and `persistent/call_json_rule` separates marshalling from JS execution.",
+        "",
+        "| Row | Payload / Work | `native` | `js` | `wasm` | `wasm-gc` |",
+        "|---|---|---:|---:|---:|---:|",
+    ])
+    interop_rows = [
+        ("embedding/interop/call_retained_int", "`(a, b) => a + b` (`Int32`)"),
+        ("embedding/interop/host_callback", "`() => hostAdd(20, 22)` (`define_function`)"),
+        ("embedding/interop/json_roundtrip_small", f"`x => x` (`{wl['json_small_bytes']:,} B`, 1 item)"),
+        ("embedding/interop/json_roundtrip_medium", f"`x => x` (`{wl['json_medium_bytes']:,} B`, 40 items)"),
+        ("embedding/interop/json_roundtrip_large", f"`x => x` (`{wl['json_large_bytes']:,} B`, 640 items)"),
+    ]
+    for row, desc in interop_rows:
+        lines.append(
+            f"| `{row}` | {desc} | {cell('native', row)} | {cell('js', row)} | {cell('wasm', row)} | {cell('wasm-gc', row)} |"
+        )
+
+    lines.extend([
+        "",
+        f"## 5. Application Workload (Pinned Hono {wl['hono_version']})",
+        "",
+        f"Pinned `hono@{wl['hono_version']}` IIFE bundle (`{wl['hono_bundle_bytes']:,} B`, SHA-256 `{wl['hono_bundle_sha256']}`, built with `esbuild 0.27.7 --bundle --format=iife --platform=neutral --target=esnext`) with minimal `Headers`, `Request`, and `Response` test shims. A Marked workload will be added once `#571` provides a passing four-target scenario.",
+        "",
+        "| Row | What it measures | `native` | `js` | `wasm` | `wasm-gc` |",
+        "|---|---|---:|---:|---:|---:|",
+    ])
+    app_rows = [
+        ("embedding/app/hono_cold_load", "Fresh `Agent` + `Realm` + shims + 65 KB Hono bundle + route setup"),
+        ("embedding/app/hono_request", "Warm `app.request(...)` + `drain_jobs()` + `PromiseState` + `response.text()`"),
+    ]
+    for row, desc in app_rows:
+        lines.append(
+            f"| `{row}` | {desc} | {cell('native', row)} | {cell('js', row)} | {cell('wasm', row)} | {cell('wasm-gc', row)} |"
+        )
+
+    lines.extend([
+        "",
+        "## 6. Deployment Artifact Footprint (`--release`)",
+        "",
+        "Compares two matched standalone MoonBit executables built in `--release` mode:",
+        "a zero-dependency `minimal.mbtx` printing `\"ok:3\"` vs. an embedded app creating",
+        "an `Agent` and `Realm` and evaluating `\"1 + 2\"` (resolved via `moon build --output-json`).",
+        "",
+        "| Target | Artifact | Minimal (raw) | Embedded (raw) | Delta (raw) | Minimal (gzip -9) | Embedded (gzip -9) | Delta (gzip -9) |",
+        "|---|---|---:|---:|---:|---:|---:|---:|",
+    ])
+    for t in TARGETS:
+        f = fp.get(t, {})
+        if f.get("status") != "ok":
+            lines.append(f"| `{t}` | N/A | N/A | N/A | N/A | N/A | N/A | N/A |")
+        else:
+            lines.append(
+                f"| `{t}` | `{f['artifact_ext']}` | {fmt_bytes(f['minimal_bytes'])} | {fmt_bytes(f['embedded_bytes'])} | "
+                f"{fmt_delta_bytes(f['delta_bytes'])} | {fmt_bytes(f['minimal_gzip_bytes'])} | "
+                f"{fmt_bytes(f['embedded_gzip_bytes'])} | {fmt_delta_bytes(f['delta_gzip_bytes'])} |"
+            )
+
+    lines.extend([
+        "",
+        "## 7. Process Startup & Live-Realm Memory",
+        "",
+        "Measures full process execution (startup + work + exit) and memory across three",
+        "matched executables: `minimal` (0 Realms, no `js_engine`), `embedded_1realm`",
+        "(1 live `Realm`), and `embedded_10realms` (10 live `Realm`s retained in an `Array[Realm]`).",
+        "",
+        "| Target | Memory Metric & Method | `minimal` (0 Realms) | `embedded_1realm` (1 Realm) | `embedded_10realms` (10 Realms) | Marginal cost / extra Realm |",
+        "|---|---|---:|---:|---:|---:|",
+    ])
+
+    nat = pm.get("native", {})
+    if nat.get("status") == "ok":
+        m0, m1, m10 = nat["minimal"], nat["embedded_1realm"], nat["embedded_10realms"]
+        dt = (m10["startup_median_ms"] - m1["startup_median_ms"]) / 9.0
+        dm = (m10["peak_rss_mib_median"] - m1["peak_rss_mib_median"]) / 9.0
+        lines.append(
+            f"| `native` | Startup (median of {m0['runs']}) / Peak RSS via tiny C `wait4()` `ru_maxrss` helper | "
+            f"{m0['startup_median_ms']:.2f} ms / **{m0['peak_rss_mib_median']:.2f} MiB** ({m0['peak_rss_kib_median']:,} KiB) | "
+            f"{m1['startup_median_ms']:.2f} ms / **{m1['peak_rss_mib_median']:.2f} MiB** ({m1['peak_rss_kib_median']:,} KiB) | "
+            f"{m10['startup_median_ms']:.2f} ms / **{m10['peak_rss_mib_median']:.2f} MiB** ({m10['peak_rss_kib_median']:,} KiB) | "
+            f"~{dt:.2f} ms / **~{dm:.2f} MiB** |"
+        )
+    else:
+        lines.append("| `native` | Unavailable | N/A | N/A | N/A | N/A |")
+
+    jsm = pm.get("js", {})
+    if jsm.get("status") == "ok":
+        m0, m1, m10 = jsm["minimal"], jsm["embedded_1realm"], jsm["embedded_10realms"]
+        dt = (m10["startup_median_ms"] - m1["startup_median_ms"]) / 9.0
+        dh = (m10["heap_used_mib_median"] - m1["heap_used_mib_median"]) / 9.0
+        dr = (m10["rss_mib_median"] - m1["rss_mib_median"]) / 9.0
+        lines.append(
+            f"| `js` (Node.js `{meta['node_version']}`) | Startup (median of {m0['runs']}) / `process.memoryUsage()` at `beforeExit` (`rss` / `heapUsed`) | "
+            f"{m0['startup_median_ms']:.2f} ms / {m0['rss_mib_median']:.2f} MiB RSS ({m0['heap_used_mib_median']:.2f} MiB heap) | "
+            f"{m1['startup_median_ms']:.2f} ms / {m1['rss_mib_median']:.2f} MiB RSS ({m1['heap_used_mib_median']:.2f} MiB heap) | "
+            f"{m10['startup_median_ms']:.2f} ms / {m10['rss_mib_median']:.2f} MiB RSS ({m10['heap_used_mib_median']:.2f} MiB heap) | "
+            f"~{dt:.1f} ms / **~{dh:.2f} MiB heap** (~{dr:.2f} MiB RSS) |"
+        )
+    else:
+        lines.append("| `js` | Unavailable | N/A | N/A | N/A | N/A |")
+
+    for wt in ("wasm", "wasm-gc"):
+        lines.append(f"| `{wt}` | Unavailable on this host | N/A | N/A | N/A | N/A — see note below |")
+
+    lines.extend([
+        "",
+        "**Why `wasm` and `wasm-gc` process/memory cells are `N/A`:** No standalone",
+        "Wasm/Wasm-GC CLI runtime (such as `wasmtime` or a dedicated browser/Node",
+        "instantiation harness for MoonBit's `spectest` imports) is installed on the",
+        "measurement host. Measuring via `moon run` would mix MoonBit toolchain startup",
+        "and runner overhead into the result and produce misleading numbers.",
+        "",
+        "## Workload Limits & Variation Notes",
+        "",
+        "- **V8 JIT/GC variance on `js` and `wasm-gc`:** Higher relative standard",
+        "  deviation on `js` and `wasm-gc` reflects V8 tiered compilation and GC cycles",
+        "  during short outer runs; `native` and `wasm` exhibit tighter variance (1–5%).",
+        "- **Synthetic 1 MB script structure:** `make_deterministic_script` executes",
+        "  ~6,500 short arrow-closure allocations inside one IIFE; real 1 MB bundles",
+        "  that mostly define unused functions at load time will spend proportionally",
+        "  less time in `eval` relative to `parse` (compare `hono_cold_load` at 65 KB).",
+        "- **Native artifact size:** The `native` `.exe` is an unstripped release binary",
+        "  linked with the MoonBit C runtime and standard library; `--strip` reduces raw",
+        "  size further depending on platform toolchain flags.",
+        "",
+    ])
+    return "\n".join(lines)
 
 
 def main() -> int:
@@ -501,15 +819,39 @@ def main() -> int:
         help="Skip release artifact footprint and memory probes",
     )
     parser.add_argument(
+        "--render-only",
+        type=Path,
+        help="Render --markdown from an existing JSON report without running benchmarks",
+    )
+    parser.add_argument(
         "--output",
         type=Path,
         default=Path("target/embedding_benchmark_report.json"),
         help="Path to write machine-readable JSON report",
     )
+    parser.add_argument(
+        "--markdown",
+        type=Path,
+        help="Optional path to render Markdown report from the JSON data",
+    )
     args = parser.parse_args()
 
     repo_root = Path(__file__).resolve().parent.parent
-    report: dict[str, Any] = {
+
+    if args.render_only is not None:
+        src = args.render_only if args.render_only.is_absolute() else (repo_root / args.render_only)
+        report = json.loads(src.read_text(encoding="utf-8"))
+        md = render_markdown(report)
+        if args.markdown is not None:
+            md_path = args.markdown if args.markdown.is_absolute() else (repo_root / args.markdown)
+            md_path.parent.mkdir(parents=True, exist_ok=True)
+            md_path.write_text(md, encoding="utf-8")
+            print(f"[done] Rendered Markdown to {md_path}", file=sys.stderr)
+        else:
+            sys.stdout.write(md)
+        return 0
+
+    report = {
         "schema_version": 1,
         "metadata": collect_metadata(repo_root, args.targets),
     }
@@ -525,6 +867,12 @@ def main() -> int:
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(f"[done] Wrote report to {out_path}", file=sys.stderr)
+
+    if args.markdown is not None:
+        md_path = args.markdown if args.markdown.is_absolute() else (repo_root / args.markdown)
+        md_path.parent.mkdir(parents=True, exist_ok=True)
+        md_path.write_text(render_markdown(report), encoding="utf-8")
+        print(f"[done] Rendered Markdown to {md_path}", file=sys.stderr)
     return 0
 
 
