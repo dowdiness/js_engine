@@ -9,6 +9,80 @@ For changes before this file existed, see `git log`.
 
 ## [Unreleased]
 
+## [0.10.2] — 2026-12-21
+
+This release strengthens the embedding contract and diagnostics: it unifies
+`AgentState::Faulted` with `EngineIntegrity::Discard`, exposes Promise
+settlement inspection via `Value::promise_state`, preserves structured source
+locations for lex/parse/runtime errors, enforces checked safe-integer
+conversions, fixes virtual-deadline timer scheduling in `web_apis`, and adds a
+four-target embedding benchmark suite.
+
+### Conformance
+
+test262 (each file run in both strict and non-strict modes,
+reported separately — summing would double-count files):
+
+- **Passed / Executed**: 98.7% strict (34,451 / 34,918),
+  97.9% non-strict (36,371 / 37,161).
+- **Passed / Discovered**: 76.6% strict (34,451 / 44,986),
+  76.3% non-strict (36,371 / 47,692).
+- **Skipped**: 10,064 strict, 10,527 non-strict.
+
+Measured on CI run 50464219819 (tip `7390f04`, 2026-12-19).
+Regression baseline: +100 non-strict / +100 strict vs `test262-baseline.json` (min 36,271 / 34,351).
+
+Compared with v0.10.1's [CI run 49528728922](https://github.com/dowdiness/js_engine/actions/runs/49528728922),
+passing and skipped counts are unchanged (`34,451` strict / `36,371` non-strict
+passed; `10,064` strict / `10,527` non-strict skipped). Both runs use per-mode
+reporting.
+
+Unit tests: **4,412 / 4,412 passed** (`moon test`, default target).
+
+### Added
+
+- **Promise settlement inspection (`#1145`)** — added `PromiseState`
+  (`Pending` / `Fulfilled(Value)` / `Rejected(Value)`),
+  `Value::promise_state(self) -> PromiseState? raise EngineError`, and
+  `Operation::InspectPromise`.
+- **Checked safe-integer conversions (`#1147`)** — added `MAX_SAFE_INTEGER`,
+  `MIN_SAFE_INTEGER`, and `Value::as_int64(self) -> Int64 raise EngineError`
+  with checked safe-integer guarantees across embedding integer conversions.
+- **Structured error source locations (`#1146`)** — preserved structured
+  source locations for lexer, parser, and runtime errors via unified
+  `raise_js_exception` reporting.
+- **Embedding benchmarks (`#1148`)** — added a four-target embedding
+  benchmark suite measuring startup, script loading, interop, memory, and
+  artifact footprint (`docs/EMBEDDING_BENCHMARKS.md`,
+  `make embedding-benchmark`).
+
+### Fixed
+
+- **`web_apis` timer scheduling (`#1140`)** — scheduled timers by absolute
+  virtual deadlines, dropped the lazy cancellation map, and deduplicated timer
+  installers.
+- **Embedding lifecycle documentation (`#1141`)** — aligned `Agent` lifecycle
+  and failure-recovery guidance in `docs/EMBEDDING.md` and `README.mbt.md`.
+
+### Changed
+
+- **Unified `AgentState::Faulted` and `EngineIntegrity::Discard` (`#1144`)** —
+  transitioned `Agent` to `AgentState::Faulted` (recording `terminal_cause`)
+  with `EngineIntegrity::Discard` on every `EngineError::Terminated` and
+  `EngineError::HostFailed`, routing `CallContext::terminate` through
+  `Agent::fault`.
+- **Runtime descriptor & Promise combinator refactors (`#1131`)** — removed
+  dead `validate_non_configurable`, converted `PartialDescriptor` and
+  `AccessorUpdate` to read-only `pub enum` ADTs, and unified `Promise`
+  combinator driving around `PromiseCapability`.
+
+### Breaking Changes
+
+- Removed `EngineIntegrity::Unknown` (`#1144`); callers that exhaustively
+  match `EngineIntegrity` now match only `Reusable` and `Discard`.
+- Added `Operation::InspectPromise` (`#1145`); exhaustive matches on
+  `Operation` must handle the new variant.
+
 ## [0.10.1] — 2026-12-15
 
 This release delivers major ES2022 class private-element and ECMA-262 async

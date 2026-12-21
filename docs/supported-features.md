@@ -29,7 +29,7 @@ make test262-filter FILTER=built-ins/Promise
 
 ## Test262 Conformance by Edition
 
-Test262 conformance by edition — CI run [49528728922](https://github.com/dowdiness/js_engine/actions/runs/49528728922), tip `0c0b4c6`, 2026-12-15. P/E = passed ÷ executed (excludes skipped tests). Refresh: `make test262-report ARGS="--format=readme"`.
+Test262 conformance by edition — CI run [50464219819](https://github.com/dowdiness/js_engine/actions/runs/50464219819), tip `7390f04`, 2026-12-19. P/E = passed ÷ executed (excludes skipped tests). Refresh: `make test262-report ARGS="--format=readme"`.
 
 ### strict
 

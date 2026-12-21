@@ -2,7 +2,7 @@
 
 ## Current Status
 
-**Test262** — CI run [49528728922](https://github.com/dowdiness/js_engine/actions/runs/49528728922) on tip `0c0b4c6`, 2026-12-15. Each test file is run twice (strict + non-strict); the two are reported separately because summing would double-count files.
+**Test262** — CI run [50464219819](https://github.com/dowdiness/js_engine/actions/runs/50464219819) on tip `7390f04`, 2026-12-19. Each test file is run twice (strict + non-strict); the two are reported separately because summing would double-count files.
 
 | Mode | Discovered | Skipped | Executed | Passed | Failed | Timeouts | Passed / Executed | Passed / Discovered |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -17,7 +17,7 @@ To refresh this block, run `make test262-report`; do not copy numbers from
 other documentation. For release notes, use `make test262-report
 ARGS="--format=changelog"`.
 
-Per-edition highlights (from CI run 49528728922):
+Per-edition highlights (from CI run 50464219819):
 - ES2015: strict **99.2%** P/E (10,051 / 10,137; 161 skipped), non-strict **99.0%** P/E (10,525 / 10,626; 160 skipped).
 - ES2018: strict **99.8%** P/E (4,125 / 4,135; 590 skipped), non-strict **99.8%** P/E (4,181 / 4,191; 590 skipped).
 - ES2022: strict **99.4%** P/E (5,000 / 5,031; 34 skipped), non-strict **99.4%** P/E (5,036 / 5,065; 296 skipped).
