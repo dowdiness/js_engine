@@ -7,6 +7,7 @@ truth; when a doc and the code disagree, trust the code.
 
 - [../README.md](../README.md) — project overview, quick start, and supported language summary
 - [EMBEDDING.md](EMBEDDING.md) — embedding guide for `Agent`, `Realm`, `Value`, `HostHooks`, and `web_apis`
+- [EMBEDDING_BENCHMARKS.md](EMBEDDING_BENCHMARKS.md) — four-target embedding startup, interop, memory, and artifact footprint benchmarks
 - [advanced-embedding.md](advanced-embedding.md) — low-level `@interpreter` / `@runtime` host-object cookbook
 - [supported-features.md](supported-features.md) — Test262 per-edition pass rates and current skip list
 

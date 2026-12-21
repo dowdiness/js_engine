@@ -152,7 +152,7 @@ Optional host globals (`console`, `setTimeout` / `setInterval`, `queueMicrotask`
 
 <!-- Refresh headline summary from: make test262-report ARGS="--format=table" (full per-edition tables live in docs/supported-features.md via --format=readme) -->
 
-Test262 headline — CI run [49528728922](https://github.com/dowdiness/js_engine/actions/runs/49528728922), tip `0c0b4c6`, 2026-12-15. Each test file is run twice (strict + non-strict); modes are reported separately because summing would double-count files.
+Test262 headline — CI run [50464219819](https://github.com/dowdiness/js_engine/actions/runs/50464219819), tip `7390f04`, 2026-12-19. Each test file is run twice (strict + non-strict); modes are reported separately because summing would double-count files.
 
 | Mode | Discovered | Skipped | Executed | Passed | Failed | Timeouts | Passed / Executed | Passed / Discovered |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
