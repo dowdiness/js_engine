@@ -104,7 +104,8 @@
         "dowdiness/js_engine_workloads/*",
         "dowdiness/js_engine_tools/*",
         "dowdiness/js_engine_examples/*",
-        "dowdiness/js_engine_playground/*"
+        "dowdiness/js_engine_playground/*",
+        "dowdiness/js_engine_tests/*"
       ]
     }
   ],
@@ -164,19 +165,25 @@
       "reason": "Web playground bridge consumes the stable root facade"
     },
     {
-      "from": "integration/external_consumer",
+      "from": "tests/budget_suite",
+      "to": ".",
+      "scope": "prod",
+      "reason": "shared external-consumer budget test harness and scenarios consume only the stable root facade"
+    },
+    {
+      "from": "tests/external_consumer",
       "to": ".",
       "scope": "test",
       "reason": "external-consumer acceptance fixture imports only the stable root facade"
     },
     {
-      "from": "workloads/candidate",
+      "from": "tests/external_consumer_candidate",
       "to": ".",
-      "scope": "prod",
+      "scope": "test",
       "reason": "candidate-mode external-consumer tests and benchmarks exercise the stable root facade under a virtual override"
     },
     {
-      "from": "integration/external_consumer_treewalker",
+      "from": "tests/external_consumer_treewalker",
       "to": ".",
       "scope": "test",
       "reason": "explicit Tree-walker oracle tests exercise the stable root facade under a private virtual override"
@@ -482,16 +489,16 @@
       "reason": "Diago candidate readiness fixture installs public console and timer web_apis"
     },
     {
-      "from": "integration/external_consumer",
+      "from": "tests/budget_suite",
+      "to": "web_apis",
+      "scope": "prod",
+      "reason": "shared external-consumer test harness installs public web_apis alongside root facade"
+    },
+    {
+      "from": "tests/external_consumer",
       "to": "web_apis",
       "scope": "test",
       "reason": "external consumer tests exercise public web_apis alongside root facade"
-    },
-    {
-      "from": "workloads/candidate",
-      "to": "web_apis",
-      "scope": "test",
-      "reason": "candidate external consumer tests exercise public web_apis alongside root facade"
     },
     {
       "from": "shell",

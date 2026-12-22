@@ -97,18 +97,13 @@ jobs:
           path: |
             ~/.moon/registry
             .mooncakes
-            integration/.mooncakes
-            workloads/.mooncakes
+            tests/.mooncakes
             examples/.mooncakes
-          key: moon-external-consumer-deps-${{ runner.os }}-${{ steps.moonbit-version.outputs.version }}-${{ hashFiles('moon.mod', 'integration/moon.work', 'integration/external_consumer/moon.mod', 'workloads/moon.work', 'workloads/moon.mod', 'examples/moon.work', 'examples/moon.mod') }}
+          key: moon-external-consumer-deps-${{ runner.os }}-${{ steps.moonbit-version.outputs.version }}-${{ hashFiles('moon.mod', 'tests/moon.work', 'tests/moon.mod', 'examples/moon.work', 'examples/moon.mod') }}
           restore-keys: moon-external-consumer-deps-${{ runner.os }}-${{ steps.moonbit-version.outputs.version }}-
 
-      - name: Install workspace dependencies
-        working-directory: integration/external_consumer
-        run: moon update
-
-      - name: Install workloads dependencies
-        working-directory: workloads
+      - name: Install tests dependencies
+        working-directory: tests
         run: moon update
 
       - name: Install examples dependencies
@@ -122,6 +117,11 @@ jobs:
       - name: Verify stable facade import boundary
         if: matrix.target == 'native'
         run: make architecture-boundary-audit
+
+      - name: Check tests formatting
+        if: matrix.target == 'native'
+        working-directory: tests
+        run: moon fmt --check
 
       - name: Check and test consumer on ${{ matrix.target }}
         run: make external-consumer-test TARGET=${{ matrix.target }}
@@ -191,20 +191,15 @@ jobs:
           path: |
             ~/.moon/registry
             .mooncakes
-            integration/.mooncakes
-            workloads/.mooncakes
-          key: moon-stack-safety-deps-${{ runner.os }}-${{ steps.moonbit-version.outputs.version }}-${{ hashFiles('moon.mod', 'integration/moon.work', 'integration/external_consumer/moon.mod', 'workloads/moon.work', 'workloads/moon.mod') }}
+            tests/.mooncakes
+          key: moon-stack-safety-deps-${{ runner.os }}-${{ steps.moonbit-version.outputs.version }}-${{ hashFiles('moon.mod', 'tests/moon.work', 'tests/moon.mod') }}
           restore-keys: moon-stack-safety-deps-${{ runner.os }}-${{ steps.moonbit-version.outputs.version }}-
 
       - name: Install repository dependencies
         run: moon update
 
-      - name: Install external-consumer dependencies
-        working-directory: integration/external_consumer
-        run: moon update
-
-      - name: Install workloads dependencies
-        working-directory: workloads
+      - name: Install tests dependencies
+        working-directory: tests
         run: moon update
 
       - name: Run focused stack-safety gate

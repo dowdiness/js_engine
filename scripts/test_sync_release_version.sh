@@ -6,7 +6,7 @@ TEMP_DIR=$(mktemp -d)
 trap 'rm -rf "$TEMP_DIR"' EXIT
 ROOT_VERSION_LINE=$(grep -E '^version = "[0-9]+\.[0-9]+\.[0-9]+"$' "$ROOT_DIR/moon.mod")
 CONSUMER_VERSION_LINE=$(grep -E '^version = "[0-9]+\.[0-9]+\.[0-9]+"$' \
-  "$ROOT_DIR/integration/external_consumer/moon.mod")
+  "$ROOT_DIR/tests/moon.mod")
 WORKLOADS_VERSION_LINE=$(grep -E '^version = "[0-9]+\.[0-9]+\.[0-9]+"$' \
   "$ROOT_DIR/workloads/moon.mod")
 EXAMPLES_VERSION_LINE=$(grep -E '^version = "[0-9]+\.[0-9]+\.[0-9]+"$' \
@@ -14,10 +14,10 @@ EXAMPLES_VERSION_LINE=$(grep -E '^version = "[0-9]+\.[0-9]+\.[0-9]+"$' \
 PLAYGROUND_VERSION_LINE=$(grep -E '^version = "[0-9]+\.[0-9]+\.[0-9]+"$' \
   "$ROOT_DIR/playground/moon.mod")
 
-mkdir -p "$TEMP_DIR/integration/external_consumer" "$TEMP_DIR/workloads" "$TEMP_DIR/examples" "$TEMP_DIR/playground" "$TEMP_DIR/cmd/main"
+mkdir -p "$TEMP_DIR/tests" "$TEMP_DIR/workloads" "$TEMP_DIR/examples" "$TEMP_DIR/playground" "$TEMP_DIR/cmd/main"
 cp "$ROOT_DIR/moon.mod" "$TEMP_DIR/moon.mod"
-cp "$ROOT_DIR/integration/external_consumer/moon.mod" \
-  "$TEMP_DIR/integration/external_consumer/moon.mod"
+cp "$ROOT_DIR/tests/moon.mod" \
+  "$TEMP_DIR/tests/moon.mod"
 cp "$ROOT_DIR/workloads/moon.mod" "$TEMP_DIR/workloads/moon.mod"
 cp "$ROOT_DIR/examples/moon.mod" "$TEMP_DIR/examples/moon.mod"
 cp "$ROOT_DIR/playground/moon.mod" "$TEMP_DIR/playground/moon.mod"
@@ -26,9 +26,9 @@ cp "$ROOT_DIR/cmd/main/main.mbt" "$TEMP_DIR/cmd/main/main.mbt"
 TAGPR_NEXT_VERSION=v9.8.7 "$ROOT_DIR/scripts/sync_release_version.sh" "$TEMP_DIR"
 
 grep -Fx "$ROOT_VERSION_LINE" "$TEMP_DIR/moon.mod"
-grep -Fx "$CONSUMER_VERSION_LINE" "$TEMP_DIR/integration/external_consumer/moon.mod"
+grep -Fx "$CONSUMER_VERSION_LINE" "$TEMP_DIR/tests/moon.mod"
 grep -Fx '  "dowdiness/js_engine@9.8.7",' \
-  "$TEMP_DIR/integration/external_consumer/moon.mod"
+  "$TEMP_DIR/tests/moon.mod"
 grep -Fx "$WORKLOADS_VERSION_LINE" "$TEMP_DIR/workloads/moon.mod"
 grep -Fx '  "dowdiness/js_engine@9.8.7",' "$TEMP_DIR/workloads/moon.mod"
 grep -Fx "$EXAMPLES_VERSION_LINE" "$TEMP_DIR/examples/moon.mod"
@@ -61,31 +61,31 @@ if TAGPR_NEXT_VERSION=v9.8.7 \
 fi
 
 cp "$ROOT_DIR/cmd/main/main.mbt" "$TEMP_DIR/cmd/main/main.mbt"
-cp "$ROOT_DIR/integration/external_consumer/moon.mod" \
-  "$TEMP_DIR/integration/external_consumer/moon.mod"
+cp "$ROOT_DIR/tests/moon.mod" \
+  "$TEMP_DIR/tests/moon.mod"
 printf '\n// "dowdiness/js_engine@1.2.3",\n' >> \
-  "$TEMP_DIR/integration/external_consumer/moon.mod"
+  "$TEMP_DIR/tests/moon.mod"
 TAGPR_NEXT_VERSION=v9.8.7 "$ROOT_DIR/scripts/sync_release_version.sh" "$TEMP_DIR"
 grep -Fx '  "dowdiness/js_engine@9.8.7",' \
-  "$TEMP_DIR/integration/external_consumer/moon.mod"
+  "$TEMP_DIR/tests/moon.mod"
 grep -Fx '// "dowdiness/js_engine@1.2.3",' \
-  "$TEMP_DIR/integration/external_consumer/moon.mod"
+  "$TEMP_DIR/tests/moon.mod"
 
-cp "$ROOT_DIR/integration/external_consumer/moon.mod" \
-  "$TEMP_DIR/integration/external_consumer/moon.mod"
+cp "$ROOT_DIR/tests/moon.mod" \
+  "$TEMP_DIR/tests/moon.mod"
 sed -i -E \
   '/^[[:space:]]*"dowdiness\/js_engine@[0-9]+\.[0-9]+\.[0-9]+",$/d' \
-  "$TEMP_DIR/integration/external_consumer/moon.mod"
+  "$TEMP_DIR/tests/moon.mod"
 if TAGPR_NEXT_VERSION=v9.8.7 \
   "$ROOT_DIR/scripts/sync_release_version.sh" "$TEMP_DIR"; then
   echo 'expected a missing js_engine dependency to fail synchronization' >&2
   exit 1
 fi
 
-cp "$ROOT_DIR/integration/external_consumer/moon.mod" \
-  "$TEMP_DIR/integration/external_consumer/moon.mod"
+cp "$ROOT_DIR/tests/moon.mod" \
+  "$TEMP_DIR/tests/moon.mod"
 printf '\n  "dowdiness/js_engine@1.2.3",\n' >> \
-  "$TEMP_DIR/integration/external_consumer/moon.mod"
+  "$TEMP_DIR/tests/moon.mod"
 if TAGPR_NEXT_VERSION=v9.8.7 \
   "$ROOT_DIR/scripts/sync_release_version.sh" "$TEMP_DIR"; then
   echo 'expected multiple js_engine dependencies to fail synchronization' >&2

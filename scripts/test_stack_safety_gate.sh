@@ -6,12 +6,12 @@ ROOT_DIR=${STACK_SAFETY_GATE_ROOT:-$(CDPATH= cd -- "$(dirname -- "$0")/.." && pw
 MAKEFILE="$ROOT_DIR/Makefile"
 WORKFLOW="$ROOT_DIR/.github/workflows/adoption.yml"
 DEVELOPMENT_DOC="$ROOT_DIR/docs/development.md"
-CONSUMER_PACKAGE="$ROOT_DIR/integration/external_consumer/moon.pkg"
-CONSUMER_SUITE="$ROOT_DIR/integration/external_consumer/stack_safety_test.mbt"
-BOUNDED_SUITE="$ROOT_DIR/integration/external_consumer/bounded_eval_test.mbt"
-BOUNDED_CALL_SUITE="$ROOT_DIR/integration/external_consumer/bounded_call_json_test.mbt"
-REPEAT_SUITE="$ROOT_DIR/integration/external_consumer/repeat_guardrail_test.mbt"
-CANDIDATE_REPEAT_SUITE="$ROOT_DIR/workloads/candidate/repeat_guardrail_test.mbt"
+CONSUMER_PACKAGE="$ROOT_DIR/tests/external_consumer/moon.pkg"
+CONSUMER_SUITE="$ROOT_DIR/tests/external_consumer/stack_safety_test.mbt"
+BOUNDED_SUITE="$ROOT_DIR/tests/external_consumer/bounded_eval_test.mbt"
+BOUNDED_CALL_SUITE="$ROOT_DIR/tests/external_consumer/bounded_call_json_test.mbt"
+REPEAT_SUITE="$ROOT_DIR/tests/external_consumer/repeat_guardrail_test.mbt"
+CANDIDATE_REPEAT_SUITE="$ROOT_DIR/tests/external_consumer_candidate/repeat_guardrail_test.mbt"
 ACTIVATION_SUITE="$ROOT_DIR/interpreter/runtime/activation_dispatch_numeric_activation_wbtest.mbt"
 RESULT_PIPELINE_SOURCE="$ROOT_DIR/interpreter/runtime/activation_dispatch_result_pipeline.mbt"
 COMPOSITION_SOURCE="$ROOT_DIR/interpreter/runtime/activation_dispatch_composition.mbt"
@@ -281,11 +281,11 @@ for suite in \
   grep -Fq "$suite" "$MAKEFILE" ||
     fail "focused Make target omits the $suite suite"
 done
-grep -Fq '(cd integration/external_consumer' "$MAKEFILE" ||
+grep -Fq '(cd tests' "$MAKEFILE" ||
   fail 'focused Make target omits the external-consumer suite'
-grep -Fq 'candidate/repeat_guardrail_test.mbt' "$MAKEFILE" ||
+grep -Fq 'external_consumer_candidate/repeat_guardrail_test.mbt' "$MAKEFILE" ||
   fail 'focused Make target omits the candidate repeat guardrail suite'
-grep -Fq 'moon test --target "$(TARGET)" $$release stack_safety_test.mbt bounded_eval_test.mbt bounded_call_json_test.mbt repeat_guardrail_test.mbt' "$MAKEFILE" ||
+grep -Fq 'moon test --target "$(TARGET)" $$release external_consumer_candidate/repeat_guardrail_test.mbt external_consumer/stack_safety_test.mbt external_consumer/bounded_eval_test.mbt external_consumer/bounded_call_json_test.mbt external_consumer/repeat_guardrail_test.mbt' "$MAKEFILE" ||
   fail 'focused Make target does not select every external-consumer suite'
 
 grep -Fq 'import {' "$CONSUMER_PACKAGE" ||
@@ -355,17 +355,17 @@ copy_fixture() {
     "$fixture/.github/workflows" \
     "$fixture/docs" \
     "$fixture/interpreter/runtime" \
-    "$fixture/integration/external_consumer" \
-    "$fixture/workloads/candidate"
+    "$fixture/tests/external_consumer" \
+    "$fixture/tests/external_consumer_candidate"
   cp "$MAKEFILE" "$fixture/Makefile"
   cp "$WORKFLOW" "$fixture/.github/workflows/adoption.yml"
   cp "$DEVELOPMENT_DOC" "$fixture/docs/development.md"
-  cp "$CONSUMER_PACKAGE" "$fixture/integration/external_consumer/moon.pkg"
-  cp "$CONSUMER_SUITE" "$fixture/integration/external_consumer/stack_safety_test.mbt"
-  cp "$BOUNDED_SUITE" "$fixture/integration/external_consumer/bounded_eval_test.mbt"
-  cp "$BOUNDED_CALL_SUITE" "$fixture/integration/external_consumer/bounded_call_json_test.mbt"
-  cp "$REPEAT_SUITE" "$fixture/integration/external_consumer/repeat_guardrail_test.mbt"
-  cp "$CANDIDATE_REPEAT_SUITE" "$fixture/workloads/candidate/repeat_guardrail_test.mbt"
+  cp "$CONSUMER_PACKAGE" "$fixture/tests/external_consumer/moon.pkg"
+  cp "$CONSUMER_SUITE" "$fixture/tests/external_consumer/stack_safety_test.mbt"
+  cp "$BOUNDED_SUITE" "$fixture/tests/external_consumer/bounded_eval_test.mbt"
+  cp "$BOUNDED_CALL_SUITE" "$fixture/tests/external_consumer/bounded_call_json_test.mbt"
+  cp "$REPEAT_SUITE" "$fixture/tests/external_consumer/repeat_guardrail_test.mbt"
+  cp "$CANDIDATE_REPEAT_SUITE" "$fixture/tests/external_consumer_candidate/repeat_guardrail_test.mbt"
   cp "$ROOT_DIR/interpreter/stack_safety_test.mbt" "$fixture/interpreter/stack_safety_test.mbt"
   cp "$RESULT_PIPELINE_SOURCE" "$fixture/interpreter/runtime/activation_dispatch_result_pipeline.mbt"
   cp "$COMPOSITION_SOURCE" "$fixture/interpreter/runtime/activation_dispatch_composition.mbt"
@@ -450,7 +450,7 @@ expect_fixture_failure "$fixture" 'missing-engine-comma-workload'
 fixture="$GATE_TMP_ROOT/missing-facade-comma-workload"
 copy_fixture "$fixture"
 sed -i '/nested_comma_source(512, "7")/d' \
-  "$fixture/integration/external_consumer/stack_safety_test.mbt"
+  "$fixture/tests/external_consumer/stack_safety_test.mbt"
 expect_fixture_failure "$fixture" 'missing-facade-comma-workload'
 
 fixture="$GATE_TMP_ROOT/missing-retained-result"
@@ -468,7 +468,7 @@ expect_fixture_failure "$fixture" 'missing-engine-mixed-ordered-source'
 fixture="$GATE_TMP_ROOT/missing-facade-mixed-done-evidence"
 copy_fixture "$fixture"
 sed -i 's/expected mixed result-fed direct return done, got/expected changed result/' \
-  "$fixture/integration/external_consumer/stack_safety_test.mbt"
+  "$fixture/tests/external_consumer/stack_safety_test.mbt"
 expect_fixture_failure "$fixture" 'missing-facade-mixed-done-evidence'
 
 fixture="$GATE_TMP_ROOT/missing-engine-two-helper-workload"
@@ -492,7 +492,7 @@ expect_fixture_failure "$fixture" 'missing-engine-one-helper-workload'
 fixture="$GATE_TMP_ROOT/missing-facade-two-helper-done-evidence"
 copy_fixture "$fixture"
 sed -i 's/"done" => ()/"not-done" => ()/' \
-  "$fixture/integration/external_consumer/stack_safety_test.mbt"
+  "$fixture/tests/external_consumer/stack_safety_test.mbt"
 expect_fixture_failure "$fixture" 'missing-facade-two-helper-done-evidence'
 
 fixture="$GATE_TMP_ROOT/missing-engine-three-helper-workload"
@@ -510,7 +510,7 @@ expect_fixture_failure "$fixture" 'missing-engine-three-helper-success-assertion
 fixture="$GATE_TMP_ROOT/missing-facade-three-helper-done-evidence"
 copy_fixture "$fixture"
 sed -i 's/expected three-helper result pipeline done, got/expected changed result/' \
-  "$fixture/integration/external_consumer/stack_safety_test.mbt"
+  "$fixture/tests/external_consumer/stack_safety_test.mbt"
 expect_fixture_failure "$fixture" 'missing-facade-three-helper-done-evidence'
 
 fixture="$GATE_TMP_ROOT/missing-aggregator"
@@ -538,12 +538,12 @@ expect_fixture_failure "$fixture" 'weak-aggregator'
 
 fixture="$GATE_TMP_ROOT/missing-bounded-suite"
 copy_fixture "$fixture"
-sed -i 's/ stack_safety_test.mbt bounded_eval_test.mbt bounded_call_json_test.mbt/ stack_safety_test.mbt bounded_call_json_test.mbt/' "$fixture/Makefile"
+sed -i 's/ external_consumer\/stack_safety_test.mbt external_consumer\/bounded_eval_test.mbt external_consumer\/bounded_call_json_test.mbt/ external_consumer\/stack_safety_test.mbt external_consumer\/bounded_call_json_test.mbt/' "$fixture/Makefile"
 expect_fixture_failure "$fixture" 'missing-bounded-suite'
 
 fixture="$GATE_TMP_ROOT/missing-bounded-call-suite"
 copy_fixture "$fixture"
-sed -i 's/ stack_safety_test.mbt bounded_eval_test.mbt bounded_call_json_test.mbt/ stack_safety_test.mbt bounded_eval_test.mbt/' "$fixture/Makefile"
+sed -i 's/ external_consumer\/stack_safety_test.mbt external_consumer\/bounded_eval_test.mbt external_consumer\/bounded_call_json_test.mbt/ external_consumer\/stack_safety_test.mbt external_consumer\/bounded_eval_test.mbt/' "$fixture/Makefile"
 expect_fixture_failure "$fixture" 'missing-bounded-call-suite'
 
 fixture="$GATE_TMP_ROOT/missing-activation-suite"

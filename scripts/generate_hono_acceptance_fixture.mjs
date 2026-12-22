@@ -27,7 +27,7 @@ const scriptDir = dirname(fileURLToPath(import.meta.url));
 const repositoryRoot = realpathSync(resolve(scriptDir, ".."));
 const outputPath = join(
   repositoryRoot,
-  "integration/external_consumer/hono_4_12_31_bundle_test.mbt",
+  "tests/external_consumer/hono_4_12_31_bundle_test.mbt",
 );
 const staging = mkdtempSync(join(tmpdir(), "js-engine-hono-acceptance-"));
 

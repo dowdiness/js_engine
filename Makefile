@@ -33,12 +33,9 @@ cli-shell-test:
 # Check and test the standalone stable-facade consumer against this checkout.
 external-consumer-test: TARGET ?= native
 external-consumer-test:
-	(cd integration/external_consumer && \
-		moon check --target $(TARGET) . && \
-		moon test --target $(TARGET) .) && \
-	(cd workloads && \
-		moon check --deny-warn --target $(TARGET) candidate && \
-		moon test --deny-warn --target $(TARGET) candidate)
+	(cd tests && \
+		moon check --deny-warn --target $(TARGET) budget_suite external_consumer external_consumer_candidate external_consumer_treewalker && \
+		moon test --deny-warn --target $(TARGET) external_consumer external_consumer_candidate external_consumer_treewalker)
 
 # Run the pinned former-Diago readiness fixture for one explicit target/profile.
 # This reproducible check is intentionally not part of the permanent PR gate.
@@ -79,11 +76,9 @@ stack-safety-test:
 		interpreter/runtime/activation_dispatch_stack_safety_wbtest.mbt \
 		interpreter/runtime/activation_dispatch_numeric_activation_wbtest.mbt \
 		interpreter/runtime/execution_control_dispatch_wbtest.mbt && \
-	(cd workloads && moon test --target "$(TARGET)" $$release \
-		candidate/repeat_guardrail_test.mbt) && \
-	(cd integration/external_consumer && \
-		moon check --target "$(TARGET)" . && \
-		moon test --target "$(TARGET)" $$release stack_safety_test.mbt bounded_eval_test.mbt bounded_call_json_test.mbt repeat_guardrail_test.mbt)
+	(cd tests && \
+		moon check --deny-warn --target "$(TARGET)" budget_suite external_consumer external_consumer_candidate && \
+		moon test --target "$(TARGET)" $$release external_consumer_candidate/repeat_guardrail_test.mbt external_consumer/stack_safety_test.mbt external_consumer/bounded_eval_test.mbt external_consumer/bounded_call_json_test.mbt external_consumer/repeat_guardrail_test.mbt)
 
 # Check the permanent gate's source, Make, and workflow contract.
 stack-safety-validate:
@@ -118,8 +113,8 @@ embedding-baseline:
 	@echo "Target: js"
 	@echo "Mode: release"
 	@echo "Sampling: 10 outer runs, auto-calibrated inner runs"
-	cd integration/external_consumer && moon bench \
-		-p dowdiness/js_engine_external_consumer \
+	cd tests && moon bench \
+		-p dowdiness/js_engine_tests/external_consumer \
 		-f embedding_benchmarks_test.mbt \
 		-i 0-2 \
 		--target js \
