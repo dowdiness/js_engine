@@ -1,0 +1,9 @@
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/x/fs",
+  "dowdiness/js_engine_tools/lib/path_utils",
+  "moonbitlang/core/json",
+  "moonbitlang/core/set",
+}
+
+supported_targets = "+native"

@@ -114,19 +114,24 @@ jobs:
           path: |
             ~/.moon/registry
             .mooncakes
-          key: moon-deps-${{ runner.os }}-${{ steps.moonbit-version.outputs.version }}-${{ hashFiles('moon.mod') }}
+            tools/.mooncakes
+          key: moon-deps-${{ runner.os }}-${{ steps.moonbit-version.outputs.version }}-${{ hashFiles('moon.mod', 'tools/moon.mod') }}
           restore-keys: moon-deps-${{ runner.os }}-${{ steps.moonbit-version.outputs.version }}-
 
       - name: Cache build artifacts
         id: build-cache
         uses: actions/cache@v5
         with:
-          path: ./_build
-          key: build-${{ runner.os }}-${{ steps.moonbit-version.outputs.version }}-${{ hashFiles('**/*.mbt', 'moon.mod', '**/moon.pkg.json') }}
+          path: |
+            ./_build
+            ./tools/_build
+          key: build-${{ runner.os }}-${{ steps.moonbit-version.outputs.version }}-${{ hashFiles('**/*.mbt', 'moon.mod', 'tools/moon.mod', '**/moon.pkg', '**/moon.pkg.json') }}
           restore-keys: build-${{ runner.os }}-${{ steps.moonbit-version.outputs.version }}-
 
       - name: Install MoonBit dependencies
-        run: moon update
+        run: |
+          moon update
+          (cd tools && moon update)
 
       - name: Architecture audit
         run: make architecture-audit
@@ -176,34 +181,26 @@ jobs:
         with:
           path: |
             ~/.moon/registry
-            .mooncakes
-          key: moon-deps-${{ runner.os }}-${{ steps.moonbit-version.outputs.version }}-${{ hashFiles('moon.mod') }}
-          restore-keys: moon-deps-${{ runner.os }}-${{ steps.moonbit-version.outputs.version }}-
+            tools/.mooncakes
+          key: moon-tools-deps-${{ runner.os }}-${{ steps.moonbit-version.outputs.version }}-${{ hashFiles('tools/moon.mod') }}
+          restore-keys: moon-tools-deps-${{ runner.os }}-${{ steps.moonbit-version.outputs.version }}-
 
       - name: Cache build artifacts
         id: build-cache
         uses: actions/cache@v5
         with:
-          path: ./_build
-          key: build-unit-runner-${{ runner.os }}-${{ steps.moonbit-version.outputs.version }}-${{ hashFiles('**/*.mbt', 'moon.mod', '**/moon.pkg.json') }}
-          restore-keys: build-unit-runner-${{ runner.os }}-${{ steps.moonbit-version.outputs.version }}-
+          path: ./tools/_build
+          key: build-tools-${{ runner.os }}-${{ steps.moonbit-version.outputs.version }}-${{ hashFiles('tools/**/*.mbt', 'tools/moon.mod', 'tools/**/moon.pkg') }}
+          restore-keys: build-tools-${{ runner.os }}-${{ steps.moonbit-version.outputs.version }}-
 
       - name: Install MoonBit dependencies
-        run: moon update
+        run: (cd tools && moon update)
 
-      - name: Cache test262 suite (read-only)
-        # Read-only restore: unit-test-runner is not the authoritative writer for
-        # the test262 suite cache — the test262 matrix jobs own that. Using
-        # cache/restore avoids concurrent-write races on the shared key.
-        uses: actions/cache/restore@v5
-        with:
-          path: test262
-          key: test262-${{ env.TEST262_COMMIT }}
-
-      - name: Test262 runner shadow unit parity
-        # make test262-runner-test includes a test262-download guard that skips
-        # if test262/test already exists (from the cache restore above).
-        run: make test262-runner-test
+      - name: Check and test tools module
+        run: |
+          (cd tools && moon fmt --check)
+          (cd tools && moon check --deny-warn --target native)
+          (cd tools && moon test --deny-warn --target native)
 
   test262:
     needs: changes
@@ -274,6 +271,7 @@ jobs:
           fi
 
       - name: Build native tools
+        working-directory: tools
         run: moon build --target native cmd/test262_runner
 
       - name: Run Test262 (${{ matrix.mode }}, shard ${{ matrix.shard }}/${{ env.SHARD_TOTAL }})
@@ -285,7 +283,7 @@ jobs:
         shell: bash
         run: |
           set +e
-          ./_build/native/debug/build/cmd/test262_runner/test262_runner.exe \
+          ./tools/_build/native/debug/build/cmd/test262_runner/test262_runner.exe \
             --test262 ./test262 \
             --mode ${{ matrix.mode }} \
             --shard ${{ matrix.shard }}/${{ env.SHARD_TOTAL }} \
@@ -372,6 +370,7 @@ jobs:
         run: moon update
 
       - name: Build edition classifier
+        working-directory: tools
         run: moon build --target native cmd/classify_by_edition
 
       - name: Cache test262 suite (read-only)
@@ -540,7 +539,7 @@ jobs:
 
           # Merge each complete shard set into the canonical per-mode results
           # file (pre-sharding name; `make test262-report` finds these first).
-          # Same shape as merge_shards_to_file in tooling/subprocess_helpers:
+          # Same shape as merge_shards_to_file in tools/lib/subprocess_helpers:
           # summed summary, concatenated results.
           for mode, shards in mode_shards.items():
               merged_summary = {k: 0 for k in ["total", "passed", "failed", "skipped", "timeout", "error"]}
@@ -597,7 +596,7 @@ jobs:
               p for p in ["test262-strict-results.json", "test262-non-strict-results.json"]
               if os.path.exists(p)
           ]
-          classifier = "./_build/native/debug/build/cmd/classify_by_edition/classify_by_edition.exe"
+          classifier = "./tools/_build/native/debug/build/cmd/classify_by_edition/classify_by_edition.exe"
           if edition_paths and os.path.exists(classifier) and os.path.isdir("test262/test"):
               completed = subprocess.run(
                   [classifier, "--markdown", "--test262-root", "./test262",

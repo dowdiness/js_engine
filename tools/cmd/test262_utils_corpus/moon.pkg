@@ -1,0 +1,17 @@
+import {
+  "dowdiness/js_engine_tools/lib/test262_utils" @utils,
+  "moonbitlang/core/argparse",
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/env",
+  "moonbitlang/x/fs",
+  "dowdiness/js_engine_tools/lib/path_utils",
+  "moonbitlang/x/sys",
+}
+
+supported_targets = "+native"
+
+pkgtype(kind: "executable")
+
+options(
+  "native-stub": [ "stderr.c" ],
+)

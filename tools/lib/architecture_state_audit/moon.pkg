@@ -1,0 +1,14 @@
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/x/fs",
+  "dowdiness/js_engine_tools/lib/path_utils",
+  "moonbitlang/core/json",
+  "moonbitlang/core/set",
+}
+
+import {
+  "moonbitlang/x/fs",
+  "moonbitlang/core/env",
+} for "wbtest"
+
+supported_targets = "+native"

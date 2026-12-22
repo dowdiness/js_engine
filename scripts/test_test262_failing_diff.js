@@ -11,7 +11,7 @@ const DIFF = path.join(__dirname, "test262_failing_diff.js");
 const GATE = path.join(__dirname, "test262_regression_check.sh");
 
 const EXPECTED_TEST262_SHARD_INVOCATION = [
-  "./_build/native/debug/build/cmd/test262_runner/test262_runner.exe \\",
+  "./tools/_build/native/debug/build/cmd/test262_runner/test262_runner.exe \\",
   "--test262 ./test262 \\",
   "--mode ${{ matrix.mode }} \\",
   "--shard ${{ matrix.shard }}/${{ env.SHARD_TOTAL }} \\",
@@ -239,7 +239,7 @@ test("the timeout assertion rejects a wrong authoritative command despite a deco
   );
   const heredocDecoy = [
     "          cat <<'EOF'",
-    "          ./_build/native/debug/build/cmd/test262_runner/test262_runner.exe \\",
+    "          ./tools/_build/native/debug/build/cmd/test262_runner/test262_runner.exe \\",
     "            --test262 ./test262 \\",
     "            --mode ${{ matrix.mode }} \\",
     "            --shard ${{ matrix.shard }}/${{ env.SHARD_TOTAL }} \\",

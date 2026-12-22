@@ -1,0 +1,13 @@
+import {
+  "dowdiness/js_engine_tools/lib/subprocess_helpers" @helpers,
+  "dowdiness/js_engine_tools/lib/test262_runner" @runner,
+  "moonbitlang/async/stdio",
+  "moonbitlang/core/argparse",
+  "moonbitlang/core/env",
+  "moonbitlang/core/string",
+  "moonbitlang/x/sys",
+}
+
+supported_targets = "+native"
+
+pkgtype(kind: "executable")
