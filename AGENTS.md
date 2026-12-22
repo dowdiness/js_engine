@@ -35,7 +35,7 @@ When citing a test262 figure — in docs, commit messages, PR descriptions, rele
 4. **Label methodology on cross-version comparisons.** The runner switched from single-mode to per-mode in Phase 24 (2026-02-22). Pre-Phase-24 numbers (e.g. the v0.1.0 `39.4%`) are not directly comparable to current per-mode figures. When comparing, say so.
 5. **Skip-list changes move both rates in opposite directions.** Implementing a previously-skipped feature grows the Executed denominator; until all its tests pass, Passed / Executed can drop even as Passed / Discovered rises. Expect and explain this.
 
-See [docs/ROADMAP.md § How to read these rates](docs/ROADMAP.md#how-to-read-these-rates) for the reader-facing version, and [docs/RELEASING.md](docs/RELEASING.md) for the release checklist that enforces these rules at version-cut time.
+See [docs/roadmap.md § How to read these rates](docs/roadmap.md#how-to-read-these-rates) for the reader-facing version, and [docs/releasing.md](docs/releasing.md) for the release checklist that enforces these rules at version-cut time.
 
 **Tooling.** `make test262-report` (native `cmd/report_test262`) pulls numbers directly from a CI run's artifacts and emits a paste-ready block. Use `ARGS="--format=table"` for ROADMAP/README (default) or `ARGS="--format=changelog"` for CHANGELOG entries. Never hand-edit the generated numbers; if they look wrong, fix the upstream.
 
@@ -62,8 +62,8 @@ Key entry points:
 
 - [docs/README.md](docs/README.md) — docs index, audience-separated
 - [docs/development.md](docs/development.md) — maintainer workflow
-- [docs/ROADMAP.md](docs/ROADMAP.md) — test262 pass rate, failure breakdown, next phase targets
-- [docs/GLOSSARY.md](docs/GLOSSARY.md) — terminology
+- [docs/roadmap.md](docs/roadmap.md) — test262 pass rate, failure breakdown, next phase targets
+- [docs/glossary.md](docs/glossary.md) — terminology
 
 Docs rules:
 

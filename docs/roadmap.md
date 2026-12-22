@@ -44,7 +44,7 @@ Executed as newly executed tests begin running.
 
 **Do not sum strict and non-strict figures.** Each file is run in both modes, so
 adding them double-counts the underlying test files. See
-[TEST262.md](TEST262.md#output-format) for output definitions and
+[test262.md](test262.md#output-format) for output definitions and
 [supported-features.md](supported-features.md) for per-edition pass rates and
 skipped features.
 
@@ -79,4 +79,4 @@ skipped features.
 - Process/memory sandboxing or untrusted-code security isolation.
 - Drop-in C/JS API compatibility with V8 or QuickJS.
 
-For design principles and package boundaries, see [design/architecture.md](design/architecture.md).
+For design principles and package boundaries, see [architecture/overview.md](architecture/overview.md).

@@ -2,9 +2,9 @@
 
 A pure [MoonBit](https://www.moonbitlang.com/), cross-target embedded JavaScript engine. Eligible code executes on a verified bytecode VM by default with automatic fallback to a tree-walking evaluator, and runs on MoonBit's `native`, `js`, `wasm`, and `wasm-gc` targets.
 
-- Conformance on [test262](https://github.com/tc39/test262): each file is run in strict and non-strict modes and reported per mode. Do not sum the modes. Generate current numbers from CI artifacts with `make test262-report`; see [docs/TEST262.md](docs/TEST262.md).
+- Conformance on [test262](https://github.com/tc39/test262): each file is run in strict and non-strict modes and reported per mode. Do not sum the modes. Generate current numbers from CI artifacts with `make test262-report`; see [docs/test262.md](docs/test262.md).
 - Cross-target embedding: the `Agent` / `Realm` embedding API is tested on `native`, `js`, `wasm`, and `wasm-gc`.
-- Benchmark dashboard: https://dowdiness.github.io/js_engine/benchmarks/ ([embedding benchmarks & footprint](docs/EMBEDDING_BENCHMARKS.md))
+- Benchmark dashboard: https://dowdiness.github.io/js_engine/benchmarks/ ([embedding benchmarks & footprint](docs/embedding-benchmarks.md))
 - Interactive [JavaScript Playground](https://dowdiness.github.io/js_engine/playground/).
 
 ## Quick Start
@@ -120,27 +120,7 @@ The public embedding surface spans three packages:
 - **Optional Web APIs (`dowdiness/js_engine/web_apis`):** `install_all`, `install_console` (`ConsoleMode`, `Console`, `ConsoleOutput`, `ConsoleOutputKind`), `install_timers` (`Timers`), and `install_queue_microtask`.
 - **Shell host (`dowdiness/js_engine/shell`):** `Shell`, `ScriptSource`, and `ShellError`.
 
-See the [embedding guide](docs/EMBEDDING.md) for ES module loading, `ExecutionPolicy` budgets, Job Queue checkpoints, `Diagnostic` fields, and four-target guarantees.
-
-### Low-level runtime integration
-
-For custom host objects with private host slots or direct interpreter wiring, use `@interpreter` and `@runtime`:
-
-```moonbit nocheck
-let interp = @interpreter.new_interpreter()
-// Build query_selector with realm_state=Some(interp.realm_state) — see guide.
-let document = @runtime.make_host_object(
-  name="Document",
-  proto=@runtime.get_obj_proto(realm_state=Some(interp.realm_state)),
-  methods={ "querySelector": query_selector },
-)
-interp.global.def_builtin("document", document)
-let prog = @parser.parse(code)
-let result = interp.run(prog.stmts)
-interp.drain_jobs()
-```
-
-See [docs/advanced-embedding.md](docs/advanced-embedding.md) for the full cookbook (`make_*_func`, `realm_state`, host slots, errors, and `globalThis`).
+See the [embedding guide](docs/embedding.md) for ES module loading, `ExecutionPolicy` budgets, Job Queue checkpoints, `Diagnostic` fields, and four-target guarantees.
 
 ## Supported Language
 
@@ -194,18 +174,17 @@ moon info         # Update .mbti interface files
 moon build        # Build
 ```
 
-Run the test262 conformance suite with `make test262`. See [docs/TEST262.md](docs/TEST262.md) for prerequisites, filtering, and options.
+Run the test262 conformance suite with `make test262`. See [docs/test262.md](docs/test262.md) for prerequisites, filtering, and options.
 
 ## Documentation
 
 - [docs/README.md](docs/README.md) — documentation index
-- [docs/EMBEDDING.md](docs/EMBEDDING.md) — embedding guide for `Agent`, `Realm`, `Value`, `HostHooks`, and `web_apis`
-- [docs/EMBEDDING_BENCHMARKS.md](docs/EMBEDDING_BENCHMARKS.md) — four-target embedding startup, script loading, interop, memory, and artifact footprint benchmarks
-- [docs/advanced-embedding.md](docs/advanced-embedding.md) — low-level `@interpreter` and `@runtime` host-object cookbook
+- [docs/embedding.md](docs/embedding.md) — embedding guide for `Agent`, `Realm`, `Value`, `HostHooks`, and `web_apis`
+- [docs/embedding-benchmarks.md](docs/embedding-benchmarks.md) — four-target embedding startup, script loading, interop, memory, and artifact footprint benchmarks
 - [docs/development.md](docs/development.md) — maintainer workflow, benchmarks, and generated files
-- [docs/ROADMAP.md](docs/ROADMAP.md) — current conformance status and active priorities
+- [docs/roadmap.md](docs/roadmap.md) — current conformance status and active priorities
 - [docs/supported-features.md](docs/supported-features.md) — per-edition conformance and current Test262 skip list
-- [docs/GLOSSARY.md](docs/GLOSSARY.md) — terminology used in the code and docs
+- [docs/glossary.md](docs/glossary.md) — terminology used in the code and docs
 - [AGENTS.md](AGENTS.md) — MoonBit coding conventions (also used by AI agents)
 
 ## License

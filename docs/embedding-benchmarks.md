@@ -30,7 +30,7 @@ make embedding-benchmark
 # Refresh committed report and Markdown from a fresh run:
 python3 scripts/run_embedding_benchmark.py \
   --output benchmarks/embedding_benchmark_report.json \
-  --markdown docs/EMBEDDING_BENCHMARKS.md
+  --markdown docs/embedding-benchmarks.md
 ```
 
 For a quick single-target timing check on the JS backend (the 2 usage baselines):

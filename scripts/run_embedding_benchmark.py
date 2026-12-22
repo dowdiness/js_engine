@@ -10,7 +10,7 @@ Covers Issue #1137:
 Usage:
   python3 scripts/run_embedding_benchmark.py \
     --output target/embedding_benchmark_report.json \
-    --markdown target/EMBEDDING_BENCHMARKS.md
+    --markdown target/embedding-benchmarks.md
 """
 
 from __future__ import annotations

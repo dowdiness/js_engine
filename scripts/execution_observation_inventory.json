@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "contract": "docs/decisions/engine-execution-guardrail-contract.md",
+  "contract": "docs/architecture/contracts/engine-execution-guardrail-contract.md",
   "rows": [
     {
       "id": "statement-dispatch-ast-node",
@@ -51,7 +51,7 @@
       "owning_implementation_or_issue": "realm.mbt#Realm::eval",
       "focused_evidence": [
         "realm.mbt#Realm::eval",
-        "docs/decisions/engine-execution-guardrail-contract.md#Public-operation scope"
+        "docs/architecture/contracts/engine-execution-guardrail-contract.md#Public-operation scope"
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
@@ -92,7 +92,7 @@
       "focused_evidence": [
         "value.mbt#Value::call",
         "interpreter/runtime/execution_policy.mbt#Interpreter::with_execution_policy",
-        "docs/decisions/engine-execution-guardrail-contract.md#Public-operation scope"
+        "docs/architecture/contracts/engine-execution-guardrail-contract.md#Public-operation scope"
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
@@ -113,7 +113,7 @@
       "focused_evidence": [
         "interpreter/runtime/json_bridge.mbt#json_to_realm_value",
         "interpreter/runtime/json_bridge.mbt#realm_value_to_json",
-        "docs/decisions/engine-execution-guardrail-contract.md#Public-operation scope"
+        "docs/architecture/contracts/engine-execution-guardrail-contract.md#Public-operation scope"
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
@@ -213,7 +213,7 @@
       "owning_implementation_or_issue": "interpreter/runtime/construct.mbt",
       "focused_evidence": [
         "interpreter/runtime/construct.mbt#Interpreter::construct_value_impl",
-        "docs/decisions/engine-execution-guardrail-contract.md#Stack-depth guard"
+        "docs/architecture/contracts/engine-execution-guardrail-contract.md#Stack-depth guard"
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
@@ -295,7 +295,7 @@
       "owning_implementation_or_issue": "interpreter/runtime/microtask_policy.mbt",
       "focused_evidence": [
         "interpreter/runtime/agent_state.mbt#job_queue : Array[Microtask]",
-        "docs/decisions/engine-execution-guardrail-contract.md#Public-operation scope"
+        "docs/architecture/contracts/engine-execution-guardrail-contract.md#Public-operation scope"
       ],
       "public_facade_evidence_required": false,
       "public_facade_evidence": []
@@ -336,7 +336,7 @@
       "owning_implementation_or_issue": "web_apis/web_apis.mbt",
       "focused_evidence": [
         "web_apis/web_apis.mbt#Timers::cancel",
-        "docs/decisions/engine-execution-guardrail-contract.md#Queue semantics at a guardrail failure"
+        "docs/architecture/contracts/engine-execution-guardrail-contract.md#Queue semantics at a guardrail failure"
       ],
       "public_facade_evidence_required": false,
       "public_facade_evidence": []

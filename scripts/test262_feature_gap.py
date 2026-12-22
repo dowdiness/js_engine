@@ -3,7 +3,7 @@
 
 This is a *planning signal* only.  It does not execute tests, report pass rates,
 or claim conformance.  Authoritative conformance numbers come from CI Test262
-runs; see docs/TEST262.md and `make test262-report`.
+runs; see docs/test262.md and `make test262-report`.
 
 Usage:
   python3 scripts/test262_feature_gap.py --ext-config /path/to/config.ini
@@ -91,7 +91,7 @@ def build_report(
         "> **This report is non-authoritative.**  It compares skip metadata lists; "
         "it does not execute tests or measure pass rates.  "
         "Authoritative conformance figures come from CI Test262 artifacts "
-        "(see `make test262-report` and `docs/TEST262.md`).\n"
+        "(see `make test262-report` and `docs/test262.md`).\n"
     )
     lines.append(f"Generated: {now_iso}  ")
     lines.append(f"External config: `{ext_config_label}`  ")

@@ -37,6 +37,8 @@ JavaScript values are represented internally as a sum type covering primitives (
 
 ## Related Documents
 
-- [ROADMAP.md](../ROADMAP.md) — current conformance status, active priorities, and non-goals
-- [EMBEDDING.md](../EMBEDDING.md) — public embedding guide
-- [advanced-embedding.md](../advanced-embedding.md) — low-level `@interpreter` / `@runtime` host-object cookbook
+- [embedding.md](../embedding.md) — public embedding guide (`Agent`, `Realm`, `Value`, `web_apis`, `shell`)
+- [candidate-routing.md](candidate-routing.md) — verified bytecode candidate preparation and routing
+- [embedded-runtime.md](embedded-runtime.md) — long-term embedded runtime vision
+- [contracts/README.md](contracts/README.md) — active component invariant contracts
+- [roadmap.md](../roadmap.md) — current conformance status, active priorities, and non-goals

@@ -3,8 +3,8 @@
 This page reports `js_engine`'s current ECMAScript conformance on
 [Test262](https://github.com/tc39/test262) and lists the features currently
 skipped by the Test262 runner. For active priorities, see
-[ROADMAP.md](ROADMAP.md); for instructions on running Test262 locally, see
-[TEST262.md](TEST262.md).
+[roadmap.md](roadmap.md); for instructions on running Test262 locally, see
+[test262.md](test262.md).
 
 Each Test262 file is run in both strict and non-strict modes and reported per
 mode. Do **not** sum strict and non-strict counts; that double-counts files.

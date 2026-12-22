@@ -17,9 +17,9 @@ behavior.
 
 The stable `Engine` facade lets a host evaluate source, call synchronous
 JSON-boundary functions, and explicitly advance microtask and timer queues. The
-[embedding guide](../EMBEDDING.md) labels the bounded operations as staged
+[embedding guide](../../embedding.md) labels the bounded operations as staged
 availability slices rather than complete execution guardrails. The
-[roadmap](../ROADMAP.md) requires the execution contract to be decided before
+[roadmap](../../roadmap.md) requires the execution contract to be decided before
 Stage 4 completion and before synchronous host capabilities are added in Stage
 5.
 
@@ -43,11 +43,9 @@ install a shared execution-control context at all of the semantic observation
 points defined below; it must not assume that instrumenting one current helper
 covers all JavaScript work.
 
-This decision extends the existing
-[diagnostic contract](engine-diagnostic-contract.md),
-[synchronous failure baseline](engine-failure-reuse-matrix.md), and
-[checkpoint failure policy](engine-checkpoint-failure-policy.md). It does not
-replace any of them.
+This contract works alongside the public diagnostic, Agent fault/discard, and
+queue-checkpoint semantics documented in the
+[embedding guide](../../embedding.md).
 
 ## Decision summary
 

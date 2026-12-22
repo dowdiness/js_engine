@@ -2,7 +2,7 @@
 
 This document is for repository contributors and maintainers. User-facing setup
 and embedding guides live in [README.mbt.md](../README.mbt.md) and
-[EMBEDDING.md](EMBEDDING.md); AI agent conventions live in
+[embedding.md](embedding.md); AI agent conventions live in
 [AGENTS.md](../AGENTS.md).
 
 ## MoonBit toolchain
@@ -84,7 +84,7 @@ make stack-safety-validate
 
 The authoritative full-suite workflow is `.github/workflows/test262.yml` (JS
 release build evaluated by the native `cmd/test262_runner` across `strict` and
-`non-strict` modes). See [TEST262.md](TEST262.md) for full details.
+`non-strict` modes). See [test262.md](test262.md) for full details.
 
 Common commands:
 
@@ -161,5 +161,5 @@ negative IDs. Reserve IDs in code comments before adding new hidden slots:
 
 ## Release Workflow
 
-Follow [RELEASING.md](RELEASING.md) when cutting a release and publishing to
+Follow [releasing.md](releasing.md) when cutting a release and publishing to
 mooncakes.io.

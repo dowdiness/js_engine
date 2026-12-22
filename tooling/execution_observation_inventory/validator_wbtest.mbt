@@ -14,7 +14,7 @@ fn six_family_manifest(first_row : String) -> String {
     #|{"id":"activation","accounting_entry_id":"fixture-activation-entry","operation_family":"activation dispatch","current_accounting_owner":"activation","intended_final_accounting_owner":"activation","status":"observed-exactly-once","owning_implementation_or_issue":"activation","focused_evidence":["fixture.mbt#anchor"],"entry_category":"entry","contract_observation_category":"dispatch-point","duplicate_charge_risk":"risk","public_facade_evidence_required":false},
     #|{"id":"microtask","accounting_entry_id":"fixture-microtask-entry","operation_family":"microtask policy","current_accounting_owner":"microtask","intended_final_accounting_owner":"microtask","status":"observed-exactly-once","owning_implementation_or_issue":"microtask","focused_evidence":["fixture.mbt#anchor"],"entry_category":"entry","contract_observation_category":"dispatch-point","duplicate_charge_risk":"risk","public_facade_evidence_required":false},
     #|{"id":"timer","accounting_entry_id":"fixture-timer-entry","operation_family":"timer policy","current_accounting_owner":"timer","intended_final_accounting_owner":"timer","status":"observed-exactly-once","owning_implementation_or_issue":"timer","focused_evidence":["fixture.mbt#anchor"],"entry_category":"entry","contract_observation_category":"dispatch-point","duplicate_charge_risk":"risk","public_facade_evidence_required":false}
-  "{\"version\":1,\"contract\":\"docs/decisions/engine-execution-guardrail-contract.md\",\"rows\":[" +
+  "{\"version\":1,\"contract\":\"docs/architecture/contracts/engine-execution-guardrail-contract.md\",\"rows\":[" +
   first_row +
   "," +
   rest +
@@ -44,7 +44,7 @@ fn paired_family_manifest(first_row : String, second_row : String) -> String {
     #|{"id":"activation","accounting_entry_id":"fixture-activation-entry","operation_family":"activation dispatch","current_accounting_owner":"activation","intended_final_accounting_owner":"activation","status":"observed-exactly-once","owning_implementation_or_issue":"activation","focused_evidence":["fixture.mbt#anchor"],"entry_category":"entry","contract_observation_category":"dispatch-point","duplicate_charge_risk":"risk","public_facade_evidence_required":false},
     #|{"id":"microtask","accounting_entry_id":"fixture-microtask-entry","operation_family":"microtask policy","current_accounting_owner":"microtask","intended_final_accounting_owner":"microtask","status":"observed-exactly-once","owning_implementation_or_issue":"microtask","focused_evidence":["fixture.mbt#anchor"],"entry_category":"entry","contract_observation_category":"dispatch-point","duplicate_charge_risk":"risk","public_facade_evidence_required":false},
     #|{"id":"timer","accounting_entry_id":"fixture-timer-entry","operation_family":"timer policy","current_accounting_owner":"timer","intended_final_accounting_owner":"timer","status":"observed-exactly-once","owning_implementation_or_issue":"timer","focused_evidence":["fixture.mbt#anchor"],"entry_category":"entry","contract_observation_category":"dispatch-point","duplicate_charge_risk":"risk","public_facade_evidence_required":false}
-  "{\"version\":1,\"contract\":\"docs/decisions/engine-execution-guardrail-contract.md\",\"rows\":[" +
+  "{\"version\":1,\"contract\":\"docs/architecture/contracts/engine-execution-guardrail-contract.md\",\"rows\":[" +
   first_row +
   "," +
   second_row +
@@ -154,7 +154,7 @@ test "validator rejects missing accounting owner" {
 ///|
 test "validator rejects missing operation family" {
   let manifest =
-    #|{"version": 1, "contract": "docs/decisions/engine-execution-guardrail-contract.md", "rows": [{"id": "row"}]}
+    #|{"version": 1, "contract": "docs/architecture/contracts/engine-execution-guardrail-contract.md", "rows": [{"id": "row"}]}
   let result = validate_manifest_text(manifest, "missing-family.json")
   match result {
     Ok(_) => fail("expected missing operation family rejection")
@@ -298,7 +298,7 @@ test "validator rejects observed row without evidence" {
 ///|
 test "validator rejects duplicate row identifiers" {
   let manifest =
-    #|{"version": 1, "contract": "docs/decisions/engine-execution-guardrail-contract.md", "rows": [
+    #|{"version": 1, "contract": "docs/architecture/contracts/engine-execution-guardrail-contract.md", "rows": [
     #|  {"id": "dup", "accounting_entry_id": "duplicate-first", "operation_family": "statement dispatch", "current_accounting_owner": "a", "intended_final_accounting_owner": "b", "status": "observed-exactly-once", "owning_implementation_or_issue": "a", "focused_evidence": ["fixture.mbt#anchor"], "entry_category": "entry", "contract_observation_category": "dispatch-point", "duplicate_charge_risk": "risk", "public_facade_evidence_required": false},
     #|  {"id": "dup", "accounting_entry_id": "duplicate-second", "operation_family": "statement dispatch", "current_accounting_owner": "a", "intended_final_accounting_owner": "b", "status": "observed-exactly-once", "owning_implementation_or_issue": "a", "focused_evidence": ["fixture.mbt#anchor"], "entry_category": "entry", "contract_observation_category": "dispatch-point", "duplicate_charge_risk": "risk", "public_facade_evidence_required": false}
     #|]}
@@ -373,8 +373,8 @@ test "validator rejects incorrect contract" {
   let manifest = six_family_manifest(
     "{\"id\":\"statement\",\"operation_family\":\"statement dispatch\",\"current_accounting_owner\":\"a\",\"intended_final_accounting_owner\":\"statement\",\"status\":\"observed-exactly-once\",\"owning_implementation_or_issue\":\"a\",\"focused_evidence\":[\"fixture.mbt#anchor\"],\"entry_category\":\"entry\",\"contract_observation_category\":\"dispatch-point\",\"duplicate_charge_risk\":\"risk\",\"public_facade_evidence_required\":false}",
   ).replace(
-    old="docs/decisions/engine-execution-guardrail-contract.md",
-    new="docs/decisions/other-contract.md",
+    old="docs/architecture/contracts/engine-execution-guardrail-contract.md",
+    new="docs/architecture/contracts/other-contract.md",
   )
   match validate_manifest_text(manifest, "incorrect-contract.json") {
     Ok(_) => fail("expected incorrect contract rejection")
