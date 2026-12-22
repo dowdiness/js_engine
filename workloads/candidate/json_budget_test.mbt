@@ -1,30 +1,17 @@
 ///|
-fn issue_976_candidate_policy() -> @js_engine.ExecutionPolicy raise Error {
-  match
-    @js_engine.ExecutionPolicy::new(
-      1000L,
-      100L,
-      @js_engine.InterruptionHandle(),
-    ) {
-    Ok(policy) => policy
-    Err(_) => fail("expected a valid candidate JSON execution policy")
-  }
-}
-
-///|
 test "candidate JSON.parse stops bounded execution before native parsing" {
   let engine = TestHost::new()
   engine.eval(
-    "var issue976CandidateJsonText = '\"' + 'a'.repeat(100000) + '\"'; " +
-    "function issue976CandidateParseLarge() { " +
-    "return JSON.parse(issue976CandidateJsonText); }",
+    "var candidateJsonText = '\"' + 'a'.repeat(100000) + '\"'; " +
+    "function candidateParseLarge() { " +
+    "return JSON.parse(candidateJsonText); }",
   )
   match
     catch_engine_error(() => {
       engine.call_json(
-        "issue976CandidateParseLarge",
+        "candidateParseLarge",
         [],
-        policy=issue_976_candidate_policy(),
+        policy=budget_policy(1000L),
       )
     }) {
     Ok(_) => fail("candidate JSON.parse bypassed bounded execution control")
@@ -39,16 +26,16 @@ test "candidate JSON.parse stops bounded execution before native parsing" {
 test "candidate JSON.stringify stops bounded execution before native escaping" {
   let engine = TestHost::new()
   engine.eval(
-    "var issue976CandidateStringValue = 'a'.repeat(100000); " +
-    "function issue976CandidateStringifyLarge() { " +
-    "return JSON.stringify(issue976CandidateStringValue); }",
+    "var candidateStringValue = 'a'.repeat(100000); " +
+    "function candidateStringifyLarge() { " +
+    "return JSON.stringify(candidateStringValue); }",
   )
   match
     catch_engine_error(() => {
       engine.call_json(
-        "issue976CandidateStringifyLarge",
+        "candidateStringifyLarge",
         [],
-        policy=issue_976_candidate_policy(),
+        policy=budget_policy(1000L),
       )
     }) {
     Ok(_) => fail("candidate JSON.stringify bypassed bounded execution control")
@@ -63,19 +50,19 @@ test "candidate JSON.stringify stops bounded execution before native escaping" {
 test "candidate JSON.stringify preserves root protocol ordering before execution control" {
   let engine = TestHost::new()
   engine.eval(
-    "var issue976CandidateStringValue = 'a'.repeat(100000); " +
-    "var issue976CandidateRoot = { toJSON() { console.log('t'); " +
-    "return issue976CandidateStringValue; } }; " +
-    "function issue976CandidateStringifyPrelude() { " +
-    "return JSON.stringify(issue976CandidateRoot, function(key, value) { " +
+    "var candidateStringValue = 'a'.repeat(100000); " +
+    "var candidateRoot = { toJSON() { console.log('t'); " +
+    "return candidateStringValue; } }; " +
+    "function candidateStringifyPrelude() { " +
+    "return JSON.stringify(candidateRoot, function(key, value) { " +
     "console.log('r'); return value; }); }",
   )
   match
     catch_engine_error(() => {
       engine.call_json(
-        "issue976CandidateStringifyPrelude",
+        "candidateStringifyPrelude",
         [],
-        policy=issue_976_candidate_policy(),
+        policy=budget_policy(1000L),
       )
     }) {
     Ok(_) =>
@@ -90,33 +77,33 @@ test "candidate JSON.stringify preserves root protocol ordering before execution
 test "candidate JSON.stringify preserves revoked Proxy IsArray error precedence" {
   let engine = TestHost::new()
   engine.eval(
-    "var issue976CandidateProxyEvents = ''; " +
-    "var issue976CandidateProxyRecord = Proxy.revocable([], { get(t, k) { " +
-    "if (k === 'toJSON') issue976CandidateProxyEvents += 't'; " +
+    "var candidateProxyEvents = ''; " +
+    "var candidateProxyRecord = Proxy.revocable([], { get(t, k) { " +
+    "if (k === 'toJSON') candidateProxyEvents += 't'; " +
     "return t[k]; } }); " +
-    "var issue976CandidateRootProxy = issue976CandidateProxyRecord.proxy; " +
-    "function issue976CandidateRevokeRootProxy(key, value) { " +
-    "if (key === '') { issue976CandidateProxyRecord.revoke(); " +
-    "return issue976CandidateRootProxy; } return value; } " +
-    "function issue976CandidateStringifyRevokedProxy() { " +
-    "return JSON.stringify(issue976CandidateRootProxy, " +
-    "issue976CandidateRevokeRootProxy); } " +
-    "function issue976CandidateReadProxyEvents() { " +
-    "return issue976CandidateProxyEvents; }",
+    "var candidateRootProxy = candidateProxyRecord.proxy; " +
+    "function candidateRevokeRootProxy(key, value) { " +
+    "if (key === '') { candidateProxyRecord.revoke(); " +
+    "return candidateRootProxy; } return value; } " +
+    "function candidateStringifyRevokedProxy() { " +
+    "return JSON.stringify(candidateRootProxy, " +
+    "candidateRevokeRootProxy); } " +
+    "function candidateReadProxyEvents() { " +
+    "return candidateProxyEvents; }",
   )
   match
     catch_engine_error(() => {
       engine.call_json(
-        "issue976CandidateStringifyRevokedProxy",
+        "candidateStringifyRevokedProxy",
         [],
-        policy=issue_976_candidate_policy(),
+        policy=budget_policy(1000L),
       )
     }) {
     Ok(_) => fail("candidate revoked Proxy must report its IsArray TypeError")
     Err(diagnostic) => inspect(diagnostic.kind, content="javascript-exception")
   }
   json_inspect(
-    engine.call_json("issue976CandidateReadProxyEvents", []),
+    engine.call_json("candidateReadProxyEvents", []),
     content="t",
   )
 }
@@ -125,16 +112,16 @@ test "candidate JSON.stringify preserves revoked Proxy IsArray error precedence"
 test "candidate JSON.stringify treats callable Proxy as undefined without native progress" {
   let engine = TestHost::new()
   engine.eval(
-    "var issue976CandidateCallableProxy = new Proxy(function() {}, {}); " +
-    "function issue976CandidateStringifyCallableProxy() { " +
-    "return JSON.stringify(issue976CandidateCallableProxy); }",
+    "var candidateCallableProxy = new Proxy(function() {}, {}); " +
+    "function candidateStringifyCallableProxy() { " +
+    "return JSON.stringify(candidateCallableProxy); }",
   )
   match
     catch_engine_error(() => {
       engine.call_json(
-        "issue976CandidateStringifyCallableProxy",
+        "candidateStringifyCallableProxy",
         [],
-        policy=issue_976_candidate_policy(),
+        policy=budget_policy(1000L),
       )
     }) {
     Ok(_) =>
@@ -145,7 +132,7 @@ test "candidate JSON.stringify treats callable Proxy as undefined without native
     }
   }
   let unbounded_kind = try {
-    let _ = engine.call_json("issue976CandidateStringifyCallableProxy", [])
+    let _ = engine.call_json("candidateStringifyCallableProxy", [])
     "completed"
   } catch {
     @js_engine.EngineError::TypeMismatch(..)
@@ -180,20 +167,20 @@ test "candidate JSON.stringify treats callable Proxy as undefined without native
 test "candidate JSON.stringify observes boxed String ToPrimitive before native escaping" {
   let bounded = TestHost::new()
   bounded.eval(
-    "var issue976CandidateBoxReplacement = 'a'.repeat(100000); " +
-    "var issue976CandidateBox = new String('original'); " +
-    "issue976CandidateBox[Symbol.toPrimitive] = function(hint) { " +
+    "var candidateBoxReplacement = 'a'.repeat(100000); " +
+    "var candidateBox = new String('original'); " +
+    "candidateBox[Symbol.toPrimitive] = function(hint) { " +
     "console.log(hint); " +
-    "return issue976CandidateBoxReplacement; }; " +
-    "function issue976CandidateStringifyBox() { " +
-    "return JSON.stringify(issue976CandidateBox); }",
+    "return candidateBoxReplacement; }; " +
+    "function candidateStringifyBox() { " +
+    "return JSON.stringify(candidateBox); }",
   )
   match
     catch_engine_error(() => {
       bounded.call_json(
-        "issue976CandidateStringifyBox",
+        "candidateStringifyBox",
         [],
-        policy=issue_976_candidate_policy(),
+        policy=budget_policy(1000L),
       )
     }) {
     Ok(_) =>
@@ -205,44 +192,44 @@ test "candidate JSON.stringify observes boxed String ToPrimitive before native e
 
   let engine = TestHost::new()
   engine.eval(
-    "var issue976CandidateBoxEvents = ''; " +
-    "var issue976CandidateBoxReplacement = 'a'.repeat(100000); " +
-    "var issue976CandidateBox = new String('original'); " +
-    "issue976CandidateBox[Symbol.toPrimitive] = function(hint) { " +
-    "issue976CandidateBoxEvents += hint; " +
-    "return issue976CandidateBoxReplacement; }; " +
-    "function issue976CandidateBoxUsesReplacement() { " +
-    "return JSON.stringify(issue976CandidateBox) === " +
-    "JSON.stringify(issue976CandidateBoxReplacement); } " +
-    "function issue976CandidateReadBoxEvents() { " +
-    "return issue976CandidateBoxEvents; } " +
-    "var issue976CandidateThrowBox = new String('original'); " +
-    "issue976CandidateThrowBox[Symbol.toPrimitive] = function(hint) { " +
-    "issue976CandidateBoxEvents += hint; " +
+    "var candidateBoxEvents = ''; " +
+    "var candidateBoxReplacement = 'a'.repeat(100000); " +
+    "var candidateBox = new String('original'); " +
+    "candidateBox[Symbol.toPrimitive] = function(hint) { " +
+    "candidateBoxEvents += hint; " +
+    "return candidateBoxReplacement; }; " +
+    "function candidateBoxUsesReplacement() { " +
+    "return JSON.stringify(candidateBox) === " +
+    "JSON.stringify(candidateBoxReplacement); } " +
+    "function candidateReadBoxEvents() { " +
+    "return candidateBoxEvents; } " +
+    "var candidateThrowBox = new String('original'); " +
+    "candidateThrowBox[Symbol.toPrimitive] = function(hint) { " +
+    "candidateBoxEvents += hint; " +
     "throw new Error('boxed conversion'); }; " +
-    "function issue976CandidateStringifyThrowBox() { " +
-    "return JSON.stringify(issue976CandidateThrowBox); } " +
-    "var issue976CandidateFallbackBoxEvents = ''; " +
-    "var issue976CandidateFallbackBox = new String('original'); " +
-    "issue976CandidateFallbackBox.toString = function() { " +
-    "issue976CandidateFallbackBoxEvents += 't'; " +
-    "return issue976CandidateBoxReplacement; }; " +
-    "function issue976CandidateFallbackBoxUsesReplacement() { " +
-    "return JSON.stringify(issue976CandidateFallbackBox) === " +
-    "JSON.stringify(issue976CandidateBoxReplacement); } " +
-    "function issue976CandidateReadFallbackBoxEvents() { " +
-    "return issue976CandidateFallbackBoxEvents; }",
+    "function candidateStringifyThrowBox() { " +
+    "return JSON.stringify(candidateThrowBox); } " +
+    "var candidateFallbackBoxEvents = ''; " +
+    "var candidateFallbackBox = new String('original'); " +
+    "candidateFallbackBox.toString = function() { " +
+    "candidateFallbackBoxEvents += 't'; " +
+    "return candidateBoxReplacement; }; " +
+    "function candidateFallbackBoxUsesReplacement() { " +
+    "return JSON.stringify(candidateFallbackBox) === " +
+    "JSON.stringify(candidateBoxReplacement); } " +
+    "function candidateReadFallbackBoxEvents() { " +
+    "return candidateFallbackBoxEvents; }",
   )
   json_inspect(
-    engine.call_json("issue976CandidateBoxUsesReplacement", []),
+    engine.call_json("candidateBoxUsesReplacement", []),
     content=true,
   )
   match
     catch_engine_error(() => {
       engine.call_json(
-        "issue976CandidateStringifyThrowBox",
+        "candidateStringifyThrowBox",
         [],
-        policy=issue_976_candidate_policy(),
+        policy=budget_policy(1000L),
       )
     }) {
     Ok(_) =>
@@ -250,15 +237,15 @@ test "candidate JSON.stringify observes boxed String ToPrimitive before native e
     Err(diagnostic) => inspect(diagnostic.kind, content="javascript-exception")
   }
   json_inspect(
-    engine.call_json("issue976CandidateReadBoxEvents", []),
+    engine.call_json("candidateReadBoxEvents", []),
     content="stringstring",
   )
   json_inspect(
-    engine.call_json("issue976CandidateFallbackBoxUsesReplacement", []),
+    engine.call_json("candidateFallbackBoxUsesReplacement", []),
     content=true,
   )
   json_inspect(
-    engine.call_json("issue976CandidateReadFallbackBoxEvents", []),
+    engine.call_json("candidateReadFallbackBoxEvents", []),
     content="t",
   )
 }
@@ -267,14 +254,14 @@ test "candidate JSON.stringify observes boxed String ToPrimitive before native e
 test "candidate JSON.stringify trivial primitive remains bounded" {
   let engine = TestHost::new()
   engine.eval(
-    "function issue976CandidateStringifyNumber() { return JSON.stringify(1); }",
+    "function candidateStringifyNumber() { return JSON.stringify(1); }",
   )
   match
     catch_engine_error(() => {
       engine.call_json(
-        "issue976CandidateStringifyNumber",
+        "candidateStringifyNumber",
         [],
-        policy=issue_976_candidate_policy(),
+        policy=budget_policy(1000L),
       )
     }) {
     Ok(value) => json_inspect(value, content="1")
@@ -286,17 +273,17 @@ test "candidate JSON.stringify trivial primitive remains bounded" {
 test "candidate JSON.parse execution-control stop faults Agent" {
   let engine = TestHost::new()
   engine.eval(
-    "var issue976CandidateReusableText = '\"' + 'a'.repeat(100000) + '\"'; " +
-    "function issue976CandidateParseReusableLarge() { " +
-    "return JSON.parse(issue976CandidateReusableText); } " +
-    "function issue976CandidateParseReusableSmall() { return JSON.parse('3'); }",
+    "var candidateReusableText = '\"' + 'a'.repeat(100000) + '\"'; " +
+    "function candidateParseReusableLarge() { " +
+    "return JSON.parse(candidateReusableText); } " +
+    "function candidateParseReusableSmall() { return JSON.parse('3'); }",
   )
   match
     catch_engine_error(() => {
       engine.call_json(
-        "issue976CandidateParseReusableLarge",
+        "candidateParseReusableLarge",
         [],
-        policy=issue_976_candidate_policy(),
+        policy=budget_policy(1000L),
       )
     }) {
     Ok(_) => fail("candidate JSON.parse unexpectedly completed")
@@ -305,17 +292,17 @@ test "candidate JSON.parse execution-control stop faults Agent" {
   assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
   match
     catch_engine_error(() => {
-      engine.call_json("issue976CandidateParseReusableSmall", [])
+      engine.call_json("candidateParseReusableSmall", [])
     }) {
     Ok(_) => fail("expected faulted Agent to reject follow-up call")
     Err(diagnostic) => inspect(diagnostic.kind, content="invalid-state")
   }
   let fresh = TestHost::new()
   fresh.eval(
-    "function issue976CandidateParseReusableSmall() { return JSON.parse('3'); }",
+    "function candidateParseReusableSmall() { return JSON.parse('3'); }",
   )
   json_inspect(
-    fresh.call_json("issue976CandidateParseReusableSmall", []),
+    fresh.call_json("candidateParseReusableSmall", []),
     content=3,
   )
 }
@@ -324,21 +311,21 @@ test "candidate JSON.parse execution-control stop faults Agent" {
 test "candidate JSON.stringify replacer list stops after length and before first Get" {
   let engine = TestHost::new()
   engine.eval(
-    "var issue976CandidateListTarget = ['x']; " +
-    "var issue976CandidateList = new Proxy(issue976CandidateListTarget, { get(t, k) { " +
+    "var candidateListTarget = ['x']; " +
+    "var candidateList = new Proxy(candidateListTarget, { get(t, k) { " +
     "if (k === 'length') console.log('l'); " +
     "if (k === '0') console.log('g'); return t[k]; } }); " +
-    "var issue976CandidateListRoot = { toJSON() { " +
+    "var candidateListRoot = { toJSON() { " +
     "console.log('t'); return { x: 1 }; } }; " +
-    "function issue976CandidateStringifyList() { " +
-    "return JSON.stringify(issue976CandidateListRoot, issue976CandidateList); }",
+    "function candidateStringifyList() { " +
+    "return JSON.stringify(candidateListRoot, candidateList); }",
   )
   match
     catch_engine_error(() => {
       engine.call_json(
-        "issue976CandidateStringifyList",
+        "candidateStringifyList",
         [],
-        policy=issue_976_candidate_policy(),
+        policy=budget_policy(1000L),
       )
     }) {
     Ok(_) => fail("candidate replacer-list traversal unexpectedly completed")
@@ -352,17 +339,17 @@ test "candidate JSON.stringify replacer list stops after length and before first
 test "candidate JSON.parse conversion throws before execution control" {
   let engine = TestHost::new()
   engine.eval(
-    "var issue976CandidateBadParseInput = { " +
+    "var candidateBadParseInput = { " +
     "toString() { throw new Error('input'); } }; " +
-    "function issue976CandidateParseConversionThrows() { " +
-    "return JSON.parse(issue976CandidateBadParseInput); }",
+    "function candidateParseConversionThrows() { " +
+    "return JSON.parse(candidateBadParseInput); }",
   )
   match
     catch_engine_error(() => {
       engine.call_json(
-        "issue976CandidateParseConversionThrows",
+        "candidateParseConversionThrows",
         [],
-        policy=issue_976_candidate_policy(),
+        policy=budget_policy(1000L),
       )
     }) {
     Ok(_) =>

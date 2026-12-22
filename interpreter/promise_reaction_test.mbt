@@ -2,7 +2,7 @@
 // Stable tree-walker execution and candidate bytecode execution share the
 // same runtime-owned Promise reaction job. This test pins the stable side of
 // the entry gate before draining the selected generic microtask.
-test "issue 892 stable reaction queue uses a managed callable" {
+test "stable reaction queue uses a managed callable" {
   let (interp, _) = new_test_interpreter()
   let source =
     #|var seen = "";
@@ -24,7 +24,7 @@ test "issue 892 stable reaction queue uses a managed callable" {
 }
 
 ///|
-test "issue 892 stable thenable job waits behind the current script" {
+test "stable thenable job waits behind the current script" {
   let (interp, _) = new_test_interpreter()
   let source =
     #|var log = "";
@@ -45,7 +45,7 @@ test "issue 892 stable thenable job waits behind the current script" {
 }
 
 ///|
-test "issue 892 stable thenable job preserves sibling FIFO" {
+test "stable thenable job preserves sibling FIFO" {
   let (interp, _) = new_test_interpreter()
   let source =
     #|var log = "";
@@ -62,7 +62,7 @@ test "issue 892 stable thenable job preserves sibling FIFO" {
 }
 
 ///|
-test "issue 892 stable thenable job creates resolving functions in the then realm" {
+test "stable thenable job creates resolving functions in the then realm" {
   let (interp, _) = new_test_interpreter()
   let source =
     #|var r = $262.createRealm();
@@ -83,7 +83,7 @@ test "issue 892 stable thenable job creates resolving functions in the then real
 }
 
 ///|
-test "issue 892 stable thenable job follows proxy and revoked realm rules" {
+test "stable thenable job follows proxy and revoked realm rules" {
   let (interp, _) = new_test_interpreter()
   let source =
     #|var r = $262.createRealm();

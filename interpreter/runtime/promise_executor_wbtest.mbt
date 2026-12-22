@@ -1,5 +1,5 @@
 ///|
-test "issue 892 settlement clears completed reaction records" {
+test "settlement clears completed reaction records" {
   let interp = Interpreter::new()
   let promise_data = new_promise_data()
   let (resolve, reject) = make_promise_resolving_functions(interp, promise_data)
@@ -15,7 +15,7 @@ test "issue 892 settlement clears completed reaction records" {
 }
 
 ///|
-test "issue 892 runtime activation failure consumes selected reaction and retains suffix" {
+test "runtime activation failure consumes selected reaction and retains suffix" {
   let interp = Interpreter::new()
   let events : Array[String] = []
   let failure : Error = ExecutionControlError(ExecutionLimit)
@@ -45,7 +45,7 @@ test "issue 892 runtime activation failure consumes selected reaction and retain
 }
 
 ///|
-test "issue 892 preselection failure retains the full Promise suffix" {
+test "preselection failure retains the full Promise suffix" {
   let interp = Interpreter::new()
   let events : Array[String] = []
   let handler = make_native_func(name="reaction", fn(_args) {

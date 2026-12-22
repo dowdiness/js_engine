@@ -1,9 +1,9 @@
 ///|
-// Issue #892 RED: a settled Promise must enqueue its selected reaction as a
+// a settled Promise must enqueue its selected reaction as a
 // private executor callable while retaining the guest argument in the generic
 // microtask carrier.  The current implementation uses an interpreter-native
 // callback, so this intentionally fails until the managed reaction seam lands.
-test "issue 892 candidate queues a typed Promise reaction executor" {
+test "candidate queues a typed Promise reaction executor" {
   let (interp, _) = new_compiler_test_interpreter()
   let source =
     #|var seen = 0;
@@ -24,7 +24,7 @@ test "issue 892 candidate queues a typed Promise reaction executor" {
 }
 
 ///|
-fn issue892_candidate_run_and_drain_for_wb(
+fn promise_candidate_run_and_drain_for_wb(
   source : String,
 ) -> (@runtime.Interpreter, Ref[CandidateRouteEvidence]) raise Error {
   let (interp, _) = new_compiler_test_interpreter()
@@ -37,7 +37,7 @@ fn issue892_candidate_run_and_drain_for_wb(
 }
 
 ///|
-fn issue892_candidate_run_without_drain_for_wb(
+fn promise_candidate_run_without_drain_for_wb(
   source : String,
 ) -> (@runtime.Interpreter, Ref[CandidateRouteEvidence]) raise Error {
   let (interp, _) = new_compiler_test_interpreter()
@@ -49,7 +49,7 @@ fn issue892_candidate_run_without_drain_for_wb(
 }
 
 ///|
-fn issue892_global_string_for_wb(
+fn promise_global_string_for_wb(
   interp : @runtime.Interpreter,
   name : String,
 ) -> String raise Error {
@@ -60,14 +60,14 @@ fn issue892_global_string_for_wb(
 }
 
 ///|
-test "issue 892 candidate thenable jobs run after the current script" {
+test "candidate thenable jobs run after the current script" {
   let source =
     #|var log = "";
     #|var thenable = { then: function(resolve) { log = log + "t"; resolve(); } };
     #|Promise.resolve(thenable);
     #|log = log + "s";
-  let (interp, evidence) = issue892_candidate_run_without_drain_for_wb(source)
-  assert_eq(issue892_global_string_for_wb(interp, "log"), "s")
+  let (interp, evidence) = promise_candidate_run_without_drain_for_wb(source)
+  assert_eq(promise_global_string_for_wb(interp, "log"), "s")
   assert_eq(interp.agent.job_queue.length(), 1)
   let task = interp.agent.job_queue[0]
   match task.callback {
@@ -76,7 +76,7 @@ test "issue 892 candidate thenable jobs run after the current script" {
   }
   assert_eq(task.args.length(), 0)
   interp.drain_jobs()
-  assert_eq(issue892_global_string_for_wb(interp, "log"), "st")
+  assert_eq(promise_global_string_for_wb(interp, "log"), "st")
   assert_true(evidence.val.summary.bytecode_starts > 0)
   assert_eq(evidence.val.summary.fallback_violations, 0)
   assert_eq(evidence.val.summary.replay_violations, 0)
@@ -84,17 +84,17 @@ test "issue 892 candidate thenable jobs run after the current script" {
 }
 
 ///|
-test "issue 892 candidate thenable job preserves sibling FIFO" {
+test "candidate thenable job preserves sibling FIFO" {
   let source =
     #|var log = "";
     #|var thenable = { then: function(resolve) { log = log + "t"; resolve(); } };
     #|Promise.resolve(thenable).then(function() { log = log + "r"; });
     #|Promise.resolve().then(function() { log = log + "s"; });
-  let (interp, evidence) = issue892_candidate_run_without_drain_for_wb(source)
-  assert_eq(issue892_global_string_for_wb(interp, "log"), "")
+  let (interp, evidence) = promise_candidate_run_without_drain_for_wb(source)
+  assert_eq(promise_global_string_for_wb(interp, "log"), "")
   assert_eq(interp.agent.job_queue.length(), 2)
   interp.drain_jobs()
-  assert_eq(issue892_global_string_for_wb(interp, "log"), "tsr")
+  assert_eq(promise_global_string_for_wb(interp, "log"), "tsr")
   assert_true(evidence.val.summary.bytecode_starts > 1)
   assert_eq(evidence.val.summary.fallback_violations, 0)
   assert_eq(evidence.val.summary.replay_violations, 0)
@@ -102,7 +102,7 @@ test "issue 892 candidate thenable job preserves sibling FIFO" {
 }
 
 ///|
-test "issue 892 candidate thenable job creates resolving functions in the then realm" {
+test "candidate thenable job creates resolving functions in the then realm" {
   let source =
     #|var r = $262.createRealm();
     #|var foreignFunctionProto = r.evalScript("Function.prototype");
@@ -112,9 +112,9 @@ test "issue 892 candidate thenable job creates resolving functions in the then r
     #|Promise.resolve(thenable).then(function(value) { settled = "fulfilled:" + value; }, function(reason) { settled = "rejected:" + reason; });
     #|var snapshot = "";
     #|queueMicrotask(function() { queueMicrotask(function() { snapshot = thenable.calls + ":" + (Object.getPrototypeOf(thenable.resolve) === foreignFunctionProto) + ":" + (Object.getPrototypeOf(thenable.resolve) === localFunctionProto) + ":" + (Object.getPrototypeOf(thenable.reject) === foreignFunctionProto) + ":" + (Object.getPrototypeOf(thenable.reject) === localFunctionProto) + ":" + settled; }); });
-  let (interp, evidence) = issue892_candidate_run_and_drain_for_wb(source)
+  let (interp, evidence) = promise_candidate_run_and_drain_for_wb(source)
   assert_eq(
-    issue892_global_string_for_wb(interp, "snapshot"),
+    promise_global_string_for_wb(interp, "snapshot"),
     "1:true:false:true:false:fulfilled:ok",
   )
   assert_true(evidence.val.summary.bytecode_starts > 1)
@@ -124,7 +124,7 @@ test "issue 892 candidate thenable job creates resolving functions in the then r
 }
 
 ///|
-test "issue 892 candidate thenable job follows proxy and revoked realm rules" {
+test "candidate thenable job follows proxy and revoked realm rules" {
   let source =
     #|var r = $262.createRealm();
     #|var foreignFunctionProto = r.evalScript("Function.prototype");
@@ -140,9 +140,9 @@ test "issue 892 candidate thenable job follows proxy and revoked realm rules" {
     #|Promise.resolve(revokedThenable).catch(function(error) { revoked = error instanceof TypeError ? "type-error" : "wrong"; });
     #|var snapshot = "";
     #|queueMicrotask(function() { queueMicrotask(function() { snapshot = proxied + ":" + revoked; }); });
-  let (interp, evidence) = issue892_candidate_run_and_drain_for_wb(source)
+  let (interp, evidence) = promise_candidate_run_and_drain_for_wb(source)
   assert_eq(
-    issue892_global_string_for_wb(interp, "snapshot"),
+    promise_global_string_for_wb(interp, "snapshot"),
     "true:false:proxy:type-error",
   )
   assert_true(evidence.val.summary.bytecode_starts > 1)
@@ -152,7 +152,7 @@ test "issue 892 candidate thenable job follows proxy and revoked realm rules" {
 }
 
 ///|
-test "issue 892 candidate reaction frame preserves FIFO and deep chaining" {
+test "candidate reaction frame preserves FIFO and deep chaining" {
   let source =
     #|var events = "";
     #|Promise.resolve(1).then(function(value) { events = events + "a" + value; });
@@ -161,8 +161,8 @@ test "issue 892 candidate reaction frame preserves FIFO and deep chaining" {
     #|  .then(function(value) { return value + 1; })
     #|  .then(function(value) { return value + 1; })
     #|  .then(function(value) { events = events + "c" + value; });
-  let (interp, evidence) = issue892_candidate_run_and_drain_for_wb(source)
-  assert_eq(issue892_global_string_for_wb(interp, "events"), "a1b2c5")
+  let (interp, evidence) = promise_candidate_run_and_drain_for_wb(source)
+  assert_eq(promise_global_string_for_wb(interp, "events"), "a1b2c5")
   assert_true(evidence.val.summary.bytecode_starts > 1)
   assert_eq(evidence.val.summary.fallback_violations, 0)
   assert_eq(evidence.val.summary.replay_violations, 0)
@@ -170,7 +170,7 @@ test "issue 892 candidate reaction frame preserves FIFO and deep chaining" {
 }
 
 ///|
-test "issue 892 candidate managed resolution is first-call-wins" {
+test "candidate managed resolution is first-call-wins" {
   let source =
     #|var resolve;
     #|var reject;
@@ -180,8 +180,8 @@ test "issue 892 candidate managed resolution is first-call-wins" {
     #|reject(2);
     #|resolve(3);
     #|p.then(function(value) { result = "fulfilled:" + value; }, function(error) { result = "rejected:" + error; });
-  let (interp, evidence) = issue892_candidate_run_and_drain_for_wb(source)
-  assert_eq(issue892_global_string_for_wb(interp, "result"), "fulfilled:1")
+  let (interp, evidence) = promise_candidate_run_and_drain_for_wb(source)
+  assert_eq(promise_global_string_for_wb(interp, "result"), "fulfilled:1")
   assert_true(evidence.val.summary.bytecode_starts > 0)
   assert_eq(evidence.val.summary.fallback_violations, 0)
   assert_eq(evidence.val.summary.replay_violations, 0)
@@ -189,15 +189,15 @@ test "issue 892 candidate managed resolution is first-call-wins" {
 }
 
 ///|
-test "issue 892 candidate managed resolution assimilates thenable failures" {
+test "candidate managed resolution assimilates thenable failures" {
   let source =
     #|var getterResult = "";
     #|var callResult = "";
     #|Promise.resolve({ get then() { throw "getter"; } }).catch(function(error) { getterResult = error; });
     #|Promise.resolve({ then: function() { throw "call"; } }).catch(function(error) { callResult = error; });
-  let (interp, evidence) = issue892_candidate_run_and_drain_for_wb(source)
-  assert_eq(issue892_global_string_for_wb(interp, "getterResult"), "getter")
-  assert_eq(issue892_global_string_for_wb(interp, "callResult"), "call")
+  let (interp, evidence) = promise_candidate_run_and_drain_for_wb(source)
+  assert_eq(promise_global_string_for_wb(interp, "getterResult"), "getter")
+  assert_eq(promise_global_string_for_wb(interp, "callResult"), "call")
   assert_true(evidence.val.summary.bytecode_starts > 1)
   assert_eq(evidence.val.summary.fallback_violations, 0)
   assert_eq(evidence.val.summary.replay_violations, 0)
@@ -205,7 +205,7 @@ test "issue 892 candidate managed resolution assimilates thenable failures" {
 }
 
 ///|
-test "issue 892 candidate managed resolution settles thenables once" {
+test "candidate managed resolution settles thenables once" {
   let source =
     #|var twice = "";
     #|var resolveReject = "";
@@ -217,10 +217,10 @@ test "issue 892 candidate managed resolution settles thenables once" {
     #|Promise.resolve({ then: function(resolve) { resolve(6); throw "ignored"; } }).then(function(value) { resolveThrow = "value:" + value; }, function(error) { resolveThrow = "error:" + error; });
     #|var thenable = { get then() { getterCount += 1; return function(resolve) { callCount += 1; resolve(7); }; } };
     #|Promise.resolve(thenable);
-  let (interp, evidence) = issue892_candidate_run_and_drain_for_wb(source)
-  assert_eq(issue892_global_string_for_wb(interp, "twice"), "value:1")
-  assert_eq(issue892_global_string_for_wb(interp, "resolveReject"), "value:4")
-  assert_eq(issue892_global_string_for_wb(interp, "resolveThrow"), "value:6")
+  let (interp, evidence) = promise_candidate_run_and_drain_for_wb(source)
+  assert_eq(promise_global_string_for_wb(interp, "twice"), "value:1")
+  assert_eq(promise_global_string_for_wb(interp, "resolveReject"), "value:4")
+  assert_eq(promise_global_string_for_wb(interp, "resolveThrow"), "value:6")
   match interp.global.get("getterCount") {
     @runtime.Number(value) => assert_eq(value, 1.0)
     value => fail("expected one then getter, got " + value.to_string())
@@ -236,7 +236,7 @@ test "issue 892 candidate managed resolution settles thenables once" {
 }
 
 ///|
-test "issue 892 candidate managed resolution handles self and callable Proxy" {
+test "candidate managed resolution handles self and callable Proxy" {
   let source =
     #|var resolve;
     #|var selfResult = "";
@@ -246,9 +246,9 @@ test "issue 892 candidate managed resolution handles self and callable Proxy" {
     #|p.catch(function(error) { selfResult = error instanceof TypeError ? "self" : "wrong"; });
     #|var thenable = new Proxy(function(r) { r(9); }, {});
     #|Promise.resolve({ then: thenable }).then(function(value) { proxyResult = String(value); });
-  let (interp, evidence) = issue892_candidate_run_and_drain_for_wb(source)
-  assert_eq(issue892_global_string_for_wb(interp, "selfResult"), "self")
-  assert_eq(issue892_global_string_for_wb(interp, "proxyResult"), "9")
+  let (interp, evidence) = promise_candidate_run_and_drain_for_wb(source)
+  assert_eq(promise_global_string_for_wb(interp, "selfResult"), "self")
+  assert_eq(promise_global_string_for_wb(interp, "proxyResult"), "9")
   assert_true(evidence.val.summary.bytecode_starts > 1)
   assert_eq(evidence.val.summary.fallback_violations, 0)
   assert_eq(evidence.val.summary.replay_violations, 0)
@@ -256,7 +256,7 @@ test "issue 892 candidate managed resolution handles self and callable Proxy" {
 }
 
 ///|
-test "issue 892 candidate reaction frame covers missing handlers and throws" {
+test "candidate reaction frame covers missing handlers and throws" {
   let source =
     #|var fulfilled = "";
     #|var rejected = "";
@@ -264,10 +264,10 @@ test "issue 892 candidate reaction frame covers missing handlers and throws" {
     #|Promise.resolve(4).then().then(function(value) { fulfilled = String(value); });
     #|Promise.reject("bad").then(undefined, function(error) { rejected = error; });
     #|Promise.resolve(5).then(function() { throw "handler"; }).catch(function(error) { thrown = error; });
-  let (interp, evidence) = issue892_candidate_run_and_drain_for_wb(source)
-  assert_eq(issue892_global_string_for_wb(interp, "fulfilled"), "4")
-  assert_eq(issue892_global_string_for_wb(interp, "rejected"), "bad")
-  assert_eq(issue892_global_string_for_wb(interp, "thrown"), "handler")
+  let (interp, evidence) = promise_candidate_run_and_drain_for_wb(source)
+  assert_eq(promise_global_string_for_wb(interp, "fulfilled"), "4")
+  assert_eq(promise_global_string_for_wb(interp, "rejected"), "bad")
+  assert_eq(promise_global_string_for_wb(interp, "thrown"), "handler")
   assert_true(evidence.val.summary.bytecode_starts > 1)
   assert_eq(evidence.val.summary.fallback_violations, 0)
   assert_eq(evidence.val.summary.replay_violations, 0)
@@ -275,7 +275,7 @@ test "issue 892 candidate reaction frame covers missing handlers and throws" {
 }
 
 ///|
-test "issue 892 candidate custom species capabilities receive normal and abrupt jobs" {
+test "candidate custom species capabilities receive normal and abrupt jobs" {
   let source =
     #|var calls = "";
     #|function Species(executor) {
@@ -293,9 +293,9 @@ test "issue 892 candidate custom species capabilities receive normal and abrupt 
     #|var abrupt = Promise.resolve(2);
     #|abrupt.constructor = holder;
     #|abrupt.then(function() { throw "handler"; });
-  let (interp, evidence) = issue892_candidate_run_and_drain_for_wb(source)
+  let (interp, evidence) = promise_candidate_run_and_drain_for_wb(source)
   assert_eq(
-    issue892_global_string_for_wb(interp, "calls"),
+    promise_global_string_for_wb(interp, "calls"),
     "resolve:2;reject:handler;",
   )
   assert_true(evidence.val.summary.bytecode_starts > 1)
@@ -305,7 +305,7 @@ test "issue 892 candidate custom species capabilities receive normal and abrupt 
 }
 
 ///|
-test "issue 892 candidate custom resolve failure consumes only the selected job" {
+test "candidate custom resolve failure consumes only the selected job" {
   let source =
     #|var events = [];
     #|function Species(executor) {
@@ -321,7 +321,7 @@ test "issue 892 candidate custom resolve failure consumes only the selected job"
     #|p.constructor = holder;
     #|p.then(function(value) { events.push("handler"); return value; });
     #|queueMicrotask(function() { events.push("suffix"); });
-  let (interp, evidence) = issue892_candidate_run_without_drain_for_wb(source)
+  let (interp, evidence) = promise_candidate_run_without_drain_for_wb(source)
   let failure = try {
     interp.drain_jobs()
     "no failure"
@@ -353,7 +353,7 @@ test "issue 892 candidate custom resolve failure consumes only the selected job"
 }
 
 ///|
-test "issue 892 candidate custom reject failure remains a guest throw" {
+test "candidate custom reject failure remains a guest throw" {
   let source =
     #|var events = [];
     #|function Species(executor) {
@@ -369,7 +369,7 @@ test "issue 892 candidate custom reject failure remains a guest throw" {
     #|p.constructor = holder;
     #|p.then(function(value) { events.push("handler"); throw "handler-failure"; });
     #|queueMicrotask(function() { events.push("suffix"); });
-  let (interp, evidence) = issue892_candidate_run_without_drain_for_wb(source)
+  let (interp, evidence) = promise_candidate_run_without_drain_for_wb(source)
   let failure = try {
     interp.drain_jobs()
     "no failure"
@@ -401,12 +401,12 @@ test "issue 892 candidate custom reject failure remains a guest throw" {
 }
 
 ///|
-test "issue 892 candidate handler throw retains mutation and dependent enqueue" {
+test "candidate handler throw retains mutation and dependent enqueue" {
   let source =
     #|var events = [];
     #|Promise.resolve().then(function() { events.push("before"); throw "boom"; }).catch(function(error) { events.push("caught:" + error); });
     #|Promise.resolve().then(function() { events.push("sibling"); });
-  let (interp, evidence) = issue892_candidate_run_and_drain_for_wb(source)
+  let (interp, evidence) = promise_candidate_run_and_drain_for_wb(source)
   match interp.global.get("events") {
     @runtime.Array(events) =>
       assert_eq(events.elements.map(value => value.to_string()), [
@@ -422,7 +422,7 @@ test "issue 892 candidate handler throw retains mutation and dependent enqueue" 
 }
 
 ///|
-fn issue942_assert_clean_route(
+fn assert_microtask_clean_route(
   evidence : Ref[CandidateRouteEvidence],
 ) -> Unit raise {
   assert_eq(evidence.val.summary.tree_starts, 0)
@@ -432,7 +432,7 @@ fn issue942_assert_clean_route(
 }
 
 ///|
-fn issue942_activation_id(event : CandidateRouteEvent) -> Int32 {
+fn microtask_event_activation_id(event : CandidateRouteEvent) -> Int32 {
   match event {
     CandidateRoutePreparedEvent(event) => event.activation_id
     CandidateRouteStartedEvent(event) => event.activation_id
@@ -441,7 +441,7 @@ fn issue942_activation_id(event : CandidateRouteEvent) -> Int32 {
 }
 
 ///|
-fn issue942_assert_complete_lifecycle(
+fn assert_microtask_complete_lifecycle(
   events : Array[CandidateRouteEvent],
   activation_id : Int32,
 ) -> Unit raise {
@@ -449,13 +449,13 @@ fn issue942_assert_complete_lifecycle(
   assert_true(events[offset] is CandidateRoutePreparedEvent(_))
   assert_true(events[offset + 1] is CandidateRouteStartedEvent(_))
   assert_true(events[offset + 2] is CandidateRouteCompletedEvent(_))
-  assert_eq(issue942_activation_id(events[offset]), activation_id)
-  assert_eq(issue942_activation_id(events[offset + 1]), activation_id)
-  assert_eq(issue942_activation_id(events[offset + 2]), activation_id)
+  assert_eq(microtask_event_activation_id(events[offset]), activation_id)
+  assert_eq(microtask_event_activation_id(events[offset + 1]), activation_id)
+  assert_eq(microtask_event_activation_id(events[offset + 2]), activation_id)
 }
 
 ///|
-test "issue 942 canonical microtask source keeps its accepted hash" {
+test "canonical microtask source keeps its accepted hash" {
   let source_hash = @crypto.bytes_to_hex_string(
     @crypto.sha256(
       @encoding.encode(UTF8, @benchmark_workloads.MICROTASK_DRAIN_200_SRC),
@@ -468,7 +468,7 @@ test "issue 942 canonical microtask source keeps its accepted hash" {
 }
 
 ///|
-test "issue 942 graduates canonical microtask_drain_200 and reuses Engine" {
+test "graduates canonical microtask_drain_200 and reuses Engine" {
   let source = @benchmark_workloads.MICROTASK_DRAIN_200_SRC
   let program = prepare_candidate_program(
     @parser.parse(source, goal=@token.Script).stmts,
@@ -504,7 +504,7 @@ test "issue 942 graduates canonical microtask_drain_200 and reuses Engine" {
   assert_eq(evidence.val.summary.normal_completions, 202)
   assert_eq(evidence.val.summary.abrupt_completions, 0)
   assert_eq(evidence.val.summary.maximum_concurrent_activations, 1)
-  issue942_assert_clean_route(evidence)
+  assert_microtask_clean_route(evidence)
 
   let reuse_source =
     #|Promise.resolve().then(function() { counter = counter + 1; });
@@ -523,11 +523,11 @@ test "issue 942 graduates canonical microtask_drain_200 and reuses Engine" {
   assert_eq(reuse_evidence.val.summary.bytecode_starts, 2)
   assert_eq(reuse_evidence.val.summary.normal_completions, 2)
   assert_eq(reuse_evidence.val.summary.maximum_concurrent_activations, 1)
-  issue942_assert_clean_route(reuse_evidence)
+  assert_microtask_clean_route(reuse_evidence)
 }
 
 ///|
-test "issue 942 preserves mixed microtask FIFO before timer checkpoint" {
+test "preserves mixed microtask FIFO before timer checkpoint" {
   let source =
     #|var events = "";
     #|queueMicrotask(function() { events = events + "A"; });
@@ -556,13 +556,13 @@ test "issue 942 preserves mixed microtask FIFO before timer checkpoint" {
   assert_eq(evidence.val.summary.maximum_concurrent_activations, 1)
   assert_eq(evidence.val.events.length(), 18)
   for activation_id in 0..<6 {
-    issue942_assert_complete_lifecycle(evidence.val.events, activation_id)
+    assert_microtask_complete_lifecycle(evidence.val.events, activation_id)
   }
-  issue942_assert_clean_route(evidence)
+  assert_microtask_clean_route(evidence)
 }
 
 ///|
-test "issue 942 drains a finite 1000 stage Promise reaction chain" {
+test "drains a finite 1000 stage Promise reaction chain" {
   let source =
     #|var chainValue = 0;
     #|var chain = Promise.resolve(0);
@@ -588,11 +588,11 @@ test "issue 942 drains a finite 1000 stage Promise reaction chain" {
   assert_eq(evidence.val.summary.normal_completions, 1002)
   assert_eq(evidence.val.summary.abrupt_completions, 0)
   assert_eq(evidence.val.summary.maximum_concurrent_activations, 1)
-  issue942_assert_clean_route(evidence)
+  assert_microtask_clean_route(evidence)
 }
 
 ///|
-fn assert_candidate_promise_guard_977(
+fn assert_candidate_promise_guard(
   interp : @interpreter.Interpreter,
   call_source : String,
 ) -> Unit raise Error {
@@ -640,20 +640,17 @@ test "candidate Promise combinator guards preserve Bytecode route integrity" {
     run_executor_neutral_bytecode(
       interp,
       (
-        #|var issue977LargeArray = new Array(100000);
-        #|function issue977All() { return Promise.all(issue977LargeArray); }
-        #|function issue977Race() { return Promise.race(issue977LargeArray); }
-        #|function issue977AllSettled() {
-        #|  return Promise.allSettled(issue977LargeArray);
+        #|var largeArray = new Array(100000);
+        #|function all() { return Promise.all(largeArray); }
+        #|function race() { return Promise.race(largeArray); }
+        #|function allSettled() {
+        #|  return Promise.allSettled(largeArray);
         #|}
-        #|function issue977Any() { return Promise.any(issue977LargeArray); }
+        #|function any() { return Promise.any(largeArray); }
       ),
     ),
   )
-  for
-    call_source in [
-      "issue977All();", "issue977Race();", "issue977AllSettled();", "issue977Any();",
-    ] {
-    assert_candidate_promise_guard_977(interp, call_source)
+  for call_source in ["all();", "race();", "allSettled();", "any();"] {
+    assert_candidate_promise_guard(interp, call_source)
   }
 }

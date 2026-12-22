@@ -1,7 +1,7 @@
 ///|
-// Issue #940: primitive String named-property lookup must observe the live
+// primitive String named-property lookup must observe the live
 // String.prototype property before the lazy builtin shortcut.
-test "issue 940 primitive String prototype override reaches default and candidate" {
+test "primitive String prototype override reaches default and candidate" {
   let source =
     #|String.prototype.toUpperCase = function() { return "override"; };
     #|"hello".toUpperCase();
@@ -18,7 +18,7 @@ test "issue 940 primitive String prototype override reaches default and candidat
 }
 
 ///|
-test "issue 940 computed String lookup observes prototype override" {
+test "computed String lookup observes prototype override" {
   let source =
     #|String.prototype.toUpperCase = function() { return "computed override"; };
     #|var key = "toUpperCase";
@@ -35,7 +35,7 @@ test "issue 940 computed String lookup observes prototype override" {
 }
 
 ///|
-test "issue 940 preserves callable Proxy String prototype overrides" {
+test "preserves callable Proxy String prototype overrides" {
   let source =
     #|var target = function() { "use strict"; return typeof this + ":" + this; };
     #|String.prototype.toUpperCase = new Proxy(target, {});
@@ -52,7 +52,7 @@ test "issue 940 preserves callable Proxy String prototype overrides" {
 }
 
 ///|
-test "issue 940 propagates revoked Proxy String prototype overrides" {
+test "propagates revoked Proxy String prototype overrides" {
   let source =
     #|var record = Proxy.revocable(function() { "use strict"; return "proxy"; }, {});
     #|String.prototype.toUpperCase = record.proxy;
@@ -70,7 +70,7 @@ test "issue 940 propagates revoked Proxy String prototype overrides" {
 }
 
 ///|
-test "issue 940 explicit undefined shadows lazy String builtin" {
+test "explicit undefined shadows lazy String builtin" {
   let source =
     #|String.prototype.toUpperCase = undefined;
     #|try { "hello".toUpperCase(); } catch (error) { error.name; }
@@ -86,7 +86,7 @@ test "issue 940 explicit undefined shadows lazy String builtin" {
 }
 
 ///|
-test "issue 940 String accessor observes primitive receiver once" {
+test "String accessor observes primitive receiver once" {
   let source =
     #|var calls = 0;
     #|Object.defineProperty(String.prototype, "toUpperCase", { get: function() {
@@ -107,7 +107,7 @@ test "issue 940 String accessor observes primitive receiver once" {
 }
 
 ///|
-test "issue 940 String accessors shadow lazy builtin when getter is absent" {
+test "String accessors shadow lazy builtin when getter is absent" {
   let source =
     #|var errors = [];
     #|Object.defineProperty(String.prototype, "toUpperCase", { get: undefined, configurable: true });
@@ -127,7 +127,7 @@ test "issue 940 String accessors shadow lazy builtin when getter is absent" {
 }
 
 ///|
-test "issue 940 preserves String indexed properties and length" {
+test "preserves String indexed properties and length" {
   let source =
     #|"abc"[0] + ":" + "abc".length;
   let default_value = @interpreter.new_interpreter().run(
@@ -142,7 +142,7 @@ test "issue 940 preserves String indexed properties and length" {
 }
 
 ///|
-test "issue 940 observes String prototype chain properties" {
+test "observes String prototype chain properties" {
   let source =
     #|var upper = { upperStringMethod: function() {
     #|  "use strict";
@@ -162,7 +162,7 @@ test "issue 940 observes String prototype chain properties" {
 }
 
 ///|
-test "issue 940 observes String prototype-chain Proxy exactly once" {
+test "observes String prototype-chain Proxy exactly once" {
   let source =
     #|delete String.prototype.toUpperCase;
     #|var gets = 0;
@@ -190,7 +190,7 @@ test "issue 940 observes String prototype-chain Proxy exactly once" {
 }
 
 ///|
-test "issue 940 propagates String prototype getter errors without fallback" {
+test "propagates String prototype getter errors without fallback" {
   let source =
     #|Object.defineProperty(String.prototype, "toUpperCase", { get: function() {
     #|  throw "string getter";
@@ -208,7 +208,7 @@ test "issue 940 propagates String prototype getter errors without fallback" {
 }
 
 ///|
-test "issue 940 replaceAll checks search protocol before receiver coercion" {
+test "replaceAll checks search protocol before receiver coercion" {
   let source =
     #|var events = "";
     #|var receiver = { toString: function() { events = events + "T"; throw "receiver"; } };
@@ -231,7 +231,7 @@ test "issue 940 replaceAll checks search protocol before receiver coercion" {
 }
 
 ///|
-test "issue 940 replaceAll rejects flags before receiver coercion" {
+test "replaceAll rejects flags before receiver coercion" {
   let source =
     #|var poisoned = 0;
     #|var receiver = { toString: function() { poisoned = poisoned + 1; throw "receiver"; } };
@@ -252,7 +252,7 @@ test "issue 940 replaceAll rejects flags before receiver coercion" {
 }
 
 ///|
-test "issue 940 replaceAll passes original receiver to symbol replacer" {
+test "replaceAll passes original receiver to symbol replacer" {
   let source =
     #|var receiver = { toString: function() { throw "receiver"; } };
     #|var search = {};
@@ -273,7 +273,7 @@ test "issue 940 replaceAll passes original receiver to symbol replacer" {
 }
 
 ///|
-test "issue 940 graduates the unchanged string_ops benchmark" {
+test "graduates the unchanged string_ops benchmark" {
   let source = @benchmark_workloads.STRING_OPS_SRC
   let program = prepare_candidate_program(
     @parser.parse(source, goal=@token.Script).stmts,
@@ -659,7 +659,7 @@ test "candidate String.endsWith function remains bytecode-eligible" {
 }
 
 ///|
-fn issue974_native_string_object(
+fn make_native_string_object(
   name : String,
   calls : Ref[Int32],
   result : String,
@@ -767,13 +767,13 @@ test "candidate String.concat coerces a throwing first argument before output" {
     class_name: "Object",
     extensible: true,
   })
-  interp.global.def_builtin("issue974ConcatThrowingArg", first_arg)
+  interp.global.def_builtin("concatThrowingArg", first_arg)
   ignore(
     run_executor_neutral_bytecode(
       interp,
-      "var issue974ConcatLarge = 'a'.repeat(5000); " +
+      "var concatLarge = 'a'.repeat(5000); " +
       "function concatThrowingFirst() { " +
-      "return issue974ConcatLarge.concat(issue974ConcatThrowingArg); }",
+      "return concatLarge.concat(concatThrowingArg); }",
     ),
   )
   let policy = match
@@ -818,24 +818,24 @@ test "candidate String.concat interleaves host coercion and output" {
   let first_calls : Ref[Int32] = { val: 0, }
   let later_calls : Ref[Int32] = { val: 0, }
   interp.global.def_builtin(
-    "issue974ConcatFirstHostArg",
-    issue974_native_string_object(
+    "concatFirstHostArg",
+    make_native_string_object(
       "issue-974-concat-first-host-toString", first_calls, "first",
     ),
   )
   interp.global.def_builtin(
-    "issue974ConcatLaterHostArg",
-    issue974_native_string_object(
+    "concatLaterHostArg",
+    make_native_string_object(
       "issue-974-concat-later-host-toString", later_calls, "later",
     ),
   )
   ignore(
     run_executor_neutral_bytecode(
       interp,
-      "var issue974ConcatInterleaveLarge = 'a'.repeat(5000); " +
+      "var concatInterleaveLarge = 'a'.repeat(5000); " +
       "function concatHostOrder() { return " +
-      "issue974ConcatInterleaveLarge.concat(" +
-      "issue974ConcatFirstHostArg, issue974ConcatLaterHostArg); }",
+      "concatInterleaveLarge.concat(" +
+      "concatFirstHostArg, concatLaterHostArg); }",
     ),
   )
   let policy = match
@@ -878,7 +878,7 @@ test "candidate String.concat interleaves host coercion and output" {
 }
 
 ///|
-fn assert_issue974_true(
+fn assert_string_builtin_true(
   interp : @runtime.Interpreter,
   source : String,
 ) -> Unit raise Error {
@@ -889,7 +889,7 @@ fn assert_issue974_true(
 ///|
 test "String progress preserves UTF-16 and selected output ranges" {
   let interp = @interpreter.new_interpreter()
-  assert_issue974_true(
+  assert_string_builtin_true(
     interp,
     "var pair = String.fromCharCode(0xD83D, 0xDE00); " +
     "var lone = String.fromCharCode(0xD800); " +
@@ -908,7 +908,7 @@ test "String progress preserves UTF-16 and selected output ranges" {
 ///|
 test "String progress consumers preserve ordinary results" {
   let interp = @interpreter.new_interpreter()
-  assert_issue974_true(
+  assert_string_builtin_true(
     interp,
     "var whitespace = String.fromCharCode(0x20, 0x09); " +
     "whitespace + 'Abc' + String.fromCharCode(0x0A); " +
@@ -940,7 +940,7 @@ test "String progress consumers preserve ordinary results" {
 ///|
 test "String progress observes expanded Annex B HTML output" {
   let interp = @interpreter.new_interpreter(annex_b=true)
-  assert_issue974_true(
+  assert_string_builtin_true(
     interp,
     "var quote = String.fromCharCode(34); " +
     "'x'.anchor(quote) === '<a name=\"&quot;\">x</a>' && " +
@@ -952,7 +952,7 @@ test "String progress observes expanded Annex B HTML output" {
 ///|
 test "String replace keeps protocol, coercion, and callback precedence" {
   let interp = @interpreter.new_interpreter()
-  assert_issue974_true(
+  assert_string_builtin_true(
     interp,
     "var calls = 0; " +
     "var hook = {}; " +
@@ -967,7 +967,7 @@ test "String replace keeps protocol, coercion, and callback precedence" {
 ///|
 test "String progress keeps empty and invalid fast paths" {
   let interp = @interpreter.new_interpreter()
-  assert_issue974_true(
+  assert_string_builtin_true(
     interp,
     "var empty = ''; " +
     "var invalid = false; " +
@@ -987,10 +987,10 @@ test "candidate String selected access stays bounded on a huge input" {
   ignore(
     run_executor_neutral_bytecode(
       interp,
-      "var issue974Huge = 'a'.repeat(100000); " +
-      "function selectedRead() { return issue974Huge.charAt(99999); } " +
-      "function selectedCode() { return issue974Huge.codePointAt(0); } " +
-      "function selectedRange() { return issue974Huge.slice(99997, 100000); }",
+      "var huge = 'a'.repeat(100000); " +
+      "function selectedRead() { return huge.charAt(99999); } " +
+      "function selectedCode() { return huge.codePointAt(0); } " +
+      "function selectedRange() { return huge.slice(99997, 100000); }",
     ),
   )
   for
@@ -1047,12 +1047,12 @@ test "candidate String replace observes native callback boundary" {
     class_name: "Function",
     extensible: true,
   })
-  interp.global.def_builtin("issue974NativeReplace", native_callback)
+  interp.global.def_builtin("nativeReplace", native_callback)
   ignore(
     run_executor_neutral_bytecode(
       interp,
-      "var issue974ReplaceLarge = 'a'.repeat(2000) + 'z'; " +
-      "function replaceLate() { return issue974ReplaceLarge.replace('z', issue974NativeReplace); }",
+      "var replaceLarge = 'a'.repeat(2000) + 'z'; " +
+      "function replaceLate() { return replaceLarge.replace('z', nativeReplace); }",
     ),
   )
   let policy = match
@@ -1097,7 +1097,7 @@ test "candidate String replace observes native callback boundary" {
 }
 
 ///|
-fn assert_issue974_bounded_call(
+fn assert_string_bounded_call(
   interp : @runtime.Interpreter,
   call_source : String,
 ) -> Unit raise Error {
@@ -1148,21 +1148,21 @@ test "candidate String consumers stop bounded input and output work" {
   ignore(
     run_executor_neutral_bytecode(
       interp,
-      "var issue974Large = 'a'.repeat(2000); " +
-      "var issue974TrimLarge = ' '.repeat(2000) + 'a'; " +
-      "function sliceLarge() { return issue974Large.slice(0, 2000); } " +
-      "function substringLarge() { return issue974Large.substring(0, 2000); } " +
-      "function substrLarge() { return issue974Large.substr(0, 2000); } " +
-      "function lowerLarge() { return issue974Large.toLowerCase(); } " +
-      "function trimLarge() { return issue974TrimLarge.trim(); } " +
-      "function splitLarge() { return issue974Large.split('z'); } " +
-      "function replaceLarge() { return issue974Large.replace('z', 'x'); } " +
-      "function replaceAllLarge() { return issue974Large.replaceAll('a', 'x'); } " +
+      "var large = 'a'.repeat(2000); " +
+      "var trimSource = ' '.repeat(2000) + 'a'; " +
+      "function sliceLarge() { return large.slice(0, 2000); } " +
+      "function substringLarge() { return large.substring(0, 2000); } " +
+      "function substrLarge() { return large.substr(0, 2000); } " +
+      "function lowerLarge() { return large.toLowerCase(); } " +
+      "function trimLarge() { return trimSource.trim(); } " +
+      "function splitLarge() { return large.split('z'); } " +
+      "function replaceLarge() { return large.replace('z', 'x'); } " +
+      "function replaceAllLarge() { return large.replaceAll('a', 'x'); } " +
       "function padStartLarge() { return 'a'.padStart(3000, 'x'); } " +
       "function padEndLarge() { return 'a'.padEnd(3000, 'x'); } " +
-      "function wellFormedLarge() { return issue974Large.isWellFormed(); } " +
-      "function toWellFormedLarge() { return issue974Large.toWellFormed(); } " +
-      "function htmlLarge() { return issue974Large.bold(); }",
+      "function wellFormedLarge() { return large.isWellFormed(); } " +
+      "function toWellFormedLarge() { return large.toWellFormed(); } " +
+      "function htmlLarge() { return large.bold(); }",
     ),
   )
   for
@@ -1171,7 +1171,7 @@ test "candidate String consumers stop bounded input and output work" {
       "splitLarge();", "replaceLarge();", "replaceAllLarge();", "padStartLarge();",
       "padEndLarge();", "wellFormedLarge();", "toWellFormedLarge();", "htmlLarge();",
     ] {
-    assert_issue974_bounded_call(interp, call_source)
+    assert_string_bounded_call(interp, call_source)
   }
 }
 

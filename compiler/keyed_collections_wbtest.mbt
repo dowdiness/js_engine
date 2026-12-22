@@ -1,20 +1,5 @@
 ///|
-fn keyed_collection_policy_972(
-  step_budget : Int64,
-) -> @runtime.ExecutionPolicy raise Error {
-  match
-    @runtime.ExecutionPolicy::new(
-      step_budget,
-      100L,
-      @runtime.InterruptionHandle(),
-    ) {
-    Ok(policy) => policy
-    Err(_) => fail("expected a valid keyed-collection policy")
-  }
-}
-
-///|
-fn keyed_collection_setup_source_972() -> String {
+fn keyed_collection_setup_source() -> String {
   (
     #|var pairSource = new Array(2001);
     #|var valueSource = new Array(2001);
@@ -106,11 +91,11 @@ fn keyed_collection_setup_source_972() -> String {
 }
 
 ///|
-fn assert_tree_keyed_collection_limit_972(
+fn assert_tree_keyed_collection_limit(
   interp : @interpreter.Interpreter,
   call_source : String,
 ) -> Unit raise Error {
-  let policy = keyed_collection_policy_972(1000L)
+  let policy = wb_budget_policy(1000L)
   let caught : Error? = interp.with_execution_policy(policy, () => {
     try {
       ignore(interp.run(@parser.parse(call_source, goal=@token.Script).stmts))
@@ -131,14 +116,14 @@ fn assert_tree_keyed_collection_limit_972(
 }
 
 ///|
-fn assert_candidate_keyed_collection_limit_972(
+fn assert_candidate_keyed_collection_limit(
   interp : @interpreter.Interpreter,
   call_source : String,
 ) -> Unit raise Error {
   let evidence : Ref[CandidateRouteEvidence] = {
     val: CandidateRouteEvidence(trace=true),
   }
-  let policy = keyed_collection_policy_972(1000L)
+  let policy = wb_budget_policy(1000L)
   let caught : Error? = interp.with_execution_policy(policy, () => {
     try {
       ignore(
@@ -176,7 +161,7 @@ test "direct Map and Set entry scans observe progress on Tree" {
   let interp = @interpreter.new_interpreter()
   ignore(
     interp.run(
-      @parser.parse(keyed_collection_setup_source_972(), goal=@token.Script).stmts,
+      @parser.parse(keyed_collection_setup_source(), goal=@token.Script).stmts,
     ),
   )
   for
@@ -188,38 +173,34 @@ test "direct Map and Set entry scans observe progress on Tree" {
     ] {
     ignore(
       interp.run(
-        @parser.parse(keyed_collection_setup_source_972(), goal=@token.Script).stmts,
+        @parser.parse(keyed_collection_setup_source(), goal=@token.Script).stmts,
       ),
     )
-    assert_tree_keyed_collection_limit_972(interp, call_source)
+    assert_tree_keyed_collection_limit(interp, call_source)
   }
 }
 
 ///|
 test "representative direct Map and Set scans stay on candidate Bytecode" {
   let interp = @interpreter.new_interpreter()
-  ignore(
-    run_executor_neutral_bytecode(interp, keyed_collection_setup_source_972()),
-  )
+  ignore(run_executor_neutral_bytecode(interp, keyed_collection_setup_source()))
   for
     call_source in [
       "mapGetMissing();", "setHasMissing();", "mapForEachLarge();", "setForEachLarge();",
     ] {
     ignore(
-      run_executor_neutral_bytecode(interp, keyed_collection_setup_source_972()),
+      run_executor_neutral_bytecode(interp, keyed_collection_setup_source()),
     )
-    assert_candidate_keyed_collection_limit_972(interp, call_source)
+    assert_candidate_keyed_collection_limit(interp, call_source)
   }
 }
 
 ///|
 test "Map and Set forEach callbacks preserve a bounded monotonic prefix" {
   let interp = @interpreter.new_interpreter()
-  ignore(
-    run_executor_neutral_bytecode(interp, keyed_collection_setup_source_972()),
-  )
-  assert_tree_keyed_collection_limit_972(interp, "mapForEachWithCallback();")
-  assert_tree_keyed_collection_limit_972(interp, "setForEachWithCallback();")
+  ignore(run_executor_neutral_bytecode(interp, keyed_collection_setup_source()))
+  assert_tree_keyed_collection_limit(interp, "mapForEachWithCallback();")
+  assert_tree_keyed_collection_limit(interp, "setForEachWithCallback();")
   assert_eq(
     interp
     .run(@parser.parse("mapCallbackPrefixIsValid();", goal=@token.Script).stmts)
@@ -239,8 +220,8 @@ test "candidate Map and Set forEach charge native callback traversal" {
   let interp = @interpreter.new_interpreter()
   let trace : Ref[Array[Int32]] = { val: [], }
   interp.global.def_builtin(
-    "issue972NativeCallback",
-    @runtime.make_native_func(name="issue972NativeCallback", args => {
+    "nativeCallback",
+    @runtime.make_native_func(name="nativeCallback", args => {
       match args[1] {
         @runtime.Value::Number(index) => trace.val.push(index.to_int())
         _ => ()
@@ -250,17 +231,17 @@ test "candidate Map and Set forEach charge native callback traversal" {
   )
   for
     call_source in [
-      "largeMap.forEach(issue972NativeCallback);", "largeSet.forEach(issue972NativeCallback);",
+      "largeMap.forEach(nativeCallback);", "largeSet.forEach(nativeCallback);",
     ] {
     trace.val = []
     ignore(
-      run_executor_neutral_bytecode(interp, keyed_collection_setup_source_972()),
+      run_executor_neutral_bytecode(interp, keyed_collection_setup_source()),
     )
     let evidence : Ref[CandidateRouteEvidence] = {
       val: CandidateRouteEvidence(trace=true),
     }
     let outcome : Result[@runtime.Value, Error] = interp.with_execution_policy(
-      keyed_collection_policy_972(1000L),
+      wb_budget_policy(1000L),
       () => {
         Ok(
           run_candidate_program_with_recorder(
@@ -301,7 +282,7 @@ test "interrupted Map and Set mutators preserve pre-probe state" {
   let interp = @interpreter.new_interpreter()
   ignore(
     interp.run(
-      @parser.parse(keyed_collection_setup_source_972(), goal=@token.Script).stmts,
+      @parser.parse(keyed_collection_setup_source(), goal=@token.Script).stmts,
     ),
   )
   for
@@ -319,7 +300,7 @@ test "interrupted Map and Set mutators preserve pre-probe state" {
         @parser.parse("resetMutatorState();", goal=@token.Script).stmts,
       ),
     )
-    assert_tree_keyed_collection_limit_972(interp, call_source)
+    assert_tree_keyed_collection_limit(interp, call_source)
     assert_eq(
       interp
       .run(@parser.parse(state_source, goal=@token.Script).stmts)
@@ -342,7 +323,7 @@ test "empty Set forEach validates callback before bounded iteration" {
     #|}
     #|invalidEmptySetCallback();
   let interp = @interpreter.new_interpreter()
-  let actual = interp.with_execution_policy(keyed_collection_policy_972(100L), () => {
+  let actual = interp.with_execution_policy(wb_budget_policy(100L), () => {
     interp.run(@parser.parse(source, goal=@token.Script).stmts).to_string()
   }) catch {
     error =>
@@ -358,10 +339,10 @@ test "Set iterator tombstone probes stop before cursor advance" {
   let interp = @interpreter.new_interpreter()
   ignore(
     interp.run(
-      @parser.parse(keyed_collection_setup_source_972(), goal=@token.Script).stmts,
+      @parser.parse(keyed_collection_setup_source(), goal=@token.Script).stmts,
     ),
   )
-  let policy = keyed_collection_policy_972(1000L)
+  let policy = wb_budget_policy(1000L)
   let caught : Error? = interp.with_execution_policy(policy, () => {
     try {
       ignore(
@@ -394,29 +375,24 @@ test "Set iterator tombstone probes stop before cursor advance" {
 ///|
 test "candidate Set iterator rejection preserves the first live value" {
   let interp = @interpreter.new_interpreter()
-  ignore(
-    run_executor_neutral_bytecode(interp, keyed_collection_setup_source_972()),
-  )
+  ignore(run_executor_neutral_bytecode(interp, keyed_collection_setup_source()))
   let evidence : Ref[CandidateRouteEvidence] = {
     val: CandidateRouteEvidence(trace=true),
   }
-  let caught : Error? = interp.with_execution_policy(
-    keyed_collection_policy_972(1000L),
-    () => {
-      try {
-        ignore(
-          run_candidate_program_with_recorder(
-            interp,
-            @parser.parse("nextAfterTombstones();", goal=@token.Script).stmts,
-            evidence,
-          ),
-        )
-        None
-      } catch {
-        error => Some(error)
-      }
-    },
-  )
+  let caught : Error? = interp.with_execution_policy(wb_budget_policy(1000L), () => {
+    try {
+      ignore(
+        run_candidate_program_with_recorder(
+          interp,
+          @parser.parse("nextAfterTombstones();", goal=@token.Script).stmts,
+          evidence,
+        ),
+      )
+      None
+    } catch {
+      error => Some(error)
+    }
+  })
   match caught {
     Some(error) =>
       assert_eq(
@@ -439,7 +415,7 @@ test "candidate Set iterator rejection preserves the first live value" {
 }
 
 ///|
-fn keyed_collection_semantics_source_972() -> String {
+fn keyed_collection_semantics_source() -> String {
   (
     #|function snapshot() {
     #|  var m = new Map([[1, "a"], [2, "b"]]);
@@ -505,7 +481,7 @@ fn keyed_collection_semantics_source_972() -> String {
 ///|
 test "direct Map and Set methods preserve live and canonical semantics" {
   let expected = "1,3|c|false|c|computed|1|computed|1,3|true|2|1,11,12,2|1,11,12,2|2|1|2|2|true|true|0|0"
-  let source = keyed_collection_semantics_source_972()
+  let source = keyed_collection_semantics_source()
   let unbounded = @interpreter.new_interpreter()
   let unbounded_actual = unbounded
     .run(@parser.parse(source, goal=@token.Script).stmts)
@@ -532,14 +508,11 @@ test "direct Map and Set methods preserve live and canonical semantics" {
     #|}
   let bounded = @interpreter.new_interpreter()
   ignore(bounded.run(@parser.parse(bounded_setup, goal=@token.Script).stmts))
-  let actual = bounded.with_execution_policy(
-    keyed_collection_policy_972(100000L),
-    () => {
-      bounded
-      .run(@parser.parse("boundedSnapshot();", goal=@token.Script).stmts)
-      .to_string()
-    },
-  ) catch {
+  let actual = bounded.with_execution_policy(wb_budget_policy(100000L), () => {
+    bounded
+    .run(@parser.parse("boundedSnapshot();", goal=@token.Script).stmts)
+    .to_string()
+  }) catch {
     error => {
       let code = match @runtime.execution_control_failure_code(error) {
         Some(value) => value
@@ -578,7 +551,7 @@ test "Map and Set forEach preserve branding and callback precedence" {
 }
 
 ///|
-fn assert_candidate_keyed_collection_guard_973(
+fn assert_candidate_keyed_collection_guard(
   interp : @interpreter.Interpreter,
   call_source : String,
 ) -> Unit raise Error {
@@ -661,6 +634,6 @@ test "candidate keyed collection guards select Bytecode before native work" {
       "intersectionLarge();", "differenceLarge();", "symmetricLarge();", "subsetLarge();",
       "supersetLarge();", "disjointLarge();",
     ] {
-    assert_candidate_keyed_collection_guard_973(interp, call_source)
+    assert_candidate_keyed_collection_guard(interp, call_source)
   }
 }

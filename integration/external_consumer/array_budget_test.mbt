@@ -1,30 +1,4 @@
 ///|
-fn default_array_includes_guardrail_policy(
-  step_budget : Int64,
-) -> @js_engine.ExecutionPolicy raise Error {
-  match
-    @js_engine.ExecutionPolicy::new(
-      step_budget,
-      100L,
-      @js_engine.InterruptionHandle(),
-    ) {
-    Ok(policy) => policy
-    Err(_) => fail("expected a valid Array.includes execution policy")
-  }
-}
-
-///|
-fn expect_default_array_result(
-  result : Result[Json, @js_engine.Diagnostic],
-  expected : Json,
-) -> Unit raise Error {
-  match result {
-    Ok(value) => json_inspect(value, content=expected)
-    Err(diagnostic) => fail(diagnostic.message)
-  }
-}
-
-///|
 test "default Array.includes observes sparse traversal budget" {
   let engine = TestHost::new()
   engine.eval(
@@ -36,7 +10,7 @@ test "default Array.includes observes sparse traversal budget" {
       engine.call_json(
         "missing",
         [],
-        policy=default_array_includes_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }) {
     Ok(_) => fail("expected Array.includes to exhaust the execution budget")
@@ -78,12 +52,12 @@ test "default Array.includes preserves SameValueZero and fromIndex semantics" {
       #|}
     ),
   )
-  expect_default_array_result(
+  expect_json_result(
     catch_engine_error(() => {
       engine.call_json(
         "boundaries",
         [],
-        policy=default_array_includes_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }),
     [true, true, true, true, false, true, true, true, false, true],
@@ -125,61 +99,46 @@ test "default Array.includes snapshots length and observes indexed effects" {
       #|}
     ),
   )
-  expect_default_array_result(
+  expect_json_result(
     catch_engine_error(() => {
       engine.call_json(
         "mutation",
         [],
-        policy=default_array_includes_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }),
     [true, 0],
   )
-  expect_default_array_result(
+  expect_json_result(
     catch_engine_error(() => {
       engine.call_json(
         "getterThrow",
         [],
-        policy=default_array_includes_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }),
     "a",
   )
-  expect_default_array_result(
+  expect_json_result(
     catch_engine_error(() => {
       engine.call_json(
         "fromIndexThrow",
         [],
-        policy=default_array_includes_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }),
     "position",
   )
-  expect_default_array_result(
+  expect_json_result(
     catch_engine_error(() => {
       engine.call_json(
         "lengthOnce",
         [],
-        policy=default_array_includes_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }),
     [true, 1],
   )
-}
-
-///|
-fn index_of_observation_guardrail_policy(
-  step_budget : Int64,
-) -> @js_engine.ExecutionPolicy raise Error {
-  match
-    @js_engine.ExecutionPolicy::new(
-      step_budget,
-      100L,
-      @js_engine.InterruptionHandle(),
-    ) {
-    Ok(policy) => policy
-    Err(_) => fail("expected a valid Array.indexOf execution policy")
-  }
 }
 
 ///|
@@ -194,7 +153,7 @@ test "default Array.indexOf observes sparse traversal budget" {
       engine.call_json(
         "missing",
         [],
-        policy=index_of_observation_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }) {
     Ok(_) => fail("expected Array.indexOf to exhaust the execution budget")
@@ -204,17 +163,6 @@ test "default Array.indexOf observes sparse traversal budget" {
       inspect(diagnostic.phase, content="execute")
       assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
-  }
-}
-
-///|
-fn expect_default_array_index_result_961(
-  result : Result[Json, @js_engine.Diagnostic],
-  expected : Json,
-) -> Unit raise Error {
-  match result {
-    Ok(value) => json_inspect(value, content=expected)
-    Err(diagnostic) => fail(diagnostic.message)
   }
 }
 
@@ -238,12 +186,12 @@ test "default Array.indexOf preserves strict equality and fromIndex" {
       #|}
     ),
   )
-  expect_default_array_index_result_961(
+  expect_json_result(
     catch_engine_error(() => {
       engine.call_json(
         "boundaries",
         [],
-        policy=index_of_observation_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }),
     [1, -1, 0, -1, -1, 0, 0, -1, 0],
@@ -304,42 +252,42 @@ test "default Array.indexOf preserves generic inherited and proxy semantics" {
       #|}
     ),
   )
-  expect_default_array_index_result_961(
+  expect_json_result(
     catch_engine_error(() => {
       engine.call_json(
         "inheritedIndex",
         [],
-        policy=index_of_observation_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }),
     0,
   )
-  expect_default_array_index_result_961(
+  expect_json_result(
     catch_engine_error(() => {
       engine.call_json(
         "proxyIndex",
         [],
-        policy=index_of_observation_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }),
     [1, "get:length|has:0|has:1|get:1"],
   )
-  expect_default_array_index_result_961(
+  expect_json_result(
     catch_engine_error(() => {
       engine.call_json(
         "throwingHas",
         [],
-        policy=index_of_observation_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }),
     "get:length|has:0",
   )
-  expect_default_array_index_result_961(
+  expect_json_result(
     catch_engine_error(() => {
       engine.call_json(
         "getterAbrupt",
         [],
-        policy=index_of_observation_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }),
     "get:0",
@@ -365,22 +313,22 @@ test "default Array.indexOf snapshots length and preserves mutation" {
       #|}
     ),
   )
-  expect_default_array_index_result_961(
+  expect_json_result(
     catch_engine_error(() => {
       engine.call_json(
         "mutation",
         [],
-        policy=index_of_observation_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }),
     [1, 0],
   )
-  expect_default_array_index_result_961(
+  expect_json_result(
     catch_engine_error(() => {
       engine.call_json(
         "emptyLengthSkipsFromIndex",
         [],
-        policy=index_of_observation_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }),
     [-1, 0],
@@ -400,7 +348,7 @@ test "default Array.indexOf faults Agent after budget exhaustion" {
       engine.call_json(
         "missing",
         [],
-        policy=index_of_observation_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }) {
     Ok(_) => fail("expected Array.indexOf to exhaust the execution budget")
@@ -420,32 +368,6 @@ test "default Array.indexOf faults Agent after budget exhaustion" {
 }
 
 ///|
-fn array_last_index_of_guardrail_policy_963(
-  step_budget : Int64,
-) -> @js_engine.ExecutionPolicy raise Error {
-  match
-    @js_engine.ExecutionPolicy::new(
-      step_budget,
-      100L,
-      @js_engine.InterruptionHandle(),
-    ) {
-    Ok(policy) => policy
-    Err(_) => fail("expected a valid Array.lastIndexOf execution policy")
-  }
-}
-
-///|
-fn expect_array_last_index_of_result_963(
-  result : Result[Json, @js_engine.Diagnostic],
-  expected : Json,
-) -> Unit raise Error {
-  match result {
-    Ok(value) => json_inspect(value, content=expected)
-    Err(diagnostic) => fail(diagnostic.message)
-  }
-}
-
-///|
 test "default Array.lastIndexOf observes sparse reverse traversal budget" {
   let engine = TestHost::new()
   engine.eval(
@@ -457,7 +379,7 @@ test "default Array.lastIndexOf observes sparse reverse traversal budget" {
       engine.call_json(
         "missing",
         [],
-        policy=array_last_index_of_guardrail_policy_963(1000L),
+        policy=budget_policy(1000L),
       )
     }) {
     Ok(_) => fail("expected Array.lastIndexOf to exhaust the execution budget")
@@ -498,12 +420,12 @@ test "default Array.lastIndexOf preserves strict equality and fromIndex" {
       #|}
     ),
   )
-  expect_array_last_index_of_result_963(
+  expect_json_result(
     catch_engine_error(() => {
       engine.call_json(
         "boundaries",
         [],
-        policy=array_last_index_of_guardrail_policy_963(1000L),
+        policy=budget_policy(1000L),
       )
     }),
     [2, 0, 0, 2, -1, 0, 2, -1, 0, -1],
@@ -552,32 +474,32 @@ test "default Array.lastIndexOf preserves inherited, proxy, and abrupt semantics
       #|}
     ),
   )
-  expect_array_last_index_of_result_963(
+  expect_json_result(
     catch_engine_error(() => {
       engine.call_json(
         "inheritedIndex",
         [],
-        policy=array_last_index_of_guardrail_policy_963(1000L),
+        policy=budget_policy(1000L),
       )
     }),
     0,
   )
-  expect_array_last_index_of_result_963(
+  expect_json_result(
     catch_engine_error(() => {
       engine.call_json(
         "proxyIndex",
         [],
-        policy=array_last_index_of_guardrail_policy_963(1000L),
+        policy=budget_policy(1000L),
       )
     }),
     [1, "has:1|get:1"],
   )
-  expect_array_last_index_of_result_963(
+  expect_json_result(
     catch_engine_error(() => {
       engine.call_json(
         "throwingHas",
         [],
-        policy=array_last_index_of_guardrail_policy_963(1000L),
+        policy=budget_policy(1000L),
       )
     }),
     "get:length|has:1",
@@ -603,22 +525,22 @@ test "default Array.lastIndexOf snapshots length and preserves mutation" {
       #|}
     ),
   )
-  expect_array_last_index_of_result_963(
+  expect_json_result(
     catch_engine_error(() => {
       engine.call_json(
         "mutation",
         [],
-        policy=array_last_index_of_guardrail_policy_963(1000L),
+        policy=budget_policy(1000L),
       )
     }),
     [0, 0],
   )
-  expect_array_last_index_of_result_963(
+  expect_json_result(
     catch_engine_error(() => {
       engine.call_json(
         "emptyLengthSkipsFromIndex",
         [],
-        policy=array_last_index_of_guardrail_policy_963(1000L),
+        policy=budget_policy(1000L),
       )
     }),
     [-1, 0],
@@ -638,7 +560,7 @@ test "default Array.lastIndexOf faults Agent after budget exhaustion" {
       engine.call_json(
         "missing",
         [],
-        policy=array_last_index_of_guardrail_policy_963(1000L),
+        policy=budget_policy(1000L),
       )
     }) {
     Ok(_) => fail("expected Array.lastIndexOf to exhaust the execution budget")
@@ -658,38 +580,7 @@ test "default Array.lastIndexOf faults Agent after budget exhaustion" {
 }
 
 ///|
-fn default_issue_968_policy(
-  step_budget : Int64,
-) -> @js_engine.ExecutionPolicy raise Error {
-  match
-    @js_engine.ExecutionPolicy::new(
-      step_budget,
-      100L,
-      @js_engine.InterruptionHandle(),
-    ) {
-    Ok(policy) => policy
-    Err(_) => fail("expected a valid Array progress execution policy")
-  }
-}
-
-///|
-fn assert_default_issue_968_limit(
-  result : Result[Json, @js_engine.Diagnostic],
-  label : String,
-) -> Unit raise Error {
-  match result {
-    Ok(_) => fail("expected " + label + " to exhaust the execution budget")
-    Err(diagnostic) => {
-      inspect(diagnostic.kind, content="execution-limit")
-      inspect(diagnostic.operation, content="call")
-      inspect(diagnostic.phase, content="execute")
-      assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
-    }
-  }
-}
-
-///|
-fn setup_issue_968() -> TestHost raise Error {
+fn setup_residual_array_host() -> TestHost raise Error {
   let engine = TestHost::new()
   engine.eval(
     (
@@ -712,7 +603,7 @@ fn setup_issue_968() -> TestHost raise Error {
 
 ///|
 test "default residual Array methods observe logical index budget" {
-  let budget = default_issue_968_policy(1000L)
+  let budget = budget_policy(1000L)
   let cases = [
     ("runJoin", "Array.prototype.join"),
     ("runSlice", "Array.prototype.slice"),
@@ -723,35 +614,20 @@ test "default residual Array methods observe logical index budget" {
   ]
   for entry in cases {
     let (fn_name, label) = entry
-    let engine = setup_issue_968()
-    assert_default_issue_968_limit(
+    let engine = setup_residual_array_host()
+    assert_budget_limit(
       catch_engine_error(() => engine.call_json(fn_name, [], policy=budget)),
       label,
     )
     assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
   }
-  let small_engine = setup_issue_968()
+  let small_engine = setup_residual_array_host()
   match
     catch_engine_error(() => {
       small_engine.call_json("runSmall", [], policy=budget)
     }) {
     Ok(value) => json_inspect(value, content=["3,2,1", "1,9,3", "1,2,3"])
     Err(diagnostic) => fail(diagnostic.message)
-  }
-}
-
-///|
-fn array_complex_guardrail_policy_969(
-  step_budget : Int64,
-) -> @js_engine.ExecutionPolicy raise Error {
-  match
-    @js_engine.ExecutionPolicy::new(
-      step_budget,
-      100L,
-      @js_engine.InterruptionHandle(),
-    ) {
-    Ok(policy) => policy
-    Err(_) => fail("expected a valid Array complex execution policy")
   }
 }
 
@@ -767,7 +643,7 @@ test "default Array.sort rejects unobserved collection progress" {
       engine.call_json(
         "sortLarge",
         [],
-        policy=array_complex_guardrail_policy_969(1000L),
+        policy=budget_policy(1000L),
       )
     }) {
     Ok(_) => fail("expected Array.sort to fail closed before collection")
@@ -787,7 +663,7 @@ test "default Array.toSorted rejects unobserved collection progress" {
       engine.call_json(
         "toSortLarge",
         [],
-        policy=array_complex_guardrail_policy_969(1000L),
+        policy=budget_policy(1000L),
       )
     }) {
     Ok(_) => fail("expected Array.toSorted to fail closed before collection")
@@ -807,7 +683,7 @@ test "default Array.flat rejects unobserved collection progress" {
       engine.call_json(
         "flattenLarge",
         [],
-        policy=array_complex_guardrail_policy_969(1000L),
+        policy=budget_policy(1000L),
       )
     }) {
     Ok(_) => fail("expected Array.flat to fail closed before collection")
@@ -827,7 +703,7 @@ test "default Array.flatMap rejects unobserved collection progress" {
       engine.call_json(
         "flatMapLarge",
         [],
-        policy=array_complex_guardrail_policy_969(1000L),
+        policy=budget_policy(1000L),
       )
     }) {
     Ok(_) => fail("expected Array.flatMap to fail closed before collection")
@@ -860,7 +736,7 @@ test "default Array.from rejects before the first iterator step" {
       engine.call_json(
         "fromEmptyIterator",
         [],
-        policy=array_complex_guardrail_policy_969(1000L),
+        policy=budget_policy(1000L),
       )
     }) {
     Ok(_) => fail("expected Array.from to fail closed before IteratorStep")
@@ -898,7 +774,7 @@ test "default Array.from keeps constructor and iterator acquisition effects" {
       engine.call_json(
         "fromWithConstructor",
         [],
-        policy=array_complex_guardrail_policy_969(1000L),
+        policy=budget_policy(1000L),
       )
     }) {
     Ok(_) => fail("expected Array.from to fail closed before IteratorStep")
@@ -923,7 +799,7 @@ test "default Array ordering guards precede comparator calls" {
         engine.call_json(
           fn_name,
           [],
-          policy=array_complex_guardrail_policy_969(1000L),
+          policy=budget_policy(1000L),
         )
       }) {
       Ok(_) => fail("expected " + fn_name + " to fail before comparator calls")
@@ -949,7 +825,7 @@ test "default Array.flatMap guard precedes callback and source Get" {
       engine.call_json(
         "flatMapWithMapper",
         [],
-        policy=array_complex_guardrail_policy_969(1000L),
+        policy=budget_policy(1000L),
       )
     }) {
     Ok(_) => fail("expected flatMap to fail before callback calls")
@@ -994,7 +870,7 @@ test "default Array complex consumers keep zero-length fast returns" {
       #|}
     ),
   )
-  let policy = array_complex_guardrail_policy_969(1000L)
+  let policy = budget_policy(1000L)
   match
     catch_engine_error(() => engine.call_json("emptyResults", [], policy~)) {
     Ok(value) => json_inspect(value, content=[0, 0, 0, 0])
@@ -1035,7 +911,7 @@ test "default Array complex guards preserve prelude error precedence" {
       engine.call_json(
         "preludeErrors",
         [],
-        policy=array_complex_guardrail_policy_969(1000L),
+        policy=budget_policy(1000L),
       )
     }) {
     Ok(value) =>
@@ -1082,7 +958,7 @@ test "default Array.flat retains species effects before the guard" {
       engine.call_json(
         "flattenWithSpecies",
         [],
-        policy=array_complex_guardrail_policy_969(1000L),
+        policy=budget_policy(1000L),
       )
     }) {
     Ok(_) => fail("expected Array.flat to fail closed after species")

@@ -1,11 +1,5 @@
 ///|
-fn issue891_default_run_for_wb(source : String) -> @runtime.Value raise Error {
-  let (interp, _) = new_compiler_test_interpreter()
-  interp.run(@parser.parse(source, goal=@token.Script).stmts)
-}
-
-///|
-fn issue891_assert_evidence_for_wb(
+fn assert_array_foreach_route_for_wb(
   evidence : Ref[CandidateRouteEvidence],
 ) -> Unit raise Error {
   assert_true(evidence.val.summary.bytecode_starts > 0)
@@ -15,9 +9,9 @@ fn issue891_assert_evidence_for_wb(
 }
 
 ///|
-// Issue #891: Array.prototype.forEach preserves an abrupt Proxy
+// Array.prototype.forEach preserves an abrupt Proxy
 // [[HasProperty]] completion while the candidate child is bytecode.
-test "issue 891 candidate forEach preserves Proxy has abrupt completion" {
+test "candidate forEach preserves Proxy has abrupt completion" {
   let source =
     #|var events = [];
     #|var callbacks = 0;
@@ -29,16 +23,16 @@ test "issue 891 candidate forEach preserves Proxy has abrupt completion" {
     #|try { run(); }
     #|catch (error) { result = error instanceof Error ? "Error:" + error.message : "other"; }
     #|(each === Array.prototype.forEach) + ":" + result + ":" + events.join(",") + ":" + callbacks;
-  let default_value = issue891_default_run_for_wb(source)
+  let default_value = default_run_for_wb(source)
   assert_eq(default_value.to_string(), "true:Error:has:get:length,has:0:0")
   let (value, evidence) = candidate_run_with_evidence_for_wb(source)
   assert_eq(value.to_string(), "true:Error:has:get:length,has:0:0")
   assert_eq(default_value.to_string(), value.to_string())
-  issue891_assert_evidence_for_wb(evidence)
+  assert_array_foreach_route_for_wb(evidence)
 }
 
 ///|
-test "issue 891 forEach non-callable callback does not coerce after length" {
+test "forEach non-callable callback does not coerce after length" {
   let source =
     #|var events = [];
     #|var target = { length: 1 };
@@ -53,7 +47,7 @@ test "issue 891 forEach non-callable callback does not coerce after length" {
     #|try { run(); }
     #|catch (error) { result = error instanceof TypeError ? "TypeError:" + error.message : "other"; }
     #|result + ":" + events.join(",");
-  let default_value = issue891_default_run_for_wb(source)
+  let default_value = default_run_for_wb(source)
   assert_eq(
     default_value.to_string(),
     "TypeError:callback is not a function:get:length",
@@ -64,11 +58,11 @@ test "issue 891 forEach non-callable callback does not coerce after length" {
     "TypeError:callback is not a function:get:length",
   )
   assert_eq(default_value.to_string(), value.to_string())
-  issue891_assert_evidence_for_wb(evidence)
+  assert_array_foreach_route_for_wb(evidence)
 }
 
 ///|
-test "issue 891 candidate forEach callback receives value index object and thisArg" {
+test "candidate forEach callback receives value index object and thisArg" {
   let source =
     #|var receiver = { 0: "a", 1: "b", length: 2 };
     #|var thisArg = { marker: "!" };
@@ -81,15 +75,15 @@ test "issue 891 candidate forEach callback receives value index object and thisA
     #|  return seen.join(",") + ":" + (ignored === undefined);
     #|};
     #|run();
-  let default_value = issue891_default_run_for_wb(source)
+  let default_value = default_run_for_wb(source)
   let (value, evidence) = candidate_run_with_evidence_for_wb(source)
   assert_eq(value.to_string(), "a0true!,b1true!:true")
   assert_eq(default_value.to_string(), value.to_string())
-  issue891_assert_evidence_for_wb(evidence)
+  assert_array_foreach_route_for_wb(evidence)
 }
 
 ///|
-test "issue 891 candidate forEach snapshots length and observes holes inheritance and mutation" {
+test "candidate forEach snapshots length and observes holes inheritance and mutation" {
   let source =
     #|var proto = { 1: "inherited" };
     #|var receiver = Object.create(proto);
@@ -105,15 +99,15 @@ test "issue 891 candidate forEach snapshots length and observes holes inheritanc
     #|  return seen.join(",");
     #|};
     #|run();
-  let default_value = issue891_default_run_for_wb(source)
+  let default_value = default_run_for_wb(source)
   let (value, evidence) = candidate_run_with_evidence_for_wb(source)
   assert_eq(value.to_string(), "a:0,inherited:1,d:3")
   assert_eq(default_value.to_string(), value.to_string())
-  issue891_assert_evidence_for_wb(evidence)
+  assert_array_foreach_route_for_wb(evidence)
 }
 
 ///|
-test "issue 891 candidate forEach observes shift without extending the snapshot" {
+test "candidate forEach observes shift without extending the snapshot" {
   let source =
     #|var receiver = [1, 2, 3];
     #|var seen = [];
@@ -125,15 +119,15 @@ test "issue 891 candidate forEach observes shift without extending the snapshot"
     #|  return seen.join(",");
     #|};
     #|run();
-  let default_value = issue891_default_run_for_wb(source)
+  let default_value = default_run_for_wb(source)
   let (value, evidence) = candidate_run_with_evidence_for_wb(source)
   assert_eq(value.to_string(), "1:0,3:1")
   assert_eq(default_value.to_string(), value.to_string())
-  issue891_assert_evidence_for_wb(evidence)
+  assert_array_foreach_route_for_wb(evidence)
 }
 
 ///|
-test "issue 891 candidate forEach preserves Proxy length has get callback order" {
+test "candidate forEach preserves Proxy length has get callback order" {
   let source =
     #|var events = [];
     #|var target = { 0: "v", length: 1 };
@@ -148,15 +142,15 @@ test "issue 891 candidate forEach preserves Proxy length has get callback order"
     #|  return events.join(",");
     #|};
     #|run();
-  let default_value = issue891_default_run_for_wb(source)
+  let default_value = default_run_for_wb(source)
   let (value, evidence) = candidate_run_with_evidence_for_wb(source)
   assert_eq(value.to_string(), "get:length,has:0,get:0,callback:v:0:true")
   assert_eq(default_value.to_string(), value.to_string())
-  issue891_assert_evidence_for_wb(evidence)
+  assert_array_foreach_route_for_wb(evidence)
 }
 
 ///|
-test "issue 891 candidate forEach retains effects before abrupt Get" {
+test "candidate forEach retains effects before abrupt Get" {
   let source =
     #|var events = [];
     #|var target = { length: 2 };
@@ -168,15 +162,15 @@ test "issue 891 candidate forEach retains effects before abrupt Get" {
     #|  return result + ":" + events.join(",");
     #|};
     #|run();
-  let default_value = issue891_default_run_for_wb(source)
+  let default_value = default_run_for_wb(source)
   let (value, evidence) = candidate_run_with_evidence_for_wb(source)
   assert_eq(value.to_string(), "get:get")
   assert_eq(default_value.to_string(), value.to_string())
-  issue891_assert_evidence_for_wb(evidence)
+  assert_array_foreach_route_for_wb(evidence)
 }
 
 ///|
-test "issue 891 candidate forEach propagates abrupt length snapshot" {
+test "candidate forEach propagates abrupt length snapshot" {
   let source =
     #|var events = [];
     #|var receiver = {};
@@ -188,15 +182,15 @@ test "issue 891 candidate forEach propagates abrupt length snapshot" {
     #|  return result + ":" + events.join(",");
     #|};
     #|run();
-  let default_value = issue891_default_run_for_wb(source)
+  let default_value = default_run_for_wb(source)
   let (value, evidence) = candidate_run_with_evidence_for_wb(source)
   assert_eq(value.to_string(), "length:length")
   assert_eq(default_value.to_string(), value.to_string())
-  issue891_assert_evidence_for_wb(evidence)
+  assert_array_foreach_route_for_wb(evidence)
 }
 
 ///|
-test "issue 891 candidate forEach stops after callback abrupt completion" {
+test "candidate forEach stops after callback abrupt completion" {
   let source =
     #|var events = [];
     #|var receiver = { 0: "a", 1: "b", length: 2 };
@@ -207,15 +201,15 @@ test "issue 891 candidate forEach stops after callback abrupt completion" {
     #|  return result + ":" + events.join(",");
     #|};
     #|run();
-  let default_value = issue891_default_run_for_wb(source)
+  let default_value = default_run_for_wb(source)
   let (value, evidence) = candidate_run_with_evidence_for_wb(source)
   assert_eq(value.to_string(), "callback:a:0")
   assert_eq(default_value.to_string(), value.to_string())
-  issue891_assert_evidence_for_wb(evidence)
+  assert_array_foreach_route_for_wb(evidence)
 }
 
 ///|
-test "issue 891 candidate forEach reuses one Engine after abrupt and normal calls" {
+test "candidate forEach reuses one Engine after abrupt and normal calls" {
   let source =
     #|var mode = 0;
     #|var seen = [];
@@ -231,15 +225,15 @@ test "issue 891 candidate forEach reuses one Engine after abrupt and normal call
     #|mode = 1;
     #|run();
     #|first + ":" + seen.join(",");
-  let default_value = issue891_default_run_for_wb(source)
+  let default_value = default_run_for_wb(source)
   let (value, evidence) = candidate_run_with_evidence_for_wb(source)
   assert_eq(value.to_string(), "boom:a:0,a:0,b:1")
   assert_eq(default_value.to_string(), value.to_string())
-  issue891_assert_evidence_for_wb(evidence)
+  assert_array_foreach_route_for_wb(evidence)
 }
 
 ///|
-test "issue 891 candidate forEach callback queueMicrotask drains exactly once" {
+test "candidate forEach callback queueMicrotask drains exactly once" {
   let source =
     #|var queued = 0;
     #|var receiver = { 0: 1, length: 1 };
@@ -258,11 +252,11 @@ test "issue 891 candidate forEach callback queueMicrotask drains exactly once" {
   interp.drain_jobs()
   assert_eq(interp.global.get("queued").to_string(), "1")
   assert_eq(interp.agent.job_queue.length(), 0)
-  issue891_assert_evidence_for_wb(evidence)
+  assert_array_foreach_route_for_wb(evidence)
 }
 
 ///|
-test "issue 891 candidate forEach supports deep finite callback re-entry" {
+test "candidate forEach supports deep finite callback re-entry" {
   let source =
     #|var active = 0;
     #|var maximum = 0;
@@ -286,55 +280,55 @@ test "issue 891 candidate forEach supports deep finite callback re-entry" {
 }
 
 ///|
-test "issue 891 candidate forEach sibling map keeps its existing result path" {
+test "candidate forEach sibling map keeps its existing result path" {
   let source =
     #|var run = function() { return [1, 2].map(function(value) { return value + 1; }).join(","); };
     #|run();
-  let default_value = issue891_default_run_for_wb(source)
+  let default_value = default_run_for_wb(source)
   let (value, evidence) = candidate_run_with_evidence_for_wb(source)
   assert_eq(value.to_string(), "2,3")
   assert_eq(default_value.to_string(), value.to_string())
-  issue891_assert_evidence_for_wb(evidence)
+  assert_array_foreach_route_for_wb(evidence)
 }
 
 ///|
-test "issue 891 candidate forEach excludes sibling some" {
+test "candidate forEach excludes sibling some" {
   let source =
     #|var run = function() { return [1, 2].some(function(value) { return value === 1; }); };
     #|run();
-  let default_value = issue891_default_run_for_wb(source)
+  let default_value = default_run_for_wb(source)
   let (value, evidence) = candidate_run_with_evidence_for_wb(source)
   assert_eq(value.to_string(), "true")
   assert_eq(default_value.to_string(), value.to_string())
-  issue891_assert_evidence_for_wb(evidence)
+  assert_array_foreach_route_for_wb(evidence)
 }
 
 ///|
-test "issue 891 candidate forEach excludes sibling every" {
+test "candidate forEach excludes sibling every" {
   let source =
     #|var run = function() { return [1, 2].every(function(value) { return value === 1; }); };
     #|run();
-  let default_value = issue891_default_run_for_wb(source)
+  let default_value = default_run_for_wb(source)
   let (value, evidence) = candidate_run_with_evidence_for_wb(source)
   assert_eq(value.to_string(), "false")
   assert_eq(default_value.to_string(), value.to_string())
-  issue891_assert_evidence_for_wb(evidence)
+  assert_array_foreach_route_for_wb(evidence)
 }
 
 ///|
-test "issue 891 candidate forEach excludes sibling filter" {
+test "candidate forEach excludes sibling filter" {
   let source =
     #|var run = function() { return [1, 2].filter(function(value) { return value === 1; }).length; };
     #|run();
-  let default_value = issue891_default_run_for_wb(source)
+  let default_value = default_run_for_wb(source)
   let (value, evidence) = candidate_run_with_evidence_for_wb(source)
   assert_eq(value.to_string(), "1")
   assert_eq(default_value.to_string(), value.to_string())
-  issue891_assert_evidence_for_wb(evidence)
+  assert_array_foreach_route_for_wb(evidence)
 }
 
 ///|
-test "issue 891 callback depth rejection precedes callback body" {
+test "callback depth rejection precedes callback body" {
   let (interp, _) = new_compiler_test_interpreter()
   let _ = run_executor_neutral_bytecode(
     interp,
@@ -369,7 +363,7 @@ test "issue 891 callback depth rejection precedes callback body" {
 }
 
 ///|
-test "issue 891 sparse loop budget rejects before any callback" {
+test "sparse loop budget rejects before any callback" {
   let source =
     #|var callbacks = 0;
     #|var receiver = { length: 100 };
@@ -406,7 +400,7 @@ test "issue 891 sparse loop budget rejects before any callback" {
 }
 
 ///|
-test "issue 891 large finite sparse array-like yields without host recursion" {
+test "large finite sparse array-like yields without host recursion" {
   let source =
     #|var callbacks = 0;
     #|var receiver = { length: 1000000 };
@@ -417,11 +411,11 @@ test "issue 891 large finite sparse array-like yields without host recursion" {
     #|run();
   let (value, evidence) = candidate_run_with_evidence_for_wb(source)
   assert_eq(value.to_string(), "0")
-  issue891_assert_evidence_for_wb(evidence)
+  assert_array_foreach_route_for_wb(evidence)
 }
 
 ///|
-test "issue 891 exact identity excludes a replaced forEach" {
+test "exact identity excludes a replaced forEach" {
   let source =
     #|var original = Array.prototype.forEach;
     #|var receiver = { length: 1 };
@@ -432,15 +426,15 @@ test "issue 891 exact identity excludes a replaced forEach" {
     #|  return replacement + ":" + (intrinsic === undefined);
     #|};
     #|run();
-  let default_value = issue891_default_run_for_wb(source)
+  let default_value = default_run_for_wb(source)
   let (value, evidence) = candidate_run_with_evidence_for_wb(source)
   assert_eq(value.to_string(), "replacement:true")
   assert_eq(default_value.to_string(), value.to_string())
-  issue891_assert_evidence_for_wb(evidence)
+  assert_array_foreach_route_for_wb(evidence)
 }
 
 ///|
-test "issue 891 forEach callback captured through Proxy-backed with uses managed binding" {
+test "forEach callback captured through Proxy-backed with uses managed binding" {
   let source =
     #|var events = [];
     #|var target = { captured: 7 };
@@ -456,7 +450,7 @@ test "issue 891 forEach callback captured through Proxy-backed with uses managed
     #|String(target.seen) + ":" + events.join(",");
   let (value, evidence) = candidate_run_with_evidence_for_wb(source)
   assert_eq(value.to_string(), "8:has,unscopables,has,get")
-  issue891_assert_evidence_for_wb(evidence)
+  assert_array_foreach_route_for_wb(evidence)
 }
 
 ///|
@@ -738,20 +732,7 @@ test "candidate generic Array.lastIndexOf caller remains bytecode-eligible" {
 }
 
 ///|
-fn issue968_policy(step_budget : Int64) -> @runtime.ExecutionPolicy raise Error {
-  match
-    @runtime.ExecutionPolicy::new(
-      step_budget,
-      100L,
-      @runtime.InterruptionHandle(),
-    ) {
-    Ok(policy) => policy
-    Err(_) => fail("expected a valid bounded Array policy")
-  }
-}
-
-///|
-fn issue968_setup_source() -> String {
+fn array_progress_setup_source() -> String {
   (
     #|var values = Array(5000);
     #|for (var i = 0; i < 5000; i++) values[i] = i;
@@ -787,14 +768,14 @@ fn issue968_setup_source() -> String {
 }
 
 ///|
-fn issue968_assert_candidate_limit(
+fn assert_candidate_array_limit(
   interp : @interpreter.Interpreter,
   call_source : String,
 ) -> Unit raise Error {
   let evidence : Ref[CandidateRouteEvidence] = {
     val: CandidateRouteEvidence(trace=true),
   }
-  let caught : Error? = interp.with_execution_policy(issue968_policy(1000L), () => {
+  let caught : Error? = interp.with_execution_policy(wb_budget_policy(1000L), () => {
     try {
       ignore(
         run_candidate_program_with_recorder(
@@ -838,17 +819,17 @@ test "candidate residual Array methods observe each logical unit" {
   ]
   for call_source in calls {
     let interp = @interpreter.new_interpreter()
-    ignore(run_executor_neutral_bytecode(interp, issue968_setup_source()))
-    issue968_assert_candidate_limit(interp, call_source)
+    ignore(run_executor_neutral_bytecode(interp, array_progress_setup_source()))
+    assert_candidate_array_limit(interp, call_source)
   }
 }
 
 ///|
-fn issue968_native_index_callback(
+fn make_native_index_callback(
   trace : Ref[Array[Int32]],
   result : @runtime.Value,
 ) -> @runtime.Value {
-  @runtime.make_native_func(name="issue968NativeIndexCallback", args => {
+  @runtime.make_native_func(name="nativeIndexCallback", args => {
     if args.length() > 1 {
       match args[1] {
         @runtime.Value::Number(index) => trace.val.push(index.to_int())
@@ -860,8 +841,8 @@ fn issue968_native_index_callback(
 }
 
 ///|
-fn issue968_native_reducer(trace : Ref[Array[Int32]]) -> @runtime.Value {
-  @runtime.make_native_func(name="issue968NativeReducer", args => {
+fn make_native_reducer(trace : Ref[Array[Int32]]) -> @runtime.Value {
+  @runtime.make_native_func(name="nativeReducer", args => {
     if args.length() > 2 {
       match args[2] {
         @runtime.Value::Number(index) => trace.val.push(index.to_int())
@@ -873,7 +854,7 @@ fn issue968_native_reducer(trace : Ref[Array[Int32]]) -> @runtime.Value {
 }
 
 ///|
-fn issue968_assert_native_prefix(
+fn assert_native_callback_prefix(
   trace : Ref[Array[Int32]],
   reverse : Bool,
 ) -> Unit raise Error {
@@ -897,31 +878,31 @@ test "reverse observes upper index before its native getter" {
   let destination : Ref[String] = { val: "untouched", }
   let interp = @interpreter.new_interpreter()
   interp.global.def_builtin(
-    "issue968ReverseLowerGetter",
-    @runtime.make_native_func(name="issue968ReverseLowerGetter", _args => {
+    "reverseLowerGetter",
+    @runtime.make_native_func(name="reverseLowerGetter", _args => {
       events.val.push("lower")
       arm.val = true
       @runtime.Value::Number(0.0)
     }),
   )
   interp.global.def_builtin(
-    "issue968ReverseUpperGetter",
-    @runtime.make_native_func(name="issue968ReverseUpperGetter", _args => {
+    "reverseUpperGetter",
+    @runtime.make_native_func(name="reverseUpperGetter", _args => {
       events.val.push("upper")
       @runtime.Value::Number(1.0)
     }),
   )
   interp.global.def_builtin(
-    "issue968ReverseLowerSetter",
-    @runtime.make_native_func(name="issue968ReverseLowerSetter", _args => {
+    "reverseLowerSetter",
+    @runtime.make_native_func(name="reverseLowerSetter", _args => {
       events.val.push("lower-set")
       destination.val = "written"
       @runtime.Value::Undefined
     }),
   )
   interp.global.def_builtin(
-    "issue968ReverseUpperSetter",
-    @runtime.make_native_func(name="issue968ReverseUpperSetter", _args => {
+    "reverseUpperSetter",
+    @runtime.make_native_func(name="reverseUpperSetter", _args => {
       events.val.push("upper-set")
       destination.val = "written"
       @runtime.Value::Undefined
@@ -944,8 +925,8 @@ test "reverse observes upper index before its native getter" {
     interp.run(
       @parser.parse(
         "var observed = Array(2);" +
-        "Object.defineProperty(observed, '0', { configurable: true, get: issue968ReverseLowerGetter, set: issue968ReverseLowerSetter });" +
-        "Object.defineProperty(observed, '1', { configurable: true, get: issue968ReverseUpperGetter, set: issue968ReverseUpperSetter });",
+        "Object.defineProperty(observed, '0', { configurable: true, get: reverseLowerGetter, set: reverseLowerSetter });" +
+        "Object.defineProperty(observed, '1', { configurable: true, get: reverseUpperGetter, set: reverseUpperSetter });",
         goal=@token.Script,
       ).stmts,
     ),
@@ -975,42 +956,39 @@ test "candidate Array callbacks charge native host calls without guest overhead"
   let interp = @interpreter.new_interpreter()
   let trace : Ref[Array[Int32]] = { val: [], }
   interp.global.def_builtin(
-    "issue968NativeIndexCallback",
-    issue968_native_index_callback(trace, @runtime.Value::Bool(false)),
+    "nativeIndexCallback",
+    make_native_index_callback(trace, @runtime.Value::Bool(false)),
   )
-  interp.global.def_builtin(
-    "issue968NativeReducer",
-    issue968_native_reducer(trace),
-  )
+  interp.global.def_builtin("nativeReducer", make_native_reducer(trace))
   for
     (call_source, reverse) in [
-      ("values.map(issue968NativeIndexCallback);", false),
-      ("values.filter(issue968NativeIndexCallback);", false),
-      ("values.find(issue968NativeIndexCallback);", false),
-      ("values.findIndex(issue968NativeIndexCallback);", false),
-      ("values.findLast(issue968NativeIndexCallback);", true),
-      ("values.findLastIndex(issue968NativeIndexCallback);", true),
-      ("values.some(issue968NativeIndexCallback);", false),
+      ("values.map(nativeIndexCallback);", false),
+      ("values.filter(nativeIndexCallback);", false),
+      ("values.find(nativeIndexCallback);", false),
+      ("values.findIndex(nativeIndexCallback);", false),
+      ("values.findLast(nativeIndexCallback);", true),
+      ("values.findLastIndex(nativeIndexCallback);", true),
+      ("values.some(nativeIndexCallback);", false),
     ] {
     trace.val = []
-    ignore(run_executor_neutral_bytecode(interp, issue968_setup_source()))
-    issue968_assert_candidate_limit(interp, call_source)
-    issue968_assert_native_prefix(trace, reverse)
+    ignore(run_executor_neutral_bytecode(interp, array_progress_setup_source()))
+    assert_candidate_array_limit(interp, call_source)
+    assert_native_callback_prefix(trace, reverse)
   }
   for
     (call_source, reverse) in [
-      ("values.reduce(issue968NativeReducer, 0);", false),
-      ("values.reduceRight(issue968NativeReducer, 0);", true),
+      ("values.reduce(nativeReducer, 0);", false),
+      ("values.reduceRight(nativeReducer, 0);", true),
     ] {
     trace.val = []
-    ignore(run_executor_neutral_bytecode(interp, issue968_setup_source()))
-    issue968_assert_candidate_limit(interp, call_source)
-    issue968_assert_native_prefix(trace, reverse)
+    ignore(run_executor_neutral_bytecode(interp, array_progress_setup_source()))
+    assert_candidate_array_limit(interp, call_source)
+    assert_native_callback_prefix(trace, reverse)
   }
 }
 
 ///|
-fn issue968_mutator_setup_source() -> String {
+fn array_mutator_setup_source() -> String {
   (
     #|var values = Array(5000);
     #|for (var i = 0; i < 5000; i++) values[i] = i;
@@ -1042,10 +1020,8 @@ test "candidate Array mutators stop before the full destination state" {
   ]
   for (call_source, expected_state) in cases {
     let interp = @interpreter.new_interpreter()
-    ignore(
-      run_executor_neutral_bytecode(interp, issue968_mutator_setup_source()),
-    )
-    issue968_assert_candidate_limit(interp, call_source)
+    ignore(run_executor_neutral_bytecode(interp, array_mutator_setup_source()))
+    assert_candidate_array_limit(interp, call_source)
     let actual_state = interp
       .run(@parser.parse("mutatorState();", goal=@token.Script).stmts)
       .to_string()
@@ -1054,8 +1030,8 @@ test "candidate Array mutators stop before the full destination state" {
     }
   }
   let interp = @interpreter.new_interpreter()
-  ignore(run_executor_neutral_bytecode(interp, issue968_mutator_setup_source()))
-  issue968_assert_candidate_limit(interp, "mutatorReverse();")
+  ignore(run_executor_neutral_bytecode(interp, array_mutator_setup_source()))
+  assert_candidate_array_limit(interp, "mutatorReverse();")
 }
 
 ///|
@@ -1076,15 +1052,15 @@ test "Tree Array order observes before indexed getter work" {
     interp.run(
       @parser.parse(
         "var observed = Array(1); Object.defineProperty(observed, '0', {" +
-        "get: function() { issue968Log(); return 1; }});",
+        "get: function() { log(); return 1; }});",
         goal=@token.Script,
       ).stmts,
     ),
   )
   trace.val = []
   interp.global.def_builtin(
-    "issue968Log",
-    @runtime.make_native_func(name="issue968Log", _args => {
+    "log",
+    @runtime.make_native_func(name="log", _args => {
       trace.val.push("get")
       @runtime.Value::Number(1.0)
     }),
@@ -1151,7 +1127,7 @@ test "Array holes and early errors keep method-specific semantics" {
   assert_eq(trace.val.length(), 0)
   let empty_map = interp.get_property(empty, "map", @token.Loc::default())
   let completion : Result[@runtime.Value, Error] = interp.with_execution_policy(
-    issue968_policy(1L),
+    wb_budget_policy(1L),
     () => {
       Ok(
         interp.call_value(
@@ -1175,7 +1151,7 @@ test "Array holes and early errors keep method-specific semantics" {
 }
 
 ///|
-fn assert_candidate_array_complex_guard_969(
+fn assert_candidate_array_complex_guard(
   interp : @interpreter.Interpreter,
   call_source : String,
 ) -> Unit raise Error {
@@ -1242,6 +1218,6 @@ test "candidate Array complex guards reject before native work" {
     call_source in [
       "sortLarge();", "toSortLarge();", "flattenLarge();", "flatMapLarge();", "fromEmptyIterator();",
     ] {
-    assert_candidate_array_complex_guard_969(interp, call_source)
+    assert_candidate_array_complex_guard(interp, call_source)
   }
 }

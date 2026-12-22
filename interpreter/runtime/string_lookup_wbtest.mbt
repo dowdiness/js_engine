@@ -1,7 +1,7 @@
 ///|
 // The private lookup result must retain the distinction between an observable
 // property whose value is undefined and a genuinely absent property.
-test "issue 940 String lookup distinguishes Found undefined from Absent" {
+test "String lookup distinguishes Found undefined from Absent" {
   let interp = Interpreter::new()
   let string_proto = make_object(
     Map([]),
@@ -31,7 +31,7 @@ test "issue 940 String lookup distinguishes Found undefined from Absent" {
   match
     interp.get_property_key_with_receiver_result(
       boxed,
-      String_("issue940Absent"),
+      String_("absent"),
       String_("hello"),
       @token.Loc::default(),
     ) {
@@ -41,7 +41,7 @@ test "issue 940 String lookup distinguishes Found undefined from Absent" {
 }
 
 ///|
-test "issue 940 absent String property retains guarded builtin fallback" {
+test "absent String property retains guarded builtin fallback" {
   let fallback_calls : Ref[Int32] = { val: 0, }
   let hooks = {
     ..default_stdlib_hooks(),

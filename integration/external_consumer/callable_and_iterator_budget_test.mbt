@@ -1,37 +1,5 @@
 ///|
-fn default_issue_751_policy(
-  step_budget : Int64,
-  stack_depth_limit : Int64,
-) -> @js_engine.ExecutionPolicy raise Error {
-  match
-    @js_engine.ExecutionPolicy::new(
-      step_budget,
-      stack_depth_limit,
-      @js_engine.InterruptionHandle(),
-    ) {
-    Ok(policy) => policy
-    Err(_) => fail("expected a valid general callable execution policy")
-  }
-}
-
-///|
-fn assert_default_issue_751_depth_limit(
-  result : Result[Json, @js_engine.Diagnostic],
-  label : String,
-) -> Unit raise Error {
-  match result {
-    Ok(_) => fail("expected " + label + " to hit stack-depth-limit")
-    Err(diagnostic) => {
-      inspect(diagnostic.kind, content="stack-depth-limit")
-      inspect(diagnostic.operation, content="call")
-      inspect(diagnostic.phase, content="execute")
-      assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
-    }
-  }
-}
-
-///|
-fn setup_issue_751() -> TestHost raise Error {
+fn setup_general_callable_host() -> TestHost raise Error {
   let engine = TestHost::new()
   engine.eval(
     (
@@ -72,12 +40,12 @@ fn setup_issue_751() -> TestHost raise Error {
 
 ///|
 test "default general callable activations enforce stack-depth-limit without double-counting forwarding" {
-  let depth1 = default_issue_751_policy(100000L, 1L)
-  let depth2 = default_issue_751_policy(100000L, 2L)
-  let depth3 = default_issue_751_policy(100000L, 3L)
+  let depth1 = budget_policy(100000L, stack_depth_limit=1L)
+  let depth2 = budget_policy(100000L, stack_depth_limit=2L)
+  let depth3 = budget_policy(100000L, stack_depth_limit=3L)
 
   // All admitted (non-faulting) calls share one clean engine.
-  let ok_engine = setup_issue_751()
+  let ok_engine = setup_general_callable_host()
   match
     catch_engine_error(() => {
       ok_engine.call_json("extRecur", [Json::number(1.0)], policy=depth2)
@@ -189,8 +157,8 @@ test "default general callable activations enforce stack-depth-limit without dou
   ]
   for entry in reject_cases {
     let (fn_name, args, pol, label) = entry
-    let engine = setup_issue_751()
-    assert_default_issue_751_depth_limit(
+    let engine = setup_general_callable_host()
+    assert_stack_depth_limit(
       catch_engine_error(() => engine.call_json(fn_name, args, policy=pol)),
       label,
     )
@@ -199,39 +167,7 @@ test "default general callable activations enforce stack-depth-limit without dou
 }
 
 ///|
-fn default_issue_752_policy(
-  step_budget : Int64,
-  stack_depth_limit : Int64,
-) -> @js_engine.ExecutionPolicy raise Error {
-  match
-    @js_engine.ExecutionPolicy::new(
-      step_budget,
-      stack_depth_limit,
-      @js_engine.InterruptionHandle(),
-    ) {
-    Ok(policy) => policy
-    Err(_) => fail("expected a valid constructor execution policy")
-  }
-}
-
-///|
-fn assert_default_issue_752_depth_limit(
-  result : Result[Json, @js_engine.Diagnostic],
-  label : String,
-) -> Unit raise Error {
-  match result {
-    Ok(_) => fail("expected " + label + " to hit stack-depth-limit")
-    Err(diagnostic) => {
-      inspect(diagnostic.kind, content="stack-depth-limit")
-      inspect(diagnostic.operation, content="call")
-      inspect(diagnostic.phase, content="execute")
-      assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
-    }
-  }
-}
-
-///|
-fn setup_issue_752() -> TestHost raise Error {
+fn setup_constructor_callable_host() -> TestHost raise Error {
   let engine = TestHost::new()
   engine.eval(
     (
@@ -293,13 +229,13 @@ fn setup_issue_752() -> TestHost raise Error {
 
 ///|
 test "default constructor activations enforce stack-depth-limit without double-counting forwarding" {
-  let depth1 = default_issue_752_policy(100000L, 1L)
-  let depth2 = default_issue_752_policy(100000L, 2L)
-  let depth3 = default_issue_752_policy(100000L, 3L)
-  let depth4 = default_issue_752_policy(100000L, 4L)
+  let depth1 = budget_policy(100000L, stack_depth_limit=1L)
+  let depth2 = budget_policy(100000L, stack_depth_limit=2L)
+  let depth3 = budget_policy(100000L, stack_depth_limit=3L)
+  let depth4 = budget_policy(100000L, stack_depth_limit=4L)
 
   // All admitted (non-faulting) constructor calls share one clean engine.
-  let ok_engine = setup_issue_752()
+  let ok_engine = setup_constructor_callable_host()
   match
     catch_engine_error(() => {
       ok_engine.call_json("callCtor", [Json::number(1.0)], policy=depth3)
@@ -404,8 +340,8 @@ test "default constructor activations enforce stack-depth-limit without double-c
   ]
   for entry in reject_cases {
     let (fn_name, args, pol, label) = entry
-    let engine = setup_issue_752()
-    assert_default_issue_752_depth_limit(
+    let engine = setup_constructor_callable_host()
+    assert_stack_depth_limit(
       catch_engine_error(() => engine.call_json(fn_name, args, policy=pol)),
       label,
     )
@@ -414,38 +350,7 @@ test "default constructor activations enforce stack-depth-limit without double-c
 }
 
 ///|
-fn default_issue_755_policy(
-  step_budget : Int64,
-) -> @js_engine.ExecutionPolicy raise Error {
-  match
-    @js_engine.ExecutionPolicy::new(
-      step_budget,
-      100L,
-      @js_engine.InterruptionHandle(),
-    ) {
-    Ok(policy) => policy
-    Err(_) => fail("expected a valid iterator/array-like execution policy")
-  }
-}
-
-///|
-fn assert_default_issue_755_limit(
-  result : Result[Json, @js_engine.Diagnostic],
-  label : String,
-) -> Unit raise Error {
-  match result {
-    Ok(_) => fail("expected " + label + " to exhaust the execution budget")
-    Err(diagnostic) => {
-      inspect(diagnostic.kind, content="execution-limit")
-      inspect(diagnostic.operation, content="call")
-      inspect(diagnostic.phase, content="execute")
-      assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
-    }
-  }
-}
-
-///|
-fn setup_issue_755() -> TestHost raise Error {
+fn setup_iterator_arraylike_host() -> TestHost raise Error {
   let engine = TestHost::new()
   engine.eval(
     (
@@ -486,7 +391,7 @@ fn setup_issue_755() -> TestHost raise Error {
 
 ///|
 test "default iterator and array-like traversal observes execution budget" {
-  let budget = default_issue_755_policy(1000L)
+  let budget = budget_policy(1000L)
   let cases = [
     ("runArraySpread", "array literal spread"),
     ("runCallSpread", "call spread"),
@@ -501,14 +406,14 @@ test "default iterator and array-like traversal observes execution budget" {
   ]
   for entry in cases {
     let (fn_name, label) = entry
-    let engine = setup_issue_755()
-    assert_default_issue_755_limit(
+    let engine = setup_iterator_arraylike_host()
+    assert_budget_limit(
       catch_engine_error(() => engine.call_json(fn_name, [], policy=budget)),
       label,
     )
     assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
   }
-  let small_engine = setup_issue_755()
+  let small_engine = setup_iterator_arraylike_host()
   match
     catch_engine_error(() => {
       small_engine.call_json("runSmall", [], policy=budget)

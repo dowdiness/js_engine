@@ -1,11 +1,11 @@
-// Focused Bytecode benchmark for issue #931.
+// Focused Bytecode benchmark for UpdateName property-chain vs loop control.
 //
 // Candidate route hygiene for the same shared PROPERTY_CHAIN_SRC is asserted
-// in compiler/issue_931_update_name_wbtest.mbt. Parsing, lowering, verifier
+// in compiler/update_expression_wbtest.mbt. Parsing, lowering, verifier
 // work, interpreter setup, and correctness checks stay outside timed regions.
 
 ///|
-test "issue931/bytecode_property_chain_vs_loop_control" (b : @bench.T) {
+test "bytecode_property_chain_vs_loop_control" (b : @bench.T) {
   let loop_control_source =
     #|var total = 0;
     #|for (var i = 0; i < 10000; i++) { total = total + 1; }

@@ -1,36 +1,5 @@
 ///|
-fn candidate_issue_970_policy(
-  step_budget : Int64,
-) -> @js_engine.ExecutionPolicy raise Error {
-  match
-    @js_engine.ExecutionPolicy::new(
-      step_budget,
-      100L,
-      @js_engine.InterruptionHandle(),
-    ) {
-    Ok(policy) => policy
-    Err(_) => fail("expected a valid TypedArray progress execution policy")
-  }
-}
-
-///|
-fn assert_candidate_issue_970_limit(
-  result : Result[Json, @js_engine.Diagnostic],
-  label : String,
-) -> Unit raise Error {
-  match result {
-    Ok(_) => fail("expected " + label + " to exhaust the execution budget")
-    Err(diagnostic) => {
-      inspect(diagnostic.kind, content="execution-limit")
-      inspect(diagnostic.operation, content="call")
-      inspect(diagnostic.phase, content="execute")
-      assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
-    }
-  }
-}
-
-///|
-fn setup_candidate_issue_970() -> TestHost raise Error {
+fn setup_typedarray_host() -> TestHost raise Error {
   let engine = TestHost::new()
   engine.eval(
     (
@@ -53,7 +22,7 @@ fn setup_candidate_issue_970() -> TestHost raise Error {
 
 ///|
 test "candidate TypedArray methods observe logical element budget" {
-  let budget = candidate_issue_970_policy(1000L)
+  let budget = budget_policy(1000L)
   let cases = [
     ("runIncludes", "TypedArray.prototype.includes"),
     ("runFill", "TypedArray.prototype.fill"),
@@ -64,58 +33,20 @@ test "candidate TypedArray methods observe logical element budget" {
   ]
   for entry in cases {
     let (fn_name, label) = entry
-    let engine = setup_candidate_issue_970()
-    assert_candidate_issue_970_limit(
+    let engine = setup_typedarray_host()
+    assert_budget_limit(
       catch_engine_error(() => engine.call_json(fn_name, [], policy=budget)),
       label,
     )
     assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
   }
-  let small_engine = setup_candidate_issue_970()
+  let small_engine = setup_typedarray_host()
   match
     catch_engine_error(() => {
       small_engine.call_json("runSmall", [], policy=budget)
     }) {
     Ok(value) => json_inspect(value, content=[true, "3,2,1", "1,9,3"])
     Err(diagnostic) => fail(diagnostic.message)
-  }
-}
-
-///|
-fn typedarray_native_guardrail_policy_971(
-  step_budget : Int64,
-) -> @js_engine.ExecutionPolicy raise Error {
-  match
-    @js_engine.ExecutionPolicy::new(
-      step_budget,
-      100L,
-      @js_engine.InterruptionHandle(),
-    ) {
-    Ok(policy) => policy
-    Err(_) => fail("expected a valid TypedArray guard policy")
-  }
-}
-
-///|
-fn expect_candidate_typedarray_guard_971(
-  engine : TestHost,
-  function_name : String,
-) -> Unit raise Error {
-  match
-    catch_engine_error(() => {
-      engine.call_json(
-        function_name,
-        [],
-        policy=typedarray_native_guardrail_policy_971(1000L),
-      )
-    }) {
-    Ok(_) => fail("expected candidate TypedArray native work to fail closed")
-    Err(diagnostic) => {
-      inspect(diagnostic.kind, content="execution-limit")
-      inspect(diagnostic.operation, content="call")
-      inspect(diagnostic.phase, content="execute")
-      assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
-    }
   }
 }
 
@@ -148,7 +79,7 @@ test "candidate TypedArray complex guards reject before native work" {
     ] {
     let engine = TestHost::new()
     engine.eval(src)
-    expect_candidate_typedarray_guard_971(engine, function_name)
+    expect_budget_guard_rejection(engine, function_name)
     assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
     for line in engine.console.take_output() {
       events.push(line)
@@ -187,7 +118,7 @@ test "candidate TypedArray guards fault Agent after budget exhaustion" {
     "var large = new Uint8Array(100000); " +
     "function sortLarge() { large.sort(); return large.length; }",
   )
-  expect_candidate_typedarray_guard_971(engine, "sortLarge")
+  expect_budget_guard_rejection(engine, "sortLarge")
   assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
   match catch_engine_error(() => engine.eval("1 + 1")) {
     Ok(_) => fail("expected faulted Agent to reject follow-up eval")

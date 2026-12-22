@@ -2,18 +2,18 @@
 test "candidate retained class field uses its defining source plan" {
   let engine = TestHost::new()
   engine.eval(
-    "globalThis.Issue989Holder = class _Issue989Holder { " +
+    "globalThis.FieldHolder = class _FieldHolder { " +
     "field = () => 42; };",
   )
   engine.eval(
     (
-      #|const { Issue989Holder } = globalThis;
-      #|const issue989Holder = new Issue989Holder();
-      #|var issue989Result = issue989Holder.field();
-      #|function issue989ReadResult() { return issue989Result; }
+      #|const { FieldHolder } = globalThis;
+      #|const holder = new FieldHolder();
+      #|var result = holder.field();
+      #|function readResult() { return result; }
     ),
   )
-  json_inspect(engine.call_json("issue989ReadResult", []), content=42)
+  json_inspect(engine.call_json("readResult", []), content=42)
 }
 
 ///|
@@ -22,30 +22,30 @@ test "candidate root does not lend its materializer to retained async work" {
   engine.eval(
     (
       #|1 ** 2;
-      #|globalThis.issue991RetainedAsync = async () => {
+      #|globalThis.retainedAsync = async () => {
       #|  return (() => 42)();
       #|};
-      #|function issue991ReadAsyncType() {
-      #|  return typeof globalThis.issue991RetainedAsync;
+      #|function readAsyncType() {
+      #|  return typeof globalThis.retainedAsync;
       #|}
     ),
   )
   json_inspect(
-    engine.call_json("issue991ReadAsyncType", []),
+    engine.call_json("readAsyncType", []),
     content="function",
   )
   engine.eval(
     (
-      #|var issue991Result = -1;
-      #|var issue991Error = "";
-      #|globalThis.issue991RetainedAsync()
-      #|  .then(value => { issue991Result = value; })
-      #|  .catch(error => { issue991Error = `${error.name}: ${error.message}`; });
-      #|function issue991ReadState() { return [issue991Result, issue991Error]; }
+      #|var result = -1;
+      #|var error = "";
+      #|globalThis.retainedAsync()
+      #|  .then(value => { result = value; })
+      #|  .catch(error => { error = `${error.name}: ${error.message}`; });
+      #|function readState() { return [result, error]; }
     ),
   )
   let _ = engine.drain_microtasks()
-  json_inspect(engine.call_json("issue991ReadState", []), content=[42, ""])
+  json_inspect(engine.call_json("readState", []), content=[42, ""])
 }
 
 ///|
@@ -54,23 +54,23 @@ test "candidate root does not lend its materializer to extended async work" {
   engine.eval(
     (
       #|1 ** 2;
-      #|globalThis.issue991RetainedAsyncExt = async (value = 40, ...rest) => {
+      #|globalThis.retainedAsyncExt = async (value = 40, ...rest) => {
       #|  return (() => value + rest[0])();
       #|};
     ),
   )
   engine.eval(
     (
-      #|var issue991ExtResult = -1;
-      #|var issue991ExtError = "";
-      #|globalThis.issue991RetainedAsyncExt(undefined, 2)
-      #|  .then(value => { issue991ExtResult = value; })
-      #|  .catch(error => { issue991ExtError = `${error.name}: ${error.message}`; });
-      #|function issue991ReadExtState() {
-      #|  return [issue991ExtResult, issue991ExtError];
+      #|var extResult = -1;
+      #|var extError = "";
+      #|globalThis.retainedAsyncExt(undefined, 2)
+      #|  .then(value => { extResult = value; })
+      #|  .catch(error => { extError = `${error.name}: ${error.message}`; });
+      #|function readExtState() {
+      #|  return [extResult, extError];
       #|}
     ),
   )
   let _ = engine.drain_microtasks()
-  json_inspect(engine.call_json("issue991ReadExtState", []), content=[42, ""])
+  json_inspect(engine.call_json("readExtState", []), content=[42, ""])
 }

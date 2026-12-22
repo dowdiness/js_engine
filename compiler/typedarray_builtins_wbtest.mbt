@@ -46,7 +46,7 @@ test "RED: candidate TypedArray.includes must charge each logical element" {
 }
 
 ///|
-fn issue970_assert_execution_limit(
+fn assert_typedarray_execution_limit(
   interp : @interpreter.Interpreter,
   call_source : String,
 ) -> Unit raise Error {
@@ -90,7 +90,7 @@ fn issue970_assert_execution_limit(
 }
 
 ///|
-fn issue970_assert_precondition_error(
+fn assert_typedarray_precondition_error(
   interp : @interpreter.Interpreter,
   call_source : String,
 ) -> Unit raise Error {
@@ -172,7 +172,7 @@ test "candidate TypedArray consumers charge logical work units" {
     "withLarge();", "fromArrayLike();", "fromArrayLikeMapped();", "constructArrayLike();",
   ]
   for call_source in calls {
-    issue970_assert_execution_limit(interp, call_source)
+    assert_typedarray_execution_limit(interp, call_source)
   }
 }
 
@@ -234,7 +234,7 @@ test "candidate TypedArray preconditions run before element work" {
     "badDetach();",
   ]
   for call_source in calls {
-    issue970_assert_precondition_error(interp, call_source)
+    assert_typedarray_precondition_error(interp, call_source)
   }
 }
 
@@ -243,8 +243,8 @@ test "candidate TypedArray native callbacks stop at the execution boundary" {
   let interp = @interpreter.new_interpreter()
   let trace : Ref[Array[Int32]] = { val: [], }
   interp.global.def_builtin(
-    "issue970NativeCallback",
-    @runtime.make_native_func(name="issue970NativeCallback", args => {
+    "nativeCallback",
+    @runtime.make_native_func(name="nativeCallback", args => {
       match args[1] {
         @runtime.Value::Number(index) => trace.val.push(index.to_int())
         _ => ()
@@ -254,7 +254,7 @@ test "candidate TypedArray native callbacks stop at the execution boundary" {
   )
   let setup_source =
     #|var large = new Uint8Array(5000);
-    #|function callbackRun(){ return large.forEach(issue970NativeCallback); }
+    #|function callbackRun(){ return large.forEach(nativeCallback); }
   ignore(run_executor_neutral_bytecode(interp, setup_source))
   let policy = match
     @runtime.ExecutionPolicy::new(1000L, 100L, @runtime.InterruptionHandle()) {
@@ -377,7 +377,7 @@ test "candidate TypedArray arraylike reads stop before the sentinel" {
 }
 
 ///|
-fn issue970_global_index(
+fn typedarray_global_index(
   interp : @interpreter.Interpreter,
   name : String,
   index : Int32,
@@ -413,25 +413,25 @@ test "candidate TypedArray writes stop before later destinations" {
     #|function setRun(){ setTarget.set(setSource); }
   ignore(run_executor_neutral_bytecode(interp, setup_source))
 
-  issue970_assert_execution_limit(interp, "fillRun();")
-  assert_eq(issue970_global_index(interp, "fillTarget", 0), "1")
-  assert_eq(issue970_global_index(interp, "fillTarget", 4999), "9")
+  assert_typedarray_execution_limit(interp, "fillRun();")
+  assert_eq(typedarray_global_index(interp, "fillTarget", 0), "1")
+  assert_eq(typedarray_global_index(interp, "fillTarget", 4999), "9")
 
-  issue970_assert_execution_limit(interp, "reverseRun();")
-  assert_eq(issue970_global_index(interp, "reverseTarget", 0), "2")
-  assert_eq(issue970_global_index(interp, "reverseTarget", 2500), "3")
+  assert_typedarray_execution_limit(interp, "reverseRun();")
+  assert_eq(typedarray_global_index(interp, "reverseTarget", 0), "2")
+  assert_eq(typedarray_global_index(interp, "reverseTarget", 2500), "3")
 
-  issue970_assert_execution_limit(interp, "copyRun();")
-  assert_eq(issue970_global_index(interp, "copyTarget", 0), "4")
-  assert_eq(issue970_global_index(interp, "copyTarget", 698), "9")
+  assert_typedarray_execution_limit(interp, "copyRun();")
+  assert_eq(typedarray_global_index(interp, "copyTarget", 0), "4")
+  assert_eq(typedarray_global_index(interp, "copyTarget", 698), "9")
 
-  issue970_assert_execution_limit(interp, "setRun();")
-  assert_eq(issue970_global_index(interp, "setTarget", 0), "4")
-  assert_eq(issue970_global_index(interp, "setTarget", 699), "9")
+  assert_typedarray_execution_limit(interp, "setRun();")
+  assert_eq(typedarray_global_index(interp, "setTarget", 0), "4")
+  assert_eq(typedarray_global_index(interp, "setTarget", 699), "9")
 }
 
 ///|
-fn assert_candidate_typedarray_complex_guard_971(
+fn assert_candidate_typedarray_complex_guard(
   interp : @interpreter.Interpreter,
   call_source : String,
 ) -> Unit raise Error {
@@ -500,6 +500,6 @@ test "candidate TypedArray complex guards reject before native work" {
       "sortLarge();", "toSortLarge();", "fromEmptyIterator();", "constructFromArray();",
       "constructFromObject();",
     ] {
-    assert_candidate_typedarray_complex_guard_971(interp, call_source)
+    assert_candidate_typedarray_complex_guard(interp, call_source)
   }
 }

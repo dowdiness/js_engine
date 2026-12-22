@@ -1,17 +1,10 @@
 ///|
-// Issue #888 entry-gate and managed-route coverage. These tests require
+// entry-gate and managed-route coverage. These tests require
 // candidate bytecode admission only for array/call iterable spread and retain
 // typed pre-start exclusions for constructor and direct-eval spread.
 
 ///|
-fn issue888_candidate_route_for_wb(
-  source : String,
-) -> (@runtime.Value, Ref[CandidateRouteEvidence]) raise Error {
-  candidate_run_with_evidence_for_wb(source)
-}
-
-///|
-fn issue888_assert_root_bytecode_for_wb(
+fn assert_spread_root_bytecode_for_wb(
   evidence : Ref[CandidateRouteEvidence],
 ) -> Unit raise Error {
   let root_id = match evidence.val.events[0] {
@@ -25,13 +18,12 @@ fn issue888_assert_root_bytecode_for_wb(
       CandidateRoutePreparedEvent(prepared) if prepared.activation_id == root_id =>
         match prepared.decision {
           UseBytecode(_) => prepared_bytecode = true
-          UseTreeWalker(_) => fail("issue 888 root selected Tree-walker")
+          UseTreeWalker(_) => fail("root selected Tree-walker")
         }
       CandidateRouteStartedEvent(started) if started.activation_id == root_id =>
         match started.executor {
           CandidateBytecodeExecutor => started_bytecode = true
-          CandidateTreeWalkerExecutor =>
-            fail("issue 888 root started Tree-walker")
+          CandidateTreeWalkerExecutor => fail("root started Tree-walker")
         }
       _ => ()
     }
@@ -41,13 +33,13 @@ fn issue888_assert_root_bytecode_for_wb(
 }
 
 ///|
-test "RED issue 888 candidate array spread must start bytecode" {
+test "candidate array spread must start bytecode" {
   let source =
     #|var xs = [0, ...[1, 2], 3];
     #|xs.length;
-  let (value, evidence) = issue888_candidate_route_for_wb(source)
+  let (value, evidence) = candidate_run_with_evidence_for_wb(source)
   assert_eq(value.to_string(), "4")
-  issue888_assert_root_bytecode_for_wb(evidence)
+  assert_spread_root_bytecode_for_wb(evidence)
   guard evidence.val.summary.bytecode_starts > 0 else {
     fail("array iterable spread remained on the Tree-walker")
   }
@@ -57,14 +49,14 @@ test "RED issue 888 candidate array spread must start bytecode" {
 }
 
 ///|
-test "RED issue 888 candidate plain and receiver calls must start bytecode" {
+test "candidate plain and receiver calls must start bytecode" {
   let source =
     #|function take(first, second, third) { return third; }
     #|var obj = { value: 7, take: function(first, second) { return this.value; } };
     #|take(1, ...[2], 3) + ":" + obj.take(...[1, 2]);
-  let (value, evidence) = issue888_candidate_route_for_wb(source)
+  let (value, evidence) = candidate_run_with_evidence_for_wb(source)
   assert_eq(value.to_string(), "3:7")
-  issue888_assert_root_bytecode_for_wb(evidence)
+  assert_spread_root_bytecode_for_wb(evidence)
   guard evidence.val.summary.bytecode_starts > 0 else {
     fail("call iterable spread remained on the Tree-walker")
   }
@@ -74,16 +66,16 @@ test "RED issue 888 candidate plain and receiver calls must start bytecode" {
 }
 
 ///|
-test "RED issue 888 preserves multiple spreads holes and left-to-right order" {
+test "preserves multiple spreads holes and left-to-right order" {
   let array_source =
     #|var left = [1];
     #|var right = [3];
     #|[0, ...left, , ...right, 4].join(",");
-  let (array_value, array_evidence) = issue888_candidate_route_for_wb(
+  let (array_value, array_evidence) = candidate_run_with_evidence_for_wb(
     array_source,
   )
   assert_eq(array_value.to_string(), "0,1,,3,4")
-  issue888_assert_root_bytecode_for_wb(array_evidence)
+  assert_spread_root_bytecode_for_wb(array_evidence)
   assert_eq(array_evidence.val.summary.fallback_violations, 0)
   assert_eq(array_evidence.val.summary.replay_violations, 0)
   assert_eq(array_evidence.val.summary.active_activations, 0)
@@ -97,16 +89,18 @@ test "RED issue 888 preserves multiple spreads holes and left-to-right order" {
     #|  return this.collector + ":" + [first, second, third, fourth].join(",");
     #|}, collector: "receiver" };
     #|collect(0, ...left, 2, ...right, 4) + ":" + obj.collect(...left, 2, ...right);
-  let (call_value, call_evidence) = issue888_candidate_route_for_wb(call_source)
+  let (call_value, call_evidence) = candidate_run_with_evidence_for_wb(
+    call_source,
+  )
   assert_eq(call_value.to_string(), "0,1,2,3,4:receiver:1,2,3,")
-  issue888_assert_root_bytecode_for_wb(call_evidence)
+  assert_spread_root_bytecode_for_wb(call_evidence)
   assert_eq(call_evidence.val.summary.fallback_violations, 0)
   assert_eq(call_evidence.val.summary.replay_violations, 0)
   assert_eq(call_evidence.val.summary.active_activations, 0)
 }
 
 ///|
-test "RED issue 888 candidate custom iterator records one ordered pass" {
+test "candidate custom iterator records one ordered pass" {
   let source =
     #|var log = "";
     #|var iterable = {};
@@ -122,9 +116,9 @@ test "RED issue 888 candidate custom iterator records one ordered pass" {
     #|} });
     #|var xs = ["before", ...iterable, "after"];
     #|log + ":" + xs.join(",");
-  let (value, evidence) = issue888_candidate_route_for_wb(source)
+  let (value, evidence) = candidate_run_with_evidence_for_wb(source)
   assert_eq(value.to_string(), "n0v0n1v1n2:before,0,1,after")
-  issue888_assert_root_bytecode_for_wb(evidence)
+  assert_spread_root_bytecode_for_wb(evidence)
   guard evidence.val.summary.bytecode_starts > 0 else {
     fail("custom iterator spread remained on the Tree-walker")
   }
@@ -134,7 +128,7 @@ test "RED issue 888 candidate custom iterator records one ordered pass" {
 }
 
 ///|
-test "issue 888 candidate callable Proxy iterator keeps route hygiene" {
+test "candidate callable Proxy iterator keeps route hygiene" {
   let source =
     #|var iterable = {};
     #|var calls = 0;
@@ -145,9 +139,9 @@ test "issue 888 candidate callable Proxy iterator keeps route hygiene" {
     #|  }
     #|});
     #|[...iterable].join(",") + ":" + calls;
-  let (value, evidence) = issue888_candidate_route_for_wb(source)
+  let (value, evidence) = candidate_run_with_evidence_for_wb(source)
   assert_eq(value.to_string(), "1,2:1")
-  issue888_assert_root_bytecode_for_wb(evidence)
+  assert_spread_root_bytecode_for_wb(evidence)
   guard evidence.val.summary.bytecode_starts > 0 else {
     fail("nested array iterator callback must start Bytecode")
   }
@@ -157,10 +151,10 @@ test "issue 888 candidate callable Proxy iterator keeps route hygiene" {
 }
 
 ///|
-test "RED issue 888 constructor and direct eval spread stay excluded" {
+test "constructor and direct eval spread stay excluded" {
   let ctor_source =
     #|new Object(...[9]).toString();
-  let (constructor_value, constructor_evidence) = issue888_candidate_route_for_wb(
+  let (constructor_value, constructor_evidence) = candidate_run_with_evidence_for_wb(
     ctor_source,
   )
   assert_eq(constructor_value.to_string(), "9")
@@ -170,25 +164,20 @@ test "RED issue 888 constructor and direct eval spread stay excluded" {
     #|var result = 0;
     #|eval(...["result = 4"]);
     #|result;
-  let (eval_value, eval_evidence) = issue888_candidate_route_for_wb(direct_eval)
+  let (eval_value, eval_evidence) = candidate_run_with_evidence_for_wb(
+    direct_eval,
+  )
   assert_eq(eval_value.to_string(), "4")
   assert_eq(eval_evidence.val.summary.bytecode_starts, 0)
   assert_eq(eval_evidence.val.summary.active_activations, 0)
 }
 
 ///|
-// Issue #889 candidate-route coverage for the runtime-owned CopyDataProperties
+// candidate-route coverage for the runtime-owned CopyDataProperties
 // operation and its closed completion boundary.
 
 ///|
-fn issue889_candidate_route_for_wb(
-  source : String,
-) -> (@runtime.Value, Ref[CandidateRouteEvidence]) raise Error {
-  candidate_run_with_evidence_for_wb(source)
-}
-
-///|
-fn issue889_assert_root_bytecode_for_wb(
+fn assert_copy_data_root_bytecode_for_wb(
   source : String,
   evidence : Ref[CandidateRouteEvidence],
 ) -> Unit raise Error {
@@ -207,7 +196,7 @@ fn issue889_assert_root_bytecode_for_wb(
         prepared += 1
         match item.decision {
           UseBytecode(_) => ()
-          UseTreeWalker(_) => fail("issue 889 root selected Tree-walker")
+          UseTreeWalker(_) => fail("root selected Tree-walker")
         }
       }
       CandidateRouteStartedEvent(item) if bytecode_source_identity_coordinates_equal_for_wb(
@@ -227,36 +216,36 @@ fn issue889_assert_root_bytecode_for_wb(
 }
 
 ///|
-test "issue 889 candidate object spread starts bytecode" {
+test "candidate object spread starts bytecode" {
   let source =
     #|var source = { a: 1, b: 2 };
     #|var copy = { before: 0, ...source, after: 3 };
     #|copy.before + ":" + copy.a + "," + copy.b + "," + copy.after;
-  let (value, evidence) = issue889_candidate_route_for_wb(source)
+  let (value, evidence) = candidate_run_with_evidence_for_wb(source)
   assert_eq(value.to_string(), "0:1,2,3")
-  issue889_assert_root_bytecode_for_wb(source, evidence)
+  assert_copy_data_root_bytecode_for_wb(source, evidence)
   assert_eq(evidence.val.summary.fallback_violations, 0)
   assert_eq(evidence.val.summary.replay_violations, 0)
   assert_eq(evidence.val.summary.active_activations, 0)
 }
 
 ///|
-test "issue 889 candidate preserves object spread source order" {
+test "candidate preserves object spread source order" {
   let source =
     #|var log = [];
     #|var source = { get z() { log.push("z"); return 2; }, get a() { log.push("a"); return 1; } };
     #|var copy = { ...source };
     #|log.join(",") + ":" + copy.z + ":" + copy.a;
-  let (value, evidence) = issue889_candidate_route_for_wb(source)
+  let (value, evidence) = candidate_run_with_evidence_for_wb(source)
   assert_eq(value.to_string(), "z,a:2:1")
-  issue889_assert_root_bytecode_for_wb(source, evidence)
+  assert_copy_data_root_bytecode_for_wb(source, evidence)
   assert_eq(evidence.val.summary.fallback_violations, 0)
   assert_eq(evidence.val.summary.replay_violations, 0)
   assert_eq(evidence.val.summary.active_activations, 0)
 }
 
 ///|
-test "issue 889 candidate object spread abrupt completion retains lifecycle evidence" {
+test "candidate object spread abrupt completion retains lifecycle evidence" {
   let source =
     #|var events = [];
     #|function failSpread() {
@@ -269,7 +258,7 @@ test "issue 889 candidate object spread abrupt completion retains lifecycle evid
     #|var kind = "none";
     #|try { failSpread(); } catch (error) { kind = error instanceof Error ? "Error" : "other"; }
     #|events.join("") + ":" + kind;
-  let (value, evidence) = issue889_candidate_route_for_wb(source)
+  let (value, evidence) = candidate_run_with_evidence_for_wb(source)
   assert_eq(value.to_string(), "ab:Error")
   assert_true(evidence.val.summary.abrupt_completions > 0)
   assert_eq(evidence.val.summary.fallback_violations, 0)
@@ -278,7 +267,7 @@ test "issue 889 candidate object spread abrupt completion retains lifecycle evid
 }
 
 ///|
-test "issue 889 candidate object spread supports finite getter re-entry" {
+test "candidate object spread supports finite getter re-entry" {
   let source =
     #|function recurse(n) {
     #|  if (n === 0) return 0;
@@ -286,7 +275,7 @@ test "issue 889 candidate object spread supports finite getter re-entry" {
     #|  return { ...source }.value;
     #|}
     #|recurse(24);
-  let (value, evidence) = issue889_candidate_route_for_wb(source)
+  let (value, evidence) = candidate_run_with_evidence_for_wb(source)
   assert_eq(value.to_string(), "0")
   assert_eq(evidence.val.summary.fallback_violations, 0)
   assert_eq(evidence.val.summary.replay_violations, 0)
@@ -294,7 +283,7 @@ test "issue 889 candidate object spread supports finite getter re-entry" {
 }
 
 ///|
-test "issue 889 object rest stays on the pre-start TreeWalker route" {
+test "object rest stays on the pre-start TreeWalker route" {
   let source =
     #|var { x, ...rest } = { x: 1, y: 2 };
     #|rest.y;
@@ -306,7 +295,7 @@ test "issue 889 object rest stays on the pre-start TreeWalker route" {
     UseTreeWalker(CandidateLoweringUnsupported(_)) => ()
     UseBytecode(_) => fail("object rest unexpectedly selected bytecode")
   }
-  let (value, evidence) = issue889_candidate_route_for_wb(source)
+  let (value, evidence) = candidate_run_with_evidence_for_wb(source)
   assert_eq(value.to_string(), "2")
   assert_eq(evidence.val.summary.tree_starts, 1)
   assert_eq(evidence.val.summary.bytecode_starts, 0)
@@ -336,7 +325,7 @@ test "issue 889 object rest stays on the pre-start TreeWalker route" {
 }
 
 ///|
-test "issue 889 candidate object spread preserves Proxy trap order" {
+test "candidate object spread preserves Proxy trap order" {
   let source =
     #|var events = [];
     #|var target = { a: 1, b: 2 };
@@ -347,7 +336,7 @@ test "issue 889 candidate object spread preserves Proxy trap order" {
     #|});
     #|var copy = { ...source };
     #|events.join(",") + ":" + copy.a + ":" + copy.b;
-  let (value, evidence) = issue889_candidate_route_for_wb(source)
+  let (value, evidence) = candidate_run_with_evidence_for_wb(source)
   assert_eq(value.to_string(), "keys,descriptor,get,descriptor,get:11:12")
   assert_eq(evidence.val.summary.fallback_violations, 0)
   assert_eq(evidence.val.summary.replay_violations, 0)

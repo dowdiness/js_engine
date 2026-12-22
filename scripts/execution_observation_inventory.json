@@ -835,7 +835,7 @@
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
-        "integration/external_consumer/string_budget_test.mbt#RED: default String.startsWith search must reach execution limit",
+        "integration/external_consumer/string_budget_test.mbt#default String.startsWith search reaches execution limit",
         "workloads/candidate/string_budget_test.mbt#candidate String.startsWith observes the bounded execution budget"
       ]
     },

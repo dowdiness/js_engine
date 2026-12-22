@@ -1,5 +1,5 @@
 ///|
-test "issue 989 retained class field uses its defining candidate plan" {
+test "retained class field uses its defining candidate plan" {
   let interp = @interpreter.new_interpreter()
   let (_, defining_evidence) = run_candidate_program_with_summary(
     interp,
@@ -36,7 +36,7 @@ test "issue 989 retained class field uses its defining candidate plan" {
 }
 
 ///|
-test "issue 989 private field initializer retains its defining candidate plan" {
+test "private field initializer retains its defining candidate plan" {
   let interp = @interpreter.new_interpreter()
   let (_, defining_evidence) = run_candidate_program_with_summary(
     interp,
@@ -71,7 +71,7 @@ test "issue 989 private field initializer retains its defining candidate plan" {
 }
 
 ///|
-test "issue 989 retained class constructor uses its own child plan" {
+test "retained class constructor uses its own child plan" {
   let interp = @interpreter.new_interpreter()
   let defining_source =
     #|globalThis.ConstructorHolder = class _ConstructorHolder {
@@ -114,11 +114,11 @@ test "issue 989 retained class constructor uses its own child plan" {
 }
 
 ///|
-test "issue 991 candidate root cannot lend its plan to retained async work" {
+test "candidate root cannot lend its plan to retained async work" {
   let interp = @interpreter.new_interpreter()
   let defining_source =
     #|1 ** 2;
-    #|globalThis.issue991RetainedAsync = async () => {
+    #|globalThis.retainedAsync = async () => {
     #|  return (() => 42)();
     #|};
   let (_, defining_evidence) = run_candidate_program_with_summary(
@@ -129,25 +129,25 @@ test "issue 991 candidate root cannot lend its plan to retained async work" {
   assert_eq(defining_evidence.val.summary.tree_starts, 1)
 
   let caller_source =
-    #|globalThis.issue991Promise = globalThis.issue991RetainedAsync();
+    #|globalThis.promise = globalThis.retainedAsync();
     #|0;
   let caller_program = prepare_candidate_program(
     @parser.parse(caller_source, goal=@token.Script).stmts,
   )
   match caller_program.root.selection {
     UseBytecode(_) => ()
-    UseTreeWalker(_) => fail("issue 991 caller root lost Bytecode eligibility")
+    UseTreeWalker(_) => fail("caller root lost Bytecode eligibility")
   }
   let (_, caller_evidence) = run_candidate_program_with_summary(
     interp,
     @parser.parse(caller_source, goal=@token.Script).stmts,
   )
   let observer_source =
-    #|var issue991Result = -1;
-    #|var issue991Error = "";
-    #|globalThis.issue991Promise
-    #|  .then(value => { issue991Result = value; })
-    #|  .catch(error => { issue991Error = String(error); });
+    #|var result = -1;
+    #|var error = "";
+    #|globalThis.promise
+    #|  .then(value => { result = value; })
+    #|  .catch(error => { error = String(error); });
   let _ = run_candidate_program_with_summary(
     interp,
     @parser.parse(observer_source, goal=@token.Script).stmts,
@@ -155,10 +155,7 @@ test "issue 991 candidate root cannot lend its plan to retained async work" {
   interp.drain_jobs()
   let (state, state_evidence) = run_candidate_program_with_summary(
     interp,
-    @parser.parse(
-      "[issue991Result, issue991Error].join('|');",
-      goal=@token.Script,
-    ).stmts,
+    @parser.parse("[result, error].join('|');", goal=@token.Script).stmts,
   )
   assert_eq(state.to_string(), "42|")
   assert_true(caller_evidence.val.summary.bytecode_starts > 0)

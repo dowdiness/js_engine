@@ -1,35 +1,4 @@
 ///|
-fn default_includes_guardrail_policy(
-  step_budget : Int64,
-) -> @js_engine.ExecutionPolicy raise Error {
-  match
-    @js_engine.ExecutionPolicy::new(
-      step_budget,
-      100L,
-      @js_engine.InterruptionHandle(),
-    ) {
-    Ok(policy) => policy
-    Err(_) => fail("expected a valid includes execution policy")
-  }
-}
-
-///|
-fn expect_default_includes_result(
-  result : Result[Json, @js_engine.Diagnostic],
-  expected : Bool,
-) -> Unit raise Error {
-  match result {
-    Ok(value) =>
-      if expected {
-        json_inspect(value, content=true)
-      } else {
-        json_inspect(value, content=false)
-      }
-    Err(diagnostic) => fail(diagnostic.message)
-  }
-}
-
-///|
 test "default String.includes observes the bounded execution budget" {
   let engine = TestHost::new()
   engine.eval(
@@ -41,7 +10,7 @@ test "default String.includes observes the bounded execution budget" {
       engine.call_json(
         "includesMissing",
         [],
-        policy=default_includes_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }) {
     Ok(_) => fail("expected String.includes to exhaust the execution budget")
@@ -82,12 +51,12 @@ test "default String.includes preserves coercion and error precedence" {
       #|}
     ),
   )
-  expect_default_includes_result(
+  expect_bool_result(
     catch_engine_error(() => {
       engine.call_json(
         "includesWithCoercion",
         [],
-        policy=default_includes_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }),
     true,
@@ -111,52 +80,52 @@ test "default String.includes preserves normal search boundaries" {
     "function clampedPosition() { return \"abc\".includes(\"a\", 99); } " +
     "function longNeedle() { return \"abc\".includes(\"abcd\"); }",
   )
-  expect_default_includes_result(
+  expect_bool_result(
     catch_engine_error(() => {
       engine.call_json(
         "firstHit",
         [],
-        policy=default_includes_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }),
     true,
   )
-  expect_default_includes_result(
+  expect_bool_result(
     catch_engine_error(() => {
       engine.call_json(
         "nearEndHit",
         [],
-        policy=default_includes_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }),
     true,
   )
-  expect_default_includes_result(
+  expect_bool_result(
     catch_engine_error(() => {
       engine.call_json(
         "emptySearch",
         [],
-        policy=default_includes_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }),
     true,
   )
-  expect_default_includes_result(
+  expect_bool_result(
     catch_engine_error(() => {
       engine.call_json(
         "clampedPosition",
         [],
-        policy=default_includes_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }),
     false,
   )
-  expect_default_includes_result(
+  expect_bool_result(
     catch_engine_error(() => {
       engine.call_json(
         "longNeedle",
         [],
-        policy=default_includes_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }),
     false,
@@ -176,7 +145,7 @@ test "default String.includes observes a late long-needle mismatch" {
       engine.call_json(
         "lateMismatch",
         [],
-        policy=default_includes_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }) {
     Ok(_) => fail("late long-needle mismatch unexpectedly completed")
@@ -200,7 +169,7 @@ test "default String.includes faults Agent after exhaustion" {
       engine.call_json(
         "includesMissing",
         [],
-        policy=default_includes_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }) {
     Ok(_) => fail("large String.includes unexpectedly completed")
@@ -220,21 +189,6 @@ test "default String.includes faults Agent after exhaustion" {
 }
 
 ///|
-fn index_of_guardrail_policy(
-  step_budget : Int64,
-) -> @js_engine.ExecutionPolicy raise Error {
-  match
-    @js_engine.ExecutionPolicy::new(
-      step_budget,
-      100L,
-      @js_engine.InterruptionHandle(),
-    ) {
-    Ok(policy) => policy
-    Err(_) => fail("expected a valid indexOf execution policy")
-  }
-}
-
-///|
 test "default String.indexOf observes the bounded execution budget" {
   let engine = TestHost::new()
   engine.eval(
@@ -246,7 +200,7 @@ test "default String.indexOf observes the bounded execution budget" {
       engine.call_json(
         "indexOfMissing",
         [],
-        policy=index_of_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }) {
     Ok(_) => fail("expected String.indexOf to exhaust the execution budget")
@@ -256,17 +210,6 @@ test "default String.indexOf observes the bounded execution budget" {
       inspect(diagnostic.phase, content="execute")
       assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
     }
-  }
-}
-
-///|
-fn expect_index_of_result(
-  result : Result[Json, @js_engine.Diagnostic],
-  expected : Int32,
-) -> Unit raise Error {
-  match result {
-    Ok(value) => json_inspect(value, content=Json::number(expected.to_double()))
-    Err(diagnostic) => fail(diagnostic.message)
   }
 }
 
@@ -284,84 +227,84 @@ test "default String.indexOf preserves search boundaries and UTF-16 positions" {
     "function regexpSearch() { return \"abc\".indexOf(/b/); } " +
     "function utf16Position() { return \"😀x\".indexOf(\"x\"); }",
   )
-  expect_index_of_result(
+  expect_int32_result(
     catch_engine_error(() => {
-      engine.call_json("firstHit", [], policy=index_of_guardrail_policy(1000L))
+      engine.call_json("firstHit", [], policy=budget_policy(1000L))
     }),
     0,
   )
-  expect_index_of_result(
+  expect_int32_result(
     catch_engine_error(() => {
       engine.call_json(
         "nearEndHit",
         [],
-        policy=index_of_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }),
     1,
   )
-  expect_index_of_result(
+  expect_int32_result(
     catch_engine_error(() => {
-      engine.call_json("miss", [], policy=index_of_guardrail_policy(1000L))
+      engine.call_json("miss", [], policy=budget_policy(1000L))
     }),
     -1,
   )
-  expect_index_of_result(
+  expect_int32_result(
     catch_engine_error(() => {
       engine.call_json(
         "emptySearch",
         [],
-        policy=index_of_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }),
     3,
   )
-  expect_index_of_result(
+  expect_int32_result(
     catch_engine_error(() => {
       engine.call_json(
         "impossible",
         [],
-        policy=index_of_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }),
     -1,
   )
-  expect_index_of_result(
+  expect_int32_result(
     catch_engine_error(() => {
       engine.call_json(
         "clampedStart",
         [],
-        policy=index_of_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }),
     -1,
   )
-  expect_index_of_result(
+  expect_int32_result(
     catch_engine_error(() => {
       engine.call_json(
         "negativeStart",
         [],
-        policy=index_of_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }),
     1,
   )
-  expect_index_of_result(
+  expect_int32_result(
     catch_engine_error(() => {
       engine.call_json(
         "regexpSearch",
         [],
-        policy=index_of_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }),
     -1,
   )
-  expect_index_of_result(
+  expect_int32_result(
     catch_engine_error(() => {
       engine.call_json(
         "utf16Position",
         [],
-        policy=index_of_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }),
     2,
@@ -381,7 +324,7 @@ test "default String.indexOf interrupts long common-prefix comparisons" {
       engine.call_json(
         "lateMismatch",
         [],
-        policy=index_of_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }) {
     Ok(_) => fail("long String.indexOf comparison unexpectedly completed")
@@ -399,12 +342,12 @@ test "default String.indexOf completes with sufficient budget" {
     "var large = \"x\".repeat(100000); " +
     "function indexOfMissing() { return large.indexOf(\"z\"); }",
   )
-  expect_index_of_result(
+  expect_int32_result(
     catch_engine_error(() => {
       engine.call_json(
         "indexOfMissing",
         [],
-        policy=index_of_guardrail_policy(200000L),
+        policy=budget_policy(200000L),
       )
     }),
     -1,
@@ -433,12 +376,12 @@ test "default String.indexOf preserves coercion order and RegExp conversion" {
       #|}
     ),
   )
-  expect_index_of_result(
+  expect_int32_result(
     catch_engine_error(() => {
       engine.call_json(
         "indexWithCoercion",
         [],
-        policy=index_of_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }),
     1,
@@ -460,7 +403,7 @@ test "default String.indexOf faults Agent after exhaustion" {
       engine.call_json(
         "indexOfMissing",
         [],
-        policy=index_of_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }) {
     Ok(_) => fail("large String.indexOf unexpectedly completed")
@@ -480,32 +423,6 @@ test "default String.indexOf faults Agent after exhaustion" {
 }
 
 ///|
-fn last_index_of_guardrail_policy(
-  step_budget : Int64,
-) -> @js_engine.ExecutionPolicy raise Error {
-  match
-    @js_engine.ExecutionPolicy::new(
-      step_budget,
-      100L,
-      @js_engine.InterruptionHandle(),
-    ) {
-    Ok(policy) => policy
-    Err(_) => fail("expected a valid lastIndexOf execution policy")
-  }
-}
-
-///|
-fn expect_last_index_of_result(
-  result : Result[Json, @js_engine.Diagnostic],
-  expected : Int32,
-) -> Unit raise Error {
-  match result {
-    Ok(value) => json_inspect(value, content=Json::number(expected.to_double()))
-    Err(diagnostic) => fail(diagnostic.message)
-  }
-}
-
-///|
 test "default String.lastIndexOf observes the bounded execution budget" {
   let engine = TestHost::new()
   engine.eval(
@@ -517,7 +434,7 @@ test "default String.lastIndexOf observes the bounded execution budget" {
       engine.call_json(
         "lastIndexOfMissing",
         [],
-        policy=last_index_of_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }) {
     Ok(_) => fail("expected String.lastIndexOf to exhaust the execution budget")
@@ -545,98 +462,98 @@ test "default String.lastIndexOf preserves search boundaries and UTF-16 position
     "function regexpSearch() { return \"abc\".lastIndexOf(/b/); } " +
     "function utf16Position() { return \"😀x\".lastIndexOf(\"x\"); }",
   )
-  expect_last_index_of_result(
+  expect_int32_result(
     catch_engine_error(() => {
       engine.call_json(
         "firstHit",
         [],
-        policy=last_index_of_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }),
     0,
   )
-  expect_last_index_of_result(
+  expect_int32_result(
     catch_engine_error(() => {
       engine.call_json(
         "nearEndHit",
         [],
-        policy=last_index_of_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }),
     4,
   )
-  expect_last_index_of_result(
+  expect_int32_result(
     catch_engine_error(() => {
-      engine.call_json("miss", [], policy=last_index_of_guardrail_policy(1000L))
+      engine.call_json("miss", [], policy=budget_policy(1000L))
     }),
     -1,
   )
-  expect_last_index_of_result(
+  expect_int32_result(
     catch_engine_error(() => {
       engine.call_json(
         "emptySearch",
         [],
-        policy=last_index_of_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }),
     0,
   )
-  expect_last_index_of_result(
+  expect_int32_result(
     catch_engine_error(() => {
       engine.call_json(
         "emptyClamped",
         [],
-        policy=last_index_of_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }),
     3,
   )
-  expect_last_index_of_result(
+  expect_int32_result(
     catch_engine_error(() => {
       engine.call_json(
         "impossible",
         [],
-        policy=last_index_of_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }),
     -1,
   )
-  expect_last_index_of_result(
+  expect_int32_result(
     catch_engine_error(() => {
       engine.call_json(
         "negativeStart",
         [],
-        policy=last_index_of_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }),
     -1,
   )
-  expect_last_index_of_result(
+  expect_int32_result(
     catch_engine_error(() => {
       engine.call_json(
         "positiveClamp",
         [],
-        policy=last_index_of_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }),
     0,
   )
-  expect_last_index_of_result(
+  expect_int32_result(
     catch_engine_error(() => {
       engine.call_json(
         "regexpSearch",
         [],
-        policy=last_index_of_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }),
     -1,
   )
-  expect_last_index_of_result(
+  expect_int32_result(
     catch_engine_error(() => {
       engine.call_json(
         "utf16Position",
         [],
-        policy=last_index_of_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }),
     2,
@@ -656,7 +573,7 @@ test "default String.lastIndexOf interrupts long common-prefix comparisons" {
       engine.call_json(
         "lateMismatch",
         [],
-        policy=last_index_of_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }) {
     Ok(_) => fail("long String.lastIndexOf comparison unexpectedly completed")
@@ -674,12 +591,12 @@ test "default String.lastIndexOf completes with sufficient budget" {
     "var large = \"x\".repeat(100000); " +
     "function lastIndexOfMissing() { return large.lastIndexOf(\"z\"); }",
   )
-  expect_last_index_of_result(
+  expect_int32_result(
     catch_engine_error(() => {
       engine.call_json(
         "lastIndexOfMissing",
         [],
-        policy=last_index_of_guardrail_policy(200000L),
+        policy=budget_policy(200000L),
       )
     }),
     -1,
@@ -709,12 +626,12 @@ test "default String.lastIndexOf preserves coercion order and reuse" {
       #|function smallLastIndexOf() { return "abc".lastIndexOf("bc"); }
     ),
   )
-  expect_last_index_of_result(
+  expect_int32_result(
     catch_engine_error(() => {
       engine.call_json(
         "lastWithCoercion",
         [],
-        policy=last_index_of_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }),
     1,
@@ -726,7 +643,7 @@ test "default String.lastIndexOf preserves coercion order and reuse" {
       engine.call_json(
         "smallLastIndexOf",
         [],
-        policy=last_index_of_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }) {
     Ok(value) => json_inspect(value, content=1)
@@ -747,7 +664,7 @@ test "default String.lastIndexOf faults Agent after exhaustion" {
       engine.call_json(
         "largeLastIndexOf",
         [],
-        policy=last_index_of_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }) {
     Ok(_) => fail("large String.lastIndexOf unexpectedly completed")
@@ -769,22 +686,7 @@ test "default String.lastIndexOf faults Agent after exhaustion" {
 }
 
 ///|
-fn starts_with_guardrail_policy(
-  step_budget : Int64,
-) -> @js_engine.ExecutionPolicy raise Error {
-  match
-    @js_engine.ExecutionPolicy::new(
-      step_budget,
-      100L,
-      @js_engine.InterruptionHandle(),
-    ) {
-    Ok(policy) => policy
-    Err(_) => fail("expected a valid startsWith execution policy")
-  }
-}
-
-///|
-test "RED: default String.startsWith search must reach execution limit" {
+test "default String.startsWith search reaches execution limit" {
   let engine = TestHost::new()
   engine.eval(
     "var large = \"a\".repeat(100000) + \"b\"; " +
@@ -796,27 +698,11 @@ test "RED: default String.startsWith search must reach execution limit" {
       engine.call_json(
         "startsWithLateMismatch",
         [],
-        policy=starts_with_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }) {
     Ok(_) => fail("startsWith search must be interruptible")
     Err(diagnostic) => inspect(diagnostic.kind, content="execution-limit")
-  }
-}
-
-///|
-fn expect_starts_with_result(
-  result : Result[Json, @js_engine.Diagnostic],
-  expected : Bool,
-) -> Unit raise Error {
-  match result {
-    Ok(value) =>
-      if expected {
-        json_inspect(value, content=true)
-      } else {
-        json_inspect(value, content=false)
-      }
-    Err(diagnostic) => fail(diagnostic.message)
   }
 }
 
@@ -833,82 +719,82 @@ test "default String.startsWith preserves comparison boundaries and position cla
     "function positiveClamp() { return \"abc\".startsWith(\"a\", 99); } " +
     "function impossible() { return \"abc\".startsWith(\"abcd\"); }",
   )
-  expect_starts_with_result(
+  expect_bool_result(
     catch_engine_error(() => {
       engine.call_json(
         "firstHit",
         [],
-        policy=starts_with_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }),
     true,
   )
-  expect_starts_with_result(
+  expect_bool_result(
     catch_engine_error(() => {
       engine.call_json(
         "fullMatch",
         [],
-        policy=starts_with_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }),
     true,
   )
-  expect_starts_with_result(
+  expect_bool_result(
     catch_engine_error(() => {
       engine.call_json(
         "firstMismatch",
         [],
-        policy=starts_with_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }),
     false,
   )
-  expect_starts_with_result(
+  expect_bool_result(
     catch_engine_error(() => {
       engine.call_json(
         "offsetMismatch",
         [],
-        policy=starts_with_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }),
     true,
   )
-  expect_starts_with_result(
+  expect_bool_result(
     catch_engine_error(() => {
       engine.call_json(
         "emptySearch",
         [],
-        policy=starts_with_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }),
     true,
   )
-  expect_starts_with_result(
+  expect_bool_result(
     catch_engine_error(() => {
       engine.call_json(
         "negativePosition",
         [],
-        policy=starts_with_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }),
     true,
   )
-  expect_starts_with_result(
+  expect_bool_result(
     catch_engine_error(() => {
       engine.call_json(
         "positiveClamp",
         [],
-        policy=starts_with_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }),
     false,
   )
-  expect_starts_with_result(
+  expect_bool_result(
     catch_engine_error(() => {
       engine.call_json(
         "impossible",
         [],
-        policy=starts_with_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }),
     false,
@@ -943,12 +829,12 @@ test "default String.startsWith preserves coercion and error precedence" {
       #|}
     ),
   )
-  expect_starts_with_result(
+  expect_bool_result(
     catch_engine_error(() => {
       engine.call_json(
         "startsWithWithCoercion",
         [],
-        policy=starts_with_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }),
     true,
@@ -970,12 +856,12 @@ test "default String.startsWith completes with sufficient budget" {
     "var needle = \"a\".repeat(100000) + \"c\"; " +
     "function startsWithLateMismatch() { return large.startsWith(needle); }",
   )
-  expect_starts_with_result(
+  expect_bool_result(
     catch_engine_error(() => {
       engine.call_json(
         "startsWithLateMismatch",
         [],
-        policy=starts_with_guardrail_policy(200000L),
+        policy=budget_policy(200000L),
       )
     }),
     false,
@@ -996,7 +882,7 @@ test "default String.startsWith faults Agent after exhaustion" {
       engine.call_json(
         "startsWithLateMismatch",
         [],
-        policy=starts_with_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }) {
     Ok(_) => fail("large String.startsWith unexpectedly completed")
@@ -1018,37 +904,6 @@ test "default String.startsWith faults Agent after exhaustion" {
 }
 
 ///|
-fn ends_with_guardrail_policy(
-  step_budget : Int64,
-) -> @js_engine.ExecutionPolicy raise Error {
-  match
-    @js_engine.ExecutionPolicy::new(
-      step_budget,
-      100L,
-      @js_engine.InterruptionHandle(),
-    ) {
-    Ok(policy) => policy
-    Err(_) => fail("expected a valid endsWith execution policy")
-  }
-}
-
-///|
-fn expect_ends_with_result(
-  result : Result[Json, @js_engine.Diagnostic],
-  expected : Bool,
-) -> Unit raise Error {
-  match result {
-    Ok(value) =>
-      if expected {
-        json_inspect(value, content=true)
-      } else {
-        json_inspect(value, content=false)
-      }
-    Err(diagnostic) => fail(diagnostic.message)
-  }
-}
-
-///|
 test "default String.endsWith search reaches execution limit" {
   let engine = TestHost::new()
   engine.eval(
@@ -1061,7 +916,7 @@ test "default String.endsWith search reaches execution limit" {
       engine.call_json(
         "endsWithLateMismatch",
         [],
-        policy=ends_with_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }) {
     Ok(_) => fail("endsWith search must be interruptible")
@@ -1081,68 +936,68 @@ test "default String.endsWith preserves comparison boundaries" {
     "function positiveClamp() { return \"abc\".endsWith(\"c\", 99); } " +
     "function impossible() { return \"abc\".endsWith(\"abcd\"); }",
   )
-  expect_ends_with_result(
+  expect_bool_result(
     catch_engine_error(() => {
-      engine.call_json("firstHit", [], policy=ends_with_guardrail_policy(1000L))
+      engine.call_json("firstHit", [], policy=budget_policy(1000L))
     }),
     true,
   )
-  expect_ends_with_result(
+  expect_bool_result(
     catch_engine_error(() => {
       engine.call_json(
         "fullMatch",
         [],
-        policy=ends_with_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }),
     true,
   )
-  expect_ends_with_result(
+  expect_bool_result(
     catch_engine_error(() => {
       engine.call_json(
         "firstMismatch",
         [],
-        policy=ends_with_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }),
     false,
   )
-  expect_ends_with_result(
+  expect_bool_result(
     catch_engine_error(() => {
       engine.call_json(
         "emptySearch",
         [],
-        policy=ends_with_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }),
     true,
   )
-  expect_ends_with_result(
+  expect_bool_result(
     catch_engine_error(() => {
       engine.call_json(
         "negativePosition",
         [],
-        policy=ends_with_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }),
     false,
   )
-  expect_ends_with_result(
+  expect_bool_result(
     catch_engine_error(() => {
       engine.call_json(
         "positiveClamp",
         [],
-        policy=ends_with_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }),
     true,
   )
-  expect_ends_with_result(
+  expect_bool_result(
     catch_engine_error(() => {
       engine.call_json(
         "impossible",
         [],
-        policy=ends_with_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }),
     false,
@@ -1157,12 +1012,12 @@ test "default String.endsWith completes with sufficient budget" {
     "var needle = \"a\".repeat(100000) + \"c\"; " +
     "function endsWithLateMismatch() { return large.endsWith(needle); }",
   )
-  expect_ends_with_result(
+  expect_bool_result(
     catch_engine_error(() => {
       engine.call_json(
         "endsWithLateMismatch",
         [],
-        policy=ends_with_guardrail_policy(200000L),
+        policy=budget_policy(200000L),
       )
     }),
     false,
@@ -1183,7 +1038,7 @@ test "default String.endsWith faults Agent after exhaustion" {
       engine.call_json(
         "endsWithLateMismatch",
         [],
-        policy=ends_with_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }) {
     Ok(_) => fail("large String.endsWith unexpectedly completed")
@@ -1203,38 +1058,7 @@ test "default String.endsWith faults Agent after exhaustion" {
 }
 
 ///|
-fn default_issue_974_policy(
-  step_budget : Int64,
-) -> @js_engine.ExecutionPolicy raise Error {
-  match
-    @js_engine.ExecutionPolicy::new(
-      step_budget,
-      100L,
-      @js_engine.InterruptionHandle(),
-    ) {
-    Ok(policy) => policy
-    Err(_) => fail("expected a valid String progress execution policy")
-  }
-}
-
-///|
-fn assert_default_issue_974_limit(
-  result : Result[Json, @js_engine.Diagnostic],
-  label : String,
-) -> Unit raise Error {
-  match result {
-    Ok(_) => fail("expected " + label + " to exhaust the execution budget")
-    Err(diagnostic) => {
-      inspect(diagnostic.kind, content="execution-limit")
-      inspect(diagnostic.operation, content="call")
-      inspect(diagnostic.phase, content="execute")
-      assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
-    }
-  }
-}
-
-///|
-fn setup_issue_974() -> TestHost raise Error {
+fn setup_residual_string_host() -> TestHost raise Error {
   let engine = TestHost::new()
   engine.eval(
     (
@@ -1257,7 +1081,7 @@ fn setup_issue_974() -> TestHost raise Error {
 
 ///|
 test "default residual String methods observe code-unit and output budget" {
-  let budget = default_issue_974_policy(1000L)
+  let budget = budget_policy(1000L)
   let cases = [
     ("runConcat", "String.prototype.concat"),
     ("runSlice", "String.prototype.slice"),
@@ -1269,35 +1093,20 @@ test "default residual String methods observe code-unit and output budget" {
   ]
   for entry in cases {
     let (fn_name, label) = entry
-    let engine = setup_issue_974()
-    assert_default_issue_974_limit(
+    let engine = setup_residual_string_host()
+    assert_budget_limit(
       catch_engine_error(() => engine.call_json(fn_name, [], policy=budget)),
       label,
     )
     assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
   }
-  let small_engine = setup_issue_974()
+  let small_engine = setup_residual_string_host()
   match
     catch_engine_error(() => {
       small_engine.call_json("runSmall", [], policy=budget)
     }) {
     Ok(value) => json_inspect(value, content=["hi", "AB", "00x"])
     Err(diagnostic) => fail(diagnostic.message)
-  }
-}
-
-///|
-fn locale_compare_guardrail_policy(
-  step_budget : Int64,
-) -> @js_engine.ExecutionPolicy raise Error {
-  match
-    @js_engine.ExecutionPolicy::new(
-      step_budget,
-      100L,
-      @js_engine.InterruptionHandle(),
-    ) {
-    Ok(policy) => policy
-    Err(_) => fail("expected a valid localeCompare execution policy")
   }
 }
 
@@ -1317,7 +1126,7 @@ test "default String.localeCompare fails closed before opaque comparison" {
       @js_engine.InterruptionHandle(),
     ) {
     Ok(policy) => policy
-    Err(_) => fail("expected a valid issue-975 entry policy")
+    Err(_) => fail("expected a valid entry policy")
   }
   match
     catch_engine_error(() => engine.call_json("compareLocaleLarge", [], policy~)) {
@@ -1358,7 +1167,7 @@ test "default String.localeCompare faults Agent after rejection" {
       engine.call_json(
         "compareLocaleLarge",
         [],
-        policy=locale_compare_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }) {
     Ok(_) => fail("large localeCompare unexpectedly completed")
@@ -1391,7 +1200,7 @@ test "default String.localeCompare coerces receiver and argument before guard" {
       engine.call_json(
         "compareCoercions",
         [],
-        policy=locale_compare_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }) {
     Ok(_) => fail("localeCompare guard must run after both conversions")
@@ -1418,7 +1227,7 @@ test "default String.localeCompare conversion throws precede the guard" {
         engine.call_json(
           function_name,
           [],
-          policy=locale_compare_guardrail_policy(1000L),
+          policy=budget_policy(1000L),
         )
       }) {
       Ok(_) => fail("conversion throw must precede localeCompare guard")
@@ -1439,7 +1248,7 @@ test "default String.normalize rejects unobserved native progress" {
       engine.call_json(
         "normalizeValue",
         [],
-        policy=locale_compare_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }) {
     Ok(_) => fail("normalize must fail closed before native normalization")
@@ -1459,7 +1268,7 @@ test "default String.normalize validates form before bounded guard" {
       engine.call_json(
         "normalizeValue",
         [],
-        policy=locale_compare_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }) {
     Ok(_) => fail("invalid normalize form must reject")
@@ -1479,7 +1288,7 @@ test "default String.normalize receiver coercion precedes bounded guard" {
       engine.call_json(
         "normalizeValue",
         [],
-        policy=locale_compare_guardrail_policy(1000L),
+        policy=budget_policy(1000L),
       )
     }) {
     Ok(_) => fail("normalize must fail closed after receiver coercion")

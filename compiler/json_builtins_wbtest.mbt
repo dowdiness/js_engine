@@ -1,5 +1,5 @@
 ///|
-fn assert_candidate_json_boundary_976(
+fn assert_candidate_json_boundary(
   interp : @interpreter.Interpreter,
   call_source : String,
 ) -> Unit raise Error {
@@ -50,14 +50,14 @@ test "candidate JSON execution-control boundaries stop before native work" {
     run_executor_neutral_bytecode(
       interp,
       (
-        #|var issue976ParseText = '"' + 'a'.repeat(100000) + '"';
-        #|var issue976LargeString = 'a'.repeat(100000);
-        #|var issue976LargeArray = Array(100000);
-        #|var issue976List = new Proxy(['x'], { get(t, k) { return t[k]; } });
-        #|function parseLarge() { return JSON.parse(issue976ParseText); }
-        #|function stringifyLarge() { return JSON.stringify(issue976LargeString); }
-        #|function stringifyArray() { return JSON.stringify(issue976LargeArray); }
-        #|function stringifyList() { return JSON.stringify({x: 1}, issue976List); }
+        #|var parseText = '"' + 'a'.repeat(100000) + '"';
+        #|var largeString = 'a'.repeat(100000);
+        #|var largeArray = Array(100000);
+        #|var list = new Proxy(['x'], { get(t, k) { return t[k]; } });
+        #|function parseLarge() { return JSON.parse(parseText); }
+        #|function stringifyLarge() { return JSON.stringify(largeString); }
+        #|function stringifyArray() { return JSON.stringify(largeArray); }
+        #|function stringifyList() { return JSON.stringify({x: 1}, list); }
       ),
     ),
   )
@@ -65,14 +65,14 @@ test "candidate JSON execution-control boundaries stop before native work" {
     call_source in [
       "parseLarge();", "stringifyLarge();", "stringifyArray();", "stringifyList();",
     ] {
-    assert_candidate_json_boundary_976(interp, call_source)
+    assert_candidate_json_boundary(interp, call_source)
   }
 }
 
 ///|
 test "candidate JSON parse function remains bytecode eligible" {
-  let source = "var issue976ParseText = '\"' + 'a'.repeat(100000) + '\"'; " +
-    "function parseLarge() { return JSON.parse(issue976ParseText); } " +
+  let source = "var parseText = '\"' + 'a'.repeat(100000) + '\"'; " +
+    "function parseLarge() { return JSON.parse(parseText); } " +
     "parseLarge();"
   let program = prepare_candidate_program(
     @parser.parse(source, goal=@token.Script).stmts,

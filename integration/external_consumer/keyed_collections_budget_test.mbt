@@ -1,36 +1,5 @@
 ///|
-fn default_issue_972_policy(
-  step_budget : Int64,
-) -> @js_engine.ExecutionPolicy raise Error {
-  match
-    @js_engine.ExecutionPolicy::new(
-      step_budget,
-      100L,
-      @js_engine.InterruptionHandle(),
-    ) {
-    Ok(policy) => policy
-    Err(_) => fail("expected a valid Map/Set progress execution policy")
-  }
-}
-
-///|
-fn assert_default_issue_972_limit(
-  result : Result[Json, @js_engine.Diagnostic],
-  label : String,
-) -> Unit raise Error {
-  match result {
-    Ok(_) => fail("expected " + label + " to exhaust the execution budget")
-    Err(diagnostic) => {
-      inspect(diagnostic.kind, content="execution-limit")
-      inspect(diagnostic.operation, content="call")
-      inspect(diagnostic.phase, content="execute")
-      assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
-    }
-  }
-}
-
-///|
-fn setup_issue_972() -> TestHost raise Error {
+fn setup_keyed_collections_host() -> TestHost raise Error {
   let engine = TestHost::new()
   engine.eval(
     (
@@ -74,7 +43,7 @@ fn setup_issue_972() -> TestHost raise Error {
 
 ///|
 test "default Map and Set direct entry operations observe budget" {
-  let budget = default_issue_972_policy(1000L)
+  let budget = budget_policy(1000L)
   let cases = [
     ("runMapForEachNative", "Map.prototype.forEach"),
     ("runSetForEachNative", "Set.prototype.forEach"),
@@ -82,35 +51,20 @@ test "default Map and Set direct entry operations observe budget" {
   ]
   for entry in cases {
     let (fn_name, label) = entry
-    let engine = setup_issue_972()
-    assert_default_issue_972_limit(
+    let engine = setup_keyed_collections_host()
+    assert_budget_limit(
       catch_engine_error(() => engine.call_json(fn_name, [], policy=budget)),
       label,
     )
     assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
   }
-  let small_engine = setup_issue_972()
+  let small_engine = setup_keyed_collections_host()
   match
     catch_engine_error(() => {
       small_engine.call_json("runSmall", [], policy=budget)
     }) {
     Ok(value) => json_inspect(value, content=[1, true, true])
     Err(diagnostic) => fail(diagnostic.message)
-  }
-}
-
-///|
-fn keyed_collection_guardrail_policy_973(
-  step_budget : Int64,
-) -> @js_engine.ExecutionPolicy raise Error {
-  match
-    @js_engine.ExecutionPolicy::new(
-      step_budget,
-      100L,
-      @js_engine.InterruptionHandle(),
-    ) {
-    Ok(policy) => policy
-    Err(_) => fail("expected a valid keyed-collection guard policy")
   }
 }
 
@@ -127,28 +81,10 @@ test "default Map constructor rejects unobserved iterable progress" {
       engine.call_json(
         "constructLarge",
         [],
-        policy=keyed_collection_guardrail_policy_973(1000L),
+        policy=budget_policy(1000L),
       )
     }) {
     Ok(_) => fail("expected Map constructor to fail closed before iteration")
-    Err(diagnostic) => inspect(diagnostic.kind, content="execution-limit")
-  }
-}
-
-///|
-fn expect_keyed_collection_guard_973(
-  engine : TestHost,
-  function_name : String,
-) -> Unit raise Error {
-  match
-    catch_engine_error(() => {
-      engine.call_json(
-        function_name,
-        [],
-        policy=keyed_collection_guardrail_policy_973(1000L),
-      )
-    }) {
-    Ok(_) => fail("expected keyed collection native work to fail closed")
     Err(diagnostic) => inspect(diagnostic.kind, content="execution-limit")
   }
 }
@@ -207,7 +143,7 @@ test "default keyed collection guards cover frozen consumers" {
     ] {
     let engine = TestHost::new()
     engine.eval(src)
-    expect_keyed_collection_guard_973(engine, function_name)
+    expect_budget_guard_rejection(engine, function_name)
     assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
     for line in engine.console.take_output() {
       match line {
@@ -266,7 +202,7 @@ test "default keyed collection guards preserve prelude and fault Agent" {
     ] {
     let engine = TestHost::new()
     engine.eval(src)
-    expect_keyed_collection_guard_973(engine, function_name)
+    expect_budget_guard_rejection(engine, function_name)
     assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
     for line in engine.console.take_output() {
       match line {
