@@ -36,7 +36,7 @@ The adoption workflow repeats this repository command for `native`, `js`,
 fixture to import only the root facade; direct imports of interpreter, runtime,
 parser, AST, or compiler packages fail the audit.
 
-The user-facing [`example/rule_engine`](../../example/rule_engine/) remains the
+The user-facing [`examples/rule_engine`](../../examples/rule_engine/) remains the
 runnable example. This module is an independent black-box acceptance test of
 the stable contract, so it deliberately does not share implementation code with
 that example.

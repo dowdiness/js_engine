@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "npm run build:bridge && npm run build:examples && vite build",
-    "build:bridge": "mkdir -p generated && moon -C ../.. build --target js --release playground/bridge && cp ../../_build/js/release/build/playground/bridge/bridge.js generated/playground_bridge.js && cp ../../_build/js/release/build/playground/bridge/bridge.d.ts generated/playground_bridge.d.ts && cp ../../_build/js/release/build/playground/bridge/moonbit.d.ts generated/moonbit.d.ts",
+    "build:bridge": "mkdir -p generated && moon -C .. build --target js --release bridge && cp ../_build/js/release/build/dowdiness/js_engine_playground/bridge/bridge.js generated/playground_bridge.js && cp ../_build/js/release/build/dowdiness/js_engine_playground/bridge/bridge.d.ts generated/playground_bridge.d.ts && cp ../_build/js/release/build/dowdiness/js_engine_playground/bridge/moonbit.d.ts generated/moonbit.d.ts",
     "build:examples": "node scripts/sync-examples.mjs",
     "check": "npm run build:bridge && npm run build:examples && tsc --noEmit",
     "dev": "npm run build:bridge && npm run build:examples && vite",

@@ -99,7 +99,8 @@ jobs:
             .mooncakes
             integration/.mooncakes
             workloads/.mooncakes
-          key: moon-external-consumer-deps-${{ runner.os }}-${{ steps.moonbit-version.outputs.version }}-${{ hashFiles('moon.mod', 'integration/moon.work', 'integration/external_consumer/moon.mod', 'workloads/moon.work', 'workloads/moon.mod') }}
+            examples/.mooncakes
+          key: moon-external-consumer-deps-${{ runner.os }}-${{ steps.moonbit-version.outputs.version }}-${{ hashFiles('moon.mod', 'integration/moon.work', 'integration/external_consumer/moon.mod', 'workloads/moon.work', 'workloads/moon.mod', 'examples/moon.work', 'examples/moon.mod') }}
           restore-keys: moon-external-consumer-deps-${{ runner.os }}-${{ steps.moonbit-version.outputs.version }}-
 
       - name: Install workspace dependencies
@@ -108,6 +109,10 @@ jobs:
 
       - name: Install workloads dependencies
         working-directory: workloads
+        run: moon update
+
+      - name: Install examples dependencies
+        working-directory: examples
         run: moon update
 
       - name: Install repository dependencies for boundary audit
@@ -120,6 +125,17 @@ jobs:
 
       - name: Check and test consumer on ${{ matrix.target }}
         run: make external-consumer-test TARGET=${{ matrix.target }}
+
+      - name: Check examples formatting
+        if: matrix.target == 'native'
+        working-directory: examples
+        run: moon fmt --check
+
+      - name: Check and test examples on ${{ matrix.target }}
+        working-directory: examples
+        run: |
+          moon check --deny-warn --target ${{ matrix.target }} rule_engine
+          moon test --deny-warn --target ${{ matrix.target }} rule_engine
 
   stack-safety:
     name: Stack safety (${{ matrix.target }}, ${{ matrix.profile }})

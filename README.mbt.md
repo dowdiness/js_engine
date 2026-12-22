@@ -40,7 +40,7 @@ in the current realm and resolves nested relative paths from the loading file.
 File execution installs the argument globals even when no arguments are passed;
 eval mode installs them only when arguments follow `--`.
 
-More sample programs live in [`example/`](example/).
+More sample programs live in [`examples/`](examples/).
 
 ### Installation
 
@@ -87,7 +87,7 @@ test "README stateful rule engine" {
 }
 ```
 
-Each `Realm` owns isolated globals and intrinsics while sharing its parent `Agent`'s Job Queue, `HostHooks`, and `ExecutionPolicy`. Value marshalling (`IntoValue` / `FromValue` and `Value::to_json()`) copies plain data directly without consulting mutable `JSON`, getters, `toJSON`, or Proxy traps, and rejects values from other `Agent`s with `ForeignValue`. This API is intended for trusted application scripts, not as a security sandbox. See [`example/rule_engine/`](example/rule_engine/) for a runnable example.
+Each `Realm` owns isolated globals and intrinsics while sharing its parent `Agent`'s Job Queue, `HostHooks`, and `ExecutionPolicy`. Value marshalling (`IntoValue` / `FromValue` and `Value::to_json()`) copies plain data directly without consulting mutable `JSON`, getters, `toJSON`, or Proxy traps, and rejects values from other `Agent`s with `ForeignValue`. This API is intended for trusted application scripts, not as a security sandbox. See [`examples/rule_engine/`](examples/rule_engine/) for a runnable example.
 
 For one-shot evaluation, create an `Agent` and `Realm` and call `realm.eval`:
 
@@ -161,7 +161,7 @@ cmd/main/       CLI entry point
 cmd/test262_runner/  Native test262 runner
 cmd/report_test262/  CI artifact report generator
 benchmarks/     Benchmark workloads and runner
-example/rule_engine/  Canonical stateful `Agent`/`Realm` rule-engine embedding
+examples/rule_engine/ Canonical stateful `Agent`/`Realm` rule-engine embedding
 ```
 
 ## Development

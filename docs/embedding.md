@@ -477,5 +477,5 @@ diagnostic formatting, or target-specific platform services.
 
 ## Runnable Example
 
-See the [Rule Engine example](../example/rule_engine/) for a complete stateful
+See the [Rule Engine example](../examples/rule_engine/) for a complete stateful
 `Agent`/`Realm` embedding.
