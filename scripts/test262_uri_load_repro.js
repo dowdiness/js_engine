@@ -100,7 +100,7 @@ function parseArgs(argv) {
   const options = {
     runner: path.join(
       root,
-      "_build/native/debug/build/cmd/test262_runner/test262_runner.exe",
+      "tools/_build/native/debug/build/cmd/test262_runner/test262_runner.exe",
     ),
     engine: defaultEngine(root),
     profile: "js-release",

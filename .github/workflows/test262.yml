@@ -274,6 +274,7 @@ jobs:
           fi
 
       - name: Build native tools
+        working-directory: tools
         run: moon build --target native cmd/test262_runner
 
       - name: Run Test262 (${{ matrix.mode }}, shard ${{ matrix.shard }}/${{ env.SHARD_TOTAL }})
@@ -285,7 +286,7 @@ jobs:
         shell: bash
         run: |
           set +e
-          ./_build/native/debug/build/cmd/test262_runner/test262_runner.exe \
+          ./tools/_build/native/debug/build/cmd/test262_runner/test262_runner.exe \
             --test262 ./test262 \
             --mode ${{ matrix.mode }} \
             --shard ${{ matrix.shard }}/${{ env.SHARD_TOTAL }} \
@@ -372,6 +373,7 @@ jobs:
         run: moon update
 
       - name: Build edition classifier
+        working-directory: tools
         run: moon build --target native cmd/classify_by_edition
 
       - name: Cache test262 suite (read-only)
@@ -597,7 +599,7 @@ jobs:
               p for p in ["test262-strict-results.json", "test262-non-strict-results.json"]
               if os.path.exists(p)
           ]
-          classifier = "./_build/native/debug/build/cmd/classify_by_edition/classify_by_edition.exe"
+          classifier = "./tools/_build/native/debug/build/cmd/classify_by_edition/classify_by_edition.exe"
           if edition_paths and os.path.exists(classifier) and os.path.isdir("test262/test"):
               completed = subprocess.run(
                   [classifier, "--markdown", "--test262-root", "./test262",

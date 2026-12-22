@@ -1,0 +1,18 @@
+import {
+  "dowdiness/js_engine_tools/lib/test262_metadata" @metadata,
+  "dowdiness/js_engine_tools/lib/test262_utils" @utils,
+  "dowdiness/js_engine_tools/lib/subprocess_helpers" @helpers,
+  "moonbitlang/async",
+  "moonbitlang/async/fs" @afs,
+  "moonbitlang/async/process",
+  "moonbitlang/async/stdio",
+  "moonbitlang/core/debug",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+  "moonbitlang/core/set",
+  "moonbitlang/core/string",
+  "moonbitlang/x/fs",
+  "dowdiness/js_engine_tools/lib/path_utils",
+}
+
+supported_targets = "+native"

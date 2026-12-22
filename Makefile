@@ -138,17 +138,17 @@ native-core-bundle:
 
 # MoonBit subprocess helper tests.
 subprocess-helpers-mbt-test: native-core-bundle
-	moon test --target native tooling/subprocess_helpers
+	(cd tools && moon test --target native lib/subprocess_helpers)
 
 # MoonBit native is authoritative.
 bench-focus: subprocess-helpers-mbt-test
-	moon build --target native cmd/bench_focus
-	./_build/native/debug/build/cmd/bench_focus/bench_focus.exe $(ARGS)
+	(cd tools && moon build --target native cmd/bench_focus)
+	./tools/_build/native/debug/build/cmd/bench_focus/bench_focus.exe $(ARGS)
 
 bench-focus-mbt: subprocess-helpers-mbt-test
-	moon build --target native cmd/bench_focus
+	(cd tools && moon build --target native cmd/bench_focus)
 	@if [ -n "$(ARGS)" ]; then \
-		./_build/native/debug/build/cmd/bench_focus/bench_focus.exe $(ARGS); \
+		./tools/_build/native/debug/build/cmd/bench_focus/bench_focus.exe $(ARGS); \
 	else \
 		echo "built cmd/bench_focus (pass ARGS='--runs 1 ...' to run)"; \
 	fi
@@ -157,11 +157,11 @@ bench-focus-mbt: subprocess-helpers-mbt-test
 architecture-state-audit: architecture-state-audit-mbt
 
 architecture-state-audit-mbt: architecture-state-audit-mbt-test
-	moon build --target native cmd/architecture_state_audit
-	./_build/native/debug/build/cmd/architecture_state_audit/architecture_state_audit.exe --root .
+	(cd tools && moon build --target native cmd/architecture_state_audit)
+	./tools/_build/native/debug/build/cmd/architecture_state_audit/architecture_state_audit.exe --root .
 
 architecture-state-audit-mbt-test:
-	moon test --target native tooling/architecture_state_audit
+	(cd tools && moon test --target native lib/architecture_state_audit)
 
 # Runs the Stage 0 architecture guardrails.
 architecture-audit: architecture-state-audit architecture-boundary-audit architecture-bytecode-semantic-audit architecture-bytecode-ast-audit architecture-bytecode-plan-audit architecture-bytecode-continuation-audit
@@ -186,22 +186,22 @@ architecture-bytecode-continuation-audit:
 architecture-boundary-audit: architecture-boundary-audit-mbt
 
 architecture-boundary-audit-mbt: architecture-boundary-audit-mbt-test
-	moon build --target native cmd/architecture_boundary_audit
-	./_build/native/debug/build/cmd/architecture_boundary_audit/architecture_boundary_audit.exe --root .
+	(cd tools && moon build --target native cmd/architecture_boundary_audit)
+	./tools/_build/native/debug/build/cmd/architecture_boundary_audit/architecture_boundary_audit.exe --root .
 	python3 scripts/audit_runtime_representation_access.py --root . --self-test
 
 architecture-boundary-audit-mbt-test:
-	moon test --target native tooling/architecture_boundary_audit
+	(cd tools && moon test --target native lib/architecture_boundary_audit)
 
 # Validate the checked-in Stage 4 execution observation inventory.
 execution-observation-inventory: execution-observation-inventory-mbt
 
 execution-observation-inventory-mbt: execution-observation-inventory-mbt-test
-	moon build --target native cmd/execution_observation_inventory
-	./_build/native/debug/build/cmd/execution_observation_inventory/execution_observation_inventory.exe --root .
+	(cd tools && moon build --target native cmd/execution_observation_inventory)
+	./tools/_build/native/debug/build/cmd/execution_observation_inventory/execution_observation_inventory.exe --root .
 
 execution-observation-inventory-mbt-test:
-	moon test --target native tooling/execution_observation_inventory
+	(cd tools && moon test --target native lib/execution_observation_inventory)
 
 # Acquire only the official runner files needed by the admitted JetStream 3
 # workloads. The git object identity is checked before the cache becomes visible,
@@ -383,48 +383,48 @@ test262-download:
 test262-metadata-test: test262-metadata-mbt-test test262-metadata-tools-mbt-test
 
 test262-metadata-mbt-test:
-	moon test --target native tooling/test262_metadata
+	(cd tools && moon test --target native lib/test262_metadata)
 
 test262-metadata-tools-mbt-test:
-	moon test --target native tooling/test262_metadata_tools
+	(cd tools && moon test --target native lib/test262_metadata_tools)
 
 # Shared Test262 frontmatter utility tests.
 test262-utils-test: test262-utils-mbt-test
 
 test262-utils-mbt-test:
-	moon test --target native tooling/test262_utils
+	(cd tools && moon test --target native lib/test262_utils)
 
 test262-utils-corpus-mbt:
-	moon build --target native cmd/test262_utils_corpus
+	(cd tools && moon build --target native cmd/test262_utils_corpus)
 
 # Unit tests for the MoonBit runner with a curated real-Test262 parity slice.
 test262-runner-test: test262-download test262-runner-mbt-test
 
 test262-runner-mbt-test:
-	moon test --target native tooling/test262_runner
+	(cd tools && moon test --target native lib/test262_runner)
 
 # Build/run the authoritative MoonBit async Test262 runner.
 # Pass ARGS="--mode strict --count 10 ..." to run it.
 test262-runner-mbt: test262-runner-mbt-test
-	moon build --target native cmd/test262_runner
+	(cd tools && moon build --target native cmd/test262_runner)
 	@if [ -n "$(ARGS)" ]; then \
-		./_build/native/debug/build/cmd/test262_runner/test262_runner.exe $(ARGS); \
+		./tools/_build/native/debug/build/cmd/test262_runner/test262_runner.exe $(ARGS); \
 	else \
 		echo "built cmd/test262_runner (pass ARGS='--count 10 ...' to run)"; \
 	fi
 
 # Run the full Test262 conformance suite (MoonBit native authoritative).
 test262: build test262-download
-	moon build --target native cmd/test262_runner
-	./_build/native/debug/build/cmd/test262_runner/test262_runner.exe \
+	(cd tools && moon build --target native cmd/test262_runner)
+	./tools/_build/native/debug/build/cmd/test262_runner/test262_runner.exe \
 		--engine "moon run cmd/main -- -e" \
 		--test262 ./test262 \
 		--output test262-results.json
 
 # Run a quick subset of Test262 (language/literals only).
 test262-quick: build test262-download
-	moon build --target native cmd/test262_runner
-	./_build/native/debug/build/cmd/test262_runner/test262_runner.exe \
+	(cd tools && moon build --target native cmd/test262_runner)
+	./tools/_build/native/debug/build/cmd/test262_runner/test262_runner.exe \
 		--engine "moon run cmd/main -- -e" \
 		--test262 ./test262 \
 		--filter "language/literals" \
@@ -434,8 +434,8 @@ test262-quick: build test262-download
 
 # Run Test262 for a specific category (e.g., make test262-filter FILTER=language/expressions).
 test262-filter: build test262-download
-	moon build --target native cmd/test262_runner
-	./_build/native/debug/build/cmd/test262_runner/test262_runner.exe \
+	(cd tools && moon build --target native cmd/test262_runner)
+	./tools/_build/native/debug/build/cmd/test262_runner/test262_runner.exe \
 		--engine "moon run cmd/main -- -e" \
 		--test262 ./test262 \
 		--filter "$(FILTER)" \
@@ -445,14 +445,14 @@ test262-filter: build test262-download
 
 # Runs the MoonBit static metadata analysis (no engine build required).
 test262-analyze: test262-download test262-metadata-tools-mbt-test
-	moon build --target native cmd/test262_analyze
-	./_build/native/debug/build/cmd/test262_analyze/test262_analyze.exe \
+	(cd tools && moon build --target native cmd/test262_analyze)
+	./tools/_build/native/debug/build/cmd/test262_analyze/test262_analyze.exe \
 		--test262 ./test262 \
 		--output test262-analysis.json
 
 test262-analyze-mbt: test262-download test262-metadata-tools-mbt-test
-	moon build --target native cmd/test262_analyze
-	./_build/native/debug/build/cmd/test262_analyze/test262_analyze.exe \
+	(cd tools && moon build --target native cmd/test262_analyze)
+	./tools/_build/native/debug/build/cmd/test262_analyze/test262_analyze.exe \
 		--test262 ./test262 \
 		--output test262-analysis.moonbit-shadow.json
 
@@ -461,16 +461,16 @@ test262-analyze-mbt: test262-download test262-metadata-tools-mbt-test
 test262-validate-skips: test262-validate-skips-mbt
 
 test262-validate-skips-mbt: test262-download test262-metadata-tools-mbt-test
-	moon build --target native cmd/test262_validate_skips
-	./_build/native/debug/build/cmd/test262_validate_skips/test262_validate_skips.exe \
+	(cd tools && moon build --target native cmd/test262_validate_skips)
+	./tools/_build/native/debug/build/cmd/test262_validate_skips/test262_validate_skips.exe \
 		--test262 ./test262
 
 # Build/run the MoonBit shadow edition classifier over existing result artifacts.
 # Pass ARGS="[--test262-root .] result.json ..." to run it; this never runs the engine.
 test262-classify-by-edition-mbt: test262-metadata-tools-mbt-test
-	moon build --target native cmd/classify_by_edition
+	(cd tools && moon build --target native cmd/classify_by_edition)
 	@if [ -n "$(ARGS)" ]; then \
-		./_build/native/debug/build/cmd/classify_by_edition/classify_by_edition.exe $(ARGS); \
+		./tools/_build/native/debug/build/cmd/classify_by_edition/classify_by_edition.exe $(ARGS); \
 	else \
 		echo "built cmd/classify_by_edition (pass ARGS='result.json ...' to run)"; \
 	fi
@@ -483,14 +483,14 @@ test262-report-test: subprocess-helpers-mbt-test
 
 # MoonBit native is authoritative. Builds classify_by_edition for --with-editions.
 test262-report: subprocess-helpers-mbt-test
-	moon build --target native cmd/report_test262
-	moon build --target native cmd/classify_by_edition
-	./_build/native/debug/build/cmd/report_test262/report_test262.exe --with-editions $(ARGS)
+	(cd tools && moon build --target native cmd/report_test262)
+	(cd tools && moon build --target native cmd/classify_by_edition)
+	./tools/_build/native/debug/build/cmd/report_test262/report_test262.exe --with-editions $(ARGS)
 
 test262-report-mbt: subprocess-helpers-mbt-test
-	moon build --target native cmd/report_test262
+	(cd tools && moon build --target native cmd/report_test262)
 	@if [ -n "$(ARGS)" ]; then \
-		./_build/native/debug/build/cmd/report_test262/report_test262.exe $(ARGS); \
+		./tools/_build/native/debug/build/cmd/report_test262/report_test262.exe $(ARGS); \
 	else \
 		echo "built cmd/report_test262 (pass ARGS='--run ...' to run; does not run the engine)"; \
 	fi
@@ -526,13 +526,13 @@ validate-docs-skip-policy-test:
 # Pass UNICODE_VERSION=X.Y.Z to target a specific Unicode release (default: 17.0.0).
 # MoonBit native is authoritative.
 unicode-tables: subprocess-helpers-mbt-test
-	moon build --target native cmd/generate_unicode_id_tables
-	./_build/native/debug/build/cmd/generate_unicode_id_tables/generate_unicode_id_tables.exe $(if $(UNICODE_VERSION),--unicode-version $(UNICODE_VERSION))
+	(cd tools && moon build --target native cmd/generate_unicode_id_tables)
+	./tools/_build/native/debug/build/cmd/generate_unicode_id_tables/generate_unicode_id_tables.exe $(if $(UNICODE_VERSION),--unicode-version $(UNICODE_VERSION))
 
 unicode-tables-mbt: subprocess-helpers-mbt-test
-	moon build --target native cmd/generate_unicode_id_tables
+	(cd tools && moon build --target native cmd/generate_unicode_id_tables)
 	@if [ -n "$(ARGS)" ]; then \
-		./_build/native/debug/build/cmd/generate_unicode_id_tables/generate_unicode_id_tables.exe $(ARGS); \
+		./tools/_build/native/debug/build/cmd/generate_unicode_id_tables/generate_unicode_id_tables.exe $(ARGS); \
 	else \
 		echo "built cmd/generate_unicode_id_tables (pass ARGS='--output /tmp/unicode_id.mbt --case-fold-output /tmp/unicode_case_folding.mbt' to fetch/generate)"; \
 	fi
