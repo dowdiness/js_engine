@@ -1,32 +1,30 @@
 # Documentation
 
-Use this index to find the right `js_engine` document. Code is the source of
-truth; when a doc and the code disagree, trust the code.
+Use this index to find the right `js_engine` document. Code and generated
+`.mbti` interfaces are the source of truth; when a doc and the code disagree,
+trust the code.
 
-## Using `js_engine`
+## Embedding & Usage
 
 - [../README.md](../README.md) — project overview, quick start, and supported language summary
-- [embedding.md](embedding.md) — embedding guide for `Agent`, `Realm`, `Value`, `HostHooks`, and `web_apis`
-- [embedding-benchmarks.md](embedding-benchmarks.md) — four-target embedding startup, interop, memory, and artifact footprint benchmarks
-- [advanced-embedding.md](advanced-embedding.md) — low-level `@interpreter` / `@runtime` host-object cookbook
+- [embedding.md](embedding.md) — embedding guide for `Agent`, `Realm`, `Value`, `HostHooks`, `ExecutionPolicy`, and `web_apis`
+- [embedding-benchmarks.md](embedding-benchmarks.md) — four-target startup, interop, memory, and artifact footprint benchmarks
 - [supported-features.md](supported-features.md) — Test262 per-edition pass rates and current skip list
 
-## Contributing & Architecture
+## Architecture & Development
 
-- [architecture/overview.md](architecture/overview.md) — design principles, package boundaries, and value model
+- [architecture/overview.md](architecture/overview.md) — execution pipeline, package boundaries, and design principles
+- [architecture/candidate-routing.md](architecture/candidate-routing.md) — verified bytecode candidate preparation and routing
+- [architecture/embedded-runtime.md](architecture/embedded-runtime.md) — long-term embedded runtime vision
+- [architecture/contracts/README.md](architecture/contracts/README.md) — active component invariant contracts
+- [adr/](adr/) — architectural decision records
 - [development.md](development.md) — maintainer workflow, toolchain setup, benchmarks, and generated files
 - [glossary.md](glossary.md) — domain terminology used across the codebase
 - [roadmap.md](roadmap.md) — current status, active priorities, and non-goals
 - [../AGENTS.md](../AGENTS.md) — MoonBit coding conventions and tooling guide
 
-## Conformance & Testing
+## Conformance & Releases
 
 - [test262.md](test262.md) — running and filtering the Test262 conformance suite
 - [compat-table.md](compat-table.md) — coarse feature-coverage diagnostic (`compat-table`)
 - [releasing.md](releasing.md) — release checklist and conformance reporting rules
-
-## Architecture & Decision Records
-
-Active architecture documents live in [architecture/](architecture/), component
-invariant contracts live in [architecture/contracts/](architecture/contracts/),
-and architectural decision records live in [adr/](adr/).

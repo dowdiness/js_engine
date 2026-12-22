@@ -17,9 +17,8 @@ appear to give them a common language.
 
 The current architecture does not support that expectation. Tree-walk executes
 AST independently. Closure conversion is still available as an opt-in compiled
-path, but it executes MoonBit closures over AST nodes and is frozen under its
-legacy retirement policy
-([bytecode.md](../bytecode.md)).
+path, but it executes MoonBit closures over AST nodes and is frozen as a
+legacy benchmark comparison path.
 No register, AOT, or native-code backend exists. Stack bytecode is therefore the
 only compiled representation eligible to grow.
 

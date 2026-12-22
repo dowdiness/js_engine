@@ -475,10 +475,7 @@ ordering—across all four targets.
 It does not promise browser APIs, a DOM, browser compatibility, identical
 diagnostic formatting, or target-specific platform services.
 
-## Advanced integrations
+## Runnable Example
 
-Hosts that need custom host objects with private host slots or direct
-interpreter wiring should see [docs/advanced-embedding.md](advanced-embedding.md).
-Those internal APIs may evolve with runtime internals.
-
-See also the runnable [Rule Engine example](../example/rule_engine/).
+See the [Rule Engine example](../example/rule_engine/) for a complete stateful
+`Agent`/`Realm` embedding.

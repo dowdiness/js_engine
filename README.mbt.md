@@ -122,25 +122,6 @@ The public embedding surface spans three packages:
 
 See the [embedding guide](docs/embedding.md) for ES module loading, `ExecutionPolicy` budgets, Job Queue checkpoints, `Diagnostic` fields, and four-target guarantees.
 
-### Low-level runtime integration
-
-For custom host objects with private host slots or direct interpreter wiring, use `@interpreter` and `@runtime`:
-
-```moonbit nocheck
-let interp = @interpreter.new_interpreter()
-// Build query_selector with realm_state=Some(interp.realm_state) — see guide.
-let document = @runtime.make_host_object(
-  name="Document",
-  proto=@runtime.get_obj_proto(realm_state=Some(interp.realm_state)),
-  methods={ "querySelector": query_selector },
-)
-interp.global.def_builtin("document", document)
-let prog = @parser.parse(code)
-let result = interp.run(prog.stmts)
-interp.drain_jobs()
-```
-
-See [docs/advanced-embedding.md](docs/advanced-embedding.md) for the full cookbook (`make_*_func`, `realm_state`, host slots, errors, and `globalThis`).
 
 ## Supported Language
 
@@ -201,7 +182,6 @@ Run the test262 conformance suite with `make test262`. See [docs/test262.md](doc
 - [docs/README.md](docs/README.md) — documentation index
 - [docs/embedding.md](docs/embedding.md) — embedding guide for `Agent`, `Realm`, `Value`, `HostHooks`, and `web_apis`
 - [docs/embedding-benchmarks.md](docs/embedding-benchmarks.md) — four-target embedding startup, script loading, interop, memory, and artifact footprint benchmarks
-- [docs/advanced-embedding.md](docs/advanced-embedding.md) — low-level `@interpreter` and `@runtime` host-object cookbook
 - [docs/development.md](docs/development.md) — maintainer workflow, benchmarks, and generated files
 - [docs/roadmap.md](docs/roadmap.md) — current conformance status and active priorities
 - [docs/supported-features.md](docs/supported-features.md) — per-edition conformance and current Test262 skip list

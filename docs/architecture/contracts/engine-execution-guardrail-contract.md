@@ -43,11 +43,9 @@ install a shared execution-control context at all of the semantic observation
 points defined below; it must not assume that instrumenting one current helper
 covers all JavaScript work.
 
-This decision extends the existing
-[diagnostic contract](engine-diagnostic-contract.md),
-[synchronous failure baseline](engine-failure-reuse-matrix.md), and
-[checkpoint failure policy](engine-checkpoint-failure-policy.md). It does not
-replace any of them.
+This contract works alongside the public diagnostic, Agent fault/discard, and
+queue-checkpoint semantics documented in the
+[embedding guide](../../embedding.md).
 
 ## Decision summary
 
