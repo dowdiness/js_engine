@@ -122,7 +122,6 @@ The public embedding surface spans three packages:
 
 See the [embedding guide](docs/embedding.md) for ES module loading, `ExecutionPolicy` budgets, Job Queue checkpoints, `Diagnostic` fields, and four-target guarantees.
 
-
 ## Supported Language
 
 Core ECMAScript (ES5 through ES2025 coverage): `let` / `const` / `var`, arrow functions, closures, classes (including private fields, methods, accessors, and static blocks), `for` / `while` / `for-in` / `for-of` / `for-await-of`, `try` / `catch` / `finally`, template literals, destructuring, spread / rest, ES Modules, Promises + microtasks, ES6 Proxy (13 traps) + Reflect API (13 methods), TypedArrays (9 types), `ArrayBuffer`, `DataView`, `RegExp` (including lookbehind and named groups), `JSON`, `Map` / `Set` / `WeakMap` / `WeakSet`, generators, async generators, and `Symbol`.

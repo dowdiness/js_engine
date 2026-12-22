@@ -311,8 +311,8 @@ After removing a blanket feature skip, also run:
 make validate-docs-skip-policy
 ```
 
-It checks that active intent docs (`docs/agent-todo.md`, `docs/roadmap.md`,
-`docs/test262.md`, `docs/supported-features.md`) do not still claim graduated
+It checks that active intent docs (`docs/roadmap.md`, `docs/test262.md`,
+`docs/supported-features.md`) do not still claim graduated
 features are blanket-skipped. Update `scripts/docs_skip_policy_manifest.json`
 when a feature ships.
 
