@@ -5,6 +5,8 @@ REPO_ROOT=${1:-"$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"}
 ROOT_MOD="$REPO_ROOT/moon.mod"
 CONSUMER_MOD="$REPO_ROOT/integration/external_consumer/moon.mod"
 WORKLOADS_MOD="$REPO_ROOT/workloads/moon.mod"
+EXAMPLES_MOD="$REPO_ROOT/examples/moon.mod"
+PLAYGROUND_MOD="$REPO_ROOT/playground/moon.mod"
 CLI_MAIN="$REPO_ROOT/cmd/main/main.mbt"
 CHANGELOG="$REPO_ROOT/CHANGELOG.md"
 
@@ -28,7 +30,7 @@ fi
 DEPENDENCY="\"dowdiness/js_engine@$VERSION\","
 VERSION_PATTERN=${VERSION//./\\.}
 DEPENDENCY_PATTERN="\"dowdiness/js_engine@$VERSION_PATTERN\","
-for mod in "$CONSUMER_MOD" "$WORKLOADS_MOD"; do
+for mod in "$CONSUMER_MOD" "$WORKLOADS_MOD" "$EXAMPLES_MOD" "$PLAYGROUND_MOD"; do
   if [[ $(grep -Ec "^[[:space:]]*$DEPENDENCY_PATTERN$" "$mod") -ne 1 ]]; then
     echo "expected $mod to depend on js_engine@$VERSION" >&2
     exit 1

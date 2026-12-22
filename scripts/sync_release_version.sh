@@ -12,11 +12,13 @@ fi
 VERSION=${TAG#v}
 CONSUMER_MOD="$REPO_ROOT/integration/external_consumer/moon.mod"
 WORKLOADS_MOD="$REPO_ROOT/workloads/moon.mod"
+EXAMPLES_MOD="$REPO_ROOT/examples/moon.mod"
+PLAYGROUND_MOD="$REPO_ROOT/playground/moon.mod"
 CLI_MAIN="$REPO_ROOT/cmd/main/main.mbt"
 DEPENDENCY_PATTERN='^[[:space:]]*"dowdiness/js_engine@[0-9]+\.[0-9]+\.[0-9]+",$'
 CLI_VERSION_PATTERN='^[[:space:]]*version="[0-9]+\.[0-9]+\.[0-9]+",$'
 
-for mod in "$CONSUMER_MOD" "$WORKLOADS_MOD"; do
+for mod in "$CONSUMER_MOD" "$WORKLOADS_MOD" "$EXAMPLES_MOD" "$PLAYGROUND_MOD"; do
   if [[ $(grep -Ec "$DEPENDENCY_PATTERN" "$mod") -ne 1 ]]; then
     echo "expected exactly one js_engine dependency in $mod" >&2
     exit 1
@@ -27,7 +29,7 @@ if [[ $(grep -Ec "$CLI_VERSION_PATTERN" "$CLI_MAIN") -ne 1 ]]; then
   exit 1
 fi
 
-for mod in "$CONSUMER_MOD" "$WORKLOADS_MOD"; do
+for mod in "$CONSUMER_MOD" "$WORKLOADS_MOD" "$EXAMPLES_MOD" "$PLAYGROUND_MOD"; do
   sed -i -E \
     "s|^([[:space:]]*\"dowdiness/js_engine@)[0-9]+\.[0-9]+\.[0-9]+(\",)$|\\1$VERSION\\2|" \
     "$mod"

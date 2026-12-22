@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { compareExampleSources } from "../src/playground-contracts.ts";
 
 const webDirectory = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const sourceDirectory = resolve(webDirectory, "../../example");
+const sourceDirectory = resolve(webDirectory, "../../examples");
 const destinationDirectory = resolve(webDirectory, "generated/examples");
 
 async function readExampleSources(directory) {

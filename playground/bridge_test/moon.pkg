@@ -1,5 +1,5 @@
 import {
-  "dowdiness/js_engine/playground/bridge",
+  "dowdiness/js_engine_playground/bridge",
   "moonbitlang/core/json",
 } for "test"
 

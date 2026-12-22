@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths:
       - "playground/**"
-      - "example/**"
+      - "examples/**"
       - "*.mbt"
       - "**/*.mbt"
       - "moon.mod"
@@ -54,11 +54,20 @@ jobs:
           path: |
             ~/.moon/registry
             .mooncakes
-          key: moon-deps-${{ runner.os }}-${{ steps.moonbit-version.outputs.version }}-${{ hashFiles('moon.mod') }}
-          restore-keys: moon-deps-${{ runner.os }}-${{ steps.moonbit-version.outputs.version }}-
+            playground/.mooncakes
+          key: moon-playground-deps-${{ runner.os }}-${{ steps.moonbit-version.outputs.version }}-${{ hashFiles('moon.mod', 'playground/moon.work', 'playground/moon.mod') }}
+          restore-keys: moon-playground-deps-${{ runner.os }}-${{ steps.moonbit-version.outputs.version }}-
 
       - name: Update MoonBit registry
+        working-directory: playground
         run: moon update
+
+      - name: Check and test playground MoonBit bridge
+        working-directory: playground
+        run: |
+          moon fmt --check
+          moon check --deny-warn --target js bridge bridge_test
+          moon test --deny-warn --target js bridge bridge_test
 
       - name: Set up Node.js
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5

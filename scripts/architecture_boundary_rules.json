@@ -81,7 +81,7 @@
     {
       "name": "examples",
       "packages": [
-        "example/*"
+        "examples/*"
       ]
     },
     {
@@ -102,7 +102,9 @@
         "moonbitlang/*",
         "moonbit-community/normalization",
         "dowdiness/js_engine_workloads/*",
-        "dowdiness/js_engine_tools/*"
+        "dowdiness/js_engine_tools/*",
+        "dowdiness/js_engine_examples/*",
+        "dowdiness/js_engine_playground/*"
       ]
     }
   ],
@@ -150,7 +152,7 @@
       "reason": "stable Engine reads the build-time virtual candidate-mode policy once per evaluation"
     },
     {
-      "from": "example/rule_engine",
+      "from": "examples/rule_engine",
       "to": ".",
       "scope": "prod",
       "reason": "runnable embedding examples consume the stable root facade"
@@ -160,12 +162,6 @@
       "to": ".",
       "scope": "prod",
       "reason": "Web playground bridge consumes the stable root facade"
-    },
-    {
-      "from": "playground/bridge_test",
-      "to": "playground/bridge",
-      "scope": "test",
-      "reason": "Playground bridge tests exercise the exported worker boundary"
     },
     {
       "from": "integration/external_consumer",
