@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Render docs/EMBEDDING_BENCHMARKS.md mechanically from a JSON benchmark report.
+"""Render docs/embedding-benchmarks.md mechanically from a JSON benchmark report.
 
 Usage:
   python3 scripts/render_embedding_benchmark_report.py \
     benchmarks/embedding_benchmark_report.json \
-    --output docs/EMBEDDING_BENCHMARKS.md
+    --output docs/embedding-benchmarks.md
 """
 
 from __future__ import annotations
@@ -87,7 +87,7 @@ def render_markdown(report: dict[str, Any]) -> str:
         "# Refresh committed report and Markdown from a fresh run:",
         "python3 scripts/run_embedding_benchmark.py \\",
         "  --output benchmarks/embedding_benchmark_report.json \\",
-        "  --markdown docs/EMBEDDING_BENCHMARKS.md",
+        "  --markdown docs/embedding-benchmarks.md",
         "```",
         "",
         "For a quick single-target timing check on the JS backend (the 2 usage baselines):",

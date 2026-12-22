@@ -2,7 +2,7 @@
 
 How to run JavaScript with custom host objects (DOM-style globals, native
 methods, and private host state). This guide is for embedders that go beyond
-the root `@js_engine` facade described in [EMBEDDING.md](EMBEDDING.md).
+the root `@js_engine` facade described in [embedding.md](embedding.md).
 
 Code is the source of truth. If this document and the API disagree, trust the
 code and open a docs fix.
@@ -286,6 +286,6 @@ you have a concrete reason to open `Interpreter::new`.
 
 ## Related docs
 
-- [design/architecture.md](design/architecture.md) — design principles and package boundaries
+- [architecture/overview.md](architecture/overview.md) — design principles and package boundaries
 - [development.md](development.md) — maintainer workflow
 - [../README.mbt.md](../README.mbt.md) — quick start

@@ -4,8 +4,8 @@ on:
   push:
     branches: [main]
     paths:
-      - 'docs/ROADMAP.md'
-      - 'docs/TEST262.md'
+      - 'docs/roadmap.md'
+      - 'docs/test262.md'
       - 'docs/supported-features.md'
       - 'scripts/test262_skip_metadata.json'
       - 'scripts/docs_skip_policy_manifest.json'
@@ -15,8 +15,8 @@ on:
   pull_request:
     branches: [main]
     paths:
-      - 'docs/ROADMAP.md'
-      - 'docs/TEST262.md'
+      - 'docs/roadmap.md'
+      - 'docs/test262.md'
       - 'docs/supported-features.md'
       - 'scripts/test262_skip_metadata.json'
       - 'scripts/docs_skip_policy_manifest.json'

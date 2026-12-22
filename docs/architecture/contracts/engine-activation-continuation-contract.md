@@ -270,10 +270,8 @@ evaluation and generator behavior must not regress; if preserving either
 requires another reachable edge to migrate, the inventory and scope record must
 expand together.
 
-The concrete current-code mapping and migration boundaries live in
-[the implementation notes](../design/engine-activation-continuation-implementation-notes.md).
-Those notes may change with the source tree without changing this contract's
-ownership and completion invariants.
+The concrete current-code mapping lives in the source tree and may evolve
+without changing this contract's ownership and completion invariants.
 
 ## Scope boundary
 

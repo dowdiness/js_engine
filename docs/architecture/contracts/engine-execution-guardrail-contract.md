@@ -17,9 +17,9 @@ behavior.
 
 The stable `Engine` facade lets a host evaluate source, call synchronous
 JSON-boundary functions, and explicitly advance microtask and timer queues. The
-[embedding guide](../EMBEDDING.md) labels the bounded operations as staged
+[embedding guide](../../embedding.md) labels the bounded operations as staged
 availability slices rather than complete execution guardrails. The
-[roadmap](../ROADMAP.md) requires the execution contract to be decided before
+[roadmap](../../roadmap.md) requires the execution contract to be decided before
 Stage 4 completion and before synchronous host capabilities are added in Stage
 5.
 

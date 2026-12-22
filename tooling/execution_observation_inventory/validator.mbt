@@ -2,7 +2,7 @@
 const SCHEMA_VERSION : Int32 = 1
 
 ///|
-const REQUIRED_CONTRACT = "docs/decisions/engine-execution-guardrail-contract.md"
+const REQUIRED_CONTRACT = "docs/architecture/contracts/engine-execution-guardrail-contract.md"
 
 ///|
 priv struct EvidenceReference {

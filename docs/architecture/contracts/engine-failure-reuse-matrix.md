@@ -28,7 +28,7 @@ Three rules define the contract:
    The target itself does not run in that case.
 
 The tests in `engine_test.mbt` are the source of truth for individual cases.
-The [embedding guide](../EMBEDDING.md#agent-lifecycle-and-reuse-after-failure) gives
+The [embedding guide](../../embedding.md#agent-lifecycle-and-reuse-after-failure) gives
 hosts the reader-facing summary.
 
 ## Non-goals

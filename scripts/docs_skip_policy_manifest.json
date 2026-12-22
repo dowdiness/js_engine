@@ -10,8 +10,8 @@
     "class-static-methods-private"
   ],
   "active_intent_docs": [
-    "docs/ROADMAP.md",
-    "docs/TEST262.md",
+    "docs/roadmap.md",
+    "docs/test262.md",
     "docs/supported-features.md"
   ],
   "allowed_line_patterns": [

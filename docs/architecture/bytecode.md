@@ -1,9 +1,7 @@
 # Closure Conversion and Bytecode Direction
 
 > **Status: legacy experimental.** Closure conversion is a retained benchmark
-> and research artifact, not the long-term optimization architecture. See §8 of
-> [architecture-execution-plan-2026-06-12.md](architecture-execution-plan-2026-06-12.md)
-> for the retirement criteria and the list of allowed and forbidden work. The
+> and research artifact, not the long-term optimization architecture. The
 > `closure_legacy/` label in benchmark names reflects this status.
 
 This note records the current optimization decision for the interpreter

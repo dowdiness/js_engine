@@ -19,11 +19,11 @@ source identity without changing a variant payload, or distinguish a reusable
 synchronous JavaScript exception from a JavaScript exception raised during a
 checkpoint that requires the host to discard the `Engine`.
 
-The [root facade](../../js_engine.mbt) and its
-[generated interface](../../pkg.generated.mbti) define the current surface.
+The [root diagnostic facade](../../../diagnostic.mbt) and its
+[generated interface](../../../pkg.generated.mbti) define the current surface.
 Behavior evidence comes from the
-[Engine characterization tests](../../engine_test.mbt), the standalone
-[external-consumer fixture](../../integration/external_consumer/), and the
+[source location tests](../../../source_location_test.mbt), the standalone
+[external-consumer fixture](../../../integration/external_consumer/), and the
 existing [synchronous failure](engine-failure-reuse-matrix.md) and
 [checkpoint failure](engine-checkpoint-failure-matrix.md) records.
 

@@ -38,7 +38,7 @@ snapshots are diagnostic probes only. Hosts should continue to discard an
 `Engine` after a checkpoint failure.
 
 The tests in `engine_test.mbt` are the source of truth for these observations.
-The [embedding guide](../EMBEDDING.md#checkpoint-failure-baseline) gives hosts a
+The [embedding guide](../../embedding.md#checkpoint-failure-baseline) gives hosts a
 reader-facing summary.
 
 The [checkpoint failure policy](engine-checkpoint-failure-policy.md) chooses

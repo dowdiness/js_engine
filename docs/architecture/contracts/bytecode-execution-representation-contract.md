@@ -19,7 +19,7 @@ The current architecture does not support that expectation. Tree-walk executes
 AST independently. Closure conversion is still available as an opt-in compiled
 path, but it executes MoonBit closures over AST nodes and is frozen under its
 legacy retirement policy
-([closure-conversion-and-bytecode.md](../design/closure-conversion-and-bytecode.md)).
+([bytecode.md](../bytecode.md)).
 No register, AOT, or native-code backend exists. Stack bytecode is therefore the
 only compiled representation eligible to grow.
 
@@ -436,7 +436,6 @@ executable language.
 This decision was checked against `compiler/bytecode_ir.mbt`,
 `compiler/bytecode_lower.mbt`, `compiler/bytecode_vm.mbt`,
 `compiler/closure_conversion.mbt`, `compiler/moon.pkg`, and
-`interpreter/runtime/moon.pkg`; the architecture execution plan
-([architecture-execution-plan-2026-06-12.md](../design/architecture-execution-plan-2026-06-12.md));
+`interpreter/runtime/moon.pkg`;
 and the activation continuation contract
 ([engine-activation-continuation-contract.md](engine-activation-continuation-contract.md)).
