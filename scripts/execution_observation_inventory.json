@@ -178,7 +178,7 @@
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
         "integration/external_consumer/issue_751_general_callable_activation_test.mbt#default general callable activations enforce stack-depth-limit without double-counting forwarding",
-        "integration/external_consumer_candidate/issue_751_general_callable_activation_test.mbt#candidate general callable activations enforce stack-depth-limit without double-counting forwarding"
+        "workloads/candidate/issue_751_general_callable_activation_test.mbt#candidate general callable activations enforce stack-depth-limit without double-counting forwarding"
       ]
     },
     {
@@ -218,7 +218,7 @@
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
         "integration/external_consumer/issue_752_constructor_activation_test.mbt#default constructor activations enforce stack-depth-limit without double-counting forwarding",
-        "integration/external_consumer_candidate/issue_752_constructor_activation_test.mbt#candidate constructor activations enforce stack-depth-limit without double-counting forwarding"
+        "workloads/candidate/issue_752_constructor_activation_test.mbt#candidate constructor activations enforce stack-depth-limit without double-counting forwarding"
       ]
     },
     {
@@ -364,7 +364,7 @@
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
         "integration/external_consumer/issue_755_iterator_arraylike_guardrail_test.mbt#default iterator and array-like traversal observes execution budget",
-        "integration/external_consumer_candidate/issue_755_iterator_arraylike_guardrail_test.mbt#candidate iterator and array-like traversal observes execution budget"
+        "workloads/candidate/issue_755_iterator_arraylike_guardrail_test.mbt#candidate iterator and array-like traversal observes execution budget"
       ]
     },
     {
@@ -432,9 +432,9 @@
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
         "integration/external_consumer/issue_968_array_progress_guardrail_test.mbt#default residual Array methods observe logical index budget",
-        "integration/external_consumer_candidate/issue_968_array_progress_guardrail_test.mbt#candidate residual Array methods observe logical index budget",
+        "workloads/candidate/issue_968_array_progress_guardrail_test.mbt#candidate residual Array methods observe logical index budget",
         "integration/external_consumer/issue_970_typedarray_progress_guardrail_test.mbt#default TypedArray methods observe logical element budget",
-        "integration/external_consumer_candidate/issue_970_typedarray_progress_guardrail_test.mbt#candidate TypedArray methods observe logical element budget"
+        "workloads/candidate/issue_970_typedarray_progress_guardrail_test.mbt#candidate TypedArray methods observe logical element budget"
       ]
     },
     {
@@ -463,7 +463,7 @@
         "integration/external_consumer/issue_969_array_native_guard_test.mbt#default Array.flat rejects unobserved collection progress",
         "integration/external_consumer/issue_969_array_native_guard_test.mbt#default Array.flatMap rejects unobserved collection progress",
         "integration/external_consumer/issue_969_array_native_guard_test.mbt#default Array.from rejects before the first iterator step",
-        "integration/external_consumer_candidate/issue_969_array_native_guard_test.mbt#candidate Array complex guards reject before native work"
+        "workloads/candidate/issue_969_array_native_guard_test.mbt#candidate Array complex guards reject before native work"
       ]
     },
     {
@@ -486,7 +486,7 @@
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
         "integration/external_consumer/issue_971_typedarray_native_guard_test.mbt#default TypedArray complex guards reject before native work",
-        "integration/external_consumer_candidate/issue_971_typedarray_native_guard_test.mbt#candidate TypedArray complex guards reject before native work"
+        "workloads/candidate/issue_971_typedarray_native_guard_test.mbt#candidate TypedArray complex guards reject before native work"
       ]
     },
     {
@@ -508,7 +508,7 @@
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
         "integration/external_consumer/issue_959_array_includes_guardrail_test.mbt#default Array.includes observes sparse traversal budget",
-        "integration/external_consumer_candidate/issue_959_array_includes_guardrail_test.mbt#candidate Array.includes observes sparse traversal budget"
+        "workloads/candidate/issue_959_array_includes_guardrail_test.mbt#candidate Array.includes observes sparse traversal budget"
       ]
     },
     {
@@ -530,7 +530,7 @@
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
         "integration/external_consumer/issue_961_indexof_guardrail_test.mbt#default Array.indexOf observes sparse traversal budget",
-        "integration/external_consumer_candidate/issue_961_indexof_guardrail_test.mbt#candidate Array.indexOf observes sparse traversal budget"
+        "workloads/candidate/issue_961_indexof_guardrail_test.mbt#candidate Array.indexOf observes sparse traversal budget"
       ]
     },
     {
@@ -552,7 +552,7 @@
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
         "integration/external_consumer/issue_963_lastindexof_guardrail_test.mbt#default Array.lastIndexOf observes sparse reverse traversal budget",
-        "integration/external_consumer_candidate/issue_963_lastindexof_guardrail_test.mbt#candidate Array.lastIndexOf observes sparse reverse traversal budget"
+        "workloads/candidate/issue_963_lastindexof_guardrail_test.mbt#candidate Array.lastIndexOf observes sparse reverse traversal budget"
       ]
     },
     {
@@ -578,7 +578,7 @@
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
         "integration/external_consumer/issue_972_keyed_collection_progress_guardrail_test.mbt#default Map and Set direct entry operations observe budget",
-        "integration/external_consumer_candidate/issue_972_keyed_collection_progress_guardrail_test.mbt#candidate Map and Set direct entry operations observe budget"
+        "workloads/candidate/issue_972_keyed_collection_progress_guardrail_test.mbt#candidate Map and Set direct entry operations observe budget"
       ]
     },
     {
@@ -602,7 +602,7 @@
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
         "integration/external_consumer/issue_973_keyed_collection_guard_test.mbt#default keyed collection guards cover frozen consumers",
-        "integration/external_consumer_candidate/issue_973_keyed_collection_guard_test.mbt#candidate keyed collection guards cover frozen consumers"
+        "workloads/candidate/issue_973_keyed_collection_guard_test.mbt#candidate keyed collection guards cover frozen consumers"
       ]
     },
     {
@@ -627,7 +627,7 @@
         "integration/external_consumer/issue_976_entry_refresh_test.mbt#JSON.stringify stops bounded execution before native escaping",
         "integration/external_consumer/issue_976_entry_refresh_test.mbt#JSON.stringify replacer list stops before first element Get",
         "integration/external_consumer/issue_976_entry_refresh_test.mbt#JSON.stringify root container stops bounded execution before traversal",
-        "integration/external_consumer_candidate/issue_976_json_execution_control_test.mbt#candidate JSON.parse stops bounded execution before native parsing"
+        "workloads/candidate/issue_976_json_execution_control_test.mbt#candidate JSON.parse stops bounded execution before native parsing"
       ]
     },
     {
@@ -651,7 +651,7 @@
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
         "integration/external_consumer/issue_977_promise_guard_test.mbt#default Promise combinators fail closed before native iteration",
-        "integration/external_consumer_candidate/issue_977_promise_guard_test.mbt#candidate Promise combinators fail closed before native iteration"
+        "workloads/candidate/issue_977_promise_guard_test.mbt#candidate Promise combinators fail closed before native iteration"
       ]
     },
     {
@@ -674,7 +674,7 @@
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
         "integration/external_consumer/issue_974_string_progress_guardrail_test.mbt#default residual String methods observe code-unit and output budget",
-        "integration/external_consumer_candidate/issue_974_string_progress_guardrail_test.mbt#candidate residual String methods observe code-unit and output budget"
+        "workloads/candidate/issue_974_string_progress_guardrail_test.mbt#candidate residual String methods observe code-unit and output budget"
       ]
     },
     {
@@ -699,7 +699,7 @@
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
         "integration/external_consumer/issue_975_entry_refresh_test.mbt#default String.localeCompare fails closed before opaque comparison",
-        "integration/external_consumer_candidate/issue_975_locale_compare_guardrail_test.mbt#candidate String.localeCompare fails closed before opaque comparison"
+        "workloads/candidate/issue_975_locale_compare_guardrail_test.mbt#candidate String.localeCompare fails closed before opaque comparison"
       ]
     },
     {
@@ -743,7 +743,7 @@
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
         "integration/external_consumer/issue_946_includes_guardrail_test.mbt#default String.includes observes the bounded execution budget",
-        "integration/external_consumer_candidate/issue_946_includes_guardrail_test.mbt#candidate String.includes observes the bounded execution budget"
+        "workloads/candidate/issue_946_includes_guardrail_test.mbt#candidate String.includes observes the bounded execution budget"
       ]
     },
     {
@@ -767,7 +767,7 @@
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
         "integration/external_consumer/issue_948_indexof_guardrail_test.mbt#default String.indexOf observes the bounded execution budget",
-        "integration/external_consumer_candidate/issue_948_indexof_guardrail_test.mbt#candidate String.indexOf observes the bounded execution budget"
+        "workloads/candidate/issue_948_indexof_guardrail_test.mbt#candidate String.indexOf observes the bounded execution budget"
       ]
     },
     {
@@ -790,7 +790,7 @@
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
         "integration/external_consumer/repeat_guardrail_test.mbt#default String.repeat observes the bounded execution budget",
-        "integration/external_consumer_candidate/repeat_guardrail_test.mbt#candidate String.repeat observes the bounded execution budget"
+        "workloads/candidate/repeat_guardrail_test.mbt#candidate String.repeat observes the bounded execution budget"
       ]
     },
     {
@@ -813,7 +813,7 @@
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
         "integration/external_consumer/issue_950_lastindexof_guardrail_test.mbt#default String.lastIndexOf observes the bounded execution budget",
-        "integration/external_consumer_candidate/issue_950_lastindexof_guardrail_test.mbt#candidate String.lastIndexOf observes the bounded execution budget"
+        "workloads/candidate/issue_950_lastindexof_guardrail_test.mbt#candidate String.lastIndexOf observes the bounded execution budget"
       ]
     },
     {
@@ -836,7 +836,7 @@
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
         "integration/external_consumer/issue_955_startswith_guardrail_test.mbt#RED: default String.startsWith search must reach execution limit",
-        "integration/external_consumer_candidate/issue_955_startswith_guardrail_test.mbt#candidate String.startsWith observes the bounded execution budget"
+        "workloads/candidate/issue_955_startswith_guardrail_test.mbt#candidate String.startsWith observes the bounded execution budget"
       ]
     },
     {
@@ -860,7 +860,7 @@
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
         "integration/external_consumer/issue_957_endswith_guardrail_test.mbt#default String.endsWith search reaches execution limit",
-        "integration/external_consumer_candidate/issue_957_endswith_guardrail_test.mbt#candidate String.endsWith observes the bounded execution budget"
+        "workloads/candidate/issue_957_endswith_guardrail_test.mbt#candidate String.endsWith observes the bounded execution budget"
       ]
     },
     {

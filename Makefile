@@ -33,9 +33,12 @@ cli-shell-test:
 # Check and test the standalone stable-facade consumer against this checkout.
 external-consumer-test: TARGET ?= native
 external-consumer-test:
-	cd integration/external_consumer && \
+	(cd integration/external_consumer && \
 		moon check --target $(TARGET) . && \
-		moon test --target $(TARGET) .
+		moon test --target $(TARGET) .) && \
+	(cd workloads && \
+		moon check --deny-warn --target $(TARGET) candidate && \
+		moon test --deny-warn --target $(TARGET) candidate)
 
 # Run the pinned former-Diago readiness fixture for one explicit target/profile.
 # This reproducible check is intentionally not part of the permanent PR gate.
@@ -46,9 +49,9 @@ diago-readiness:
 	@case "$(TARGET)" in native|js|wasm|wasm-gc) ;; *) echo "Invalid TARGET: $(TARGET)" >&2; exit 2;; esac
 	@case "$(PROFILE)" in debug|release) ;; *) echo "Invalid PROFILE: $(PROFILE)" >&2; exit 2;; esac
 	@case "$(EXECUTOR)" in treewalker|candidate) ;; *) echo "Invalid EXECUTOR: $(EXECUTOR)" >&2; exit 2;; esac
-	cd integration/diago_readiness && timeout 900s moon test --deny-warn \
+	cd workloads && timeout 900s moon test --deny-warn \
 		--target "$(TARGET)" $(if $(filter release,$(PROFILE)),--release) \
-		$(if $(filter candidate,$(EXECUTOR)),candidate,.)
+		$(if $(filter candidate,$(EXECUTOR)),diago/candidate,diago)
 
 # Run only the permanent stack-safety gate for one target and profile.
 # TARGET and PROFILE must be supplied explicitly; CI invokes both profiles for
@@ -76,8 +79,8 @@ stack-safety-test:
 		interpreter/runtime/activation_dispatch_stack_safety_wbtest.mbt \
 		interpreter/runtime/activation_dispatch_numeric_activation_wbtest.mbt \
 		interpreter/runtime/execution_control_dispatch_wbtest.mbt && \
-	moon test --target "$(TARGET)" $$release \
-		integration/external_consumer_candidate/repeat_guardrail_test.mbt && \
+	(cd workloads && moon test --target "$(TARGET)" $$release \
+		candidate/repeat_guardrail_test.mbt) && \
 	(cd integration/external_consumer && \
 		moon check --target "$(TARGET)" . && \
 		moon test --target "$(TARGET)" $$release stack_safety_test.mbt bounded_eval_test.mbt bounded_call_json_test.mbt repeat_guardrail_test.mbt)

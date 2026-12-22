@@ -64,11 +64,11 @@ fn run_diago_source(
 fn load_mathjax() -> DiagoRuntime raise @js_engine.EngineError {
   let rt = new_diago_runtime()
   run_diago_source(rt, LATEX_POLYFILLS_PRELUDE)
-  run_diago_source(rt, latex_polyfills_source)
+  run_diago_source(rt, @diago.latex_polyfills_source)
   run_diago_source(rt, LATEX_POLYFILLS_EPILOGUE)
   run_diago_source(rt, LATEX_BUNDLE_PRELUDE)
-  run_diago_source(rt, latex_mathjax_source)
-  run_diago_source(rt, latex_setup_source)
+  run_diago_source(rt, @diago.latex_mathjax_source)
+  run_diago_source(rt, @diago.latex_setup_source)
   run_diago_source(rt, LATEX_READINESS_HARNESS)
   rt
 }

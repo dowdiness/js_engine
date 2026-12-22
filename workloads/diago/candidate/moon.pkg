@@ -1,6 +1,7 @@
 import {
   "dowdiness/js_engine",
   "dowdiness/js_engine/web_apis",
+  "dowdiness/js_engine_workloads/diago",
 } for "test"
 
 options(

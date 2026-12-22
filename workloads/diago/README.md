@@ -1,9 +1,9 @@
 # Diago restoration-readiness fixture
 
-This standalone module checks whether the repository checkout can execute the
-former Diago MathJax and Rough.js workloads through the stable root
-`dowdiness/js_engine` facade. It is engine-readiness evidence, not a Diago
-integration test and not a general stack-safety claim.
+This package in `dowdiness/js_engine_workloads` checks whether the repository
+checkout can execute the former Diago MathJax and Rough.js workloads through
+the stable root `dowdiness/js_engine` facade. It is engine-readiness evidence,
+not a Diago integration test and not a general stack-safety claim.
 
 The harness replaces Diago parsing, layout, and final SVG assembly. It retains
 the former source-loading order and runs microtask and timer checkpoints after
@@ -33,22 +33,24 @@ node scripts/generate_diago_readiness_fixture.mjs sketch
 ```
 
 The generator verifies the upstream bytes before exposing only the source
-bindings needed by this black-box test module. The embedded JavaScript strings
+bindings needed by this black-box test package. The embedded JavaScript strings
 are unchanged. Normal tests never access the network.
 
 ## Run readiness
 
 Both configurations run the same six assertions and pinned inputs through the
-stable `Engine` facade:
+stable root `dowdiness/js_engine` facade:
 
 | Package | Execution policy |
 | --- | --- |
-| `.` | Explicit Tree-walker; the default for this readiness command |
-| `candidate/` | Verified bytecode where eligible, with pre-execution Tree-walker fallback |
+| `diago` | Explicit Tree-walker; the default for this readiness command |
+| `diago/candidate` | Verified bytecode where eligible, with pre-execution Tree-walker fallback |
 
 The policy is a build-time virtual-package override. `candidate/` contains only
-that configuration and relative links to the four shared asset/test files.
-There is one copy of each input and assertion to maintain.
+that configuration, imports the pinned asset sources from
+`dowdiness/js_engine_workloads/diago` (`@diago`), and links the two shared test
+files (`diago_readiness_test.mbt` and `sketch_readiness_test.mbt`). There is
+one copy of each input and assertion to maintain.
 
 Run one explicit target/profile cell from the repository root:
 
@@ -71,16 +73,10 @@ permanent required PR gate.
 
 The maintained [compiler route regressions](../../compiler/named_function_candidate_wbtest.mbt)
 check that named-expression fallback preserves eligible sibling and descendant
-execution. The [Engine regression](../../engine_named_function_test.mbt) checks
-bindings and callbacks across later evaluations. Readiness tests check the
-resulting workload behavior; they do not measure speed or count activations.
+execution. The [root facade regression](../../engine_named_function_test.mbt)
+checks bindings and callbacks across later evaluations. Readiness tests check
+the resulting workload behavior; they do not measure speed or count activations.
 
-The named-expression fix and all eight passing candidate cells are recorded in
-[the implementation results](archive/LOCAL_NAMED_FALLBACK_RESULTS.md).
-Earlier evidence is retained in the [initial candidate matrix](archive/CANDIDATE_RESULTS.md),
-[route investigation](archive/ROUTE_PROFILE.md), and
-[2026-08-07 Tree-walker matrix](RESULTS.md).
-
-The detailed generated-JS profiler was a one-off investigation. Its raw results
-are archived, and its source remains linked from the investigation's historical
-commit. It is not a maintained command or a dependency of readiness testing.
+The baseline [2026-08-07 Tree-walker matrix](RESULTS.md) is kept alongside the
+fixture; earlier one-off candidate matrices and route-profile logs live in Git
+history (commit `6f5e223` and earlier).

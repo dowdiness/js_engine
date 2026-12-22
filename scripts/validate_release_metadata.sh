@@ -4,6 +4,7 @@ set -euo pipefail
 REPO_ROOT=${1:-"$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"}
 ROOT_MOD="$REPO_ROOT/moon.mod"
 CONSUMER_MOD="$REPO_ROOT/integration/external_consumer/moon.mod"
+WORKLOADS_MOD="$REPO_ROOT/workloads/moon.mod"
 CLI_MAIN="$REPO_ROOT/cmd/main/main.mbt"
 CHANGELOG="$REPO_ROOT/CHANGELOG.md"
 
@@ -27,10 +28,12 @@ fi
 DEPENDENCY="\"dowdiness/js_engine@$VERSION\","
 VERSION_PATTERN=${VERSION//./\\.}
 DEPENDENCY_PATTERN="\"dowdiness/js_engine@$VERSION_PATTERN\","
-if [[ $(grep -Ec "^[[:space:]]*$DEPENDENCY_PATTERN$" "$CONSUMER_MOD") -ne 1 ]]; then
-  echo "expected $CONSUMER_MOD to depend on js_engine@$VERSION" >&2
-  exit 1
-fi
+for mod in "$CONSUMER_MOD" "$WORKLOADS_MOD"; do
+  if [[ $(grep -Ec "^[[:space:]]*$DEPENDENCY_PATTERN$" "$mod") -ne 1 ]]; then
+    echo "expected $mod to depend on js_engine@$VERSION" >&2
+    exit 1
+  fi
+done
 
 if ! grep -Eq "^## \[$VERSION_PATTERN\]" "$CHANGELOG"; then
   echo "expected $CHANGELOG to contain a ## [$VERSION] heading" >&2

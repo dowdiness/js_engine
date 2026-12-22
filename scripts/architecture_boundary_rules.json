@@ -99,7 +99,8 @@
       "name": "external",
       "packages": [
         "moonbitlang/*",
-        "moonbit-community/normalization"
+        "moonbit-community/normalization",
+        "dowdiness/js_engine_workloads/*"
       ]
     }
   ],
@@ -171,7 +172,7 @@
       "reason": "external-consumer acceptance fixture imports only the stable root facade"
     },
     {
-      "from": "integration/external_consumer_candidate",
+      "from": "workloads/candidate",
       "to": ".",
       "scope": "prod",
       "reason": "candidate-mode external-consumer tests and benchmarks exercise the stable root facade under a virtual override"
@@ -183,13 +184,13 @@
       "reason": "explicit Tree-walker oracle tests exercise the stable root facade under a private virtual override"
     },
     {
-      "from": "integration/diago_readiness",
+      "from": "workloads/diago",
       "to": ".",
       "scope": "test",
       "reason": "Diago readiness fixture exercises pinned workloads through the stable root facade"
     },
     {
-      "from": "integration/diago_readiness/candidate",
+      "from": "workloads/diago/candidate",
       "to": ".",
       "scope": "test",
       "reason": "candidate readiness runs the shared stable-facade fixture with a build-time override"
@@ -471,13 +472,13 @@
       "reason": "benchmarks install public console and timer web_apis for web-API workloads"
     },
     {
-      "from": "integration/diago_readiness",
+      "from": "workloads/diago",
       "to": "web_apis",
       "scope": "test",
       "reason": "Diago readiness fixture installs public console and timer web_apis"
     },
     {
-      "from": "integration/diago_readiness/candidate",
+      "from": "workloads/diago/candidate",
       "to": "web_apis",
       "scope": "test",
       "reason": "Diago candidate readiness fixture installs public console and timer web_apis"
@@ -489,7 +490,7 @@
       "reason": "external consumer tests exercise public web_apis alongside root facade"
     },
     {
-      "from": "integration/external_consumer_candidate",
+      "from": "workloads/candidate",
       "to": "web_apis",
       "scope": "test",
       "reason": "candidate external consumer tests exercise public web_apis alongside root facade"

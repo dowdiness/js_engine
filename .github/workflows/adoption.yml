@@ -98,11 +98,16 @@ jobs:
             ~/.moon/registry
             .mooncakes
             integration/.mooncakes
-          key: moon-external-consumer-deps-${{ runner.os }}-${{ steps.moonbit-version.outputs.version }}-${{ hashFiles('moon.mod', 'integration/moon.work', 'integration/external_consumer/moon.mod') }}
+            workloads/.mooncakes
+          key: moon-external-consumer-deps-${{ runner.os }}-${{ steps.moonbit-version.outputs.version }}-${{ hashFiles('moon.mod', 'integration/moon.work', 'integration/external_consumer/moon.mod', 'workloads/moon.work', 'workloads/moon.mod') }}
           restore-keys: moon-external-consumer-deps-${{ runner.os }}-${{ steps.moonbit-version.outputs.version }}-
 
       - name: Install workspace dependencies
         working-directory: integration/external_consumer
+        run: moon update
+
+      - name: Install workloads dependencies
+        working-directory: workloads
         run: moon update
 
       - name: Install repository dependencies for boundary audit
@@ -171,7 +176,8 @@ jobs:
             ~/.moon/registry
             .mooncakes
             integration/.mooncakes
-          key: moon-stack-safety-deps-${{ runner.os }}-${{ steps.moonbit-version.outputs.version }}-${{ hashFiles('moon.mod', 'integration/moon.work', 'integration/external_consumer/moon.mod') }}
+            workloads/.mooncakes
+          key: moon-stack-safety-deps-${{ runner.os }}-${{ steps.moonbit-version.outputs.version }}-${{ hashFiles('moon.mod', 'integration/moon.work', 'integration/external_consumer/moon.mod', 'workloads/moon.work', 'workloads/moon.mod') }}
           restore-keys: moon-stack-safety-deps-${{ runner.os }}-${{ steps.moonbit-version.outputs.version }}-
 
       - name: Install repository dependencies
@@ -179,6 +185,10 @@ jobs:
 
       - name: Install external-consumer dependencies
         working-directory: integration/external_consumer
+        run: moon update
+
+      - name: Install workloads dependencies
+        working-directory: workloads
         run: moon update
 
       - name: Run focused stack-safety gate

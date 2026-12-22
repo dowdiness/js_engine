@@ -1,5 +1,5 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "dowdiness/js_engine_diago_readiness"
+package "dowdiness/js_engine_workloads/diago"
 
 // Values
 pub let latex_mathjax_source : String
@@ -21,4 +21,3 @@ pub let sketch_streaks_pattern_template : String
 // Type aliases
 
 // Traits
-
