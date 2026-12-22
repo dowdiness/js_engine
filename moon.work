@@ -1,0 +1,5 @@
+members = [
+  ".",
+  "workloads",
+  "integration/external_consumer",
+]

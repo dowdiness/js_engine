@@ -33,7 +33,7 @@ const FIXTURES = {
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const repositoryRoot = realpathSync(resolve(scriptDir, ".."));
-const outputDir = join(repositoryRoot, "integration/diago_readiness");
+const outputDir = join(repositoryRoot, "workloads/diago");
 
 function sha256(bytes) {
   return createHash("sha256").update(bytes).digest("hex");

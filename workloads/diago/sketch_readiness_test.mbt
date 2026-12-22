@@ -23,8 +23,8 @@ const SKETCH_READINESS_HARNESS =
 ///|
 fn load_roughjs() -> DiagoRuntime raise @js_engine.EngineError {
   let rt = new_diago_runtime()
-  run_diago_source(rt, sketch_runtime_source)
-  run_diago_source(rt, sketch_setup_source)
+  run_diago_source(rt, @diago.sketch_runtime_source)
+  run_diago_source(rt, @diago.sketch_setup_source)
   run_diago_source(rt, SKETCH_READINESS_HARNESS)
   rt
 }

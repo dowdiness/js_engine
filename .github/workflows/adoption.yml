@@ -97,8 +97,7 @@ jobs:
           path: |
             ~/.moon/registry
             .mooncakes
-            integration/.mooncakes
-          key: moon-external-consumer-deps-${{ runner.os }}-${{ steps.moonbit-version.outputs.version }}-${{ hashFiles('moon.mod', 'integration/moon.work', 'integration/external_consumer/moon.mod') }}
+          key: moon-external-consumer-deps-${{ runner.os }}-${{ steps.moonbit-version.outputs.version }}-${{ hashFiles('moon.mod', 'moon.work', 'workloads/moon.mod', 'integration/external_consumer/moon.mod') }}
           restore-keys: moon-external-consumer-deps-${{ runner.os }}-${{ steps.moonbit-version.outputs.version }}-
 
       - name: Install workspace dependencies
@@ -170,8 +169,7 @@ jobs:
           path: |
             ~/.moon/registry
             .mooncakes
-            integration/.mooncakes
-          key: moon-stack-safety-deps-${{ runner.os }}-${{ steps.moonbit-version.outputs.version }}-${{ hashFiles('moon.mod', 'integration/moon.work', 'integration/external_consumer/moon.mod') }}
+          key: moon-stack-safety-deps-${{ runner.os }}-${{ steps.moonbit-version.outputs.version }}-${{ hashFiles('moon.mod', 'moon.work', 'workloads/moon.mod', 'integration/external_consumer/moon.mod') }}
           restore-keys: moon-stack-safety-deps-${{ runner.os }}-${{ steps.moonbit-version.outputs.version }}-
 
       - name: Install repository dependencies

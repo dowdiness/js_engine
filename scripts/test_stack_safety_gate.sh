@@ -11,7 +11,7 @@ CONSUMER_SUITE="$ROOT_DIR/integration/external_consumer/stack_safety_test.mbt"
 BOUNDED_SUITE="$ROOT_DIR/integration/external_consumer/bounded_eval_test.mbt"
 BOUNDED_CALL_SUITE="$ROOT_DIR/integration/external_consumer/bounded_call_json_test.mbt"
 REPEAT_SUITE="$ROOT_DIR/integration/external_consumer/repeat_guardrail_test.mbt"
-CANDIDATE_REPEAT_SUITE="$ROOT_DIR/integration/external_consumer_candidate/repeat_guardrail_test.mbt"
+CANDIDATE_REPEAT_SUITE="$ROOT_DIR/workloads/candidate/repeat_guardrail_test.mbt"
 ACTIVATION_SUITE="$ROOT_DIR/interpreter/runtime/activation_dispatch_numeric_activation_wbtest.mbt"
 RESULT_PIPELINE_SOURCE="$ROOT_DIR/interpreter/runtime/activation_dispatch_result_pipeline.mbt"
 COMPOSITION_SOURCE="$ROOT_DIR/interpreter/runtime/activation_dispatch_composition.mbt"
@@ -283,7 +283,7 @@ for suite in \
 done
 grep -Fq '(cd integration/external_consumer' "$MAKEFILE" ||
   fail 'focused Make target omits the external-consumer suite'
-grep -Fq 'integration/external_consumer_candidate/repeat_guardrail_test.mbt' "$MAKEFILE" ||
+grep -Fq 'candidate/repeat_guardrail_test.mbt' "$MAKEFILE" ||
   fail 'focused Make target omits the candidate repeat guardrail suite'
 grep -Fq 'moon test --target "$(TARGET)" $$release stack_safety_test.mbt bounded_eval_test.mbt bounded_call_json_test.mbt repeat_guardrail_test.mbt' "$MAKEFILE" ||
   fail 'focused Make target does not select every external-consumer suite'
@@ -356,7 +356,7 @@ copy_fixture() {
     "$fixture/docs" \
     "$fixture/interpreter/runtime" \
     "$fixture/integration/external_consumer" \
-    "$fixture/integration/external_consumer_candidate"
+    "$fixture/workloads/candidate"
   cp "$MAKEFILE" "$fixture/Makefile"
   cp "$WORKFLOW" "$fixture/.github/workflows/adoption.yml"
   cp "$DEVELOPMENT_DOC" "$fixture/docs/development.md"
@@ -365,7 +365,7 @@ copy_fixture() {
   cp "$BOUNDED_SUITE" "$fixture/integration/external_consumer/bounded_eval_test.mbt"
   cp "$BOUNDED_CALL_SUITE" "$fixture/integration/external_consumer/bounded_call_json_test.mbt"
   cp "$REPEAT_SUITE" "$fixture/integration/external_consumer/repeat_guardrail_test.mbt"
-  cp "$CANDIDATE_REPEAT_SUITE" "$fixture/integration/external_consumer_candidate/repeat_guardrail_test.mbt"
+  cp "$CANDIDATE_REPEAT_SUITE" "$fixture/workloads/candidate/repeat_guardrail_test.mbt"
   cp "$ROOT_DIR/interpreter/stack_safety_test.mbt" "$fixture/interpreter/stack_safety_test.mbt"
   cp "$RESULT_PIPELINE_SOURCE" "$fixture/interpreter/runtime/activation_dispatch_result_pipeline.mbt"
   cp "$COMPOSITION_SOURCE" "$fixture/interpreter/runtime/activation_dispatch_composition.mbt"
