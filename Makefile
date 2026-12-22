@@ -110,7 +110,7 @@ microtask-graduation-test:
 		*) echo "PROFILE must be debug or release (got $(PROFILE))" >&2; exit 2;; \
 	esac; \
 	moon test --target "$(TARGET)" $$release \
-		compiler/issue_942_microtask_graduation_wbtest.mbt
+		compiler/promise_microtasks_wbtest.mbt
 
 # Reproduce the stable embedding usage baselines with recorded run metadata.
 embedding-baseline:
