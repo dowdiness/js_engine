@@ -94,3 +94,102 @@ fn test_run(
   host.timers.run_all()
   (host.console.take_output(), result.to_string())
 }
+
+///|
+fn budget_policy(
+  step_budget : Int64,
+  stack_depth_limit? : Int64 = 100L,
+) -> @js_engine.ExecutionPolicy raise Error {
+  match
+    @js_engine.ExecutionPolicy::new(
+      step_budget,
+      stack_depth_limit,
+      @js_engine.InterruptionHandle(),
+    ) {
+    Ok(policy) => policy
+    Err(_) => fail("expected a valid execution policy")
+  }
+}
+
+///|
+fn expect_bool_result(
+  result : Result[Json, @js_engine.Diagnostic],
+  expected : Bool,
+) -> Unit raise Error {
+  match result {
+    Ok(value) =>
+      if expected {
+        json_inspect(value, content=true)
+      } else {
+        json_inspect(value, content=false)
+      }
+    Err(diagnostic) => fail(diagnostic.message)
+  }
+}
+
+///|
+fn expect_int32_result(
+  result : Result[Json, @js_engine.Diagnostic],
+  expected : Int32,
+) -> Unit raise Error {
+  match result {
+    Ok(value) => json_inspect(value, content=Json::number(expected.to_double()))
+    Err(diagnostic) => fail(diagnostic.message)
+  }
+}
+
+///|
+fn expect_json_result(
+  result : Result[Json, @js_engine.Diagnostic],
+  expected : Json,
+) -> Unit raise Error {
+  match result {
+    Ok(value) => json_inspect(value, content=expected)
+    Err(diagnostic) => fail(diagnostic.message)
+  }
+}
+
+///|
+fn assert_budget_limit(
+  result : Result[Json, @js_engine.Diagnostic],
+  label : String,
+) -> Unit raise Error {
+  match result {
+    Ok(_) => fail("expected " + label + " to exhaust the execution budget")
+    Err(diagnostic) => {
+      inspect(diagnostic.kind, content="execution-limit")
+      inspect(diagnostic.operation, content="call")
+      inspect(diagnostic.phase, content="execute")
+      assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
+    }
+  }
+}
+
+///|
+fn assert_stack_depth_limit(
+  result : Result[Json, @js_engine.Diagnostic],
+  label : String,
+) -> Unit raise Error {
+  match result {
+    Ok(_) => fail("expected " + label + " to hit stack-depth-limit")
+    Err(diagnostic) => {
+      inspect(diagnostic.kind, content="stack-depth-limit")
+      inspect(diagnostic.operation, content="call")
+      inspect(diagnostic.phase, content="execute")
+      assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
+    }
+  }
+}
+
+///|
+fn expect_budget_guard_rejection(
+  engine : TestHost,
+  function_name : String,
+) -> Unit raise Error {
+  assert_budget_limit(
+    catch_engine_error(() => {
+      engine.call_json(function_name, [], policy=budget_policy(1000L))
+    }),
+    function_name,
+  )
+}

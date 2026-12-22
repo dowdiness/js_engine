@@ -177,8 +177,8 @@
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
-        "integration/external_consumer/issue_751_general_callable_activation_test.mbt#default general callable activations enforce stack-depth-limit without double-counting forwarding",
-        "workloads/candidate/issue_751_general_callable_activation_test.mbt#candidate general callable activations enforce stack-depth-limit without double-counting forwarding"
+        "integration/external_consumer/callable_and_iterator_budget_test.mbt#default general callable activations enforce stack-depth-limit without double-counting forwarding",
+        "workloads/candidate/callable_and_iterator_budget_test.mbt#candidate general callable activations enforce stack-depth-limit without double-counting forwarding"
       ]
     },
     {
@@ -217,8 +217,8 @@
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
-        "integration/external_consumer/issue_752_constructor_activation_test.mbt#default constructor activations enforce stack-depth-limit without double-counting forwarding",
-        "workloads/candidate/issue_752_constructor_activation_test.mbt#candidate constructor activations enforce stack-depth-limit without double-counting forwarding"
+        "integration/external_consumer/callable_and_iterator_budget_test.mbt#default constructor activations enforce stack-depth-limit without double-counting forwarding",
+        "workloads/candidate/callable_and_iterator_budget_test.mbt#candidate constructor activations enforce stack-depth-limit without double-counting forwarding"
       ]
     },
     {
@@ -363,8 +363,8 @@
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
-        "integration/external_consumer/issue_755_iterator_arraylike_guardrail_test.mbt#default iterator and array-like traversal observes execution budget",
-        "workloads/candidate/issue_755_iterator_arraylike_guardrail_test.mbt#candidate iterator and array-like traversal observes execution budget"
+        "integration/external_consumer/callable_and_iterator_budget_test.mbt#default iterator and array-like traversal observes execution budget",
+        "workloads/candidate/callable_and_iterator_budget_test.mbt#candidate iterator and array-like traversal observes execution budget"
       ]
     },
     {
@@ -424,17 +424,17 @@
         "interpreter/stdlib/builtins_array_init.mbt#setup_array_builtins",
         "interpreter/stdlib/array_indexed_mutators.mbt#array_reverse_indexed_properties",
         "interpreter/stdlib/builtins_typedarray.mbt#setup_typedarray_builtins",
-        "compiler/issue_968_array_progress_wbtest.mbt#candidate residual Array methods observe each logical unit",
-        "compiler/issue_968_array_progress_wbtest.mbt#candidate Array callbacks charge native host calls without guest overhead",
-        "compiler/issue_970_typedarray_progress_wbtest.mbt#candidate TypedArray consumers charge logical work units",
-        "compiler/issue_970_typedarray_progress_wbtest.mbt#candidate TypedArray native callbacks stop at the execution boundary"
+        "compiler/array_builtins_wbtest.mbt#candidate residual Array methods observe each logical unit",
+        "compiler/array_builtins_wbtest.mbt#candidate Array callbacks charge native host calls without guest overhead",
+        "compiler/typedarray_builtins_wbtest.mbt#candidate TypedArray consumers charge logical work units",
+        "compiler/typedarray_builtins_wbtest.mbt#candidate TypedArray native callbacks stop at the execution boundary"
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
-        "integration/external_consumer/issue_968_array_progress_guardrail_test.mbt#default residual Array methods observe logical index budget",
-        "workloads/candidate/issue_968_array_progress_guardrail_test.mbt#candidate residual Array methods observe logical index budget",
-        "integration/external_consumer/issue_970_typedarray_progress_guardrail_test.mbt#default TypedArray methods observe logical element budget",
-        "workloads/candidate/issue_970_typedarray_progress_guardrail_test.mbt#candidate TypedArray methods observe logical element budget"
+        "integration/external_consumer/array_budget_test.mbt#default residual Array methods observe logical index budget",
+        "workloads/candidate/array_budget_test.mbt#candidate residual Array methods observe logical index budget",
+        "integration/external_consumer/typedarray_budget_test.mbt#default TypedArray methods observe logical element budget",
+        "workloads/candidate/typedarray_budget_test.mbt#candidate TypedArray methods observe logical element budget"
       ]
     },
     {
@@ -454,16 +454,16 @@
         "interpreter/stdlib/builtins_array_init.mbt#array_proto_props[\"flat\"]",
         "interpreter/stdlib/builtins_array_init.mbt#array_proto_props[\"flatMap\"]",
         "interpreter/stdlib/builtins_array_init.mbt#array_props[\"from\"]",
-        "compiler/issue_969_array_native_guard_wbtest.mbt#candidate Array complex guards reject before native work"
+        "compiler/array_builtins_wbtest.mbt#candidate Array complex guards reject before native work"
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
-        "integration/external_consumer/issue_969_array_native_guard_test.mbt#default Array.sort rejects unobserved collection progress",
-        "integration/external_consumer/issue_969_array_native_guard_test.mbt#default Array.toSorted rejects unobserved collection progress",
-        "integration/external_consumer/issue_969_array_native_guard_test.mbt#default Array.flat rejects unobserved collection progress",
-        "integration/external_consumer/issue_969_array_native_guard_test.mbt#default Array.flatMap rejects unobserved collection progress",
-        "integration/external_consumer/issue_969_array_native_guard_test.mbt#default Array.from rejects before the first iterator step",
-        "workloads/candidate/issue_969_array_native_guard_test.mbt#candidate Array complex guards reject before native work"
+        "integration/external_consumer/array_budget_test.mbt#default Array.sort rejects unobserved collection progress",
+        "integration/external_consumer/array_budget_test.mbt#default Array.toSorted rejects unobserved collection progress",
+        "integration/external_consumer/array_budget_test.mbt#default Array.flat rejects unobserved collection progress",
+        "integration/external_consumer/array_budget_test.mbt#default Array.flatMap rejects unobserved collection progress",
+        "integration/external_consumer/array_budget_test.mbt#default Array.from rejects before the first iterator step",
+        "workloads/candidate/array_budget_test.mbt#candidate Array complex guards reject before native work"
       ]
     },
     {
@@ -481,12 +481,12 @@
         "interpreter/stdlib/builtins_typedarray.mbt#typedarray_collect_iterator_values",
         "interpreter/stdlib/builtins_typedarray.mbt#ta_proto_props[\"sort\"]",
         "interpreter/stdlib/builtins_typedarray.mbt#ta_proto_props[\"toSorted\"]",
-        "compiler/issue_971_typedarray_native_guard_wbtest.mbt#candidate TypedArray complex guards reject before native work"
+        "compiler/typedarray_builtins_wbtest.mbt#candidate TypedArray complex guards reject before native work"
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
-        "integration/external_consumer/issue_971_typedarray_native_guard_test.mbt#default TypedArray complex guards reject before native work",
-        "workloads/candidate/issue_971_typedarray_native_guard_test.mbt#candidate TypedArray complex guards reject before native work"
+        "integration/external_consumer/typedarray_budget_test.mbt#default TypedArray complex guards reject before native work",
+        "workloads/candidate/typedarray_budget_test.mbt#candidate TypedArray complex guards reject before native work"
       ]
     },
     {
@@ -502,13 +502,13 @@
       "owning_implementation_or_issue": "interpreter/stdlib/builtins_array_init.mbt#Array.prototype.includes",
       "focused_evidence": [
         "interpreter/stdlib/builtins_array_init.mbt#array_proto_props[\"includes\"]",
-        "interpreter/stdlib/issue_959_array_includes_observation_wbtest.mbt#Array.includes observes before indexed getter work",
-        "compiler/issue_959_array_includes_observation_wbtest.mbt#candidate Array.includes interruption starts Bytecode only"
+        "interpreter/stdlib/array_builtins_wbtest.mbt#Array.includes observes before indexed getter work",
+        "compiler/array_builtins_wbtest.mbt#candidate Array.includes interruption starts Bytecode only"
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
-        "integration/external_consumer/issue_959_array_includes_guardrail_test.mbt#default Array.includes observes sparse traversal budget",
-        "workloads/candidate/issue_959_array_includes_guardrail_test.mbt#candidate Array.includes observes sparse traversal budget"
+        "integration/external_consumer/array_budget_test.mbt#default Array.includes observes sparse traversal budget",
+        "workloads/candidate/array_budget_test.mbt#candidate Array.includes observes sparse traversal budget"
       ]
     },
     {
@@ -524,13 +524,13 @@
       "owning_implementation_or_issue": "interpreter/stdlib/builtins_array_init.mbt#Array.prototype.indexOf",
       "focused_evidence": [
         "interpreter/stdlib/builtins_array_init.mbt#array_proto_props[\"indexOf\"]",
-        "interpreter/stdlib/issue_961_array_index_of_observation_wbtest.mbt#Array.indexOf observes before indexed getter work",
-        "compiler/issue_961_indexof_observation_wbtest.mbt#candidate Array.indexOf interruption starts Bytecode only"
+        "interpreter/stdlib/array_builtins_wbtest.mbt#Array.indexOf observes before indexed getter work",
+        "compiler/array_builtins_wbtest.mbt#candidate Array.indexOf interruption starts Bytecode only"
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
-        "integration/external_consumer/issue_961_indexof_guardrail_test.mbt#default Array.indexOf observes sparse traversal budget",
-        "workloads/candidate/issue_961_indexof_guardrail_test.mbt#candidate Array.indexOf observes sparse traversal budget"
+        "integration/external_consumer/array_budget_test.mbt#default Array.indexOf observes sparse traversal budget",
+        "workloads/candidate/array_budget_test.mbt#candidate Array.indexOf observes sparse traversal budget"
       ]
     },
     {
@@ -546,13 +546,13 @@
       "owning_implementation_or_issue": "interpreter/stdlib/builtins_array_init.mbt#Array.prototype.lastIndexOf",
       "focused_evidence": [
         "interpreter/stdlib/builtins_array_init.mbt#array_proto_props[\"lastIndexOf\"]",
-        "interpreter/stdlib/issue_963_array_last_index_of_observation_wbtest.mbt#Array.lastIndexOf observes every reverse logical index including holes",
-        "compiler/issue_963_lastindexof_observation_wbtest.mbt#candidate Array.lastIndexOf interruption starts Bytecode only"
+        "interpreter/stdlib/array_builtins_wbtest.mbt#Array.lastIndexOf observes every reverse logical index including holes",
+        "compiler/array_builtins_wbtest.mbt#candidate Array.lastIndexOf interruption starts Bytecode only"
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
-        "integration/external_consumer/issue_963_lastindexof_guardrail_test.mbt#default Array.lastIndexOf observes sparse reverse traversal budget",
-        "workloads/candidate/issue_963_lastindexof_guardrail_test.mbt#candidate Array.lastIndexOf observes sparse reverse traversal budget"
+        "integration/external_consumer/array_budget_test.mbt#default Array.lastIndexOf observes sparse reverse traversal budget",
+        "workloads/candidate/array_budget_test.mbt#candidate Array.lastIndexOf observes sparse reverse traversal budget"
       ]
     },
     {
@@ -571,14 +571,14 @@
         "interpreter/stdlib/map_builtins.mbt#map_iterator_next",
         "interpreter/stdlib/set_builtins.mbt#setup_set_builtins",
         "interpreter/stdlib/set_builtins.mbt#set_iterator_next",
-        "compiler/issue_972_keyed_collection_progress_wbtest.mbt#direct Map and Set entry scans observe progress on Tree",
-        "compiler/issue_972_keyed_collection_progress_wbtest.mbt#candidate Map and Set forEach charge native callback traversal",
-        "compiler/issue_972_keyed_collection_progress_wbtest.mbt#Set iterator tombstone probes stop before cursor advance"
+        "compiler/keyed_collections_wbtest.mbt#direct Map and Set entry scans observe progress on Tree",
+        "compiler/keyed_collections_wbtest.mbt#candidate Map and Set forEach charge native callback traversal",
+        "compiler/keyed_collections_wbtest.mbt#Set iterator tombstone probes stop before cursor advance"
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
-        "integration/external_consumer/issue_972_keyed_collection_progress_guardrail_test.mbt#default Map and Set direct entry operations observe budget",
-        "workloads/candidate/issue_972_keyed_collection_progress_guardrail_test.mbt#candidate Map and Set direct entry operations observe budget"
+        "integration/external_consumer/keyed_collections_budget_test.mbt#default Map and Set direct entry operations observe budget",
+        "workloads/candidate/keyed_collections_budget_test.mbt#candidate Map and Set direct entry operations observe budget"
       ]
     },
     {
@@ -597,12 +597,12 @@
         "interpreter/stdlib/map_builtins.mbt#groupBy",
         "interpreter/stdlib/set_builtins.mbt#set_ctor =",
         "interpreter/stdlib/set_builtins.mbt#set_proto_props[\"union\"]",
-        "compiler/issue_973_keyed_collection_guard_wbtest.mbt#candidate keyed collection guards select Bytecode before native work"
+        "compiler/keyed_collections_wbtest.mbt#candidate keyed collection guards select Bytecode before native work"
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
-        "integration/external_consumer/issue_973_keyed_collection_guard_test.mbt#default keyed collection guards cover frozen consumers",
-        "workloads/candidate/issue_973_keyed_collection_guard_test.mbt#candidate keyed collection guards cover frozen consumers"
+        "integration/external_consumer/keyed_collections_budget_test.mbt#default keyed collection guards cover frozen consumers",
+        "workloads/candidate/keyed_collections_budget_test.mbt#candidate keyed collection guards cover frozen consumers"
       ]
     },
     {
@@ -619,15 +619,15 @@
       "focused_evidence": [
         "interpreter/stdlib/builtins_json.mbt#setup_json_builtins",
         "interpreter/stdlib/builtins_json.mbt#json_stringify_value",
-        "compiler/issue_976_json_execution_control_wbtest.mbt#candidate JSON execution-control boundaries stop before native work"
+        "compiler/json_builtins_wbtest.mbt#candidate JSON execution-control boundaries stop before native work"
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
-        "integration/external_consumer/issue_976_entry_refresh_test.mbt#JSON.parse stops bounded execution before native parsing",
-        "integration/external_consumer/issue_976_entry_refresh_test.mbt#JSON.stringify stops bounded execution before native escaping",
-        "integration/external_consumer/issue_976_entry_refresh_test.mbt#JSON.stringify replacer list stops before first element Get",
-        "integration/external_consumer/issue_976_entry_refresh_test.mbt#JSON.stringify root container stops bounded execution before traversal",
-        "workloads/candidate/issue_976_json_execution_control_test.mbt#candidate JSON.parse stops bounded execution before native parsing"
+        "integration/external_consumer/json_budget_test.mbt#JSON.parse stops bounded execution before native parsing",
+        "integration/external_consumer/json_budget_test.mbt#JSON.stringify stops bounded execution before native escaping",
+        "integration/external_consumer/json_budget_test.mbt#JSON.stringify replacer list stops before first element Get",
+        "integration/external_consumer/json_budget_test.mbt#JSON.stringify root container stops bounded execution before traversal",
+        "workloads/candidate/json_budget_test.mbt#candidate JSON.parse stops bounded execution before native parsing"
       ]
     },
     {
@@ -645,13 +645,13 @@
         "interpreter/stdlib/builtins_promise.mbt#get_promise_iterator_record",
         "interpreter/stdlib/builtins_promise.mbt#run_promise_combinator",
         "interpreter/runtime/execution_control.mbt#Interpreter::reject_unobserved_native_progress",
-        "compiler/issue_977_promise_guard_wbtest.mbt#candidate Promise combinator guards preserve Bytecode route integrity",
-        "integration/external_consumer/issue_977_promise_guard_test.mbt#default Promise combinators fail closed before native iteration"
+        "compiler/promise_microtasks_wbtest.mbt#candidate Promise combinator guards preserve Bytecode route integrity",
+        "integration/external_consumer/promise_budget_test.mbt#default Promise combinators fail closed before native iteration"
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
-        "integration/external_consumer/issue_977_promise_guard_test.mbt#default Promise combinators fail closed before native iteration",
-        "workloads/candidate/issue_977_promise_guard_test.mbt#candidate Promise combinators fail closed before native iteration"
+        "integration/external_consumer/promise_budget_test.mbt#default Promise combinators fail closed before native iteration",
+        "workloads/candidate/promise_budget_test.mbt#candidate Promise combinators fail closed before native iteration"
       ]
     },
     {
@@ -668,13 +668,13 @@
       "focused_evidence": [
         "interpreter/stdlib/builtins_string.mbt#get_string_method",
         "interpreter/stdlib/builtins_string.mbt#get_substitution",
-        "compiler/issue_974_string_progress_wbtest.mbt#candidate String.concat observes output code units",
-        "compiler/issue_974_string_progress_wbtest.mbt#candidate String consumers stop bounded input and output work"
+        "compiler/string_builtins_wbtest.mbt#candidate String.concat observes output code units",
+        "compiler/string_builtins_wbtest.mbt#candidate String consumers stop bounded input and output work"
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
-        "integration/external_consumer/issue_974_string_progress_guardrail_test.mbt#default residual String methods observe code-unit and output budget",
-        "workloads/candidate/issue_974_string_progress_guardrail_test.mbt#candidate residual String methods observe code-unit and output budget"
+        "integration/external_consumer/string_budget_test.mbt#default residual String methods observe code-unit and output budget",
+        "workloads/candidate/string_budget_test.mbt#candidate residual String methods observe code-unit and output budget"
       ]
     },
     {
@@ -690,16 +690,16 @@
       "owning_implementation_or_issue": "interpreter/stdlib/builtins_string.mbt#localeCompare",
       "focused_evidence": [
         "interpreter/stdlib/builtins_string.mbt#localeCompare",
-        "interpreter/stdlib/issue_975_locale_compare_guard_wbtest.mbt#String.localeCompare observes before opaque comparison",
-        "interpreter/stdlib/issue_975_locale_compare_guard_wbtest.mbt#String.normalize uses the normalization library",
+        "interpreter/stdlib/string_builtins_wbtest.mbt#String.localeCompare observes before opaque comparison",
+        "interpreter/stdlib/string_builtins_wbtest.mbt#String.normalize uses the normalization library",
         "interpreter/interpreter_test.mbt#String symbol methods route Proxy patterns through GetMethod",
-        "integration/external_consumer/issue_975_entry_refresh_test.mbt#default String RegExp symbol protocols remain custom-dispatchable",
-        "compiler/issue_975_locale_compare_guard_wbtest.mbt#candidate String.localeCompare guard stays on Bytecode"
+        "integration/external_consumer/string_budget_test.mbt#default String RegExp symbol protocols remain custom-dispatchable",
+        "compiler/string_builtins_wbtest.mbt#candidate String.localeCompare guard stays on Bytecode"
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
-        "integration/external_consumer/issue_975_entry_refresh_test.mbt#default String.localeCompare fails closed before opaque comparison",
-        "workloads/candidate/issue_975_locale_compare_guardrail_test.mbt#candidate String.localeCompare fails closed before opaque comparison"
+        "integration/external_consumer/string_budget_test.mbt#default String.localeCompare fails closed before opaque comparison",
+        "workloads/candidate/string_budget_test.mbt#candidate String.localeCompare fails closed before opaque comparison"
       ]
     },
     {
@@ -715,12 +715,12 @@
       "owning_implementation_or_issue": "interpreter/stdlib/builtins_string.mbt#normalize",
       "focused_evidence": [
         "interpreter/stdlib/builtins_string.mbt#normalize",
-        "interpreter/stdlib/issue_975_locale_compare_guard_wbtest.mbt#String.normalize uses the normalization library"
+        "interpreter/stdlib/string_builtins_wbtest.mbt#String.normalize uses the normalization library"
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
-        "integration/external_consumer/issue_975_entry_refresh_test.mbt#default String.normalize rejects unobserved native progress",
-        "integration/external_consumer/issue_975_entry_refresh_test.mbt#default String.normalize validates form before bounded guard"
+        "integration/external_consumer/string_budget_test.mbt#default String.normalize rejects unobserved native progress",
+        "integration/external_consumer/string_budget_test.mbt#default String.normalize validates form before bounded guard"
       ]
     },
     {
@@ -736,14 +736,14 @@
       "owning_implementation_or_issue": "interpreter/stdlib/builtins_string.mbt#string_index_of_observed (String.prototype.includes consumer)",
       "focused_evidence": [
         "interpreter/stdlib/builtins_string.mbt#string_index_of_observed",
-        "interpreter/stdlib/issue_946_includes_observation_wbtest.mbt#String.includes observes each code-unit comparison",
-        "interpreter/stdlib/issue_946_includes_observation_wbtest.mbt#String.includes empty search observes no comparisons",
-        "compiler/issue_946_includes_observation_wbtest.mbt#candidate String.includes keeps the search function on Bytecode"
+        "interpreter/stdlib/string_builtins_wbtest.mbt#String.includes observes each code-unit comparison",
+        "interpreter/stdlib/string_builtins_wbtest.mbt#String.includes empty search observes no comparisons",
+        "compiler/string_builtins_wbtest.mbt#candidate String.includes keeps the search function on Bytecode"
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
-        "integration/external_consumer/issue_946_includes_guardrail_test.mbt#default String.includes observes the bounded execution budget",
-        "workloads/candidate/issue_946_includes_guardrail_test.mbt#candidate String.includes observes the bounded execution budget"
+        "integration/external_consumer/string_budget_test.mbt#default String.includes observes the bounded execution budget",
+        "workloads/candidate/string_budget_test.mbt#candidate String.includes observes the bounded execution budget"
       ]
     },
     {
@@ -759,15 +759,15 @@
       "owning_implementation_or_issue": "interpreter/stdlib/builtins_string.mbt#string_index_of_observed (String.prototype.indexOf consumer)",
       "focused_evidence": [
         "interpreter/stdlib/builtins_string.mbt#string_index_of_observed",
-        "interpreter/stdlib/issue_948_index_of_observation_wbtest.mbt#String.indexOf observes each code-unit comparison",
-        "interpreter/stdlib/issue_948_index_of_observation_wbtest.mbt#String.indexOf empty search observes no comparisons",
-        "interpreter/stdlib/issue_948_index_of_observation_wbtest.mbt#String.indexOf reports UTF-16 code-unit positions",
-        "compiler/issue_948_indexof_observation_wbtest.mbt#candidate String.indexOf keeps the search function on Bytecode"
+        "interpreter/stdlib/string_builtins_wbtest.mbt#String.indexOf observes each code-unit comparison",
+        "interpreter/stdlib/string_builtins_wbtest.mbt#String.indexOf empty search observes no comparisons",
+        "interpreter/stdlib/string_builtins_wbtest.mbt#String.indexOf reports UTF-16 code-unit positions",
+        "compiler/string_builtins_wbtest.mbt#candidate String.indexOf keeps the search function on Bytecode"
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
-        "integration/external_consumer/issue_948_indexof_guardrail_test.mbt#default String.indexOf observes the bounded execution budget",
-        "workloads/candidate/issue_948_indexof_guardrail_test.mbt#candidate String.indexOf observes the bounded execution budget"
+        "integration/external_consumer/string_budget_test.mbt#default String.indexOf observes the bounded execution budget",
+        "workloads/candidate/string_budget_test.mbt#candidate String.indexOf observes the bounded execution budget"
       ]
     },
     {
@@ -783,9 +783,9 @@
       "owning_implementation_or_issue": "interpreter/stdlib/builtins_string.mbt#String.prototype.repeat",
       "focused_evidence": [
         "interpreter/stdlib/builtins_string.mbt#interp.observe_execution_step()",
-        "interpreter/stdlib/issue_944_repeat_observation_wbtest.mbt#String.repeat observes exactly one step per logical repetition",
-        "interpreter/stdlib/issue_944_repeat_observation_wbtest.mbt#String.repeat zero count observes no repetition step",
-        "compiler/issue_944_repeat_observation_wbtest.mbt#candidate String.repeat function remains bytecode-eligible"
+        "interpreter/stdlib/string_builtins_wbtest.mbt#String.repeat observes exactly one step per logical repetition",
+        "interpreter/stdlib/string_builtins_wbtest.mbt#String.repeat zero count observes no repetition step",
+        "compiler/string_builtins_wbtest.mbt#candidate String.repeat function remains bytecode-eligible"
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
@@ -806,14 +806,14 @@
       "owning_implementation_or_issue": "interpreter/stdlib/builtins_string.mbt#string_last_index_of_observed",
       "focused_evidence": [
         "interpreter/stdlib/builtins_string.mbt#string_last_index_of_observed",
-        "interpreter/stdlib/issue_950_lastindexof_observation_wbtest.mbt#String.lastIndexOf observes each reverse code-unit comparison",
-        "interpreter/stdlib/issue_950_lastindexof_observation_wbtest.mbt#String.lastIndexOf reports UTF-16 code-unit positions",
-        "compiler/issue_950_lastindexof_observation_wbtest.mbt#candidate String.lastIndexOf keeps the search function on Bytecode"
+        "interpreter/stdlib/string_builtins_wbtest.mbt#String.lastIndexOf observes each reverse code-unit comparison",
+        "interpreter/stdlib/string_builtins_wbtest.mbt#String.lastIndexOf reports UTF-16 code-unit positions",
+        "compiler/string_builtins_wbtest.mbt#candidate String.lastIndexOf keeps the search function on Bytecode"
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
-        "integration/external_consumer/issue_950_lastindexof_guardrail_test.mbt#default String.lastIndexOf observes the bounded execution budget",
-        "workloads/candidate/issue_950_lastindexof_guardrail_test.mbt#candidate String.lastIndexOf observes the bounded execution budget"
+        "integration/external_consumer/string_budget_test.mbt#default String.lastIndexOf observes the bounded execution budget",
+        "workloads/candidate/string_budget_test.mbt#candidate String.lastIndexOf observes the bounded execution budget"
       ]
     },
     {
@@ -829,14 +829,14 @@
       "owning_implementation_or_issue": "interpreter/stdlib/builtins_string.mbt#startsWith method comparison loop",
       "focused_evidence": [
         "interpreter/stdlib/builtins_string.mbt#startsWith",
-        "interpreter/stdlib/issue_955_startswith_observation_wbtest.mbt#String.startsWith observes each actual comparison",
-        "interpreter/stdlib/issue_955_startswith_observation_wbtest.mbt#String.startsWith empty search observes no comparisons",
-        "compiler/issue_955_startswith_observation_wbtest.mbt#candidate String.startsWith keeps the search function on Bytecode"
+        "interpreter/stdlib/string_builtins_wbtest.mbt#String.startsWith observes each actual comparison",
+        "interpreter/stdlib/string_builtins_wbtest.mbt#String.startsWith empty search observes no comparisons",
+        "compiler/string_builtins_wbtest.mbt#candidate String.startsWith keeps the search function on Bytecode"
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
-        "integration/external_consumer/issue_955_startswith_guardrail_test.mbt#RED: default String.startsWith search must reach execution limit",
-        "workloads/candidate/issue_955_startswith_guardrail_test.mbt#candidate String.startsWith observes the bounded execution budget"
+        "integration/external_consumer/string_budget_test.mbt#default String.startsWith search reaches execution limit",
+        "workloads/candidate/string_budget_test.mbt#candidate String.startsWith observes the bounded execution budget"
       ]
     },
     {
@@ -852,15 +852,15 @@
       "owning_implementation_or_issue": "interpreter/stdlib/builtins_string.mbt#String.prototype.endsWith",
       "focused_evidence": [
         "interpreter/stdlib/builtins_string.mbt#endsWith",
-        "interpreter/stdlib/issue_957_endswith_observation_wbtest.mbt#String.endsWith observes each actual comparison",
-        "interpreter/stdlib/issue_957_endswith_observation_wbtest.mbt#String.endsWith empty search observes no comparisons",
-        "interpreter/stdlib/issue_957_endswith_observation_wbtest.mbt#String.endsWith impossible search observes no comparisons",
-        "compiler/issue_957_endswith_observation_wbtest.mbt#candidate String.endsWith interruption starts Bytecode only"
+        "interpreter/stdlib/string_builtins_wbtest.mbt#String.endsWith observes each actual comparison",
+        "interpreter/stdlib/string_builtins_wbtest.mbt#String.endsWith empty search observes no comparisons",
+        "interpreter/stdlib/string_builtins_wbtest.mbt#String.endsWith impossible search observes no comparisons",
+        "compiler/string_builtins_wbtest.mbt#candidate String.endsWith interruption starts Bytecode only"
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
-        "integration/external_consumer/issue_957_endswith_guardrail_test.mbt#default String.endsWith search reaches execution limit",
-        "workloads/candidate/issue_957_endswith_guardrail_test.mbt#candidate String.endsWith observes the bounded execution budget"
+        "integration/external_consumer/string_budget_test.mbt#default String.endsWith search reaches execution limit",
+        "workloads/candidate/string_budget_test.mbt#candidate String.endsWith observes the bounded execution budget"
       ]
     },
     {

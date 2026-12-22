@@ -180,3 +180,24 @@ fn CompilerTestHost::run_timers(
     interp.drain_jobs()
   }
 }
+
+///|
+fn default_run_for_wb(source : String) -> @runtime.Value raise Error {
+  let (interp, _) = new_compiler_test_interpreter()
+  interp.run(@parser.parse(source, goal=@token.Script).stmts)
+}
+
+///|
+fn wb_budget_policy(
+  step_budget : Int64,
+) -> @runtime.ExecutionPolicy raise Error {
+  match
+    @runtime.ExecutionPolicy::new(
+      step_budget,
+      100L,
+      @runtime.InterruptionHandle(),
+    ) {
+    Ok(policy) => policy
+    Err(_) => fail("expected a valid execution policy")
+  }
+}
