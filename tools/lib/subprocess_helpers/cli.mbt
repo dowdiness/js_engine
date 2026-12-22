@@ -24,41 +24,16 @@ fn executable_dir(argv0 : String) -> String? {
 }
 
 ///|
-fn is_repo_root(dir : String) -> Bool {
-  @fs.path_exists(@path_utils.join_path(dir, "moon.mod")) &&
-  @fs.path_exists(@path_utils.join_path(dir, "scripts")) &&
-  @fs.path_exists(@path_utils.join_path(dir, "lexer"))
-}
-
-///|
-fn find_repo_root_from(start : String) -> String? {
-  let mut dir = @path_utils.normalize_path(start)
-  while true {
-    if is_repo_root(dir) {
-      return Some(dir)
-    }
-    match @path_utils.parent_dir(dir) {
-      Some(parent) if parent != dir => dir = parent
-      _ => return None
-    }
-  }
-  None
-}
-
-///|
 pub fn resolve_repo_root(argv0 : String) -> String {
   match executable_dir(argv0) {
     Some(dir) =>
-      match find_repo_root_from(dir) {
+      match @path_utils.find_repo_root_from(dir) {
         Some(root) => return root
         None => ()
       }
     None => ()
   }
-  match find_repo_root_from(@path_utils.current_dir_or_dot()) {
-    Some(root) => root
-    None => @path_utils.current_dir_or_dot()
-  }
+  @path_utils.find_repo_root()
 }
 
 ///|

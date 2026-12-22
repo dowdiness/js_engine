@@ -84,3 +84,32 @@ pub fn relative_path(path : String, start : String) -> String {
     rel
   }
 }
+
+///|
+fn is_repo_root(dir : String) -> Bool {
+  @fs.path_exists(join_path(dir, "moon.mod")) &&
+  @fs.path_exists(join_path(dir, "tools/moon.mod"))
+}
+
+///|
+pub fn find_repo_root_from(start : String) -> String? {
+  let mut dir = absolute_path(start)
+  while true {
+    if is_repo_root(dir) {
+      return Some(dir)
+    }
+    match parent_dir(dir) {
+      Some(parent) if parent != dir => dir = parent
+      _ => return None
+    }
+  }
+  None
+}
+
+///|
+pub fn find_repo_root() -> String {
+  match find_repo_root_from(current_dir_or_dot()) {
+    Some(root) => root
+    None => current_dir_or_dot()
+  }
+}

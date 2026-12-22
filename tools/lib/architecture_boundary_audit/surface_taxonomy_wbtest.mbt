@@ -217,7 +217,7 @@ test "classify_symbol returns Unclassified with no default and no override" {
 ///|
 test "current repo surface taxonomy passes" {
   let (stdout_lines, stderr_lines, code) = run_surface_taxonomy(
-    root="..",
+    root=@path_utils.find_repo_root(),
     list_surfaces=false,
   )
   assert_eq(code, 0)

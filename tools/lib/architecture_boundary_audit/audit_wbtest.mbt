@@ -404,7 +404,7 @@ test "nested generated directories are skipped" {
     #|  "example/engine/interpreter/runtime",
     #|}
     #|
-  write_file(root, "tooling/_build/generated/moon.pkg", generated_pkg)
+  write_file(root, "tools/_build/generated/moon.pkg", generated_pkg)
   write_file(
     root,
     "scripts/architecture_boundary_rules.json",
@@ -488,8 +488,13 @@ test "direct-return result pipeline boundary rejects runtime coupling" {
 
 ///|
 test "receiver-call ownership is represented by one closed slot" {
-  let shell_path = "../interpreter/runtime/activation_dispatch_shell.mbt"
-  let ownership_path = "../interpreter/runtime/activation_dispatch_receiver_ownership.mbt"
+  let repo_root = @path_utils.find_repo_root()
+  let shell_path = @path_utils.join_path(
+    repo_root, "interpreter/runtime/activation_dispatch_shell.mbt",
+  )
+  let ownership_path = @path_utils.join_path(
+    repo_root, "interpreter/runtime/activation_dispatch_receiver_ownership.mbt",
+  )
   assert_true(@fs.path_exists(shell_path))
   assert_true(@fs.path_exists(ownership_path))
   let shell_source = @fs.read_file_to_string(shell_path)

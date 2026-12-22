@@ -79,7 +79,7 @@ fn load_parity_cases(path : String) -> Array[ParityCase] raise {
 
 ///|
 test "loads strict shared skip metadata JSON" {
-  let metadata = load_skip_metadata(root="..")
+  let metadata = load_skip_metadata(root=@path_utils.find_repo_root())
   assert_true(metadata.features.contains("BigInt"))
   assert_true(metadata.flags.contains("CanBlockIsFalse"))
   assert_true(metadata.flags.contains("CanBlockIsTrue"))
@@ -88,9 +88,12 @@ test "loads strict shared skip metadata JSON" {
 
 ///|
 test "skip_reason matches shared parity cases" {
-  let metadata = load_skip_metadata(root="..")
+  let metadata = load_skip_metadata(root=@path_utils.find_repo_root())
   let cases = load_parity_cases(
-    "../scripts/test262_skip_metadata_parity_cases.json",
+    @path_utils.join_path(
+      @path_utils.find_repo_root(),
+      "scripts/test262_skip_metadata_parity_cases.json",
+    ),
   )
   assert_true(cases.length() > 0)
   for case in cases {

@@ -176,7 +176,9 @@ test "runner reports missing manifest as structured failure" {
 
 ///|
 test "runner validates seeded root" {
-  let (stdout_lines, stderr_lines, code) = run(root="..")
+  let (stdout_lines, stderr_lines, code) = run(
+    root=@path_utils.find_repo_root(),
+  )
   assert_eq(code, 0)
   assert_eq(stderr_lines.length(), 0)
   assert_eq(stdout_lines, ["ok: execution observation inventory is valid"])

@@ -385,7 +385,10 @@ test "validator rejects incorrect contract" {
 ///|
 test "valid seeded manifest" {
   let text = @fs.read_file_to_string(
-    "../scripts/execution_observation_inventory.json",
+    @path_utils.join_path(
+      @path_utils.find_repo_root(),
+      "scripts/execution_observation_inventory.json",
+    ),
   ) catch {
     _ => fail("could not read seeded manifest")
   }
@@ -431,7 +434,12 @@ fn assert_observed_queue_row(
 test "seeded queue accounting distinguishes implemented and tracked rows" {
   let root : Map[String, Json] = @json.from_json(
     @json.parse(
-      @fs.read_file_to_string("../scripts/execution_observation_inventory.json") catch {
+      @fs.read_file_to_string(
+        @path_utils.join_path(
+          @path_utils.find_repo_root(),
+          "scripts/execution_observation_inventory.json",
+        ),
+      ) catch {
         _ => fail("could not read seeded manifest")
       },
     ),

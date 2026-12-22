@@ -685,7 +685,7 @@ async test "run_single_test preserves external subprocess status semantics" {
   null_source.write_char(Int32::unsafe_to_char(0))
   null_source.write_string("\";\n")
   write_text(null_test, null_source.to_string())
-  let metadata = @metadata.load_skip_metadata(root=".")
+  let metadata = @metadata.load_skip_metadata(root=@path_utils.find_repo_root())
   let engine_cmd = ["sh", engine]
   let pass_result = run_single_test(
     engine_cmd,
@@ -861,7 +861,7 @@ async test "run_single_test retries known wall-clock boundary flakes without mas
   let date_dir = @path_utils.join_path(root, "test/built-ins/Date")
   let flaky_test = @path_utils.join_path(date_dir, "S15.9.2.1_A2.js")
   let non_flaky_test = @path_utils.join_path(date_dir, "S15.9.2.1_A1.js")
-  let metadata = @metadata.load_skip_metadata(root=".")
+  let metadata = @metadata.load_skip_metadata(root=@path_utils.find_repo_root())
   let engine_cmd = ["sh", engine, counter_file]
 
   // Case 1: Known wall-clock test fails once then passes on retry.

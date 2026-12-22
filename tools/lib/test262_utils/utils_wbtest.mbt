@@ -104,7 +104,10 @@ fn assert_json_equal(
 ///|
 test "parse_yaml_frontmatter matches shared fallback parity fixtures" {
   let cases = load_utility_parity_cases(
-    "../scripts/test262_utils_parity_cases.json",
+    @path_utils.join_path(
+      @path_utils.find_repo_root(),
+      "scripts/test262_utils_parity_cases.json",
+    ),
   )
   assert_true(cases.parse_cases.length() > 0)
   for case in cases.parse_cases {
@@ -119,7 +122,10 @@ test "parse_yaml_frontmatter matches shared fallback parity fixtures" {
 ///|
 test "as_list matches shared parity fixtures" {
   let cases = load_utility_parity_cases(
-    "../scripts/test262_utils_parity_cases.json",
+    @path_utils.join_path(
+      @path_utils.find_repo_root(),
+      "scripts/test262_utils_parity_cases.json",
+    ),
   )
   assert_true(cases.as_list_cases.length() > 0)
   for case in cases.as_list_cases {

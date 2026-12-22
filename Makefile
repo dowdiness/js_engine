@@ -150,7 +150,7 @@ bench-focus-mbt: subprocess-helpers-mbt-test
 	@if [ -n "$(ARGS)" ]; then \
 		./tools/_build/native/debug/build/cmd/bench_focus/bench_focus.exe $(ARGS); \
 	else \
-		echo "built cmd/bench_focus (pass ARGS='--runs 1 ...' to run)"; \
+		echo "built tools/cmd/bench_focus (pass ARGS='--runs 1 ...' to run)"; \
 	fi
 
 # Runs the MoonBit architecture state audit.
@@ -410,7 +410,7 @@ test262-runner-mbt: test262-runner-mbt-test
 	@if [ -n "$(ARGS)" ]; then \
 		./tools/_build/native/debug/build/cmd/test262_runner/test262_runner.exe $(ARGS); \
 	else \
-		echo "built cmd/test262_runner (pass ARGS='--count 10 ...' to run)"; \
+		echo "built tools/cmd/test262_runner (pass ARGS='--count 10 ...' to run)"; \
 	fi
 
 # Run the full Test262 conformance suite (MoonBit native authoritative).
@@ -472,7 +472,7 @@ test262-classify-by-edition-mbt: test262-metadata-tools-mbt-test
 	@if [ -n "$(ARGS)" ]; then \
 		./tools/_build/native/debug/build/cmd/classify_by_edition/classify_by_edition.exe $(ARGS); \
 	else \
-		echo "built cmd/classify_by_edition (pass ARGS='result.json ...' to run)"; \
+		echo "built tools/cmd/classify_by_edition (pass ARGS='result.json ...' to run)"; \
 	fi
 
 classify-by-edition-mbt: test262-classify-by-edition-mbt
@@ -492,7 +492,7 @@ test262-report-mbt: subprocess-helpers-mbt-test
 	@if [ -n "$(ARGS)" ]; then \
 		./tools/_build/native/debug/build/cmd/report_test262/report_test262.exe $(ARGS); \
 	else \
-		echo "built cmd/report_test262 (pass ARGS='--run ...' to run; does not run the engine)"; \
+		echo "built tools/cmd/report_test262 (pass ARGS='--run ...' to run; does not run the engine)"; \
 	fi
 
 # Render a human-readable Test262 skip-policy report from shared metadata.
@@ -534,7 +534,7 @@ unicode-tables-mbt: subprocess-helpers-mbt-test
 	@if [ -n "$(ARGS)" ]; then \
 		./tools/_build/native/debug/build/cmd/generate_unicode_id_tables/generate_unicode_id_tables.exe $(ARGS); \
 	else \
-		echo "built cmd/generate_unicode_id_tables (pass ARGS='--output /tmp/unicode_id.mbt --case-fold-output /tmp/unicode_case_folding.mbt' to fetch/generate)"; \
+		echo "built tools/cmd/generate_unicode_id_tables (pass ARGS='--output /tmp/unicode_id.mbt --case-fold-output /tmp/unicode_case_folding.mbt' to fetch/generate)"; \
 	fi
 
 # Clean build artifacts

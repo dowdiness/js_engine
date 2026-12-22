@@ -1,6 +1,3 @@
 ///|
-/// Native-only MoonBit shadow of `scripts/test262-runner.py`.
-///
-/// Python remains authoritative. The implementation is split by concern across
-/// this package; `cmd/test262_runner` is a shadow command and does not replace
-/// `scripts/test262-runner.py`.
+/// Native-only MoonBit test262 runner implementation, split by concern across
+/// this package and invoked via `tools/cmd/test262_runner`.

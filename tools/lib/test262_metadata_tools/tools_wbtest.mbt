@@ -48,7 +48,7 @@ test "classify_path_by_edition uses path overrides and newest mapped feature" {
 
 ///|
 test "validate_skip_metadata accepts live shared metadata entries" {
-  let metadata = @metadata.load_skip_metadata(root="..")
+  let metadata = @metadata.load_skip_metadata(root=@path_utils.find_repo_root())
   let features = @set.Set(metadata.skip_feature_names())
   let flags = @set.Set(metadata.skip_flag_names())
   // Populate paths from path suffix entries so each suffix finds a match.
