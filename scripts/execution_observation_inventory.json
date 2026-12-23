@@ -8,14 +8,14 @@
       "operation_family": "statement dispatch",
       "entry_category": "ECMAScript statement node dispatch",
       "contract_observation_category": "dispatch-point",
-      "current_accounting_owner": "interpreter/runtime/exec_stmt.mbt#Interpreter::exec_stmt",
+      "current_accounting_owner": "src/internal/vm/runtime/exec_stmt.mbt#Interpreter::exec_stmt",
       "intended_final_accounting_owner": "statement-dispatch-observation",
       "status": "observed-exactly-once",
       "duplicate_charge_risk": "A statement must be charged by the statement dispatcher and not by a nearby loop helper.",
-      "owning_implementation_or_issue": "interpreter/runtime/exec_stmt.mbt",
+      "owning_implementation_or_issue": "src/internal/vm/runtime/exec_stmt.mbt",
       "focused_evidence": [
-        "interpreter/runtime/exec_stmt.mbt#Interpreter::exec_stmt",
-        "interpreter/runtime/execution_control.mbt#Interpreter::observe_execution_step"
+        "src/internal/vm/runtime/exec_stmt.mbt#Interpreter::exec_stmt",
+        "src/internal/vm/runtime/execution_control.mbt#Interpreter::observe_execution_step"
       ],
       "public_facade_evidence_required": false,
       "public_facade_evidence": []
@@ -26,14 +26,14 @@
       "operation_family": "expression dispatch",
       "entry_category": "ECMAScript expression node dispatch",
       "contract_observation_category": "dispatch-point",
-      "current_accounting_owner": "interpreter/runtime/eval_expr.mbt#Interpreter::eval_expr",
+      "current_accounting_owner": "src/internal/vm/runtime/eval_expr.mbt#Interpreter::eval_expr",
       "intended_final_accounting_owner": "expression-dispatch-observation",
       "status": "observed-exactly-once",
       "duplicate_charge_risk": "An expression must be charged by the expression dispatcher and not by a child evaluator.",
-      "owning_implementation_or_issue": "interpreter/runtime/eval_expr.mbt",
+      "owning_implementation_or_issue": "src/internal/vm/runtime/eval_expr.mbt",
       "focused_evidence": [
-        "interpreter/runtime/eval_expr.mbt#Interpreter::eval_expr",
-        "interpreter/runtime/execution_control.mbt#Interpreter::observe_execution_step"
+        "src/internal/vm/runtime/eval_expr.mbt#Interpreter::eval_expr",
+        "src/internal/vm/runtime/execution_control.mbt#Interpreter::observe_execution_step"
       ],
       "public_facade_evidence_required": false,
       "public_facade_evidence": []
@@ -44,18 +44,18 @@
       "operation_family": "bounded evaluation",
       "entry_category": "host source parse before budget reset",
       "contract_observation_category": "host-source-parsing",
-      "current_accounting_owner": "realm.mbt#Realm::eval parse path",
+      "current_accounting_owner": "src/realm.mbt#Realm::eval parse path",
       "intended_final_accounting_owner": "bounded-evaluation-parse-exclusion",
       "status": "bounded-by-proof",
       "duplicate_charge_risk": "Parsing is excluded and must not consume an execution step.",
-      "owning_implementation_or_issue": "realm.mbt#Realm::eval",
+      "owning_implementation_or_issue": "src/realm.mbt#Realm::eval",
       "focused_evidence": [
-        "realm.mbt#Realm::eval",
+        "src/realm.mbt#Realm::eval",
         "docs/architecture/contracts/engine-execution-guardrail-contract.md#Public-operation scope"
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
-        "pkg.generated.mbti#Realm::eval"
+        "src/pkg.generated.mbti#Realm::eval"
       ]
     },
     {
@@ -64,18 +64,18 @@
       "operation_family": "bounded evaluation",
       "entry_category": "operation-scoped execution-control installation",
       "contract_observation_category": "fixed-size-bookkeeping",
-      "current_accounting_owner": "interpreter/runtime/execution_policy.mbt#Interpreter::run_bounded",
+      "current_accounting_owner": "src/internal/vm/runtime/execution_policy.mbt#Interpreter::run_bounded",
       "intended_final_accounting_owner": "bounded-evaluation-control-context",
       "status": "bounded-by-proof",
       "duplicate_charge_risk": "Installing and restoring the operation context is fixed-size bookkeeping, not a charged dispatch point; exactly-once reset remains required so nested dispatch cannot reset the context.",
-      "owning_implementation_or_issue": "interpreter/runtime/execution_policy.mbt",
+      "owning_implementation_or_issue": "src/internal/vm/runtime/execution_policy.mbt",
       "focused_evidence": [
-        "interpreter/runtime/execution_policy.mbt#Interpreter::run_bounded",
-        "interpreter/runtime/execution_control.mbt#Interpreter::with_execution_control"
+        "src/internal/vm/runtime/execution_policy.mbt#Interpreter::run_bounded",
+        "src/internal/vm/runtime/execution_control.mbt#Interpreter::with_execution_control"
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
-        "pkg.generated.mbti#Realm::eval"
+        "src/pkg.generated.mbti#Realm::eval"
       ]
     },
     {
@@ -84,19 +84,19 @@
       "operation_family": "bounded evaluation",
       "entry_category": "JSON-boundary call operation-scoped execution-control installation",
       "contract_observation_category": "fixed-size-bookkeeping",
-      "current_accounting_owner": "value.mbt#Value::call",
+      "current_accounting_owner": "src/value.mbt#Value::call",
       "intended_final_accounting_owner": "bounded-json-call-control-context",
       "status": "bounded-by-proof",
       "duplicate_charge_risk": "Lookup, direct conversion, target execution, and result conversion share one fresh carrier; the call path must not delegate to a diagnostic operation that snapshots state before control unwinds.",
-      "owning_implementation_or_issue": "value.mbt#Value::call",
+      "owning_implementation_or_issue": "src/value.mbt#Value::call",
       "focused_evidence": [
-        "value.mbt#Value::call",
-        "interpreter/runtime/execution_policy.mbt#Interpreter::with_execution_policy",
+        "src/value.mbt#Value::call",
+        "src/internal/vm/runtime/execution_policy.mbt#Interpreter::with_execution_policy",
         "docs/architecture/contracts/engine-execution-guardrail-contract.md#Public-operation scope"
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
-        "pkg.generated.mbti#Value::call"
+        "src/pkg.generated.mbti#Value::call"
       ]
     },
     {
@@ -105,19 +105,19 @@
       "operation_family": "bounded evaluation",
       "entry_category": "direct host JSON argument and result conversion exclusion",
       "contract_observation_category": "host-json-conversion",
-      "current_accounting_owner": "interpreter/runtime/json_bridge.mbt#json_to_realm_value and realm_value_to_json",
+      "current_accounting_owner": "src/internal/vm/runtime/json_bridge.mbt#json_to_realm_value and realm_value_to_json",
       "intended_final_accounting_owner": "bounded-json-call-direct-bridge-exclusion",
       "status": "bounded-by-proof",
       "duplicate_charge_risk": "The bridge may scale with host input or returned data. Bounded-by-proof records only that this contract-excluded work executes no JavaScript hooks or control observations; it is not fixed-size or an end-to-end work bound.",
-      "owning_implementation_or_issue": "interpreter/runtime/json_bridge.mbt",
+      "owning_implementation_or_issue": "src/internal/vm/runtime/json_bridge.mbt",
       "focused_evidence": [
-        "interpreter/runtime/json_bridge.mbt#json_to_realm_value",
-        "interpreter/runtime/json_bridge.mbt#realm_value_to_json",
+        "src/internal/vm/runtime/json_bridge.mbt#json_to_realm_value",
+        "src/internal/vm/runtime/json_bridge.mbt#realm_value_to_json",
         "docs/architecture/contracts/engine-execution-guardrail-contract.md#Public-operation scope"
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
-        "pkg.generated.mbti#Value::call"
+        "src/pkg.generated.mbti#Value::call"
       ]
     },
     {
@@ -126,14 +126,14 @@
       "operation_family": "activation dispatch",
       "entry_category": "admitted callable activation",
       "contract_observation_category": "dispatch-point",
-      "current_accounting_owner": "interpreter/runtime/activation_observation.mbt#observe_activation_entry",
+      "current_accounting_owner": "src/internal/vm/runtime/activation_observation.mbt#observe_activation_entry",
       "intended_final_accounting_owner": "activation-dispatch-observation",
       "status": "observed-exactly-once",
       "duplicate_charge_risk": "The activation seam must not double-charge wrapper forwarding or child activation setup.",
-      "owning_implementation_or_issue": "interpreter/runtime/activation_observation.mbt",
+      "owning_implementation_or_issue": "src/internal/vm/runtime/activation_observation.mbt",
       "focused_evidence": [
-        "interpreter/runtime/activation_observation.mbt#observe_activation_entry",
-        "interpreter/runtime/execution_control.mbt#Interpreter::observe_execution_activation"
+        "src/internal/vm/runtime/activation_observation.mbt#observe_activation_entry",
+        "src/internal/vm/runtime/execution_control.mbt#Interpreter::observe_execution_activation"
       ],
       "public_facade_evidence_required": false,
       "public_facade_evidence": []
@@ -144,14 +144,14 @@
       "operation_family": "activation dispatch",
       "entry_category": "managed execution-step observation loop",
       "contract_observation_category": "already-observed-loop",
-      "current_accounting_owner": "interpreter/runtime/activation_dispatch_shell.mbt#PrimitiveProgramDispatchShell::observe_managed_execution_steps",
+      "current_accounting_owner": "src/internal/vm/runtime/activation_dispatch_shell.mbt#PrimitiveProgramDispatchShell::observe_managed_execution_steps",
       "intended_final_accounting_owner": "activation-dispatch-managed-execution-step-loop-observation",
       "status": "observed-exactly-once",
       "duplicate_charge_risk": "The managed execution-step loop must charge each admitted step exactly once and must not add a second charge around the same Interpreter::observe_execution_step call.",
-      "owning_implementation_or_issue": "interpreter/runtime/activation_dispatch_shell.mbt",
+      "owning_implementation_or_issue": "src/internal/vm/runtime/activation_dispatch_shell.mbt",
       "focused_evidence": [
-        "interpreter/runtime/activation_dispatch_shell.mbt#PrimitiveProgramDispatchShell::observe_managed_execution_steps",
-        "interpreter/runtime/execution_control.mbt#Interpreter::observe_execution_step"
+        "src/internal/vm/runtime/activation_dispatch_shell.mbt#PrimitiveProgramDispatchShell::observe_managed_execution_steps",
+        "src/internal/vm/runtime/execution_control.mbt#Interpreter::observe_execution_step"
       ],
       "public_facade_evidence_required": false,
       "public_facade_evidence": []
@@ -162,18 +162,18 @@
       "operation_family": "activation dispatch",
       "entry_category": "general callable entry route",
       "contract_observation_category": "dispatch-point",
-      "current_accounting_owner": "interpreter/runtime/call.mbt#Interpreter::call_value_impl, interpreter/runtime/call.mbt#Interpreter::call_direct_eval_or_shadowed, interpreter/runtime/call.mbt#Interpreter::eval_call, and interpreter/runtime/executor_activation.mbt#Interpreter::run_executor_function",
+      "current_accounting_owner": "src/internal/vm/runtime/call.mbt#Interpreter::call_value_impl, src/internal/vm/runtime/call.mbt#Interpreter::call_direct_eval_or_shadowed, src/internal/vm/runtime/call.mbt#Interpreter::eval_call, and src/internal/vm/runtime/executor_activation.mbt#Interpreter::run_executor_function",
       "intended_final_accounting_owner": "activation-dispatch-general-call",
       "status": "observed-exactly-once",
       "duplicate_charge_risk": "General callable execution arms observe once via with_observed_activation in call_value_impl, direct eval sites, and run_executor_function; BoundFunc, FuncCallMethod, FuncApplyMethod, and untrapped Proxy forwarding delegates do not charge, and run_materialized_function and generator call/resume no longer double-charge.",
-      "owning_implementation_or_issue": "interpreter/runtime/execution_control.mbt, interpreter/runtime/call.mbt, interpreter/runtime/executor_activation.mbt, interpreter/runtime/function_materializer.mbt, and interpreter/runtime/generator.mbt",
+      "owning_implementation_or_issue": "src/internal/vm/runtime/execution_control.mbt, src/internal/vm/runtime/call.mbt, src/internal/vm/runtime/executor_activation.mbt, src/internal/vm/runtime/function_materializer.mbt, and src/internal/vm/runtime/generator.mbt",
       "focused_evidence": [
-        "interpreter/runtime/execution_control.mbt#Interpreter::with_observed_activation",
-        "interpreter/runtime/call.mbt#Interpreter::call_value_impl",
-        "interpreter/runtime/call.mbt#Interpreter::call_direct_eval_or_shadowed",
-        "interpreter/runtime/call.mbt#Interpreter::eval_call",
-        "interpreter/runtime/executor_activation.mbt#Interpreter::run_executor_function",
-        "agent_realm_test.mbt#define_function and CallContext bridge host callbacks and JS exceptions"
+        "src/internal/vm/runtime/execution_control.mbt#Interpreter::with_observed_activation",
+        "src/internal/vm/runtime/call.mbt#Interpreter::call_value_impl",
+        "src/internal/vm/runtime/call.mbt#Interpreter::call_direct_eval_or_shadowed",
+        "src/internal/vm/runtime/call.mbt#Interpreter::eval_call",
+        "src/internal/vm/runtime/executor_activation.mbt#Interpreter::run_executor_function",
+        "src/agent_realm_test.mbt#define_function and CallContext bridge host callbacks and JS exceptions"
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
@@ -187,15 +187,15 @@
       "operation_family": "activation dispatch",
       "entry_category": "direct executor constructor activation route",
       "contract_observation_category": "dispatch-point",
-      "current_accounting_owner": "interpreter/runtime/executor_activation.mbt#Interpreter::start_executor_activation",
+      "current_accounting_owner": "src/internal/vm/runtime/executor_activation.mbt#Interpreter::start_executor_activation",
       "intended_final_accounting_owner": "activation-dispatch-direct-executor-constructor",
       "status": "observed-exactly-once",
       "duplicate_charge_risk": "The admitted direct-executor Construct route is charged by the shared executor activation entry; the residual general construct audit must not charge the same activation again.",
-      "owning_implementation_or_issue": "interpreter/runtime/executor_activation.mbt",
+      "owning_implementation_or_issue": "src/internal/vm/runtime/executor_activation.mbt",
       "focused_evidence": [
-        "interpreter/runtime/executor_activation.mbt#observe_executor_activation_entry",
-        "interpreter/runtime/executor_activation.mbt#Interpreter::start_executor_activation",
-        "compiler/executor_neutral_activation_wbtest.mbt#bytecode constructor depth rejection releases before a later leaf"
+        "src/internal/vm/runtime/executor_activation.mbt#observe_executor_activation_entry",
+        "src/internal/vm/runtime/executor_activation.mbt#Interpreter::start_executor_activation",
+        "src/internal/vm/compiler/executor_neutral_activation_wbtest.mbt#bytecode constructor depth rejection releases before a later leaf"
       ],
       "public_facade_evidence_required": false,
       "public_facade_evidence": []
@@ -206,13 +206,13 @@
       "operation_family": "activation dispatch",
       "entry_category": "residual general constructor activation routes",
       "contract_observation_category": "dispatch-point",
-      "current_accounting_owner": "interpreter/runtime/construct.mbt#Interpreter::construct_value_impl",
+      "current_accounting_owner": "src/internal/vm/runtime/construct.mbt#Interpreter::construct_value_impl",
       "intended_final_accounting_owner": "activation-dispatch-constructor",
       "status": "observed-exactly-once",
       "duplicate_charge_risk": "Constructable callable arms observe once via with_observed_activation in construct_value_impl; BoundFunc and untrapped Proxy forwarding delegates, Proxy construct trap (already charged by call_value_impl), ExecutorCallable (already charged by run_executor_function), and pre-activation TypeErrors do not charge.",
-      "owning_implementation_or_issue": "interpreter/runtime/construct.mbt",
+      "owning_implementation_or_issue": "src/internal/vm/runtime/construct.mbt",
       "focused_evidence": [
-        "interpreter/runtime/construct.mbt#Interpreter::construct_value_impl",
+        "src/internal/vm/runtime/construct.mbt#Interpreter::construct_value_impl",
         "docs/architecture/contracts/engine-execution-guardrail-contract.md#Stack-depth guard"
       ],
       "public_facade_evidence_required": true,
@@ -234,8 +234,8 @@
       "owning_implementation_or_issue": "#753",
       "tracking_issue": "#753",
       "focused_evidence": [
-        "interpreter/runtime/property.mbt#Interpreter::get_property",
-        "interpreter/runtime/proxy_helpers.mbt#proxy_get"
+        "src/internal/vm/runtime/property.mbt#Interpreter::get_property",
+        "src/internal/vm/runtime/proxy_helpers.mbt#proxy_get"
       ],
       "public_facade_evidence_required": false,
       "public_facade_evidence": []
@@ -253,8 +253,8 @@
       "owning_implementation_or_issue": "#754",
       "tracking_issue": "#754",
       "focused_evidence": [
-        "interpreter/runtime/generator.mbt#generator_resume",
-        "interpreter/runtime/generator.mbt#generator_start"
+        "src/internal/vm/runtime/generator.mbt#generator_resume",
+        "src/internal/vm/runtime/generator.mbt#generator_start"
       ],
       "public_facade_evidence_required": false,
       "public_facade_evidence": []
@@ -265,21 +265,21 @@
       "operation_family": "microtask policy",
       "entry_category": "microtask queue selection, consumption, and drain progress",
       "contract_observation_category": "dispatch-point",
-      "current_accounting_owner": "interpreter/runtime/promise_core.mbt#Interpreter::drain_jobs_observed",
+      "current_accounting_owner": "src/internal/vm/runtime/promise_core.mbt#Interpreter::drain_jobs_observed",
       "intended_final_accounting_owner": "microtask-policy-dispatch",
       "status": "observed-exactly-once",
       "duplicate_charge_risk": "MicrotaskQueuePolicy::readiness performs only empty detection; drain_jobs_observed charges exactly once before select_next, while call_value activation remains a distinct accounting category owned by the activation audit.",
-      "owning_implementation_or_issue": "interpreter/runtime/promise_core.mbt#Interpreter::drain_jobs_observed",
+      "owning_implementation_or_issue": "src/internal/vm/runtime/promise_core.mbt#Interpreter::drain_jobs_observed",
       "focused_evidence": [
-        "interpreter/runtime/microtask_policy.mbt#MicrotaskQueuePolicy::readiness",
-        "interpreter/runtime/microtask_policy.mbt#MicrotaskQueuePolicy::reject_dispatch_observation",
-        "interpreter/runtime/promise_core.mbt#Interpreter::drain_jobs_observed",
-        "interpreter/runtime/execution_control.mbt#Interpreter::observe_execution_step",
+        "src/internal/vm/runtime/microtask_policy.mbt#MicrotaskQueuePolicy::readiness",
+        "src/internal/vm/runtime/microtask_policy.mbt#MicrotaskQueuePolicy::reject_dispatch_observation",
+        "src/internal/vm/runtime/promise_core.mbt#Interpreter::drain_jobs_observed",
+        "src/internal/vm/runtime/execution_control.mbt#Interpreter::observe_execution_step",
         "tests/default/bounded_microtask_checkpoint_test.mbt#one microtask budget spans the complete drain"
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
-        "agent.mbt#Agent::drain_jobs"
+        "src/agent.mbt#Agent::drain_jobs"
       ]
     },
     {
@@ -288,13 +288,13 @@
       "operation_family": "microtask policy",
       "entry_category": "empty-queue and private queue bookkeeping",
       "contract_observation_category": "fixed-size-bookkeeping",
-      "current_accounting_owner": "interpreter/runtime/agent_state.mbt#job_queue : Array[Microtask]",
+      "current_accounting_owner": "src/internal/vm/runtime/agent_state.mbt#job_queue : Array[Microtask]",
       "intended_final_accounting_owner": "microtask-policy-bookkeeping",
       "status": "bounded-by-proof",
       "duplicate_charge_risk": "Empty detection and private queue mutation are not script-controlled observations.",
-      "owning_implementation_or_issue": "interpreter/runtime/microtask_policy.mbt",
+      "owning_implementation_or_issue": "src/internal/vm/runtime/microtask_policy.mbt",
       "focused_evidence": [
-        "interpreter/runtime/agent_state.mbt#job_queue : Array[Microtask]",
+        "src/internal/vm/runtime/agent_state.mbt#job_queue : Array[Microtask]",
         "docs/architecture/contracts/engine-execution-guardrail-contract.md#Public-operation scope"
       ],
       "public_facade_evidence_required": false,
@@ -306,21 +306,21 @@
       "operation_family": "timer policy",
       "entry_category": "timer and interval queue inspection, pop, cancellation filtering, and drain progress",
       "contract_observation_category": "dispatch-point",
-      "current_accounting_owner": "web_apis/web_apis.mbt#Timers::run_one_unscoped",
+      "current_accounting_owner": "src/web_apis/web_apis.mbt#Timers::run_one_unscoped",
       "intended_final_accounting_owner": "timer-policy-dispatch",
       "status": "observed-exactly-once",
       "duplicate_charge_risk": "Timers::has_pending performs only empty and cancellation pruning; Timers::run_one_unscoped observes budget via Agent::check_budget exactly once before popping and firing the earliest timer, while callback activation remains a distinct accounting category owned by the activation audit.",
-      "owning_implementation_or_issue": "web_apis/web_apis.mbt#Timers::run_one_unscoped",
+      "owning_implementation_or_issue": "src/web_apis/web_apis.mbt#Timers::run_one_unscoped",
       "focused_evidence": [
-        "web_apis/web_apis.mbt#Timers::has_pending",
-        "web_apis/web_apis.mbt#Timers::pop_earliest",
-        "web_apis/web_apis.mbt#Timers::run_one_unscoped",
-        "interpreter/runtime/execution_control.mbt#Interpreter::observe_execution_step",
+        "src/web_apis/web_apis.mbt#Timers::has_pending",
+        "src/web_apis/web_apis.mbt#Timers::pop_earliest",
+        "src/web_apis/web_apis.mbt#Timers::run_one_unscoped",
+        "src/internal/vm/runtime/execution_control.mbt#Interpreter::observe_execution_step",
         "tests/default/bounded_timer_checkpoint_test.mbt#zero bounded timer budget retains a pending timeout"
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
-        "web_apis/web_apis.mbt#Timers::run_all"
+        "src/web_apis/web_apis.mbt#Timers::run_all"
       ]
     },
     {
@@ -329,13 +329,13 @@
       "operation_family": "timer policy",
       "entry_category": "physical-empty and cancellation bookkeeping",
       "contract_observation_category": "fixed-size-bookkeeping",
-      "current_accounting_owner": "web_apis/web_apis.mbt#Timers",
+      "current_accounting_owner": "src/web_apis/web_apis.mbt#Timers",
       "intended_final_accounting_owner": "timer-policy-bookkeeping",
       "status": "bounded-by-proof",
       "duplicate_charge_risk": "Physical-empty detection and cancellation pruning are not execution steps.",
-      "owning_implementation_or_issue": "web_apis/web_apis.mbt",
+      "owning_implementation_or_issue": "src/web_apis/web_apis.mbt",
       "focused_evidence": [
-        "web_apis/web_apis.mbt#Timers::cancel",
+        "src/web_apis/web_apis.mbt#Timers::cancel",
         "docs/architecture/contracts/engine-execution-guardrail-contract.md#Queue semantics at a guardrail failure"
       ],
       "public_facade_evidence_required": false,
@@ -347,19 +347,19 @@
       "operation_family": "bounded evaluation",
       "entry_category": "iterator protocol stepping, iterable spread, array-like argument materialization, and Object.fromEntries/groupBy loops",
       "contract_observation_category": "script-controlled-execution-time-loop",
-      "current_accounting_owner": "interpreter/runtime/iterator_protocol.mbt#Interpreter::iterator_next_result, interpreter/runtime/executor_iterable_spread.mbt#ExecutorIterableSpreadFrame::step_frame, interpreter/runtime/array_like.mbt#Interpreter::create_list_from_array_like, interpreter/runtime/call.mbt#Interpreter::prepare_apply_shape, and interpreter/stdlib/builtins_object_integrity.mbt",
+      "current_accounting_owner": "src/internal/vm/runtime/iterator_protocol.mbt#Interpreter::iterator_next_result, src/internal/vm/runtime/executor_iterable_spread.mbt#ExecutorIterableSpreadFrame::step_frame, src/internal/vm/runtime/array_like.mbt#Interpreter::create_list_from_array_like, src/internal/vm/runtime/call.mbt#Interpreter::prepare_apply_shape, and src/internal/builtins/builtins_object_integrity.mbt",
       "intended_final_accounting_owner": "bounded-evaluation-native-loop-observation",
       "status": "observed-exactly-once",
       "duplicate_charge_risk": "IteratorStep observes once before invoking next_method in iterator_next_result and ExecutorIterableSpreadHaveNextMethod; Function.prototype.apply, CreateListFromArrayLike, Object.fromEntries, and Object.groupBy observe once before each logical index or entry without double-charging existing Array/TypedArray/Map/Set/own-key owners.",
-      "owning_implementation_or_issue": "interpreter/runtime/iterator_protocol.mbt, interpreter/runtime/executor_iterable_spread.mbt, interpreter/runtime/array_like.mbt, interpreter/runtime/call.mbt, and interpreter/stdlib/builtins_object_integrity.mbt",
+      "owning_implementation_or_issue": "src/internal/vm/runtime/iterator_protocol.mbt, src/internal/vm/runtime/executor_iterable_spread.mbt, src/internal/vm/runtime/array_like.mbt, src/internal/vm/runtime/call.mbt, and src/internal/builtins/builtins_object_integrity.mbt",
       "focused_evidence": [
-        "interpreter/runtime/iterator_protocol.mbt#Interpreter::iterator_next_result",
-        "interpreter/runtime/executor_iterable_spread.mbt#ExecutorIterableSpreadHaveNextMethod",
-        "interpreter/runtime/array_like.mbt#Interpreter::create_list_from_array_like",
-        "interpreter/runtime/call.mbt#Interpreter::prepare_apply_shape",
-        "interpreter/stdlib/builtins_reflect.mbt#create_list_from_array_like",
-        "interpreter/stdlib/builtins_object_integrity.mbt#make_from_entries_func",
-        "interpreter/stdlib/builtins_object_integrity.mbt#make_group_by_func"
+        "src/internal/vm/runtime/iterator_protocol.mbt#Interpreter::iterator_next_result",
+        "src/internal/vm/runtime/executor_iterable_spread.mbt#ExecutorIterableSpreadHaveNextMethod",
+        "src/internal/vm/runtime/array_like.mbt#Interpreter::create_list_from_array_like",
+        "src/internal/vm/runtime/call.mbt#Interpreter::prepare_apply_shape",
+        "src/internal/builtins/builtins_reflect.mbt#create_list_from_array_like",
+        "src/internal/builtins/builtins_object_integrity.mbt#make_from_entries_func",
+        "src/internal/builtins/builtins_object_integrity.mbt#make_group_by_func"
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
@@ -373,40 +373,40 @@
       "operation_family": "bounded evaluation",
       "entry_category": "own-key collection, property consumers, and managed CopyDataProperties",
       "contract_observation_category": "script-controlled-execution-time-loop",
-      "current_accounting_owner": "interpreter/runtime/own_property_keys.mbt and native property-consumer effect owners",
+      "current_accounting_owner": "src/internal/vm/runtime/own_property_keys.mbt and native property-consumer effect owners",
       "intended_final_accounting_owner": "bounded-evaluation-own-key-property-traversal-observation",
       "status": "observed-exactly-once",
       "duplicate_charge_risk": "Collection and index checks, later filtering and Proxy invariant passes, source iteration, and descriptor/Get/Define/Set effect starts own distinct units. Sorting or copying charged snapshots and Await/delivery bookkeeping add no units; nested collection and activation retain their existing owners. Residual iterator/array-like, Array.flat, and JSON guards remain separate.",
-      "owning_implementation_or_issue": "interpreter/runtime/own_property_keys.mbt",
+      "owning_implementation_or_issue": "src/internal/vm/runtime/own_property_keys.mbt",
       "focused_evidence": [
-        "interpreter/runtime/own_property_keys.mbt#Interpreter::own_property_keys",
-        "interpreter/runtime/property_own.mbt#sort_property_keys_observed",
-        "interpreter/runtime/module_namespace.mbt#module_namespace_own_string_keys_observed",
-        "interpreter/runtime/enumerable_own_properties.mbt#proxy_enumerable_own_string_keys",
-        "interpreter/runtime/proxy_helpers.mbt#proxy_own_property_keys",
-        "interpreter/runtime/executor_copy_data_properties.mbt#ExecutorOwnPropertyKeysOperation::step_frame",
-        "interpreter/runtime/executor_copy_data_properties.mbt#ExecutorCopyDataPropertiesFrame::step_frame",
-        "interpreter/runtime/exec_stmt.mbt#collect_for_in_keys",
-        "interpreter/runtime/destructuring.mbt#Interpreter::copy_object_rest_properties",
-        "interpreter/runtime/eval_expr.mbt#Interpreter::copy_object_spread_properties",
-        "interpreter/runtime/integrity_ops.mbt#Interpreter::set_integrity_level",
-        "interpreter/stdlib/builtins_object.mbt#setup_object_builtins",
-        "interpreter/stdlib/builtins_object_descriptors.mbt#collect_define_properties_pairs_from_keys",
-        "interpreter/stdlib/builtins_object_descriptors.mbt#apply_define_properties_pairs",
-        "interpreter/stdlib/builtins_object_helpers.mbt#to_object",
-        "compiler/own_key_progress_wbtest.mbt#candidate Reflect.ownKeys traversal must honor the operation budget",
-        "interpreter/runtime/own_key_progress_wbtest.mbt#native own-key collection covers Module bags and typed arrays",
-        "interpreter/runtime/own_key_progress_wbtest.mbt#native getter interruption stops before synchronous and managed writes",
-        "interpreter/runtime/own_key_progress_wbtest.mbt#enumerable consumer propagates descriptor interruption",
-        "interpreter/runtime/own_key_progress_wbtest.mbt#Proxy ownKeys observes the final target descriptor cancellation",
-        "interpreter/runtime/own_key_progress_wbtest.mbt#synchronous proxy ownKeys stops before native index classification",
-        "interpreter/runtime/own_key_progress_wbtest.mbt#managed native ownKeys result respects budget and reuses interpreter"
+        "src/internal/vm/runtime/own_property_keys.mbt#Interpreter::own_property_keys",
+        "src/internal/vm/runtime/property_own.mbt#sort_property_keys_observed",
+        "src/internal/vm/runtime/module_namespace.mbt#module_namespace_own_string_keys_observed",
+        "src/internal/vm/runtime/enumerable_own_properties.mbt#proxy_enumerable_own_string_keys",
+        "src/internal/vm/runtime/proxy_helpers.mbt#proxy_own_property_keys",
+        "src/internal/vm/runtime/executor_copy_data_properties.mbt#ExecutorOwnPropertyKeysOperation::step_frame",
+        "src/internal/vm/runtime/executor_copy_data_properties.mbt#ExecutorCopyDataPropertiesFrame::step_frame",
+        "src/internal/vm/runtime/exec_stmt.mbt#collect_for_in_keys",
+        "src/internal/vm/runtime/destructuring.mbt#Interpreter::copy_object_rest_properties",
+        "src/internal/vm/runtime/eval_expr.mbt#Interpreter::copy_object_spread_properties",
+        "src/internal/vm/runtime/integrity_ops.mbt#Interpreter::set_integrity_level",
+        "src/internal/builtins/builtins_object.mbt#setup_object_builtins",
+        "src/internal/builtins/builtins_object_descriptors.mbt#collect_define_properties_pairs_from_keys",
+        "src/internal/builtins/builtins_object_descriptors.mbt#apply_define_properties_pairs",
+        "src/internal/builtins/builtins_object_helpers.mbt#to_object",
+        "src/internal/vm/compiler/own_key_progress_wbtest.mbt#candidate Reflect.ownKeys traversal must honor the operation budget",
+        "src/internal/vm/runtime/own_key_progress_wbtest.mbt#native own-key collection covers Module bags and typed arrays",
+        "src/internal/vm/runtime/own_key_progress_wbtest.mbt#native getter interruption stops before synchronous and managed writes",
+        "src/internal/vm/runtime/own_key_progress_wbtest.mbt#enumerable consumer propagates descriptor interruption",
+        "src/internal/vm/runtime/own_key_progress_wbtest.mbt#Proxy ownKeys observes the final target descriptor cancellation",
+        "src/internal/vm/runtime/own_key_progress_wbtest.mbt#synchronous proxy ownKeys stops before native index classification",
+        "src/internal/vm/runtime/own_key_progress_wbtest.mbt#managed native ownKeys result respects budget and reuses interpreter"
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
-        "own_key_progress_test.mbt#own-key materialization respects the bounded call budget",
-        "own_key_progress_test.mbt#public own-key consumers expose bounded progress across prepared sources",
-        "own_key_progress_test.mbt#Object.assign charges each source argument before conversion"
+        "src/own_key_progress_test.mbt#own-key materialization respects the bounded call budget",
+        "src/own_key_progress_test.mbt#public own-key consumers expose bounded progress across prepared sources",
+        "src/own_key_progress_test.mbt#Object.assign charges each source argument before conversion"
       ]
     },
     {
@@ -415,19 +415,19 @@
       "operation_family": "bounded evaluation",
       "entry_category": "Residual Array and TypedArray native loops excluding Array.prototype.includes, Array.prototype.indexOf, Array.prototype.lastIndexOf, the #969 complex Array consumers, and the #971 TypedArray complex consumers",
       "contract_observation_category": "script-controlled-execution-time-loop",
-      "current_accounting_owner": "interpreter/stdlib/builtins_array_init.mbt#setup_array_builtins, interpreter/stdlib/array_indexed_mutators.mbt, and interpreter/stdlib/builtins_typedarray.mbt#setup_typedarray_builtins",
+      "current_accounting_owner": "src/internal/builtins/builtins_array_init.mbt#setup_array_builtins, src/internal/builtins/array_indexed_mutators.mbt, and src/internal/builtins/builtins_typedarray.mbt#setup_typedarray_builtins",
       "intended_final_accounting_owner": "bounded-evaluation-array-native-loop-observation",
       "status": "observed-exactly-once",
       "duplicate_charge_risk": "Residual Array (#968 / PR #1082) and TypedArray (#970 / PR #1080) loops observe once immediately before each logical index, element, or argument work unit; Array.prototype.includes/indexOf/lastIndexOf, the managed canonical forEach path, and the #969/#971 complex guards retain their dedicated rows without double charging.",
-      "owning_implementation_or_issue": "interpreter/stdlib/builtins_array_init.mbt, interpreter/stdlib/array_indexed_mutators.mbt, and interpreter/stdlib/builtins_typedarray.mbt",
+      "owning_implementation_or_issue": "src/internal/builtins/builtins_array_init.mbt, src/internal/builtins/array_indexed_mutators.mbt, and src/internal/builtins/builtins_typedarray.mbt",
       "focused_evidence": [
-        "interpreter/stdlib/builtins_array_init.mbt#setup_array_builtins",
-        "interpreter/stdlib/array_indexed_mutators.mbt#array_reverse_indexed_properties",
-        "interpreter/stdlib/builtins_typedarray.mbt#setup_typedarray_builtins",
-        "compiler/array_builtins_wbtest.mbt#candidate residual Array methods observe each logical unit",
-        "compiler/array_builtins_wbtest.mbt#candidate Array callbacks charge native host calls without guest overhead",
-        "compiler/typedarray_builtins_wbtest.mbt#candidate TypedArray consumers charge logical work units",
-        "compiler/typedarray_builtins_wbtest.mbt#candidate TypedArray native callbacks stop at the execution boundary"
+        "src/internal/builtins/builtins_array_init.mbt#setup_array_builtins",
+        "src/internal/builtins/array_indexed_mutators.mbt#array_reverse_indexed_properties",
+        "src/internal/builtins/builtins_typedarray.mbt#setup_typedarray_builtins",
+        "src/internal/vm/compiler/array_builtins_wbtest.mbt#candidate residual Array methods observe each logical unit",
+        "src/internal/vm/compiler/array_builtins_wbtest.mbt#candidate Array callbacks charge native host calls without guest overhead",
+        "src/internal/vm/compiler/typedarray_builtins_wbtest.mbt#candidate TypedArray consumers charge logical work units",
+        "src/internal/vm/compiler/typedarray_builtins_wbtest.mbt#candidate TypedArray native callbacks stop at the execution boundary"
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
@@ -443,18 +443,18 @@
       "operation_family": "bounded evaluation",
       "entry_category": "Array.prototype.sort/toSorted/flat/flatMap and Array.from iterator native work",
       "contract_observation_category": "script-controlled-execution-time-loop",
-      "current_accounting_owner": "interpreter/stdlib/array_sort.mbt#array_sort_indexed_properties; interpreter/stdlib/builtins_array_init.mbt#Array.prototype.toSorted/flat/flatMap and Array.from iterator path",
+      "current_accounting_owner": "src/internal/builtins/array_sort.mbt#array_sort_indexed_properties; src/internal/builtins/builtins_array_init.mbt#Array.prototype.toSorted/flat/flatMap and Array.from iterator path",
       "intended_final_accounting_owner": "bounded-evaluation-array-complex-native-progress-guard",
       "status": "guarded-by-bounded-execution",
       "duplicate_charge_risk": "The shared guard rejects only before the first unobserved collection, sort, flatten, callback expansion, or IteratorStep after each consumer's required prelude; comparator, callback, species, iterator, and property observations retain separate ownership, and TypedArray consumers remain out of scope.",
-      "owning_implementation_or_issue": "interpreter/stdlib/builtins_array_init.mbt#issue-969 complex Array guards",
+      "owning_implementation_or_issue": "src/internal/builtins/builtins_array_init.mbt#issue-969 complex Array guards",
       "focused_evidence": [
-        "interpreter/stdlib/array_sort.mbt#array_sort_indexed_properties",
-        "interpreter/stdlib/builtins_array_init.mbt#array_proto_props[\"toSorted\"]",
-        "interpreter/stdlib/builtins_array_init.mbt#array_proto_props[\"flat\"]",
-        "interpreter/stdlib/builtins_array_init.mbt#array_proto_props[\"flatMap\"]",
-        "interpreter/stdlib/builtins_array_init.mbt#array_props[\"from\"]",
-        "compiler/array_builtins_wbtest.mbt#candidate Array complex guards reject before native work"
+        "src/internal/builtins/array_sort.mbt#array_sort_indexed_properties",
+        "src/internal/builtins/builtins_array_init.mbt#array_proto_props[\"toSorted\"]",
+        "src/internal/builtins/builtins_array_init.mbt#array_proto_props[\"flat\"]",
+        "src/internal/builtins/builtins_array_init.mbt#array_proto_props[\"flatMap\"]",
+        "src/internal/builtins/builtins_array_init.mbt#array_props[\"from\"]",
+        "src/internal/vm/compiler/array_builtins_wbtest.mbt#candidate Array complex guards reject before native work"
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
@@ -472,16 +472,16 @@
       "operation_family": "bounded evaluation",
       "entry_category": "TypedArray.prototype.sort/toSorted and TypedArray.from/constructor iterator native work",
       "contract_observation_category": "script-controlled-execution-time-loop",
-      "current_accounting_owner": "interpreter/stdlib/builtins_typedarray.mbt#typedarray_collect_iterator_values and #971 sort/toSorted prelude guards",
+      "current_accounting_owner": "src/internal/builtins/builtins_typedarray.mbt#typedarray_collect_iterator_values and #971 sort/toSorted prelude guards",
       "intended_final_accounting_owner": "bounded-evaluation-typedarray-complex-native-progress-guard",
       "status": "guarded-by-bounded-execution",
       "duplicate_charge_risk": "#971 owns exactly the nonempty TypedArray sort/toSorted collection and sorting paths plus TypedArray.from and concrete Array/generic-object iterator paths; the guard occurs after each consumer's required prelude and before the first unobserved native step, while comparator, iterator, property, and result-construction work retain separate ownership. TypedArray consumers outside these paths remain out of scope.",
-      "owning_implementation_or_issue": "interpreter/stdlib/builtins_typedarray.mbt#issue-971 TypedArray complex guards",
+      "owning_implementation_or_issue": "src/internal/builtins/builtins_typedarray.mbt#issue-971 TypedArray complex guards",
       "focused_evidence": [
-        "interpreter/stdlib/builtins_typedarray.mbt#typedarray_collect_iterator_values",
-        "interpreter/stdlib/builtins_typedarray.mbt#ta_proto_props[\"sort\"]",
-        "interpreter/stdlib/builtins_typedarray.mbt#ta_proto_props[\"toSorted\"]",
-        "compiler/typedarray_builtins_wbtest.mbt#candidate TypedArray complex guards reject before native work"
+        "src/internal/builtins/builtins_typedarray.mbt#typedarray_collect_iterator_values",
+        "src/internal/builtins/builtins_typedarray.mbt#ta_proto_props[\"sort\"]",
+        "src/internal/builtins/builtins_typedarray.mbt#ta_proto_props[\"toSorted\"]",
+        "src/internal/vm/compiler/typedarray_builtins_wbtest.mbt#candidate TypedArray complex guards reject before native work"
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
@@ -495,15 +495,15 @@
       "operation_family": "bounded evaluation",
       "entry_category": "Array.prototype.includes logical index traversal",
       "contract_observation_category": "script-controlled-execution-time-loop",
-      "current_accounting_owner": "interpreter/stdlib/builtins_array_init.mbt#Array.prototype.includes loop",
+      "current_accounting_owner": "src/internal/builtins/builtins_array_init.mbt#Array.prototype.includes loop",
       "intended_final_accounting_owner": "bounded-evaluation-array-includes-observation",
       "status": "observed-exactly-once",
       "duplicate_charge_risk": "Each logical index is observed exactly once immediately before its generic Get; sparse holes remain charged and TypedArray.prototype.includes is a separate consumer.",
-      "owning_implementation_or_issue": "interpreter/stdlib/builtins_array_init.mbt#Array.prototype.includes",
+      "owning_implementation_or_issue": "src/internal/builtins/builtins_array_init.mbt#Array.prototype.includes",
       "focused_evidence": [
-        "interpreter/stdlib/builtins_array_init.mbt#array_proto_props[\"includes\"]",
-        "interpreter/stdlib/array_builtins_wbtest.mbt#Array.includes observes before indexed getter work",
-        "compiler/array_builtins_wbtest.mbt#candidate Array.includes interruption starts Bytecode only"
+        "src/internal/builtins/builtins_array_init.mbt#array_proto_props[\"includes\"]",
+        "src/internal/builtins/array_builtins_wbtest.mbt#Array.includes observes before indexed getter work",
+        "src/internal/vm/compiler/array_builtins_wbtest.mbt#candidate Array.includes interruption starts Bytecode only"
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
@@ -517,15 +517,15 @@
       "operation_family": "bounded evaluation",
       "entry_category": "Array.prototype.indexOf logical index traversal",
       "contract_observation_category": "script-controlled-execution-time-loop",
-      "current_accounting_owner": "interpreter/stdlib/builtins_array_init.mbt#Array.prototype.indexOf loop",
+      "current_accounting_owner": "src/internal/builtins/builtins_array_init.mbt#Array.prototype.indexOf loop",
       "intended_final_accounting_owner": "bounded-evaluation-array-indexof-observation",
       "status": "observed-exactly-once",
       "duplicate_charge_risk": "Each logical index is observed exactly once immediately before HasProperty; sparse holes remain charged, while HasProperty/Get observations retain separate ownership and TypedArray.prototype.indexOf is out of scope.",
-      "owning_implementation_or_issue": "interpreter/stdlib/builtins_array_init.mbt#Array.prototype.indexOf",
+      "owning_implementation_or_issue": "src/internal/builtins/builtins_array_init.mbt#Array.prototype.indexOf",
       "focused_evidence": [
-        "interpreter/stdlib/builtins_array_init.mbt#array_proto_props[\"indexOf\"]",
-        "interpreter/stdlib/array_builtins_wbtest.mbt#Array.indexOf observes before indexed getter work",
-        "compiler/array_builtins_wbtest.mbt#candidate Array.indexOf interruption starts Bytecode only"
+        "src/internal/builtins/builtins_array_init.mbt#array_proto_props[\"indexOf\"]",
+        "src/internal/builtins/array_builtins_wbtest.mbt#Array.indexOf observes before indexed getter work",
+        "src/internal/vm/compiler/array_builtins_wbtest.mbt#candidate Array.indexOf interruption starts Bytecode only"
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
@@ -539,15 +539,15 @@
       "operation_family": "bounded evaluation",
       "entry_category": "Array.prototype.lastIndexOf reverse logical index traversal",
       "contract_observation_category": "script-controlled-execution-time-loop",
-      "current_accounting_owner": "interpreter/stdlib/builtins_array_init.mbt#Array.prototype.lastIndexOf loop",
+      "current_accounting_owner": "src/internal/builtins/builtins_array_init.mbt#Array.prototype.lastIndexOf loop",
       "intended_final_accounting_owner": "bounded-evaluation-array-lastindexof-observation",
       "status": "observed-exactly-once",
       "duplicate_charge_risk": "Each reverse logical index is observed exactly once immediately before HasProperty; sparse holes remain charged, while HasProperty/Get observations retain separate ownership and TypedArray.prototype.lastIndexOf is out of scope.",
-      "owning_implementation_or_issue": "interpreter/stdlib/builtins_array_init.mbt#Array.prototype.lastIndexOf",
+      "owning_implementation_or_issue": "src/internal/builtins/builtins_array_init.mbt#Array.prototype.lastIndexOf",
       "focused_evidence": [
-        "interpreter/stdlib/builtins_array_init.mbt#array_proto_props[\"lastIndexOf\"]",
-        "interpreter/stdlib/array_builtins_wbtest.mbt#Array.lastIndexOf observes every reverse logical index including holes",
-        "compiler/array_builtins_wbtest.mbt#candidate Array.lastIndexOf interruption starts Bytecode only"
+        "src/internal/builtins/builtins_array_init.mbt#array_proto_props[\"lastIndexOf\"]",
+        "src/internal/builtins/array_builtins_wbtest.mbt#Array.lastIndexOf observes every reverse logical index including holes",
+        "src/internal/vm/compiler/array_builtins_wbtest.mbt#candidate Array.lastIndexOf interruption starts Bytecode only"
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
@@ -561,19 +561,19 @@
       "operation_family": "bounded evaluation",
       "entry_category": "Direct Map and Set entry lookup, mutation, forEach, and Set iterator tombstone skipping (excluding the #973 protocol-driven constructors, Map.groupBy, and Set composition/protocol branches)",
       "contract_observation_category": "script-controlled-execution-time-loop",
-      "current_accounting_owner": "interpreter/stdlib/map_builtins.mbt#setup_map_builtins, interpreter/stdlib/set_builtins.mbt#setup_set_builtins, and interpreter/stdlib/set_builtins.mbt#set_iterator_next",
+      "current_accounting_owner": "src/internal/builtins/map_builtins.mbt#setup_map_builtins, src/internal/builtins/set_builtins.mbt#setup_set_builtins, and src/internal/builtins/set_builtins.mbt#set_iterator_next",
       "intended_final_accounting_owner": "bounded-evaluation-map-set-native-loop-observation",
       "status": "observed-exactly-once",
       "duplicate_charge_risk": "Direct Map and Set entry scans, callbacks, mutations, and Set iterator tombstone skips (#972 / PR #1079) observe once immediately before each entry comparison, callback, mutation, or tombstone advance; Map iterator next remains bounded to one step and #973 complex protocol consumers retain their dedicated row.",
-      "owning_implementation_or_issue": "interpreter/stdlib/map_builtins.mbt and interpreter/stdlib/set_builtins.mbt",
+      "owning_implementation_or_issue": "src/internal/builtins/map_builtins.mbt and src/internal/builtins/set_builtins.mbt",
       "focused_evidence": [
-        "interpreter/stdlib/map_builtins.mbt#setup_map_builtins",
-        "interpreter/stdlib/map_builtins.mbt#map_iterator_next",
-        "interpreter/stdlib/set_builtins.mbt#setup_set_builtins",
-        "interpreter/stdlib/set_builtins.mbt#set_iterator_next",
-        "compiler/keyed_collections_wbtest.mbt#direct Map and Set entry scans observe progress on Tree",
-        "compiler/keyed_collections_wbtest.mbt#candidate Map and Set forEach charge native callback traversal",
-        "compiler/keyed_collections_wbtest.mbt#Set iterator tombstone probes stop before cursor advance"
+        "src/internal/builtins/map_builtins.mbt#setup_map_builtins",
+        "src/internal/builtins/map_builtins.mbt#map_iterator_next",
+        "src/internal/builtins/set_builtins.mbt#setup_set_builtins",
+        "src/internal/builtins/set_builtins.mbt#set_iterator_next",
+        "src/internal/vm/compiler/keyed_collections_wbtest.mbt#direct Map and Set entry scans observe progress on Tree",
+        "src/internal/vm/compiler/keyed_collections_wbtest.mbt#candidate Map and Set forEach charge native callback traversal",
+        "src/internal/vm/compiler/keyed_collections_wbtest.mbt#Set iterator tombstone probes stop before cursor advance"
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
@@ -587,17 +587,17 @@
       "operation_family": "bounded evaluation",
       "entry_category": "Map and Set protocol-driven constructors, Map.groupBy, and Set composition/protocol native work",
       "contract_observation_category": "script-controlled-execution-time-loop",
-      "current_accounting_owner": "interpreter/stdlib/map_builtins.mbt#Map constructor and Map.groupBy; interpreter/stdlib/set_builtins.mbt#Set constructor and Set union/intersection/difference/symmetricDifference/isSubsetOf/isSupersetOf/isDisjointFrom",
+      "current_accounting_owner": "src/internal/builtins/map_builtins.mbt#Map constructor and Map.groupBy; src/internal/builtins/set_builtins.mbt#Set constructor and Set union/intersection/difference/symmetricDifference/isSubsetOf/isSupersetOf/isDisjointFrom",
       "intended_final_accounting_owner": "bounded-evaluation-map-set-complex-native-progress-guard",
       "status": "guarded-by-bounded-execution",
       "duplicate_charge_risk": "The shared guard runs only after each consumer's receiver, constructor, GetSetRecord, callback, iterator, and early-size prelude; iterator-driven branches close an acquired iterator exactly once on guard failure, while direct HasSetData scans guard only when logical work is nonempty. Direct Map/Set lookup, mutation, forEach, and iterator-next work remain owned by #972 and are excluded.",
-      "owning_implementation_or_issue": "interpreter/stdlib/map_builtins.mbt and interpreter/stdlib/set_builtins.mbt#issue-973 keyed-collection complex guards",
+      "owning_implementation_or_issue": "src/internal/builtins/map_builtins.mbt and src/internal/builtins/set_builtins.mbt#issue-973 keyed-collection complex guards",
       "focused_evidence": [
-        "interpreter/stdlib/map_builtins.mbt#map_ctor =",
-        "interpreter/stdlib/map_builtins.mbt#groupBy",
-        "interpreter/stdlib/set_builtins.mbt#set_ctor =",
-        "interpreter/stdlib/set_builtins.mbt#set_proto_props[\"union\"]",
-        "compiler/keyed_collections_wbtest.mbt#candidate keyed collection guards select Bytecode before native work"
+        "src/internal/builtins/map_builtins.mbt#map_ctor =",
+        "src/internal/builtins/map_builtins.mbt#groupBy",
+        "src/internal/builtins/set_builtins.mbt#set_ctor =",
+        "src/internal/builtins/set_builtins.mbt#set_proto_props[\"union\"]",
+        "src/internal/vm/compiler/keyed_collections_wbtest.mbt#candidate keyed collection guards select Bytecode before native work"
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
@@ -611,15 +611,15 @@
       "operation_family": "bounded evaluation",
       "entry_category": "JSON.parse parser entry, JSON.stringify replacer-list collection, and JSON.stringify root string/container serialization native work",
       "contract_observation_category": "script-controlled-execution-time-loop",
-      "current_accounting_owner": "interpreter/stdlib/builtins_json.mbt#JSON.parse input conversion execution-control boundary; interpreter/stdlib/builtins_json.mbt#JSON.stringify replacer-list length execution-control boundary; interpreter/stdlib/builtins_json.mbt#json_stringify_value root-result execution-control boundary",
+      "current_accounting_owner": "src/internal/builtins/builtins_json.mbt#JSON.parse input conversion execution-control boundary; src/internal/builtins/builtins_json.mbt#JSON.stringify replacer-list length execution-control boundary; src/internal/builtins/builtins_json.mbt#json_stringify_value root-result execution-control boundary",
       "intended_final_accounting_owner": "bounded-evaluation-json-native-progress-execution-control-boundary",
       "status": "guarded-by-bounded-execution",
       "duplicate_charge_risk": "The #966 execution-control boundary runs after JSON.parse input ToString and before parser work; after replacer-array validation and observable length access but before indexed Get when the list is nonempty; and after root/nested toJSON and replacer calls but before nontrivial string escape or container/key/element/recursive serialization. Trivial fixed-work values and empty property lists retain their fast paths, and no JSON path adds per-character or per-property accounting.",
-      "owning_implementation_or_issue": "interpreter/stdlib/builtins_json.mbt#issue-976 JSON native-progress boundaries",
+      "owning_implementation_or_issue": "src/internal/builtins/builtins_json.mbt#issue-976 JSON native-progress boundaries",
       "focused_evidence": [
-        "interpreter/stdlib/builtins_json.mbt#setup_json_builtins",
-        "interpreter/stdlib/builtins_json.mbt#json_stringify_value",
-        "compiler/json_builtins_wbtest.mbt#candidate JSON execution-control boundaries stop before native work"
+        "src/internal/builtins/builtins_json.mbt#setup_json_builtins",
+        "src/internal/builtins/builtins_json.mbt#json_stringify_value",
+        "src/internal/vm/compiler/json_builtins_wbtest.mbt#candidate JSON execution-control boundaries stop before native work"
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
@@ -636,16 +636,16 @@
       "operation_family": "bounded evaluation",
       "entry_category": "Promise.all/race/allSettled/any iterator consumption and reaction creation native work",
       "contract_observation_category": "script-controlled-execution-time-loop",
-      "current_accounting_owner": "interpreter/stdlib/builtins_promise.mbt#get_promise_iterator_record \u2192 Promise combinator entry boundary",
+      "current_accounting_owner": "src/internal/builtins/builtins_promise.mbt#get_promise_iterator_record \u2192 Promise combinator entry boundary",
       "intended_final_accounting_owner": "bounded-evaluation-promise-native-progress-guard",
       "status": "guarded-by-bounded-execution",
       "duplicate_charge_risk": "#977 performs one shared fail-closed check after NewPromiseCapability, GetPromiseResolve, iterator acquisition, and callable next validation, and before the first IteratorStep/reaction creation. It does not add per-entry charges or alter microtask observation ownership; ordinary JavaScript abrupt completions still reject and close, while typed execution-control failures close once and are re-raised without calling reject.",
-      "owning_implementation_or_issue": "interpreter/stdlib/builtins_promise.mbt#issue-977 Promise combinator native-progress guard",
+      "owning_implementation_or_issue": "src/internal/builtins/builtins_promise.mbt#issue-977 Promise combinator native-progress guard",
       "focused_evidence": [
-        "interpreter/stdlib/builtins_promise.mbt#get_promise_iterator_record",
-        "interpreter/stdlib/builtins_promise.mbt#run_promise_combinator",
-        "interpreter/runtime/execution_control.mbt#Interpreter::reject_unobserved_native_progress",
-        "compiler/promise_microtasks_wbtest.mbt#candidate Promise combinator guards preserve Bytecode route integrity",
+        "src/internal/builtins/builtins_promise.mbt#get_promise_iterator_record",
+        "src/internal/builtins/builtins_promise.mbt#run_promise_combinator",
+        "src/internal/vm/runtime/execution_control.mbt#Interpreter::reject_unobserved_native_progress",
+        "src/internal/vm/compiler/promise_microtasks_wbtest.mbt#candidate Promise combinator guards preserve Bytecode route integrity",
         "tests/default/promise_budget_test.mbt#default Promise combinators fail closed before native iteration"
       ],
       "public_facade_evidence_required": true,
@@ -660,16 +660,16 @@
       "operation_family": "bounded evaluation",
       "entry_category": "Residual String native algorithms (excluding String.prototype.repeat, includes, indexOf, lastIndexOf, startsWith, endsWith, localeCompare, and normalize)",
       "contract_observation_category": "script-controlled-execution-time-loop",
-      "current_accounting_owner": "interpreter/stdlib/builtins_string.mbt#get_string_method and interpreter/stdlib/builtins_string.mbt#get_substitution",
+      "current_accounting_owner": "src/internal/builtins/builtins_string.mbt#get_string_method and src/internal/builtins/builtins_string.mbt#get_substitution",
       "intended_final_accounting_owner": "bounded-evaluation-string-native-loop-observation",
       "status": "observed-exactly-once",
       "duplicate_charge_risk": "Residual plain-String input code-unit scans and output appends (#974 / PR #1081) observe once immediately before each code-unit inspection, comparison, copy, or append after receiver/argument coercion; empty fast paths remain uncharged and dedicated includes/indexOf/lastIndexOf/startsWith/endsWith/repeat/localeCompare/normalize rows are not duplicated.",
-      "owning_implementation_or_issue": "interpreter/stdlib/builtins_string.mbt",
+      "owning_implementation_or_issue": "src/internal/builtins/builtins_string.mbt",
       "focused_evidence": [
-        "interpreter/stdlib/builtins_string.mbt#get_string_method",
-        "interpreter/stdlib/builtins_string.mbt#get_substitution",
-        "compiler/string_builtins_wbtest.mbt#candidate String.concat observes output code units",
-        "compiler/string_builtins_wbtest.mbt#candidate String consumers stop bounded input and output work"
+        "src/internal/builtins/builtins_string.mbt#get_string_method",
+        "src/internal/builtins/builtins_string.mbt#get_substitution",
+        "src/internal/vm/compiler/string_builtins_wbtest.mbt#candidate String.concat observes output code units",
+        "src/internal/vm/compiler/string_builtins_wbtest.mbt#candidate String consumers stop bounded input and output work"
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
@@ -683,18 +683,18 @@
       "operation_family": "bounded evaluation",
       "entry_category": "String.prototype.localeCompare opaque host comparison",
       "contract_observation_category": "script-controlled-execution-time-loop",
-      "current_accounting_owner": "interpreter/stdlib/builtins_string.mbt#localeCompare guard before opaque comparison",
+      "current_accounting_owner": "src/internal/builtins/builtins_string.mbt#localeCompare guard before opaque comparison",
       "intended_final_accounting_owner": "bounded-evaluation-string-locale-compare-fail-closed",
       "status": "guarded-by-bounded-execution",
       "duplicate_charge_risk": "The private fail-closed guard runs once after receiver and argument coercion and before opaque host comparison; normalize delegates to Unicode normalization and RegExp-delegating String consumers remain owned by the RegExp guard issue.",
-      "owning_implementation_or_issue": "interpreter/stdlib/builtins_string.mbt#localeCompare",
+      "owning_implementation_or_issue": "src/internal/builtins/builtins_string.mbt#localeCompare",
       "focused_evidence": [
-        "interpreter/stdlib/builtins_string.mbt#localeCompare",
-        "interpreter/stdlib/string_builtins_wbtest.mbt#String.localeCompare observes before opaque comparison",
-        "interpreter/stdlib/string_builtins_wbtest.mbt#String.normalize uses the normalization library",
-        "interpreter/interpreter_test.mbt#String symbol methods route Proxy patterns through GetMethod",
+        "src/internal/builtins/builtins_string.mbt#localeCompare",
+        "src/internal/builtins/string_builtins_wbtest.mbt#String.localeCompare observes before opaque comparison",
+        "src/internal/builtins/string_builtins_wbtest.mbt#String.normalize uses the normalization library",
+        "src/internal/builtins/interpreter_test.mbt#String symbol methods route Proxy patterns through GetMethod",
         "tests/default/string_budget_test.mbt#default String RegExp symbol protocols remain custom-dispatchable",
-        "compiler/string_builtins_wbtest.mbt#candidate String.localeCompare guard stays on Bytecode"
+        "src/internal/vm/compiler/string_builtins_wbtest.mbt#candidate String.localeCompare guard stays on Bytecode"
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
@@ -708,14 +708,14 @@
       "operation_family": "bounded evaluation",
       "entry_category": "String.prototype.normalize Unicode normalization library call",
       "contract_observation_category": "script-controlled-execution-time-loop",
-      "current_accounting_owner": "interpreter/stdlib/builtins_string.mbt#normalize guard before Unicode normalization",
+      "current_accounting_owner": "src/internal/builtins/builtins_string.mbt#normalize guard before Unicode normalization",
       "intended_final_accounting_owner": "bounded-evaluation-string-normalize-fail-closed",
       "status": "guarded-by-bounded-execution",
       "duplicate_charge_risk": "The fail-closed guard runs once after receiver and form coercion/validation and immediately before the normalization library call; the library owns no per-character interpreter observations.",
-      "owning_implementation_or_issue": "interpreter/stdlib/builtins_string.mbt#normalize",
+      "owning_implementation_or_issue": "src/internal/builtins/builtins_string.mbt#normalize",
       "focused_evidence": [
-        "interpreter/stdlib/builtins_string.mbt#normalize",
-        "interpreter/stdlib/string_builtins_wbtest.mbt#String.normalize uses the normalization library"
+        "src/internal/builtins/builtins_string.mbt#normalize",
+        "src/internal/builtins/string_builtins_wbtest.mbt#String.normalize uses the normalization library"
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
@@ -729,16 +729,16 @@
       "operation_family": "bounded evaluation",
       "entry_category": "String.prototype.includes code-unit comparison loop",
       "contract_observation_category": "script-controlled-execution-time-loop",
-      "current_accounting_owner": "interpreter/stdlib/builtins_string.mbt#string_index_of_observed (String.prototype.includes consumer)",
+      "current_accounting_owner": "src/internal/builtins/builtins_string.mbt#string_index_of_observed (String.prototype.includes consumer)",
       "intended_final_accounting_owner": "bounded-evaluation-string-forward-search-observation",
       "status": "observed-exactly-once",
       "duplicate_charge_risk": "The shared forward-search helper owns each compared code-unit observation for both includes and indexOf; includes consumes only the boolean result and adds no charge.",
-      "owning_implementation_or_issue": "interpreter/stdlib/builtins_string.mbt#string_index_of_observed (String.prototype.includes consumer)",
+      "owning_implementation_or_issue": "src/internal/builtins/builtins_string.mbt#string_index_of_observed (String.prototype.includes consumer)",
       "focused_evidence": [
-        "interpreter/stdlib/builtins_string.mbt#string_index_of_observed",
-        "interpreter/stdlib/string_builtins_wbtest.mbt#String.includes observes each code-unit comparison",
-        "interpreter/stdlib/string_builtins_wbtest.mbt#String.includes empty search observes no comparisons",
-        "compiler/string_builtins_wbtest.mbt#candidate String.includes keeps the search function on Bytecode"
+        "src/internal/builtins/builtins_string.mbt#string_index_of_observed",
+        "src/internal/builtins/string_builtins_wbtest.mbt#String.includes observes each code-unit comparison",
+        "src/internal/builtins/string_builtins_wbtest.mbt#String.includes empty search observes no comparisons",
+        "src/internal/vm/compiler/string_builtins_wbtest.mbt#candidate String.includes keeps the search function on Bytecode"
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
@@ -752,17 +752,17 @@
       "operation_family": "bounded evaluation",
       "entry_category": "String.prototype.indexOf code-unit comparison loop",
       "contract_observation_category": "script-controlled-execution-time-loop",
-      "current_accounting_owner": "interpreter/stdlib/builtins_string.mbt#string_index_of_observed (String.prototype.indexOf consumer)",
+      "current_accounting_owner": "src/internal/builtins/builtins_string.mbt#string_index_of_observed (String.prototype.indexOf consumer)",
       "intended_final_accounting_owner": "bounded-evaluation-string-forward-search-observation",
       "status": "observed-exactly-once",
       "duplicate_charge_risk": "The shared forward-search helper owns each compared UTF-16 code-unit observation for both indexOf and includes; indexOf consumes only the numeric result and adds no charge.",
-      "owning_implementation_or_issue": "interpreter/stdlib/builtins_string.mbt#string_index_of_observed (String.prototype.indexOf consumer)",
+      "owning_implementation_or_issue": "src/internal/builtins/builtins_string.mbt#string_index_of_observed (String.prototype.indexOf consumer)",
       "focused_evidence": [
-        "interpreter/stdlib/builtins_string.mbt#string_index_of_observed",
-        "interpreter/stdlib/string_builtins_wbtest.mbt#String.indexOf observes each code-unit comparison",
-        "interpreter/stdlib/string_builtins_wbtest.mbt#String.indexOf empty search observes no comparisons",
-        "interpreter/stdlib/string_builtins_wbtest.mbt#String.indexOf reports UTF-16 code-unit positions",
-        "compiler/string_builtins_wbtest.mbt#candidate String.indexOf keeps the search function on Bytecode"
+        "src/internal/builtins/builtins_string.mbt#string_index_of_observed",
+        "src/internal/builtins/string_builtins_wbtest.mbt#String.indexOf observes each code-unit comparison",
+        "src/internal/builtins/string_builtins_wbtest.mbt#String.indexOf empty search observes no comparisons",
+        "src/internal/builtins/string_builtins_wbtest.mbt#String.indexOf reports UTF-16 code-unit positions",
+        "src/internal/vm/compiler/string_builtins_wbtest.mbt#candidate String.indexOf keeps the search function on Bytecode"
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
@@ -776,16 +776,16 @@
       "operation_family": "bounded evaluation",
       "entry_category": "String.prototype.repeat logical repetition loop",
       "contract_observation_category": "script-controlled-execution-time-loop",
-      "current_accounting_owner": "interpreter/stdlib/builtins_string.mbt#repeat loop",
+      "current_accounting_owner": "src/internal/builtins/builtins_string.mbt#repeat loop",
       "intended_final_accounting_owner": "bounded-evaluation-string-repeat-loop-observation",
       "status": "observed-exactly-once",
       "duplicate_charge_risk": "Each logical repetition must observe the shared operation budget exactly once before its append; the aggregate String-loop row remains unobserved for other algorithms.",
-      "owning_implementation_or_issue": "interpreter/stdlib/builtins_string.mbt#String.prototype.repeat",
+      "owning_implementation_or_issue": "src/internal/builtins/builtins_string.mbt#String.prototype.repeat",
       "focused_evidence": [
-        "interpreter/stdlib/builtins_string.mbt#interp.observe_execution_step()",
-        "interpreter/stdlib/string_builtins_wbtest.mbt#String.repeat observes exactly one step per logical repetition",
-        "interpreter/stdlib/string_builtins_wbtest.mbt#String.repeat zero count observes no repetition step",
-        "compiler/string_builtins_wbtest.mbt#candidate String.repeat function remains bytecode-eligible"
+        "src/internal/builtins/builtins_string.mbt#interp.observe_execution_step()",
+        "src/internal/builtins/string_builtins_wbtest.mbt#String.repeat observes exactly one step per logical repetition",
+        "src/internal/builtins/string_builtins_wbtest.mbt#String.repeat zero count observes no repetition step",
+        "src/internal/vm/compiler/string_builtins_wbtest.mbt#candidate String.repeat function remains bytecode-eligible"
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
@@ -799,16 +799,16 @@
       "operation_family": "bounded evaluation",
       "entry_category": "String.prototype.lastIndexOf reverse code-unit comparison loop",
       "contract_observation_category": "script-controlled-execution-time-loop",
-      "current_accounting_owner": "interpreter/stdlib/builtins_string.mbt#string_last_index_of_observed",
+      "current_accounting_owner": "src/internal/builtins/builtins_string.mbt#string_last_index_of_observed",
       "intended_final_accounting_owner": "bounded-evaluation-string-reverse-search-observation",
       "status": "observed-exactly-once",
       "duplicate_charge_risk": "The reverse-search helper owns each compared UTF-16 code-unit observation; empty-search and impossible-length fast returns perform no comparison charge.",
-      "owning_implementation_or_issue": "interpreter/stdlib/builtins_string.mbt#string_last_index_of_observed",
+      "owning_implementation_or_issue": "src/internal/builtins/builtins_string.mbt#string_last_index_of_observed",
       "focused_evidence": [
-        "interpreter/stdlib/builtins_string.mbt#string_last_index_of_observed",
-        "interpreter/stdlib/string_builtins_wbtest.mbt#String.lastIndexOf observes each reverse code-unit comparison",
-        "interpreter/stdlib/string_builtins_wbtest.mbt#String.lastIndexOf reports UTF-16 code-unit positions",
-        "compiler/string_builtins_wbtest.mbt#candidate String.lastIndexOf keeps the search function on Bytecode"
+        "src/internal/builtins/builtins_string.mbt#string_last_index_of_observed",
+        "src/internal/builtins/string_builtins_wbtest.mbt#String.lastIndexOf observes each reverse code-unit comparison",
+        "src/internal/builtins/string_builtins_wbtest.mbt#String.lastIndexOf reports UTF-16 code-unit positions",
+        "src/internal/vm/compiler/string_builtins_wbtest.mbt#candidate String.lastIndexOf keeps the search function on Bytecode"
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
@@ -822,16 +822,16 @@
       "operation_family": "bounded evaluation",
       "entry_category": "String.prototype.startsWith code-unit comparison loop",
       "contract_observation_category": "script-controlled-execution-time-loop",
-      "current_accounting_owner": "interpreter/stdlib/builtins_string.mbt#startsWith method comparison loop",
+      "current_accounting_owner": "src/internal/builtins/builtins_string.mbt#startsWith method comparison loop",
       "intended_final_accounting_owner": "bounded-evaluation-string-startswith-comparison-observation",
       "status": "observed-exactly-once",
       "duplicate_charge_risk": "The startsWith-specific loop observes each existing comparison immediately before it; RegExp rejection, coercion, and impossible-length or empty-search fast returns perform no comparison charge.",
-      "owning_implementation_or_issue": "interpreter/stdlib/builtins_string.mbt#startsWith method comparison loop",
+      "owning_implementation_or_issue": "src/internal/builtins/builtins_string.mbt#startsWith method comparison loop",
       "focused_evidence": [
-        "interpreter/stdlib/builtins_string.mbt#startsWith",
-        "interpreter/stdlib/string_builtins_wbtest.mbt#String.startsWith observes each actual comparison",
-        "interpreter/stdlib/string_builtins_wbtest.mbt#String.startsWith empty search observes no comparisons",
-        "compiler/string_builtins_wbtest.mbt#candidate String.startsWith keeps the search function on Bytecode"
+        "src/internal/builtins/builtins_string.mbt#startsWith",
+        "src/internal/builtins/string_builtins_wbtest.mbt#String.startsWith observes each actual comparison",
+        "src/internal/builtins/string_builtins_wbtest.mbt#String.startsWith empty search observes no comparisons",
+        "src/internal/vm/compiler/string_builtins_wbtest.mbt#candidate String.startsWith keeps the search function on Bytecode"
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
@@ -845,17 +845,17 @@
       "operation_family": "bounded evaluation",
       "entry_category": "String.prototype.endsWith code-unit comparison loop",
       "contract_observation_category": "script-controlled-execution-time-loop",
-      "current_accounting_owner": "interpreter/stdlib/builtins_string.mbt#endsWith method comparison loop",
+      "current_accounting_owner": "src/internal/builtins/builtins_string.mbt#endsWith method comparison loop",
       "intended_final_accounting_owner": "bounded-evaluation-string-endswith-comparison-observation",
       "status": "observed-exactly-once",
       "duplicate_charge_risk": "The endsWith-specific loop observes each UTF-16 code-unit comparison immediately before it; RegExp rejection, coercion, and impossible-length or empty-search fast returns perform no comparison charge.",
-      "owning_implementation_or_issue": "interpreter/stdlib/builtins_string.mbt#String.prototype.endsWith",
+      "owning_implementation_or_issue": "src/internal/builtins/builtins_string.mbt#String.prototype.endsWith",
       "focused_evidence": [
-        "interpreter/stdlib/builtins_string.mbt#endsWith",
-        "interpreter/stdlib/string_builtins_wbtest.mbt#String.endsWith observes each actual comparison",
-        "interpreter/stdlib/string_builtins_wbtest.mbt#String.endsWith empty search observes no comparisons",
-        "interpreter/stdlib/string_builtins_wbtest.mbt#String.endsWith impossible search observes no comparisons",
-        "compiler/string_builtins_wbtest.mbt#candidate String.endsWith interruption starts Bytecode only"
+        "src/internal/builtins/builtins_string.mbt#endsWith",
+        "src/internal/builtins/string_builtins_wbtest.mbt#String.endsWith observes each actual comparison",
+        "src/internal/builtins/string_builtins_wbtest.mbt#String.endsWith empty search observes no comparisons",
+        "src/internal/builtins/string_builtins_wbtest.mbt#String.endsWith impossible search observes no comparisons",
+        "src/internal/vm/compiler/string_builtins_wbtest.mbt#candidate String.endsWith interruption starts Bytecode only"
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
@@ -869,20 +869,20 @@
       "operation_family": "bounded evaluation",
       "entry_category": "RegExp execution loops",
       "contract_observation_category": "script-controlled-execution-time-loop",
-      "current_accounting_owner": "interpreter/stdlib/builtins_regex.mbt",
+      "current_accounting_owner": "src/internal/builtins/builtins_regex.mbt",
       "intended_final_accounting_owner": "bounded-evaluation-regexp-native-loop-observation",
       "status": "unobserved",
       "duplicate_charge_risk": "Regular-expression processing can consume script-controlled input without AST dispatch at each step.",
       "owning_implementation_or_issue": "#761",
       "tracking_issue": "#761",
       "focused_evidence": [
-        "interpreter/stdlib/builtins_regex.mbt#regex_exec",
-        "interpreter/stdlib/builtins_regex.mbt#match_sequence_candidates",
-        "interpreter/stdlib/builtins_regex.mbt#match_node_candidates"
+        "src/internal/builtins/builtins_regex.mbt#regex_exec",
+        "src/internal/builtins/builtins_regex.mbt#match_sequence_candidates",
+        "src/internal/builtins/builtins_regex.mbt#match_node_candidates"
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
-        "pkg.generated.mbti#Realm::eval"
+        "src/pkg.generated.mbti#Realm::eval"
       ]
     }
   ]

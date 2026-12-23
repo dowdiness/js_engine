@@ -8,7 +8,7 @@ from pathlib import Path
 import re
 
 
-VM_PATH = Path("compiler/bytecode_vm.mbt")
+VM_PATH = Path("src/internal/vm/compiler/bytecode_vm.mbt")
 WRITE = re.compile(r"\b(self|frame)\.pending_continuation\s*=\s*(Some\(|None\b)")
 FUNCTION = re.compile(r"^fn\s+([^\s(]+)|\bwith fn\s+([^\s(]+)")
 

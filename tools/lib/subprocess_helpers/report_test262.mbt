@@ -6,16 +6,16 @@ const REPORT_CLASSIFIER_TIMEOUT_MS = 120000
 
 ///|
 #derive(Debug)
-pub struct ReportConfig {
-  priv run_id : Int64?
-  priv repo : String?
-  priv workflow : String
-  priv keep_artifacts : String?
-  priv with_editions : Bool
-  priv format : String
-  priv baseline : String
-  priv no_baseline : Bool
-  priv repo_root : String?
+struct ReportConfig {
+  run_id : Int64?
+  repo : String?
+  workflow : String
+  keep_artifacts : String?
+  with_editions : Bool
+  format : String
+  baseline : String
+  no_baseline : Bool
+  repo_root : String?
 }
 
 ///|

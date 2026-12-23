@@ -7,5 +7,5 @@ import {
 // readiness fixture on the explicit Tree-walker oracle until that phase.
 
 options(
-  overrides: [ "dowdiness/js_engine/internal/engine_candidate_mode_disabled" ],
+  overrides: [ "dowdiness/js_engine/internal/vm/mode_disabled" ],
 )

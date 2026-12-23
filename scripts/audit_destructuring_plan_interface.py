@@ -9,8 +9,8 @@ import subprocess
 import sys
 
 
-INTERFACE = Path("interpreter/runtime/pkg.generated.mbti")
-FIXTURE = Path("compiler/destructure_plan_visibility_fixture_tmp.mbt")
+INTERFACE = Path("src/internal/vm/runtime/pkg.generated.mbti")
+FIXTURE = Path("src/internal/vm/compiler/destructure_plan_visibility_fixture_tmp.mbt")
 
 FIXTURE_SOURCE = """///|
 #warnings("-unused_value")
@@ -47,8 +47,9 @@ def assert_interface(root: Path) -> None:
     interface = (root / INTERFACE).read_text()
     for type_name in ("DestructurePlan", "DestructurePropertyPlan"):
         block = re.search(
-            rf"pub struct {type_name} \{{\n  // private fields\n\}}",
+            rf"^type {type_name}$",
             interface,
+            re.MULTILINE,
         )
         if block is None:
             raise RuntimeError(f"{type_name} is not opaque in {INTERFACE}")

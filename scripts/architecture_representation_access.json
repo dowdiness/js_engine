@@ -1,8 +1,8 @@
 {
   "version": 1,
   "scan_roots": [
-    "compiler",
-    "interpreter/stdlib"
+    "src/internal/vm/compiler",
+    "src/internal/builtins"
   ],
   "ignore_globs": [
     "**/*_test.mbt",
@@ -221,7 +221,7 @@
   ],
   "semantic_allowlisted_access": [
     {
-      "path": "compiler/closure_conversion.mbt",
+      "path": "src/internal/vm/compiler/closure_conversion.mbt",
       "pattern_id": "runtime-environment-bindings-field",
       "allowed_count": 3,
       "fingerprint": "3:148:888172:819151",
@@ -232,7 +232,7 @@
   ],
   "allowlisted_access": [
     {
-      "path": "compiler/closure_conversion.mbt",
+      "path": "src/internal/vm/compiler/closure_conversion.mbt",
       "pattern_id": "runtime-binding-kind-type",
       "allowed_count": 9,
       "fingerprint": "9:475:177636:80769",
@@ -241,7 +241,7 @@
       "reason": "legacy closure conversion still carries runtime binding-kind decisions as an evidence-bearing comparison path"
     },
     {
-      "path": "compiler/closure_conversion.mbt",
+      "path": "src/internal/vm/compiler/closure_conversion.mbt",
       "pattern_id": "representation-bag-field",
       "allowed_count": 4,
       "fingerprint": "4:194:140738:137581",
@@ -250,7 +250,7 @@
       "reason": "legacy closure conversion still reaches runtime representation while it remains as an evidence-bearing comparison path"
     },
     {
-      "path": "compiler/closure_conversion.mbt",
+      "path": "src/internal/vm/compiler/closure_conversion.mbt",
       "pattern_id": "representation-prototype-field",
       "allowed_count": 1,
       "fingerprint": "1:55:859456:686570",
@@ -259,7 +259,7 @@
       "reason": "legacy closure conversion still reaches runtime representation while it remains as an evidence-bearing comparison path"
     },
     {
-      "path": "compiler/closure_conversion.mbt",
+      "path": "src/internal/vm/compiler/closure_conversion.mbt",
       "pattern_id": "runtime-array-constructor",
       "allowed_count": 2,
       "fingerprint": "2:48:324898:806423",
@@ -268,7 +268,7 @@
       "reason": "legacy closure conversion still reaches runtime representation while it remains as an evidence-bearing comparison path"
     },
     {
-      "path": "compiler/closure_conversion.mbt",
+      "path": "src/internal/vm/compiler/closure_conversion.mbt",
       "pattern_id": "runtime-callable-type",
       "allowed_count": 10,
       "fingerprint": "10:581:617692:788878",
@@ -277,7 +277,7 @@
       "reason": "legacy closure conversion still reaches runtime representation while it remains as an evidence-bearing comparison path"
     },
     {
-      "path": "compiler/closure_conversion.mbt",
+      "path": "src/internal/vm/compiler/closure_conversion.mbt",
       "pattern_id": "runtime-func-data-type",
       "allowed_count": 4,
       "fingerprint": "4:196:365895:546369",
@@ -286,7 +286,7 @@
       "reason": "legacy closure conversion still reaches runtime representation while it remains as an evidence-bearing comparison path"
     },
     {
-      "path": "compiler/closure_conversion.mbt",
+      "path": "src/internal/vm/compiler/closure_conversion.mbt",
       "pattern_id": "runtime-map-constructor",
       "allowed_count": 2,
       "fingerprint": "2:40:417914:922099",
@@ -295,7 +295,7 @@
       "reason": "legacy closure conversion still reaches runtime representation while it remains as an evidence-bearing comparison path"
     },
     {
-      "path": "compiler/closure_conversion.mbt",
+      "path": "src/internal/vm/compiler/closure_conversion.mbt",
       "pattern_id": "runtime-object-constructor",
       "allowed_count": 15,
       "fingerprint": "15:506:539484:434400",
@@ -304,7 +304,7 @@
       "reason": "legacy closure conversion still reaches runtime representation while it remains as an evidence-bearing comparison path"
     },
     {
-      "path": "compiler/closure_conversion.mbt",
+      "path": "src/internal/vm/compiler/closure_conversion.mbt",
       "pattern_id": "runtime-object-data-type",
       "allowed_count": 2,
       "fingerprint": "2:70:231736:116366",
@@ -313,7 +313,7 @@
       "reason": "legacy closure conversion still reaches runtime representation while it remains as an evidence-bearing comparison path"
     },
     {
-      "path": "compiler/closure_conversion.mbt",
+      "path": "src/internal/vm/compiler/closure_conversion.mbt",
       "pattern_id": "runtime-promise-constructor",
       "allowed_count": 1,
       "fingerprint": "1:28:50048:490971",
@@ -322,7 +322,7 @@
       "reason": "legacy closure conversion still reaches runtime representation while it remains as an evidence-bearing comparison path"
     },
     {
-      "path": "compiler/closure_conversion.mbt",
+      "path": "src/internal/vm/compiler/closure_conversion.mbt",
       "pattern_id": "runtime-prop-descriptor-type",
       "allowed_count": 5,
       "fingerprint": "5:297:271295:302706",
@@ -331,7 +331,7 @@
       "reason": "legacy closure conversion still reaches runtime representation while it remains as an evidence-bearing comparison path"
     },
     {
-      "path": "compiler/closure_conversion.mbt",
+      "path": "src/internal/vm/compiler/closure_conversion.mbt",
       "pattern_id": "runtime-property-bag-type",
       "allowed_count": 5,
       "fingerprint": "5:205:65549:46922",
@@ -340,7 +340,7 @@
       "reason": "legacy closure conversion still reaches runtime representation while it remains as an evidence-bearing comparison path"
     },
     {
-      "path": "compiler/closure_conversion.mbt",
+      "path": "src/internal/vm/compiler/closure_conversion.mbt",
       "pattern_id": "runtime-proxy-constructor",
       "allowed_count": 2,
       "fingerprint": "2:66:452963:509899",
@@ -349,7 +349,7 @@
       "reason": "legacy closure conversion still reaches runtime representation while it remains as an evidence-bearing comparison path"
     },
     {
-      "path": "compiler/closure_conversion.mbt",
+      "path": "src/internal/vm/compiler/closure_conversion.mbt",
       "pattern_id": "runtime-proxy-data-type",
       "allowed_count": 2,
       "fingerprint": "2:58:528048:644580",
@@ -358,7 +358,7 @@
       "reason": "legacy closure conversion still reaches runtime representation while it remains as an evidence-bearing comparison path"
     },
     {
-      "path": "compiler/closure_conversion.mbt",
+      "path": "src/internal/vm/compiler/closure_conversion.mbt",
       "pattern_id": "runtime-set-constructor",
       "allowed_count": 2,
       "fingerprint": "2:72:695719:76497",
@@ -367,7 +367,7 @@
       "reason": "legacy closure conversion still reaches runtime representation while it remains as an evidence-bearing comparison path"
     },
     {
-      "path": "interpreter/stdlib/array_indexed_mutators.mbt",
+      "path": "src/internal/builtins/array_indexed_mutators.mbt",
       "pattern_id": "representation-array-fields",
       "allowed_count": 4,
       "fingerprint": "4:173:929283:442202",
@@ -376,7 +376,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/array_indexed_mutators.mbt",
+      "path": "src/internal/builtins/array_indexed_mutators.mbt",
       "pattern_id": "representation-bag-field",
       "allowed_count": 3,
       "fingerprint": "3:221:728314:221077",
@@ -385,7 +385,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/array_indexed_mutators.mbt",
+      "path": "src/internal/builtins/array_indexed_mutators.mbt",
       "pattern_id": "representation-prototype-field",
       "allowed_count": 1,
       "fingerprint": "1:35:217904:20971",
@@ -394,7 +394,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/array_indexed_mutators.mbt",
+      "path": "src/internal/builtins/array_indexed_mutators.mbt",
       "pattern_id": "runtime-array-constructor",
       "allowed_count": 6,
       "fingerprint": "6:157:412494:889935",
@@ -403,7 +403,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/array_indexed_mutators.mbt",
+      "path": "src/internal/builtins/array_indexed_mutators.mbt",
       "pattern_id": "runtime-array-data-type",
       "allowed_count": 4,
       "fingerprint": "4:105:165098:544190",
@@ -412,7 +412,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/array_indexed_mutators.mbt",
+      "path": "src/internal/builtins/array_indexed_mutators.mbt",
       "pattern_id": "runtime-object-constructor",
       "allowed_count": 1,
       "fingerprint": "1:25:801133:273666",
@@ -421,7 +421,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/array_indexed_mutators.mbt",
+      "path": "src/internal/builtins/array_indexed_mutators.mbt",
       "pattern_id": "runtime-property-bag-type",
       "allowed_count": 1,
       "fingerprint": "1:39:93114:205985",
@@ -430,7 +430,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/array_indexed_mutators.mbt",
+      "path": "src/internal/builtins/array_indexed_mutators.mbt",
       "pattern_id": "runtime-proxy-constructor",
       "allowed_count": 1,
       "fingerprint": "1:30:329660:433769",
@@ -439,7 +439,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins.mbt",
+      "path": "src/internal/builtins/builtins.mbt",
       "pattern_id": "representation-bag-field",
       "allowed_count": 12,
       "fingerprint": "12:555:931925:327247",
@@ -448,7 +448,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins.mbt",
+      "path": "src/internal/builtins/builtins.mbt",
       "pattern_id": "representation-prototype-field",
       "allowed_count": 8,
       "fingerprint": "8:345:940279:735369",
@@ -457,7 +457,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins.mbt",
+      "path": "src/internal/builtins/builtins.mbt",
       "pattern_id": "representation-proxy-fields",
       "allowed_count": 1,
       "fingerprint": "1:33:934989:959977",
@@ -466,7 +466,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins.mbt",
+      "path": "src/internal/builtins/builtins.mbt",
       "pattern_id": "runtime-array-constructor",
       "allowed_count": 2,
       "fingerprint": "2:93:633041:956870",
@@ -475,7 +475,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins.mbt",
+      "path": "src/internal/builtins/builtins.mbt",
       "pattern_id": "runtime-callable-type",
       "allowed_count": 7,
       "fingerprint": "7:317:566050:54235",
@@ -484,7 +484,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins.mbt",
+      "path": "src/internal/builtins/builtins.mbt",
       "pattern_id": "runtime-map-constructor",
       "allowed_count": 2,
       "fingerprint": "2:87:606577:940144",
@@ -493,7 +493,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins.mbt",
+      "path": "src/internal/builtins/builtins.mbt",
       "pattern_id": "runtime-object-constructor",
       "allowed_count": 30,
       "fingerprint": "30:1306:947933:575160",
@@ -502,7 +502,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins.mbt",
+      "path": "src/internal/builtins/builtins.mbt",
       "pattern_id": "runtime-object-data-type",
       "allowed_count": 7,
       "fingerprint": "7:382:964663:348233",
@@ -511,7 +511,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins.mbt",
+      "path": "src/internal/builtins/builtins.mbt",
       "pattern_id": "runtime-promise-constructor",
       "allowed_count": 2,
       "fingerprint": "2:99:435261:30561",
@@ -520,7 +520,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins.mbt",
+      "path": "src/internal/builtins/builtins.mbt",
       "pattern_id": "runtime-prop-descriptor-type",
       "allowed_count": 5,
       "fingerprint": "5:344:613934:58231",
@@ -529,7 +529,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins.mbt",
+      "path": "src/internal/builtins/builtins.mbt",
       "pattern_id": "runtime-property-bag-type",
       "allowed_count": 1,
       "fingerprint": "1:39:93114:205985",
@@ -538,7 +538,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins.mbt",
+      "path": "src/internal/builtins/builtins.mbt",
       "pattern_id": "runtime-proxy-constructor",
       "allowed_count": 2,
       "fingerprint": "2:99:506941:907325",
@@ -547,7 +547,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins.mbt",
+      "path": "src/internal/builtins/builtins.mbt",
       "pattern_id": "runtime-set-constructor",
       "allowed_count": 2,
       "fingerprint": "2:87:646273:164667",
@@ -556,7 +556,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_array.mbt",
+      "path": "src/internal/builtins/builtins_array.mbt",
       "pattern_id": "runtime-array-constructor",
       "allowed_count": 2,
       "fingerprint": "2:102:662423:605635",
@@ -565,7 +565,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_array.mbt",
+      "path": "src/internal/builtins/builtins_array.mbt",
       "pattern_id": "runtime-array-data-type",
       "allowed_count": 2,
       "fingerprint": "2:56:30760:996974",
@@ -574,7 +574,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_array.mbt",
+      "path": "src/internal/builtins/builtins_array.mbt",
       "pattern_id": "runtime-object-constructor",
       "allowed_count": 2,
       "fingerprint": "2:108:119689:345074",
@@ -583,7 +583,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_array.mbt",
+      "path": "src/internal/builtins/builtins_array.mbt",
       "pattern_id": "runtime-promise-constructor",
       "allowed_count": 2,
       "fingerprint": "2:114:876102:726582",
@@ -592,7 +592,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_array.mbt",
+      "path": "src/internal/builtins/builtins_array.mbt",
       "pattern_id": "runtime-proxy-constructor",
       "allowed_count": 2,
       "fingerprint": "2:102:437363:459474",
@@ -601,7 +601,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_array_init.mbt",
+      "path": "src/internal/builtins/builtins_array_init.mbt",
       "pattern_id": "representation-array-fields",
       "allowed_count": 5,
       "fingerprint": "5:213:446322:880658",
@@ -610,7 +610,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_array_init.mbt",
+      "path": "src/internal/builtins/builtins_array_init.mbt",
       "pattern_id": "representation-bag-field",
       "allowed_count": 1,
       "fingerprint": "1:77:944532:78340",
@@ -619,7 +619,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_array_init.mbt",
+      "path": "src/internal/builtins/builtins_array_init.mbt",
       "pattern_id": "runtime-array-constructor",
       "allowed_count": 3,
       "fingerprint": "3:74:380016:521529",
@@ -628,7 +628,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_array_init.mbt",
+      "path": "src/internal/builtins/builtins_array_init.mbt",
       "pattern_id": "runtime-array-data-type",
       "allowed_count": 1,
       "fingerprint": "1:38:618203:443839",
@@ -637,7 +637,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_array_init.mbt",
+      "path": "src/internal/builtins/builtins_array_init.mbt",
       "pattern_id": "runtime-callable-type",
       "allowed_count": 2,
       "fingerprint": "2:99:106066:246572",
@@ -646,7 +646,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_array_init.mbt",
+      "path": "src/internal/builtins/builtins_array_init.mbt",
       "pattern_id": "runtime-object-constructor",
       "allowed_count": 3,
       "fingerprint": "3:169:556211:775742",
@@ -655,7 +655,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_array_init.mbt",
+      "path": "src/internal/builtins/builtins_array_init.mbt",
       "pattern_id": "runtime-prop-descriptor-type",
       "allowed_count": 4,
       "fingerprint": "4:219:349639:470397",
@@ -664,7 +664,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_array_init.mbt",
+      "path": "src/internal/builtins/builtins_array_init.mbt",
       "pattern_id": "runtime-property-bag-type",
       "allowed_count": 1,
       "fingerprint": "1:40:218425:965851",
@@ -673,7 +673,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_arraybuffer.mbt",
+      "path": "src/internal/builtins/builtins_arraybuffer.mbt",
       "pattern_id": "runtime-callable-type",
       "allowed_count": 2,
       "fingerprint": "2:105:631319:649073",
@@ -682,7 +682,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_arraybuffer.mbt",
+      "path": "src/internal/builtins/builtins_arraybuffer.mbt",
       "pattern_id": "runtime-object-constructor",
       "allowed_count": 8,
       "fingerprint": "8:448:749942:294974",
@@ -691,7 +691,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_arraybuffer.mbt",
+      "path": "src/internal/builtins/builtins_arraybuffer.mbt",
       "pattern_id": "runtime-object-data-type",
       "allowed_count": 1,
       "fingerprint": "1:85:706053:110019",
@@ -700,7 +700,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_arraybuffer.mbt",
+      "path": "src/internal/builtins/builtins_arraybuffer.mbt",
       "pattern_id": "runtime-prop-descriptor-type",
       "allowed_count": 4,
       "fingerprint": "4:272:761087:409927",
@@ -709,7 +709,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_dataview.mbt",
+      "path": "src/internal/builtins/builtins_dataview.mbt",
       "pattern_id": "runtime-callable-type",
       "allowed_count": 2,
       "fingerprint": "2:102:244666:870289",
@@ -718,7 +718,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_dataview.mbt",
+      "path": "src/internal/builtins/builtins_dataview.mbt",
       "pattern_id": "runtime-object-constructor",
       "allowed_count": 21,
       "fingerprint": "21:654:846652:479733",
@@ -727,7 +727,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_dataview.mbt",
+      "path": "src/internal/builtins/builtins_dataview.mbt",
       "pattern_id": "runtime-object-data-type",
       "allowed_count": 1,
       "fingerprint": "1:29:303793:837768",
@@ -736,7 +736,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_dataview.mbt",
+      "path": "src/internal/builtins/builtins_dataview.mbt",
       "pattern_id": "runtime-prop-descriptor-type",
       "allowed_count": 5,
       "fingerprint": "5:327:310264:595553",
@@ -745,7 +745,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_date.mbt",
+      "path": "src/internal/builtins/builtins_date.mbt",
       "pattern_id": "representation-bag-field",
       "allowed_count": 2,
       "fingerprint": "2:97:740913:729707",
@@ -754,7 +754,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_date.mbt",
+      "path": "src/internal/builtins/builtins_date.mbt",
       "pattern_id": "runtime-array-constructor",
       "allowed_count": 5,
       "fingerprint": "5:375:393991:847807",
@@ -763,7 +763,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_date.mbt",
+      "path": "src/internal/builtins/builtins_date.mbt",
       "pattern_id": "runtime-callable-type",
       "allowed_count": 2,
       "fingerprint": "2:98:619918:404314",
@@ -772,7 +772,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_date.mbt",
+      "path": "src/internal/builtins/builtins_date.mbt",
       "pattern_id": "runtime-map-constructor",
       "allowed_count": 5,
       "fingerprint": "5:365:48935:929967",
@@ -781,7 +781,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_date.mbt",
+      "path": "src/internal/builtins/builtins_date.mbt",
       "pattern_id": "runtime-object-constructor",
       "allowed_count": 13,
       "fingerprint": "13:645:15394:850572",
@@ -790,7 +790,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_date.mbt",
+      "path": "src/internal/builtins/builtins_date.mbt",
       "pattern_id": "runtime-promise-constructor",
       "allowed_count": 5,
       "fingerprint": "5:385:172170:10374",
@@ -799,7 +799,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_date.mbt",
+      "path": "src/internal/builtins/builtins_date.mbt",
       "pattern_id": "runtime-prop-descriptor-type",
       "allowed_count": 3,
       "fingerprint": "3:181:382476:290386",
@@ -808,7 +808,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_date.mbt",
+      "path": "src/internal/builtins/builtins_date.mbt",
       "pattern_id": "runtime-proxy-constructor",
       "allowed_count": 5,
       "fingerprint": "5:375:495593:231489",
@@ -817,7 +817,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_date.mbt",
+      "path": "src/internal/builtins/builtins_date.mbt",
       "pattern_id": "runtime-set-constructor",
       "allowed_count": 5,
       "fingerprint": "5:365:507782:294616",
@@ -826,7 +826,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_error.mbt",
+      "path": "src/internal/builtins/builtins_error.mbt",
       "pattern_id": "representation-bag-field",
       "allowed_count": 4,
       "fingerprint": "4:222:221190:514324",
@@ -835,7 +835,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_error.mbt",
+      "path": "src/internal/builtins/builtins_error.mbt",
       "pattern_id": "runtime-callable-type",
       "allowed_count": 4,
       "fingerprint": "4:192:829269:71898",
@@ -844,7 +844,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_error.mbt",
+      "path": "src/internal/builtins/builtins_error.mbt",
       "pattern_id": "runtime-object-constructor",
       "allowed_count": 11,
       "fingerprint": "11:315:711620:949670",
@@ -853,7 +853,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_error.mbt",
+      "path": "src/internal/builtins/builtins_error.mbt",
       "pattern_id": "runtime-prop-descriptor-type",
       "allowed_count": 10,
       "fingerprint": "10:572:701611:570325",
@@ -862,7 +862,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_function.mbt",
+      "path": "src/internal/builtins/builtins_function.mbt",
       "pattern_id": "representation-bag-field",
       "allowed_count": 2,
       "fingerprint": "2:108:184:60178",
@@ -871,7 +871,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_function.mbt",
+      "path": "src/internal/builtins/builtins_function.mbt",
       "pattern_id": "runtime-property-bag-type",
       "allowed_count": 1,
       "fingerprint": "1:40:218425:965851",
@@ -880,7 +880,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_function.mbt",
+      "path": "src/internal/builtins/builtins_function.mbt",
       "pattern_id": "representation-prototype-field",
       "allowed_count": 1,
       "fingerprint": "1:62:761511:277423",
@@ -889,7 +889,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_function.mbt",
+      "path": "src/internal/builtins/builtins_function.mbt",
       "pattern_id": "runtime-callable-type",
       "allowed_count": 48,
       "fingerprint": "48:2741:840689:852888",
@@ -898,7 +898,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_function.mbt",
+      "path": "src/internal/builtins/builtins_function.mbt",
       "pattern_id": "runtime-object-constructor",
       "allowed_count": 14,
       "fingerprint": "14:590:658190:405123",
@@ -907,7 +907,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_function.mbt",
+      "path": "src/internal/builtins/builtins_function.mbt",
       "pattern_id": "runtime-object-data-type",
       "allowed_count": 1,
       "fingerprint": "1:75:399531:724752",
@@ -916,7 +916,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_function.mbt",
+      "path": "src/internal/builtins/builtins_function.mbt",
       "pattern_id": "runtime-prop-descriptor-type",
       "allowed_count": 3,
       "fingerprint": "3:184:81774:32928",
@@ -925,7 +925,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_function.mbt",
+      "path": "src/internal/builtins/builtins_function.mbt",
       "pattern_id": "runtime-proxy-constructor",
       "allowed_count": 1,
       "fingerprint": "1:27:622954:862185",
@@ -934,7 +934,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_iterator.mbt",
+      "path": "src/internal/builtins/builtins_iterator.mbt",
       "pattern_id": "representation-bag-field",
       "allowed_count": 11,
       "fingerprint": "11:616:327549:343290",
@@ -943,7 +943,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_iterator.mbt",
+      "path": "src/internal/builtins/builtins_iterator.mbt",
       "pattern_id": "runtime-object-constructor",
       "allowed_count": 5,
       "fingerprint": "5:140:402837:319152",
@@ -952,7 +952,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_iterator.mbt",
+      "path": "src/internal/builtins/builtins_iterator.mbt",
       "pattern_id": "runtime-prop-descriptor-type",
       "allowed_count": 1,
       "fingerprint": "1:60:208109:135285",
@@ -961,7 +961,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_json.mbt",
+      "path": "src/internal/builtins/builtins_json.mbt",
       "pattern_id": "representation-proxy-fields",
       "allowed_count": 1,
       "fingerprint": "1:33:934989:959977",
@@ -970,7 +970,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_json.mbt",
+      "path": "src/internal/builtins/builtins_json.mbt",
       "pattern_id": "runtime-array-constructor",
       "allowed_count": 1,
       "fingerprint": "1:27:216281:330181",
@@ -979,7 +979,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_json.mbt",
+      "path": "src/internal/builtins/builtins_json.mbt",
       "pattern_id": "runtime-map-constructor",
       "allowed_count": 1,
       "fingerprint": "1:38:581673:428495",
@@ -988,7 +988,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_json.mbt",
+      "path": "src/internal/builtins/builtins_json.mbt",
       "pattern_id": "runtime-object-constructor",
       "allowed_count": 7,
       "fingerprint": "7:206:23940:892338",
@@ -997,7 +997,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_json.mbt",
+      "path": "src/internal/builtins/builtins_json.mbt",
       "pattern_id": "runtime-partial-descriptor-type",
       "allowed_count": 2,
       "fingerprint": "2:136:759720:628004",
@@ -1006,7 +1006,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_json.mbt",
+      "path": "src/internal/builtins/builtins_json.mbt",
       "pattern_id": "runtime-promise-constructor",
       "allowed_count": 1,
       "fingerprint": "1:42:57493:740129",
@@ -1015,7 +1015,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_json.mbt",
+      "path": "src/internal/builtins/builtins_json.mbt",
       "pattern_id": "runtime-prop-descriptor-type",
       "allowed_count": 4,
       "fingerprint": "4:261:459307:994505",
@@ -1024,7 +1024,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_json.mbt",
+      "path": "src/internal/builtins/builtins_json.mbt",
       "pattern_id": "runtime-proxy-constructor",
       "allowed_count": 1,
       "fingerprint": "1:36:263822:520635",
@@ -1033,7 +1033,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_json.mbt",
+      "path": "src/internal/builtins/builtins_json.mbt",
       "pattern_id": "runtime-set-constructor",
       "allowed_count": 1,
       "fingerprint": "1:38:18660:227190",
@@ -1042,7 +1042,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/map_builtins.mbt",
+      "path": "src/internal/builtins/map_builtins.mbt",
       "pattern_id": "representation-bag-field",
       "allowed_count": 2,
       "fingerprint": "2:125:506412:921785",
@@ -1051,7 +1051,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/map_builtins.mbt",
+      "path": "src/internal/builtins/map_builtins.mbt",
       "pattern_id": "representation-map-set-fields",
       "allowed_count": 17,
       "fingerprint": "17:926:767653:296804",
@@ -1060,7 +1060,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/map_builtins.mbt",
+      "path": "src/internal/builtins/map_builtins.mbt",
       "pattern_id": "runtime-map-constructor",
       "allowed_count": 14,
       "fingerprint": "14:591:55324:194058",
@@ -1069,7 +1069,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/map_builtins.mbt",
+      "path": "src/internal/builtins/map_builtins.mbt",
       "pattern_id": "runtime-map-data-type",
       "allowed_count": 6,
       "fingerprint": "6:241:395537:309752",
@@ -1078,7 +1078,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/map_builtins.mbt",
+      "path": "src/internal/builtins/map_builtins.mbt",
       "pattern_id": "runtime-object-constructor",
       "allowed_count": 5,
       "fingerprint": "5:210:927565:346845",
@@ -1087,7 +1087,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/map_builtins.mbt",
+      "path": "src/internal/builtins/map_builtins.mbt",
       "pattern_id": "runtime-prop-descriptor-type",
       "allowed_count": 1,
       "fingerprint": "1:74:846549:744769",
@@ -1096,7 +1096,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/map_set_common.mbt",
+      "path": "src/internal/builtins/map_set_common.mbt",
       "pattern_id": "representation-bag-field",
       "allowed_count": 1,
       "fingerprint": "1:48:594896:822671",
@@ -1105,7 +1105,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/map_set_common.mbt",
+      "path": "src/internal/builtins/map_set_common.mbt",
       "pattern_id": "representation-map-set-fields",
       "allowed_count": 6,
       "fingerprint": "6:273:133609:165093",
@@ -1114,7 +1114,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/map_set_common.mbt",
+      "path": "src/internal/builtins/map_set_common.mbt",
       "pattern_id": "representation-prototype-field",
       "allowed_count": 3,
       "fingerprint": "3:205:998288:941001",
@@ -1123,7 +1123,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/map_set_common.mbt",
+      "path": "src/internal/builtins/map_set_common.mbt",
       "pattern_id": "runtime-map-data-type",
       "allowed_count": 8,
       "fingerprint": "8:488:691375:311673",
@@ -1132,7 +1132,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/map_set_common.mbt",
+      "path": "src/internal/builtins/map_set_common.mbt",
       "pattern_id": "runtime-object-constructor",
       "allowed_count": 1,
       "fingerprint": "1:29:110537:915520",
@@ -1141,7 +1141,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/map_set_common.mbt",
+      "path": "src/internal/builtins/map_set_common.mbt",
       "pattern_id": "runtime-set-data-type",
       "allowed_count": 4,
       "fingerprint": "4:92:960646:560016",
@@ -1150,7 +1150,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/set_builtins.mbt",
+      "path": "src/internal/builtins/set_builtins.mbt",
       "pattern_id": "representation-map-set-fields",
       "allowed_count": 32,
       "fingerprint": "32:1552:612759:529509",
@@ -1159,7 +1159,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/set_builtins.mbt",
+      "path": "src/internal/builtins/set_builtins.mbt",
       "pattern_id": "runtime-object-constructor",
       "allowed_count": 4,
       "fingerprint": "4:180:598507:131869",
@@ -1168,7 +1168,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/set_builtins.mbt",
+      "path": "src/internal/builtins/set_builtins.mbt",
       "pattern_id": "runtime-prop-descriptor-type",
       "allowed_count": 1,
       "fingerprint": "1:74:459783:975004",
@@ -1177,7 +1177,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/set_builtins.mbt",
+      "path": "src/internal/builtins/set_builtins.mbt",
       "pattern_id": "runtime-set-constructor",
       "allowed_count": 21,
       "fingerprint": "21:624:952381:399292",
@@ -1186,7 +1186,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/set_builtins.mbt",
+      "path": "src/internal/builtins/set_builtins.mbt",
       "pattern_id": "runtime-set-data-type",
       "allowed_count": 11,
       "fingerprint": "11:437:246912:101685",
@@ -1195,7 +1195,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_math.mbt",
+      "path": "src/internal/builtins/builtins_math.mbt",
       "pattern_id": "representation-array-fields",
       "allowed_count": 1,
       "fingerprint": "1:41:290649:347070",
@@ -1204,7 +1204,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_math.mbt",
+      "path": "src/internal/builtins/builtins_math.mbt",
       "pattern_id": "runtime-array-constructor",
       "allowed_count": 1,
       "fingerprint": "1:25:464951:143594",
@@ -1213,7 +1213,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_math.mbt",
+      "path": "src/internal/builtins/builtins_math.mbt",
       "pattern_id": "runtime-object-constructor",
       "allowed_count": 2,
       "fingerprint": "2:45:573351:51123",
@@ -1222,7 +1222,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_math.mbt",
+      "path": "src/internal/builtins/builtins_math.mbt",
       "pattern_id": "runtime-prop-descriptor-type",
       "allowed_count": 4,
       "fingerprint": "4:253:903127:639312",
@@ -1231,7 +1231,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_number.mbt",
+      "path": "src/internal/builtins/builtins_number.mbt",
       "pattern_id": "runtime-callable-type",
       "allowed_count": 2,
       "fingerprint": "2:100:332317:420258",
@@ -1240,7 +1240,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_number.mbt",
+      "path": "src/internal/builtins/builtins_number.mbt",
       "pattern_id": "runtime-object-constructor",
       "allowed_count": 4,
       "fingerprint": "4:191:647234:445657",
@@ -1249,7 +1249,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_number.mbt",
+      "path": "src/internal/builtins/builtins_number.mbt",
       "pattern_id": "runtime-prop-descriptor-type",
       "allowed_count": 4,
       "fingerprint": "4:253:933520:856296",
@@ -1258,7 +1258,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_object.mbt",
+      "path": "src/internal/builtins/builtins_object.mbt",
       "pattern_id": "representation-array-fields",
       "allowed_count": 4,
       "fingerprint": "4:150:747188:683327",
@@ -1267,7 +1267,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_object.mbt",
+      "path": "src/internal/builtins/builtins_object.mbt",
       "pattern_id": "representation-bag-field",
       "allowed_count": 28,
       "fingerprint": "28:1320:440468:771822",
@@ -1276,7 +1276,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_object.mbt",
+      "path": "src/internal/builtins/builtins_object.mbt",
       "pattern_id": "representation-extensible-field",
       "allowed_count": 2,
       "fingerprint": "2:144:876000:299762",
@@ -1285,7 +1285,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_object.mbt",
+      "path": "src/internal/builtins/builtins_object.mbt",
       "pattern_id": "representation-prototype-field",
       "allowed_count": 14,
       "fingerprint": "14:630:644052:583028",
@@ -1294,7 +1294,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_object.mbt",
+      "path": "src/internal/builtins/builtins_object.mbt",
       "pattern_id": "runtime-array-constructor",
       "allowed_count": 12,
       "fingerprint": "12:372:106614:948034",
@@ -1303,7 +1303,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_object.mbt",
+      "path": "src/internal/builtins/builtins_object.mbt",
       "pattern_id": "runtime-callable-type",
       "allowed_count": 4,
       "fingerprint": "4:223:290374:460822",
@@ -1312,7 +1312,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_object.mbt",
+      "path": "src/internal/builtins/builtins_object.mbt",
       "pattern_id": "runtime-map-constructor",
       "allowed_count": 8,
       "fingerprint": "8:242:211590:835344",
@@ -1321,7 +1321,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_object.mbt",
+      "path": "src/internal/builtins/builtins_object.mbt",
       "pattern_id": "runtime-object-constructor",
       "allowed_count": 26,
       "fingerprint": "26:763:255527:718862",
@@ -1330,7 +1330,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_object.mbt",
+      "path": "src/internal/builtins/builtins_object.mbt",
       "pattern_id": "runtime-promise-constructor",
       "allowed_count": 8,
       "fingerprint": "8:391:897643:573019",
@@ -1339,7 +1339,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_object.mbt",
+      "path": "src/internal/builtins/builtins_object.mbt",
       "pattern_id": "runtime-prop-descriptor-type",
       "allowed_count": 2,
       "fingerprint": "2:125:304392:932807",
@@ -1348,7 +1348,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_object.mbt",
+      "path": "src/internal/builtins/builtins_object.mbt",
       "pattern_id": "runtime-property-bag-type",
       "allowed_count": 2,
       "fingerprint": "2:80:436850:931669",
@@ -1357,7 +1357,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_object.mbt",
+      "path": "src/internal/builtins/builtins_object.mbt",
       "pattern_id": "runtime-proxy-constructor",
       "allowed_count": 10,
       "fingerprint": "10:383:359487:221688",
@@ -1366,7 +1366,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_object.mbt",
+      "path": "src/internal/builtins/builtins_object.mbt",
       "pattern_id": "runtime-set-constructor",
       "allowed_count": 8,
       "fingerprint": "8:242:101143:329218",
@@ -1375,7 +1375,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_object_descriptors.mbt",
+      "path": "src/internal/builtins/builtins_object_descriptors.mbt",
       "pattern_id": "runtime-array-constructor",
       "allowed_count": 2,
       "fingerprint": "2:154:498088:533486",
@@ -1384,7 +1384,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_object_descriptors.mbt",
+      "path": "src/internal/builtins/builtins_object_descriptors.mbt",
       "pattern_id": "runtime-map-constructor",
       "allowed_count": 2,
       "fingerprint": "2:150:252255:444077",
@@ -1393,7 +1393,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_object_descriptors.mbt",
+      "path": "src/internal/builtins/builtins_object_descriptors.mbt",
       "pattern_id": "runtime-object-constructor",
       "allowed_count": 3,
       "fingerprint": "3:179:963151:468622",
@@ -1402,7 +1402,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_object_descriptors.mbt",
+      "path": "src/internal/builtins/builtins_object_descriptors.mbt",
       "pattern_id": "runtime-partial-descriptor-type",
       "allowed_count": 3,
       "fingerprint": "3:225:219692:892438",
@@ -1411,7 +1411,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_object_descriptors.mbt",
+      "path": "src/internal/builtins/builtins_object_descriptors.mbt",
       "pattern_id": "runtime-promise-constructor",
       "allowed_count": 2,
       "fingerprint": "2:158:272884:917902",
@@ -1420,7 +1420,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_object_descriptors.mbt",
+      "path": "src/internal/builtins/builtins_object_descriptors.mbt",
       "pattern_id": "runtime-proxy-constructor",
       "allowed_count": 2,
       "fingerprint": "2:154:891240:507786",
@@ -1429,7 +1429,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_object_descriptors.mbt",
+      "path": "src/internal/builtins/builtins_object_descriptors.mbt",
       "pattern_id": "runtime-set-constructor",
       "allowed_count": 2,
       "fingerprint": "2:150:391092:468192",
@@ -1438,7 +1438,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_object_helpers.mbt",
+      "path": "src/internal/builtins/builtins_object_helpers.mbt",
       "pattern_id": "runtime-array-constructor",
       "allowed_count": 1,
       "fingerprint": "1:76:119539:782549",
@@ -1447,7 +1447,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_object_helpers.mbt",
+      "path": "src/internal/builtins/builtins_object_helpers.mbt",
       "pattern_id": "runtime-map-constructor",
       "allowed_count": 1,
       "fingerprint": "1:74:380199:390500",
@@ -1456,7 +1456,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_object_helpers.mbt",
+      "path": "src/internal/builtins/builtins_object_helpers.mbt",
       "pattern_id": "runtime-object-constructor",
       "allowed_count": 3,
       "fingerprint": "3:123:395292:518237",
@@ -1465,7 +1465,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_object_helpers.mbt",
+      "path": "src/internal/builtins/builtins_object_helpers.mbt",
       "pattern_id": "runtime-promise-constructor",
       "allowed_count": 1,
       "fingerprint": "1:78:144253:985756",
@@ -1474,7 +1474,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_object_helpers.mbt",
+      "path": "src/internal/builtins/builtins_object_helpers.mbt",
       "pattern_id": "runtime-proxy-constructor",
       "allowed_count": 1,
       "fingerprint": "1:76:949472:621941",
@@ -1483,7 +1483,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_object_helpers.mbt",
+      "path": "src/internal/builtins/builtins_object_helpers.mbt",
       "pattern_id": "runtime-set-constructor",
       "allowed_count": 1,
       "fingerprint": "1:74:425042:489061",
@@ -1492,7 +1492,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_object_integrity.mbt",
+      "path": "src/internal/builtins/builtins_object_integrity.mbt",
       "pattern_id": "representation-array-fields",
       "allowed_count": 4,
       "fingerprint": "4:166:733160:611074",
@@ -1501,7 +1501,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_object_integrity.mbt",
+      "path": "src/internal/builtins/builtins_object_integrity.mbt",
       "pattern_id": "representation-bag-field",
       "allowed_count": 2,
       "fingerprint": "2:102:386477:303289",
@@ -1510,7 +1510,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_object_integrity.mbt",
+      "path": "src/internal/builtins/builtins_object_integrity.mbt",
       "pattern_id": "runtime-array-constructor",
       "allowed_count": 2,
       "fingerprint": "2:49:819269:572474",
@@ -1519,7 +1519,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_object_integrity.mbt",
+      "path": "src/internal/builtins/builtins_object_integrity.mbt",
       "pattern_id": "runtime-object-constructor",
       "allowed_count": 3,
       "fingerprint": "3:70:102527:838947",
@@ -1528,7 +1528,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_promise.mbt",
+      "path": "src/internal/builtins/builtins_promise.mbt",
       "pattern_id": "representation-bag-field",
       "allowed_count": 4,
       "fingerprint": "4:199:59427:765886",
@@ -1537,7 +1537,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_promise.mbt",
+      "path": "src/internal/builtins/builtins_promise.mbt",
       "pattern_id": "runtime-callable-type",
       "allowed_count": 4,
       "fingerprint": "4:150:884694:570794",
@@ -1546,7 +1546,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_promise.mbt",
+      "path": "src/internal/builtins/builtins_promise.mbt",
       "pattern_id": "runtime-object-constructor",
       "allowed_count": 14,
       "fingerprint": "14:409:592885:803367",
@@ -1555,7 +1555,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_promise.mbt",
+      "path": "src/internal/builtins/builtins_promise.mbt",
       "pattern_id": "runtime-promise-constructor",
       "allowed_count": 3,
       "fingerprint": "3:117:721070:539613",
@@ -1564,7 +1564,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_promise.mbt",
+      "path": "src/internal/builtins/builtins_promise.mbt",
       "pattern_id": "runtime-promise-data-type",
       "allowed_count": 1,
       "fingerprint": "1:32:637048:824931",
@@ -1573,7 +1573,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_promise.mbt",
+      "path": "src/internal/builtins/builtins_promise.mbt",
       "pattern_id": "runtime-prop-descriptor-type",
       "allowed_count": 3,
       "fingerprint": "3:210:80601:229341",
@@ -1582,7 +1582,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_proxy.mbt",
+      "path": "src/internal/builtins/builtins_proxy.mbt",
       "pattern_id": "representation-bag-field",
       "allowed_count": 2,
       "fingerprint": "2:125:206724:659774",
@@ -1591,7 +1591,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_proxy.mbt",
+      "path": "src/internal/builtins/builtins_proxy.mbt",
       "pattern_id": "representation-prototype-field",
       "allowed_count": 1,
       "fingerprint": "1:54:987905:921056",
@@ -1600,7 +1600,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_proxy.mbt",
+      "path": "src/internal/builtins/builtins_proxy.mbt",
       "pattern_id": "runtime-array-constructor",
       "allowed_count": 2,
       "fingerprint": "2:150:357597:739136",
@@ -1609,7 +1609,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_proxy.mbt",
+      "path": "src/internal/builtins/builtins_proxy.mbt",
       "pattern_id": "runtime-map-constructor",
       "allowed_count": 2,
       "fingerprint": "2:146:19574:772000",
@@ -1618,7 +1618,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_proxy.mbt",
+      "path": "src/internal/builtins/builtins_proxy.mbt",
       "pattern_id": "runtime-object-constructor",
       "allowed_count": 5,
       "fingerprint": "5:251:880118:503110",
@@ -1627,7 +1627,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_proxy.mbt",
+      "path": "src/internal/builtins/builtins_proxy.mbt",
       "pattern_id": "runtime-promise-constructor",
       "allowed_count": 2,
       "fingerprint": "2:154:68868:804176",
@@ -1636,7 +1636,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_proxy.mbt",
+      "path": "src/internal/builtins/builtins_proxy.mbt",
       "pattern_id": "runtime-proxy-constructor",
       "allowed_count": 3,
       "fingerprint": "3:205:228343:900435",
@@ -1645,7 +1645,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_proxy.mbt",
+      "path": "src/internal/builtins/builtins_proxy.mbt",
       "pattern_id": "runtime-proxy-data-type",
       "allowed_count": 1,
       "fingerprint": "1:40:626067:648292",
@@ -1654,7 +1654,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_proxy.mbt",
+      "path": "src/internal/builtins/builtins_proxy.mbt",
       "pattern_id": "runtime-set-constructor",
       "allowed_count": 2,
       "fingerprint": "2:146:603114:317853",
@@ -1663,7 +1663,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_reflect.mbt",
+      "path": "src/internal/builtins/builtins_reflect.mbt",
       "pattern_id": "representation-extensible-field",
       "allowed_count": 2,
       "fingerprint": "2:84:129378:595228",
@@ -1672,7 +1672,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_reflect.mbt",
+      "path": "src/internal/builtins/builtins_reflect.mbt",
       "pattern_id": "runtime-array-constructor",
       "allowed_count": 4,
       "fingerprint": "4:279:241807:793917",
@@ -1681,7 +1681,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_reflect.mbt",
+      "path": "src/internal/builtins/builtins_reflect.mbt",
       "pattern_id": "runtime-map-constructor",
       "allowed_count": 4,
       "fingerprint": "4:271:126803:706944",
@@ -1690,7 +1690,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_reflect.mbt",
+      "path": "src/internal/builtins/builtins_reflect.mbt",
       "pattern_id": "runtime-object-constructor",
       "allowed_count": 7,
       "fingerprint": "7:402:929816:176242",
@@ -1699,7 +1699,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_reflect.mbt",
+      "path": "src/internal/builtins/builtins_reflect.mbt",
       "pattern_id": "runtime-promise-constructor",
       "allowed_count": 4,
       "fingerprint": "4:287:50944:92563",
@@ -1708,7 +1708,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_reflect.mbt",
+      "path": "src/internal/builtins/builtins_reflect.mbt",
       "pattern_id": "runtime-prop-descriptor-type",
       "allowed_count": 2,
       "fingerprint": "2:147:65688:173008",
@@ -1717,7 +1717,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_reflect.mbt",
+      "path": "src/internal/builtins/builtins_reflect.mbt",
       "pattern_id": "runtime-proxy-constructor",
       "allowed_count": 6,
       "fingerprint": "6:286:672381:493834",
@@ -1726,7 +1726,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_reflect.mbt",
+      "path": "src/internal/builtins/builtins_reflect.mbt",
       "pattern_id": "runtime-set-constructor",
       "allowed_count": 4,
       "fingerprint": "4:271:387553:135912",
@@ -1735,7 +1735,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_regex.mbt",
+      "path": "src/internal/builtins/builtins_regex.mbt",
       "pattern_id": "representation-bag-field",
       "allowed_count": 12,
       "fingerprint": "12:606:457505:972382",
@@ -1744,7 +1744,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_regex.mbt",
+      "path": "src/internal/builtins/builtins_regex.mbt",
       "pattern_id": "representation-array-fields",
       "allowed_count": 3,
       "fingerprint": "3:157:714065:170393",
@@ -1753,7 +1753,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_regex.mbt",
+      "path": "src/internal/builtins/builtins_regex.mbt",
       "pattern_id": "runtime-array-constructor",
       "allowed_count": 3,
       "fingerprint": "3:157:484602:424205",
@@ -1762,7 +1762,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_regex.mbt",
+      "path": "src/internal/builtins/builtins_regex.mbt",
       "pattern_id": "runtime-array-data-type",
       "allowed_count": 1,
       "fingerprint": "1:38:618203:443839",
@@ -1771,7 +1771,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_regex.mbt",
+      "path": "src/internal/builtins/builtins_regex.mbt",
       "pattern_id": "runtime-callable-type",
       "allowed_count": 6,
       "fingerprint": "6:333:718803:575254",
@@ -1780,7 +1780,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_regex.mbt",
+      "path": "src/internal/builtins/builtins_regex.mbt",
       "pattern_id": "runtime-map-constructor",
       "allowed_count": 1,
       "fingerprint": "1:75:743271:370439",
@@ -1789,7 +1789,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_regex.mbt",
+      "path": "src/internal/builtins/builtins_regex.mbt",
       "pattern_id": "runtime-object-constructor",
       "allowed_count": 15,
       "fingerprint": "15:533:985745:235941",
@@ -1798,7 +1798,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_regex.mbt",
+      "path": "src/internal/builtins/builtins_regex.mbt",
       "pattern_id": "runtime-object-data-type",
       "allowed_count": 4,
       "fingerprint": "4:263:183818:464886",
@@ -1807,7 +1807,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_regex.mbt",
+      "path": "src/internal/builtins/builtins_regex.mbt",
       "pattern_id": "runtime-promise-constructor",
       "allowed_count": 1,
       "fingerprint": "1:79:428966:394185",
@@ -1816,7 +1816,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_regex.mbt",
+      "path": "src/internal/builtins/builtins_regex.mbt",
       "pattern_id": "runtime-prop-descriptor-type",
       "allowed_count": 8,
       "fingerprint": "8:535:97820:707511",
@@ -1825,7 +1825,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_regex.mbt",
+      "path": "src/internal/builtins/builtins_regex.mbt",
       "pattern_id": "runtime-property-bag-type",
       "allowed_count": 2,
       "fingerprint": "2:80:436850:931669",
@@ -1834,7 +1834,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_regex.mbt",
+      "path": "src/internal/builtins/builtins_regex.mbt",
       "pattern_id": "runtime-proxy-constructor",
       "allowed_count": 1,
       "fingerprint": "1:77:390680:933492",
@@ -1843,7 +1843,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_regex.mbt",
+      "path": "src/internal/builtins/builtins_regex.mbt",
       "pattern_id": "runtime-set-constructor",
       "allowed_count": 1,
       "fingerprint": "1:75:133398:17064",
@@ -1852,7 +1852,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_string.mbt",
+      "path": "src/internal/builtins/builtins_string.mbt",
       "pattern_id": "representation-bag-field",
       "allowed_count": 8,
       "fingerprint": "8:497:102160:950486",
@@ -1861,7 +1861,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_string.mbt",
+      "path": "src/internal/builtins/builtins_string.mbt",
       "pattern_id": "runtime-callable-type",
       "allowed_count": 12,
       "fingerprint": "12:803:297708:92796",
@@ -1870,7 +1870,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_string.mbt",
+      "path": "src/internal/builtins/builtins_string.mbt",
       "pattern_id": "runtime-object-constructor",
       "allowed_count": 9,
       "fingerprint": "9:244:347471:169564",
@@ -1879,7 +1879,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_symbol.mbt",
+      "path": "src/internal/builtins/builtins_symbol.mbt",
       "pattern_id": "runtime-callable-type",
       "allowed_count": 2,
       "fingerprint": "2:100:69293:932338",
@@ -1888,7 +1888,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_symbol.mbt",
+      "path": "src/internal/builtins/builtins_symbol.mbt",
       "pattern_id": "runtime-object-constructor",
       "allowed_count": 6,
       "fingerprint": "6:365:667423:180028",
@@ -1897,7 +1897,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_symbol.mbt",
+      "path": "src/internal/builtins/builtins_symbol.mbt",
       "pattern_id": "runtime-prop-descriptor-type",
       "allowed_count": 6,
       "fingerprint": "6:386:892231:132716",
@@ -1906,7 +1906,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_typedarray.mbt",
+      "path": "src/internal/builtins/builtins_typedarray.mbt",
       "pattern_id": "representation-bag-field",
       "allowed_count": 3,
       "fingerprint": "3:171:441158:370366",
@@ -1915,7 +1915,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_typedarray.mbt",
+      "path": "src/internal/builtins/builtins_typedarray.mbt",
       "pattern_id": "representation-prototype-field",
       "allowed_count": 3,
       "fingerprint": "3:111:118650:61221",
@@ -1924,7 +1924,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_typedarray.mbt",
+      "path": "src/internal/builtins/builtins_typedarray.mbt",
       "pattern_id": "runtime-array-constructor",
       "allowed_count": 2,
       "fingerprint": "2:37:34315:557042",
@@ -1933,7 +1933,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_typedarray.mbt",
+      "path": "src/internal/builtins/builtins_typedarray.mbt",
       "pattern_id": "runtime-callable-type",
       "allowed_count": 6,
       "fingerprint": "6:288:26363:125907",
@@ -1942,7 +1942,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_typedarray.mbt",
+      "path": "src/internal/builtins/builtins_typedarray.mbt",
       "pattern_id": "runtime-map-constructor",
       "allowed_count": 1,
       "fingerprint": "1:13:593263:279000",
@@ -1951,7 +1951,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_typedarray.mbt",
+      "path": "src/internal/builtins/builtins_typedarray.mbt",
       "pattern_id": "runtime-object-constructor",
       "allowed_count": 34,
       "fingerprint": "34:1393:230208:808695",
@@ -1960,7 +1960,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_typedarray.mbt",
+      "path": "src/internal/builtins/builtins_typedarray.mbt",
       "pattern_id": "runtime-object-data-type",
       "allowed_count": 7,
       "fingerprint": "7:476:825420:617589",
@@ -1969,7 +1969,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_typedarray.mbt",
+      "path": "src/internal/builtins/builtins_typedarray.mbt",
       "pattern_id": "runtime-promise-constructor",
       "allowed_count": 1,
       "fingerprint": "1:21:91077:897016",
@@ -1978,7 +1978,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_typedarray.mbt",
+      "path": "src/internal/builtins/builtins_typedarray.mbt",
       "pattern_id": "runtime-prop-descriptor-type",
       "allowed_count": 9,
       "fingerprint": "9:598:27472:811975",
@@ -1987,7 +1987,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_typedarray.mbt",
+      "path": "src/internal/builtins/builtins_typedarray.mbt",
       "pattern_id": "runtime-proxy-constructor",
       "allowed_count": 1,
       "fingerprint": "1:30:780354:202104",
@@ -1996,7 +1996,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_typedarray.mbt",
+      "path": "src/internal/builtins/builtins_typedarray.mbt",
       "pattern_id": "runtime-set-constructor",
       "allowed_count": 1,
       "fingerprint": "1:13:129460:902506",
@@ -2005,7 +2005,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_weakmap_set.mbt",
+      "path": "src/internal/builtins/builtins_weakmap_set.mbt",
       "pattern_id": "representation-bag-field",
       "allowed_count": 2,
       "fingerprint": "2:96:189789:645309",
@@ -2014,7 +2014,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_weakmap_set.mbt",
+      "path": "src/internal/builtins/builtins_weakmap_set.mbt",
       "pattern_id": "runtime-array-constructor",
       "allowed_count": 3,
       "fingerprint": "3:219:667031:64581",
@@ -2023,7 +2023,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_weakmap_set.mbt",
+      "path": "src/internal/builtins/builtins_weakmap_set.mbt",
       "pattern_id": "runtime-map-constructor",
       "allowed_count": 3,
       "fingerprint": "3:205:17581:872773",
@@ -2032,7 +2032,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_weakmap_set.mbt",
+      "path": "src/internal/builtins/builtins_weakmap_set.mbt",
       "pattern_id": "runtime-object-constructor",
       "allowed_count": 21,
       "fingerprint": "21:761:759836:577196",
@@ -2041,7 +2041,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_weakmap_set.mbt",
+      "path": "src/internal/builtins/builtins_weakmap_set.mbt",
       "pattern_id": "runtime-object-data-type",
       "allowed_count": 6,
       "fingerprint": "6:194:179422:395263",
@@ -2050,7 +2050,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_weakmap_set.mbt",
+      "path": "src/internal/builtins/builtins_weakmap_set.mbt",
       "pattern_id": "runtime-promise-constructor",
       "allowed_count": 3,
       "fingerprint": "3:233:894309:630148",
@@ -2059,7 +2059,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_weakmap_set.mbt",
+      "path": "src/internal/builtins/builtins_weakmap_set.mbt",
       "pattern_id": "runtime-prop-descriptor-type",
       "allowed_count": 4,
       "fingerprint": "4:298:432078:774139",
@@ -2068,7 +2068,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_weakmap_set.mbt",
+      "path": "src/internal/builtins/builtins_weakmap_set.mbt",
       "pattern_id": "runtime-property-bag-type",
       "allowed_count": 2,
       "fingerprint": "2:80:436850:931669",
@@ -2077,7 +2077,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_weakmap_set.mbt",
+      "path": "src/internal/builtins/builtins_weakmap_set.mbt",
       "pattern_id": "runtime-proxy-constructor",
       "allowed_count": 3,
       "fingerprint": "3:219:155610:708533",
@@ -2086,7 +2086,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_weakmap_set.mbt",
+      "path": "src/internal/builtins/builtins_weakmap_set.mbt",
       "pattern_id": "runtime-set-constructor",
       "allowed_count": 3,
       "fingerprint": "3:205:5902:375510",
@@ -2095,7 +2095,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/using.mbt",
+      "path": "src/internal/builtins/using.mbt",
       "pattern_id": "runtime-array-data-type",
       "allowed_count": 1,
       "fingerprint": "1:25:349106:138120",
@@ -2104,7 +2104,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/using.mbt",
+      "path": "src/internal/builtins/using.mbt",
       "pattern_id": "runtime-map-data-type",
       "allowed_count": 1,
       "fingerprint": "1:21:857535:981278",
@@ -2113,7 +2113,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/using.mbt",
+      "path": "src/internal/builtins/using.mbt",
       "pattern_id": "runtime-object-data-type",
       "allowed_count": 1,
       "fingerprint": "1:27:425673:298415",
@@ -2122,7 +2122,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/using.mbt",
+      "path": "src/internal/builtins/using.mbt",
       "pattern_id": "runtime-promise-data-type",
       "allowed_count": 1,
       "fingerprint": "1:29:841692:48992",
@@ -2131,7 +2131,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/using.mbt",
+      "path": "src/internal/builtins/using.mbt",
       "pattern_id": "runtime-prop-descriptor-type",
       "allowed_count": 1,
       "fingerprint": "1:35:688038:643263",
@@ -2140,7 +2140,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/using.mbt",
+      "path": "src/internal/builtins/using.mbt",
       "pattern_id": "runtime-proxy-data-type",
       "allowed_count": 1,
       "fingerprint": "1:25:416089:930365",
@@ -2149,7 +2149,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/using.mbt",
+      "path": "src/internal/builtins/using.mbt",
       "pattern_id": "runtime-set-data-type",
       "allowed_count": 1,
       "fingerprint": "1:21:618845:906281",
@@ -2158,7 +2158,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/map_builtins.mbt",
+      "path": "src/internal/builtins/map_builtins.mbt",
       "pattern_id": "runtime-callable-type",
       "allowed_count": 1,
       "fingerprint": "1:23:494588:527499",
@@ -2167,7 +2167,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/set_builtins.mbt",
+      "path": "src/internal/builtins/set_builtins.mbt",
       "pattern_id": "runtime-callable-type",
       "allowed_count": 1,
       "fingerprint": "1:23:494588:527499",
@@ -2176,7 +2176,7 @@
       "reason": "builtin implementation still uses runtime representation before operation families and runtime-internal packages hide it"
     },
     {
-      "path": "interpreter/stdlib/builtins_weakmap_set.mbt",
+      "path": "src/internal/builtins/builtins_weakmap_set.mbt",
       "pattern_id": "runtime-callable-type",
       "allowed_count": 3,
       "fingerprint": "3:91:15471:993640",

@@ -54,11 +54,11 @@ async fn main {
       ),
       @argparse.OptionArg(
         "output",
-        about="output MoonBit source path (default: repo-root/lexer/unicode_id.mbt)",
+        about="output MoonBit source path (default: repo-root/src/internal/frontend/lexer/unicode_id.mbt)",
       ),
       @argparse.OptionArg(
         "case-fold-output",
-        about="case-folding MoonBit source path (default: repo-root/interpreter/stdlib/unicode_case_folding.mbt)",
+        about="case-folding MoonBit source path (default: repo-root/src/internal/builtins/unicode_case_folding.mbt)",
       ),
     ],
     about="Generate pinned MoonBit Unicode identifier and RegExp case-folding tables.",
@@ -73,7 +73,11 @@ async fn main {
   }
   let output = match optional_value(matches.values, "output") {
     Some(path) => path
-    None => @helpers.repo_default_path(argv0(raw_args), "lexer/unicode_id.mbt")
+    None =>
+      @helpers.repo_default_path(
+        argv0(raw_args),
+        "src/internal/frontend/lexer/unicode_id.mbt",
+      )
   }
   let case_fold_output = match
     optional_value(matches.values, "case-fold-output") {
@@ -81,7 +85,7 @@ async fn main {
     None =>
       @helpers.repo_default_path(
         argv0(raw_args),
-        "interpreter/stdlib/unicode_case_folding.mbt",
+        "src/internal/builtins/unicode_case_folding.mbt",
       )
   }
   let config = @helpers.UnicodeConfig(

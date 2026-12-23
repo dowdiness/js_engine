@@ -6,18 +6,18 @@
 
 `js_engine` processes JavaScript through four stages:
 
-- **Lexer** (`lexer/`) — source text to tokens
-- **Parser** (`parser/`) — tokens to AST via recursive descent with Pratt precedence for expressions
-- **Static Semantics** (`static_semantics/`) — early-error checks and declaration-fact analysis
-- **Execution** — eligible code runs on a verified bytecode VM (`compiler/`) by default, with automatic fallback to a tree-walking evaluator (`interpreter/runtime/`). There is no JIT.
+- **Lexer** (`src/internal/frontend/lexer/`) — source text to tokens
+- **Parser** (`src/internal/frontend/parser/`) — tokens to AST via recursive descent with Pratt precedence for expressions
+- **Static Semantics** (`src/internal/frontend/static_semantics/`) — early-error checks and declaration-fact analysis
+- **Execution** — eligible code runs on a verified bytecode VM (`src/internal/vm/compiler/`) by default, with automatic fallback to a tree-walking evaluator (`src/internal/vm/runtime/`). There is no JIT.
 
 ## Package Boundaries
 
 The public surface and the core engine are organized around clear dependency boundaries:
 
 - **Root ECMAScript Facade (`dowdiness/js_engine`):** exposes the pure ECMA-262 embedding API (`Agent`, `Realm`, `Script`, `Module`, opaque `Value` handles, `HostHooks`, `ExecutionPolicy`, and structured diagnostics).
-- **Optional Host Packages (`web_apis/`, `shell/`, `cmd/main/`):** `web_apis/` provides optional WHATWG `console`, timers, and `queueMicrotask` installers on top of a `Realm`; `shell/` provides script-loading and CLI-harness facilities; `cmd/main/` wraps them into the standalone CLI.
-- **Internal Engine Split (`interpreter/stdlib/` → `interpreter/runtime/`):** the compiler enforces a one-way dependency from stdlib to runtime. Runtime owns execution, the value model, environments, property descriptors, and host hooks; stdlib registers built-in method dispatch hooks that runtime invokes at well-defined points, preventing circular dependencies. `interpreter/` wires runtime and stdlib together.
+- **Optional Host Packages (`src/web_apis/`, `src/shell/`, `src/cmd/main/`):** `web_apis/` provides optional WHATWG `console`, timers, and `queueMicrotask` installers on top of a `Realm`; `shell/` provides script-loading and CLI-harness facilities; `cmd/main/` wraps them into the standalone CLI.
+- **Internal Engine Split (`src/internal/builtins/` → `src/internal/vm/runtime/`):** the compiler enforces both module privacy (`src/internal/`) and a one-way dependency from built-ins to runtime. Runtime owns execution, the value model, environments, property descriptors, and host hooks; `builtins/` registers built-in method dispatch hooks and wires runtime + built-ins together (`new_interpreter`), preventing circular dependencies.
 
 This separation lets spec-level invariants (property descriptors, scope resolution, operator semantics) be reasoned about independently of individual built-in methods.
 

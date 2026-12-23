@@ -1,0 +1,364 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "dowdiness/js_engine"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+}
+
+// Values
+pub const MAX_SAFE_INTEGER : Int64 = 9007199254740991
+
+pub const MIN_SAFE_INTEGER : Int64 = -9007199254740991
+
+// Errors
+pub(all) suberror EngineError {
+  ParseFailed(Diagnostic)
+  Thrown(Value, Diagnostic)
+  Terminated(Error, Diagnostic)
+  HostFailed(Error, Diagnostic)
+  InvalidState(AgentState, Diagnostic)
+  ConversionFailed(Diagnostic)
+  GlobalConflict(Diagnostic)
+  TypeMismatch(expected~ : String, actual~ : ValueKind)
+  ForeignValue
+  ExpiredCallback
+}
+pub fn EngineError::diagnostic(Self) -> Diagnostic?
+pub fn EngineError::output(Self, &Logger) -> Unit
+pub fn EngineError::to_string(Self) -> String
+pub impl Show for EngineError
+
+// Types and methods
+type Agent
+pub fn Agent::Agent(hooks? : &HostHooks, policy? : ExecutionPolicy, annex_b? : Bool) -> Self
+pub fn Agent::check_budget(Self) -> Unit raise EngineError
+pub fn Agent::close(Self) -> Unit raise EngineError
+pub fn Agent::create_realm(Self) -> Realm raise EngineError
+pub fn Agent::drain_jobs(Self, policy? : ExecutionPolicy) -> Bool raise EngineError
+pub fn Agent::has_pending_jobs(Self) -> Bool
+pub fn Agent::state(Self) -> AgentState
+pub fn Agent::terminal_cause(Self) -> Error?
+pub fn[T] Agent::with_policy(Self, ExecutionPolicy, () -> T raise EngineError) -> T raise EngineError
+
+#derive(Eq, @debug.Debug)
+pub(all) enum AgentState {
+  Available
+  Running
+  Closed
+  Faulted
+}
+pub fn AgentState::equal(Self, Self) -> Bool
+pub fn AgentState::not_equal(Self, Self) -> Bool
+pub fn AgentState::output(Self, &Logger) -> Unit
+pub fn AgentState::to_repr(Self) -> @debug.Repr
+pub fn AgentState::to_string(Self) -> String
+pub impl Show for AgentState
+
+type CallContext
+pub fn CallContext::call(Self, Value, ArrayView[&IntoValue], this? : Value) -> Value raise EngineError
+pub fn CallContext::call_method(Self, Value, String, ArrayView[&IntoValue]) -> Value raise EngineError
+pub fn CallContext::construct(Self, Value, ArrayView[&IntoValue]) -> Value raise EngineError
+pub fn CallContext::create_realm(Self) -> Realm raise EngineError
+pub fn CallContext::eval(Self, String, realm? : Realm) -> Value raise EngineError
+pub fn CallContext::get(Self, Value, String) -> Value raise EngineError
+pub fn CallContext::realm(Self) -> Realm raise EngineError
+pub fn[T : IntoValue] CallContext::set(Self, Value, String, T) -> Unit raise EngineError
+pub fn[T] CallContext::terminate(Self, Error) -> T raise EngineError
+pub fn[T] CallContext::throw_value(Self, Value) -> T raise EngineError
+
+#derive(Eq, @debug.Debug)
+pub struct Diagnostic {
+  kind : FailureKind
+  message : String
+  operation : Operation
+  phase : Phase
+  source_name : String?
+  location : SourceLocation?
+  integrity : EngineIntegrity
+  retained_effects : RetainedEffects
+  pending_jobs : PendingJobs
+}
+pub fn Diagnostic::equal(Self, Self) -> Bool
+pub fn Diagnostic::not_equal(Self, Self) -> Bool
+pub fn Diagnostic::output(Self, &Logger) -> Unit
+pub fn Diagnostic::to_repr(Self) -> @debug.Repr
+pub fn Diagnostic::to_string(Self) -> String
+pub impl Show for Diagnostic
+
+#derive(Eq, @debug.Debug)
+pub(all) enum EngineIntegrity {
+  Reusable
+  Discard
+}
+pub fn EngineIntegrity::equal(Self, Self) -> Bool
+pub fn EngineIntegrity::not_equal(Self, Self) -> Bool
+pub fn EngineIntegrity::output(Self, &Logger) -> Unit
+pub fn EngineIntegrity::to_repr(Self) -> @debug.Repr
+pub fn EngineIntegrity::to_string(Self) -> String
+pub impl Show for EngineIntegrity
+
+type ExecutionPolicy
+pub fn ExecutionPolicy::new(Int64, Int64, InterruptionHandle) -> Result[Self, ExecutionPolicyError]
+
+type ExecutionPolicyError
+pub fn ExecutionPolicyError::message(Self) -> String
+pub fn ExecutionPolicyError::parameter_code(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) enum FailureKind {
+  ParseError
+  JavaScriptException
+  ExecutionLimit
+  StackDepthLimit
+  Interrupted
+  TypeError
+  GlobalConflict
+  HostFailure
+  ExecutionTermination
+  InvalidState
+  InternalError
+}
+pub fn FailureKind::equal(Self, Self) -> Bool
+pub fn FailureKind::not_equal(Self, Self) -> Bool
+pub fn FailureKind::output(Self, &Logger) -> Unit
+pub fn FailureKind::to_repr(Self) -> @debug.Repr
+pub fn FailureKind::to_string(Self) -> String
+pub impl Show for FailureKind
+
+type InterruptionHandle
+pub fn InterruptionHandle::InterruptionHandle() -> Self
+pub fn InterruptionHandle::is_requested(Self) -> Bool
+pub fn InterruptionHandle::request(Self) -> Unit
+
+type Module
+
+pub struct ModuleSource {
+  specifier : String
+  source : String
+}
+pub fn ModuleSource::ModuleSource(specifier~ : String, source~ : String) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Operation {
+  CreateRealm
+  CloseAgent
+  ParseScript
+  EvaluateScript
+  ParseModule
+  EvaluateModule
+  DrainJobs
+  DefineGlobal
+  DefineFunction
+  GetProperty
+  SetProperty
+  Call
+  Construct
+  Convert
+  InspectPromise
+}
+pub fn Operation::equal(Self, Self) -> Bool
+pub fn Operation::not_equal(Self, Self) -> Bool
+pub fn Operation::output(Self, &Logger) -> Unit
+pub fn Operation::to_repr(Self) -> @debug.Repr
+pub fn Operation::to_string(Self) -> String
+pub impl Show for Operation
+
+#derive(Eq, @debug.Debug)
+pub(all) enum PendingJobs {
+  None
+  Present
+}
+pub fn PendingJobs::equal(Self, Self) -> Bool
+pub fn PendingJobs::not_equal(Self, Self) -> Bool
+pub fn PendingJobs::output(Self, &Logger) -> Unit
+pub fn PendingJobs::to_repr(Self) -> @debug.Repr
+pub fn PendingJobs::to_string(Self) -> String
+pub impl Show for PendingJobs
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Phase {
+  Admission
+  Parse
+  Define
+  Lookup
+  Conversion
+  Execute
+  Callback
+  JobDispatch
+}
+pub fn Phase::equal(Self, Self) -> Bool
+pub fn Phase::not_equal(Self, Self) -> Bool
+pub fn Phase::output(Self, &Logger) -> Unit
+pub fn Phase::to_repr(Self) -> @debug.Repr
+pub fn Phase::to_string(Self) -> String
+pub impl Show for Phase
+
+pub enum PromiseState {
+  Pending
+  Fulfilled(Value)
+  Rejected(Value)
+}
+pub fn PromiseState::output(Self, &Logger) -> Unit
+pub fn PromiseState::to_string(Self) -> String
+pub impl Show for PromiseState
+
+type Realm
+pub fn Realm::agent(Self) -> Agent
+pub fn Realm::create_function(Self, name? : String, (CallContext, Array[Value]) -> Value raise) -> Value raise EngineError
+pub fn Realm::create_object(Self) -> Value raise EngineError
+pub fn Realm::define_function(Self, String, (CallContext, Array[Value]) -> Value raise) -> Unit raise EngineError
+pub fn[T : IntoValue] Realm::define_global(Self, String, T) -> Unit raise EngineError
+pub fn Realm::detach_array_buffer(Self, Value) -> Unit raise EngineError
+pub fn Realm::enqueue_job(Self, Value, args? : ArrayView[&IntoValue]) -> Unit raise EngineError
+pub fn Realm::eval(Self, String, name? : String, policy? : ExecutionPolicy) -> Value raise EngineError
+pub fn[R : FromValue] Realm::eval_as(Self, String, name? : String, policy? : ExecutionPolicy) -> R raise EngineError
+pub fn Realm::evaluate_module(Self, Module, policy? : ExecutionPolicy) -> Value raise EngineError
+pub fn Realm::evaluate_modules(Self, Array[ModuleSource], policy? : ExecutionPolicy) -> Unit raise EngineError
+pub fn Realm::evaluate_script(Self, Script, policy? : ExecutionPolicy) -> Value raise EngineError
+#alias("_[_]")
+pub fn Realm::get(Self, String) -> Value raise EngineError
+pub fn Realm::global_this(Self) -> Value
+pub fn Realm::module_namespace(Self, Module) -> Value raise EngineError
+pub fn Realm::null(Self) -> Value
+pub fn Realm::parse_module(Self, String, specifier~ : String) -> Module raise EngineError
+pub fn Realm::parse_script(Self, String, name? : String) -> Script raise EngineError
+#alias("_[_]=_")
+pub fn[T : IntoValue] Realm::set(Self, String, T) -> Unit raise EngineError
+pub fn Realm::undefined(Self) -> Value
+
+#derive(Eq, @debug.Debug)
+pub(all) enum RejectionOperation {
+  Reject
+  Handle
+}
+pub fn RejectionOperation::equal(Self, Self) -> Bool
+pub fn RejectionOperation::not_equal(Self, Self) -> Bool
+pub fn RejectionOperation::output(Self, &Logger) -> Unit
+pub fn RejectionOperation::to_repr(Self) -> @debug.Repr
+pub fn RejectionOperation::to_string(Self) -> String
+pub impl Show for RejectionOperation
+
+#derive(Eq, @debug.Debug)
+pub(all) enum RetainedEffects {
+  None
+  MayRemain
+  Unknown
+}
+pub fn RetainedEffects::equal(Self, Self) -> Bool
+pub fn RetainedEffects::not_equal(Self, Self) -> Bool
+pub fn RetainedEffects::output(Self, &Logger) -> Unit
+pub fn RetainedEffects::to_repr(Self) -> @debug.Repr
+pub fn RetainedEffects::to_string(Self) -> String
+pub impl Show for RetainedEffects
+
+type Script
+
+#derive(Eq, @debug.Debug)
+pub struct SourceLocation {
+  start : SourcePosition
+  end : SourcePosition?
+}
+pub fn SourceLocation::equal(Self, Self) -> Bool
+pub fn SourceLocation::not_equal(Self, Self) -> Bool
+pub fn SourceLocation::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct SourcePosition {
+  line : Int32
+  column : Int32
+  offset : Int32
+}
+pub fn SourcePosition::equal(Self, Self) -> Bool
+pub fn SourcePosition::not_equal(Self, Self) -> Bool
+pub fn SourcePosition::to_repr(Self) -> @debug.Repr
+
+type Value
+pub fn Value::as_bool(Self) -> Bool raise EngineError
+pub fn Value::as_int(Self) -> Int32 raise EngineError
+pub fn Value::as_int64(Self) -> Int64 raise EngineError
+pub fn Value::as_number(Self) -> Double raise EngineError
+pub fn Value::as_string(Self) -> String raise EngineError
+pub fn Value::call(Self, ArrayView[&IntoValue], this? : Self, policy? : ExecutionPolicy) -> Self raise EngineError
+pub fn[R : FromValue] Value::call_as(Self, ArrayView[&IntoValue], this? : Self, policy? : ExecutionPolicy) -> R raise EngineError
+pub fn Value::call_method(Self, String, ArrayView[&IntoValue], policy? : ExecutionPolicy) -> Self raise EngineError
+pub fn Value::construct(Self, ArrayView[&IntoValue], policy? : ExecutionPolicy) -> Self raise EngineError
+#alias("_[_]")
+pub fn Value::get(Self, String) -> Self raise EngineError
+pub fn[R : FromValue] Value::get_as(Self, String) -> R raise EngineError
+pub fn Value::is_null(Self) -> Bool
+pub fn Value::is_truthy(Self) -> Bool
+pub fn Value::is_undefined(Self) -> Bool
+pub fn Value::kind(Self) -> ValueKind
+pub fn Value::output(Self, &Logger) -> Unit
+pub fn Value::own_keys(Self) -> Array[String] raise EngineError
+pub fn Value::promise_state(Self) -> PromiseState? raise EngineError
+pub fn Value::realm(Self) -> Realm
+pub fn Value::same_value(Self, Self) -> Bool
+#alias("_[_]=_")
+pub fn[T : IntoValue] Value::set(Self, String, T) -> Unit raise EngineError
+pub fn Value::strict_equal(Self, Self) -> Bool
+pub fn Value::to_array(Self) -> Array[Self] raise EngineError
+pub fn Value::to_json(Self) -> @json.Json raise EngineError
+pub fn Value::to_string(Self) -> String
+pub impl FromValue for Value
+pub impl IntoValue for Value
+pub impl Show for Value
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ValueKind {
+  Undefined
+  Null
+  Boolean
+  Number
+  String
+  Symbol
+  Object
+  Function
+}
+pub fn ValueKind::equal(Self, Self) -> Bool
+pub fn ValueKind::not_equal(Self, Self) -> Bool
+pub fn ValueKind::output(Self, &Logger) -> Unit
+pub fn ValueKind::to_repr(Self) -> @debug.Repr
+pub fn ValueKind::to_string(Self) -> String
+pub impl Show for ValueKind
+
+// Type aliases
+
+// Traits
+pub(open) trait FromValue {
+  fn from_value(Value) -> Self raise EngineError
+}
+pub impl FromValue for Unit
+pub impl FromValue for Bool
+pub impl FromValue for Int32
+pub impl FromValue for Int64
+pub impl FromValue for Double
+pub impl FromValue for String
+pub impl[T : FromValue] FromValue for T?
+pub impl FromValue for Bytes
+pub impl[T : FromValue] FromValue for Array[T]
+pub impl[T : FromValue] FromValue for Map[String, T]
+pub impl FromValue for @json.Json
+
+pub(open) trait HostHooks {
+  fn load_imported_module(Self, String?, String) -> ModuleSource raise = _
+  fn promise_rejection_tracker(Self, Value, RejectionOperation) -> Unit = _
+  fn ensure_can_compile_strings(Self, Realm) -> Unit raise = _
+}
+
+pub(open) trait IntoValue {
+  fn into_value(Self, Realm) -> Value raise EngineError
+}
+pub impl IntoValue for Unit
+pub impl IntoValue for Bool
+pub impl IntoValue for Int32
+pub impl IntoValue for Int64
+pub impl IntoValue for Double
+pub impl IntoValue for String
+pub impl[T : IntoValue] IntoValue for T?
+pub impl IntoValue for Bytes
+pub impl[T : IntoValue] IntoValue for Array[T]
+pub impl[T : IntoValue] IntoValue for Map[String, T]
+pub impl IntoValue for @json.Json
+pub impl IntoValue for BytesView

@@ -7,7 +7,7 @@ trap 'rm -rf "$TEMP_DIR"' EXIT
 VERSION=$(sed -nE 's/^version = "([0-9]+\.[0-9]+\.[0-9]+)"$/\1/p' \
   "$ROOT_DIR/moon.mod")
 
-mkdir -p "$TEMP_DIR/tests" "$TEMP_DIR/workloads" "$TEMP_DIR/examples" "$TEMP_DIR/playground" "$TEMP_DIR/cmd/main"
+mkdir -p "$TEMP_DIR/tests" "$TEMP_DIR/workloads" "$TEMP_DIR/examples" "$TEMP_DIR/playground" "$TEMP_DIR/src/cmd/main"
 cp "$ROOT_DIR/moon.mod" "$TEMP_DIR/moon.mod"
 cp "$ROOT_DIR/CHANGELOG.md" "$TEMP_DIR/CHANGELOG.md"
 cp "$ROOT_DIR/tests/moon.mod" \
@@ -15,17 +15,17 @@ cp "$ROOT_DIR/tests/moon.mod" \
 cp "$ROOT_DIR/workloads/moon.mod" "$TEMP_DIR/workloads/moon.mod"
 cp "$ROOT_DIR/examples/moon.mod" "$TEMP_DIR/examples/moon.mod"
 cp "$ROOT_DIR/playground/moon.mod" "$TEMP_DIR/playground/moon.mod"
-cp "$ROOT_DIR/cmd/main/main.mbt" "$TEMP_DIR/cmd/main/main.mbt"
+cp "$ROOT_DIR/src/cmd/main/main.mbt" "$TEMP_DIR/src/cmd/main/main.mbt"
 
 "$ROOT_DIR/scripts/validate_release_metadata.sh" "$TEMP_DIR"
 
 sed -i -E 's/version="[0-9]+\.[0-9]+\.[0-9]+"/version="0.0.0"/' \
-  "$TEMP_DIR/cmd/main/main.mbt"
+  "$TEMP_DIR/src/cmd/main/main.mbt"
 if "$ROOT_DIR/scripts/validate_release_metadata.sh" "$TEMP_DIR"; then
   echo 'expected a stale CLI version to fail validation' >&2
   exit 1
 fi
-cp "$ROOT_DIR/cmd/main/main.mbt" "$TEMP_DIR/cmd/main/main.mbt"
+cp "$ROOT_DIR/src/cmd/main/main.mbt" "$TEMP_DIR/src/cmd/main/main.mbt"
 
 MALFORMED_VERSION=${VERSION//./x}
 VERSION_PATTERN=${VERSION//./\\.}

@@ -4,41 +4,35 @@
     {
       "name": "frontend-core",
       "packages": [
-        "token",
-        "errors",
-        "ast",
-        "lexer",
-        "parser"
+        "internal/frontend/token",
+        "internal/errors",
+        "internal/frontend/ast",
+        "internal/frontend/lexer",
+        "internal/frontend/parser"
       ]
     },
     {
       "name": "syntax-core",
       "packages": [
-        "regexp_syntax"
+        "internal/frontend/regexp_syntax"
       ]
     },
     {
       "name": "runtime",
       "packages": [
-        "interpreter/runtime"
+        "internal/vm/runtime"
       ]
     },
     {
-      "name": "stdlib",
+      "name": "builtins",
       "packages": [
-        "interpreter/stdlib"
-      ]
-    },
-    {
-      "name": "wiring",
-      "packages": [
-        "interpreter"
+        "internal/builtins"
       ]
     },
     {
       "name": "compiler",
       "packages": [
-        "compiler"
+        "internal/vm/compiler"
       ]
     },
     {
@@ -62,7 +56,8 @@
     {
       "name": "commands",
       "packages": [
-        "cmd/*"
+        "cmd/*",
+        "internal/probes/*"
       ]
     },
     {
@@ -75,7 +70,7 @@
     {
       "name": "benchmarks",
       "packages": [
-        "benchmarks"
+        "internal/benchmarks"
       ]
     },
     {
@@ -93,7 +88,7 @@
     {
       "name": "static-semantics",
       "packages": [
-        "static_semantics"
+        "internal/frontend/static_semantics"
       ]
     },
     {
@@ -112,43 +107,43 @@
   "allowed_imports": [
     {
       "from": ".",
-      "to": "parser",
+      "to": "internal/frontend/parser",
       "scope": "prod",
       "reason": "root facade parses source through the frontend"
     },
     {
       "from": ".",
-      "to": "interpreter",
+      "to": "internal/builtins",
       "scope": "prod",
       "reason": "root facade exposes the tree-walking interpreter"
     },
     {
       "from": ".",
-      "to": "compiler",
+      "to": "internal/vm/compiler",
       "scope": "prod",
       "reason": "root facade exposes experimental compiler entry points"
     },
     {
       "from": ".",
-      "to": "interpreter/runtime",
+      "to": "internal/vm/runtime",
       "scope": "prod",
       "reason": "stateful Engine delegates JSON conversion, calls, and queue control to runtime semantic APIs"
     },
     {
       "from": ".",
-      "to": "errors",
+      "to": "internal/errors",
       "scope": "prod",
       "reason": "stateful Engine classifies runtime JavaScript errors for its stable facade"
     },
     {
       "from": ".",
-      "to": "token",
+      "to": "internal/frontend/token",
       "scope": "prod",
       "reason": "stateful Engine supplies a host call location to runtime call dispatch"
     },
     {
       "from": ".",
-      "to": "internal/engine_candidate_mode",
+      "to": "internal/vm/mode",
       "scope": "prod",
       "reason": "stable Engine reads the build-time virtual candidate-mode policy once per evaluation"
     },
@@ -207,248 +202,236 @@
       "reason": "candidate readiness runs the shared stable-facade fixture with a build-time override"
     },
     {
-      "from": "ast",
-      "to": "token",
+      "from": "internal/frontend/ast",
+      "to": "internal/frontend/token",
       "scope": "prod",
       "reason": "AST nodes reference token/operator definitions"
     },
     {
-      "from": "lexer",
-      "to": "token",
+      "from": "internal/frontend/lexer",
+      "to": "internal/frontend/token",
       "scope": "prod",
       "reason": "lexer emits tokens"
     },
     {
-      "from": "lexer",
-      "to": "errors",
+      "from": "internal/frontend/lexer",
+      "to": "internal/errors",
       "scope": "prod",
       "reason": "lexer reports shared JavaScript parse errors"
     },
     {
-      "from": "lexer",
-      "to": "regexp_syntax",
+      "from": "internal/frontend/lexer",
+      "to": "internal/frontend/regexp_syntax",
       "scope": "prod",
       "reason": "lexer validates RegExp literal escapes through the shared pure syntax core"
     },
     {
-      "from": "regexp_syntax",
-      "to": "errors",
+      "from": "internal/frontend/regexp_syntax",
+      "to": "internal/errors",
       "scope": "prod",
       "reason": "RegExp syntax decoding reports shared JavaScript SyntaxErrors"
     },
     {
-      "from": "parser",
-      "to": "token",
+      "from": "internal/frontend/parser",
+      "to": "internal/frontend/token",
       "scope": "prod",
       "reason": "parser consumes token definitions"
     },
     {
-      "from": "parser",
-      "to": "ast",
+      "from": "internal/frontend/parser",
+      "to": "internal/frontend/ast",
       "scope": "prod",
       "reason": "parser builds AST nodes"
     },
     {
-      "from": "parser",
-      "to": "lexer",
+      "from": "internal/frontend/parser",
+      "to": "internal/frontend/lexer",
       "scope": "prod",
       "reason": "parser facade parses source through lexer"
     },
     {
-      "from": "parser",
-      "to": "errors",
+      "from": "internal/frontend/parser",
+      "to": "internal/errors",
       "scope": "prod",
       "reason": "parser reports shared JavaScript parse errors"
     },
     {
-      "from": "static_semantics",
-      "to": "ast",
+      "from": "internal/frontend/static_semantics",
+      "to": "internal/frontend/ast",
       "scope": "prod",
       "reason": "static semantics analysis operates on parsed AST nodes"
     },
     {
-      "from": "static_semantics",
-      "to": "errors",
+      "from": "internal/frontend/static_semantics",
+      "to": "internal/errors",
       "scope": "prod",
       "reason": "static semantics raises shared JavaScript SyntaxErrors"
     },
     {
-      "from": "static_semantics",
-      "to": "parser",
+      "from": "internal/frontend/static_semantics",
+      "to": "internal/frontend/parser",
       "scope": "test",
       "reason": "static semantics tests parse source fixtures to construct AST inputs"
     },
     {
-      "from": "static_semantics",
-      "to": "token",
+      "from": "internal/frontend/static_semantics",
+      "to": "internal/frontend/token",
       "scope": "test",
       "reason": "static semantics tests pass explicit ParseGoal values when parsing source fixtures"
     },
     {
-      "from": "interpreter/runtime",
-      "to": "static_semantics",
+      "from": "internal/vm/runtime",
+      "to": "internal/frontend/static_semantics",
       "scope": "prod",
       "reason": "runtime delegates pure AST analyses to the static semantics package"
     },
     {
-      "from": "interpreter/stdlib",
-      "to": "static_semantics",
+      "from": "internal/builtins",
+      "to": "internal/frontend/static_semantics",
       "scope": "prod",
       "reason": "stdlib delegates pure AST analyses to the static semantics package"
     },
     {
-      "from": "compiler",
-      "to": "static_semantics",
+      "from": "internal/vm/compiler",
+      "to": "internal/frontend/static_semantics",
       "scope": "prod",
       "reason": "compiler delegates pure AST analyses to the static semantics package"
     },
     {
-      "from": "interpreter/runtime",
-      "to": "ast",
+      "from": "internal/vm/runtime",
+      "to": "internal/frontend/ast",
       "scope": "prod",
       "reason": "tree-walking runtime evaluates parsed AST nodes"
     },
     {
-      "from": "interpreter/runtime",
-      "to": "token",
+      "from": "internal/vm/runtime",
+      "to": "internal/frontend/token",
       "scope": "prod",
       "reason": "runtime evaluates token-classified operators"
     },
     {
-      "from": "interpreter/runtime",
-      "to": "errors",
+      "from": "internal/vm/runtime",
+      "to": "internal/errors",
       "scope": "prod",
       "reason": "runtime raises shared JavaScript errors"
     },
     {
-      "from": "interpreter/stdlib",
-      "to": "interpreter/runtime",
+      "from": "internal/builtins",
+      "to": "internal/vm/runtime",
       "scope": "prod",
       "reason": "stdlib is implemented on runtime semantic APIs"
     },
     {
-      "from": "interpreter/stdlib",
-      "to": "ast",
+      "from": "internal/builtins",
+      "to": "internal/frontend/ast",
       "scope": "prod",
       "reason": "current builtin implementation shares AST-facing helpers before preparation split"
     },
     {
-      "from": "interpreter/stdlib",
-      "to": "token",
+      "from": "internal/builtins",
+      "to": "internal/frontend/token",
       "scope": "prod",
       "reason": "current builtin implementation shares token-facing helpers"
     },
     {
-      "from": "interpreter/stdlib",
-      "to": "errors",
+      "from": "internal/builtins",
+      "to": "internal/errors",
       "scope": "prod",
       "reason": "stdlib raises shared JavaScript errors"
     },
     {
-      "from": "interpreter/stdlib",
-      "to": "regexp_syntax",
+      "from": "internal/builtins",
+      "to": "internal/frontend/regexp_syntax",
       "scope": "prod",
       "reason": "RegExp construction reuses the shared pure syntax core"
     },
     {
-      "from": "interpreter",
-      "to": "interpreter/runtime",
-      "scope": "prod",
-      "reason": "wiring layer composes runtime with stdlib"
-    },
-    {
-      "from": "interpreter",
-      "to": "interpreter/stdlib",
-      "scope": "prod",
-      "reason": "wiring layer installs stdlib into runtime realms"
-    },
-    {
-      "from": "interpreter",
-      "to": "parser",
+      "from": "internal/builtins",
+      "to": "internal/frontend/parser",
       "scope": "test",
       "reason": "interpreter tests parse fixture source"
     },
     {
-      "from": "interpreter",
-      "to": "token",
+      "from": "internal/builtins",
+      "to": "internal/frontend/token",
       "scope": "test",
       "reason": "interpreter tests inspect token-classified behavior"
     },
     {
-      "from": "interpreter",
-      "to": "parser",
+      "from": "internal/builtins",
+      "to": "internal/frontend/parser",
       "scope": "wbtest",
       "reason": "interpreter white-box tests parse fixture source"
     },
     {
-      "from": "interpreter",
-      "to": "token",
+      "from": "internal/builtins",
+      "to": "internal/frontend/token",
       "scope": "wbtest",
       "reason": "interpreter white-box tests inspect token-classified behavior"
     },
     {
-      "from": "compiler",
-      "to": "ast",
+      "from": "internal/vm/compiler",
+      "to": "internal/frontend/ast",
       "scope": "prod",
       "reason": "compiler lowers AST into experimental execution forms"
     },
     {
-      "from": "compiler",
-      "to": "errors",
+      "from": "internal/vm/compiler",
+      "to": "internal/errors",
       "scope": "prod",
       "reason": "compiler reports shared JavaScript errors"
     },
     {
-      "from": "compiler",
-      "to": "interpreter/runtime",
+      "from": "internal/vm/compiler",
+      "to": "internal/vm/runtime",
       "scope": "prod",
       "reason": "bytecode and closure experiments delegate JavaScript semantics to runtime operations"
     },
     {
-      "from": "compiler",
-      "to": "token",
+      "from": "internal/vm/compiler",
+      "to": "internal/frontend/token",
       "scope": "prod",
       "reason": "compiler lowers token-classified operators"
     },
     {
-      "from": "compiler",
-      "to": "interpreter",
+      "from": "internal/vm/compiler",
+      "to": "internal/builtins",
       "scope": "test",
       "reason": "compiler tests compare against the tree-walking interpreter"
     },
     {
-      "from": "compiler",
-      "to": "interpreter",
+      "from": "internal/vm/compiler",
+      "to": "internal/builtins",
       "scope": "wbtest",
       "reason": "compiler white-box tests verify pre-execution selection does not mutate interpreter state"
     },
     {
-      "from": "compiler",
-      "to": "parser",
+      "from": "internal/vm/compiler",
+      "to": "internal/frontend/parser",
       "scope": "test",
       "reason": "compiler tests parse source fixtures"
     },
     {
-      "from": "compiler",
-      "to": "parser",
+      "from": "internal/vm/compiler",
+      "to": "internal/frontend/parser",
       "scope": "wbtest",
       "reason": "compiler white-box tests parse source fixtures"
     },
     {
-      "from": "compiler",
-      "to": "internal/benchmark_workloads",
+      "from": "internal/vm/compiler",
+      "to": "internal/benchmarks/workloads",
       "scope": "wbtest",
       "reason": "compiler white-box Fibonacci route evidence consumes canonical benchmark source fixtures"
     },
     {
-      "from": "benchmarks",
-      "to": "internal/benchmark_workloads",
+      "from": "internal/benchmarks",
+      "to": "internal/benchmarks/workloads",
       "scope": "prod",
       "reason": "benchmark executable re-exports canonical workload sources"
     },
     {
       "from": ".",
-      "to": "ast",
+      "to": "internal/frontend/ast",
       "scope": "prod",
       "reason": "root facade stores parsed AST programs in Script and Module handles"
     },
@@ -459,14 +442,14 @@
       "reason": "public WHATWG web_apis layer builds strictly on the public ECMA-262 root facade"
     },
     {
-      "from": "interpreter",
-      "to": "errors",
+      "from": "internal/builtins",
+      "to": "internal/errors",
       "scope": "test",
       "reason": "interpreter tests assert typed JS errors and install a test-only host shim"
     },
     {
-      "from": "interpreter",
-      "to": "errors",
+      "from": "internal/builtins",
+      "to": "internal/errors",
       "scope": "wbtest",
       "reason": "interpreter white-box tests assert typed JS errors from host callbacks"
     },
@@ -477,7 +460,7 @@
       "reason": "Web playground installs public console and timer web_apis onto its Realm"
     },
     {
-      "from": "benchmarks",
+      "from": "internal/benchmarks",
       "to": "web_apis",
       "scope": "prod",
       "reason": "benchmarks install public console and timer web_apis for web-API workloads"
@@ -517,20 +500,26 @@
       "to": "web_apis",
       "scope": "prod",
       "reason": "CLI shell host reuses the public WHATWG Web APIs layer without duplicating console, timers, or queueMicrotask"
+    },
+    {
+      "from": "internal/builtins",
+      "to": "internal/vm/runtime",
+      "scope": "test",
+      "reason": "builtins tests inspect runtime interpreter state"
     }
   ],
   "allowlisted_import_debt": [
     {
-      "from": "interpreter/runtime",
-      "to": "parser",
+      "from": "internal/vm/runtime",
+      "to": "internal/frontend/parser",
       "scope": "prod",
       "owner": "static-semantics extraction",
       "retire_by_stage": "Stage 4-6",
       "reason": "eval/function/module paths still parse source inside runtime before the preparation boundary exists"
     },
     {
-      "from": "interpreter/stdlib",
-      "to": "parser",
+      "from": "internal/builtins",
+      "to": "internal/frontend/parser",
       "scope": "prod",
       "owner": "static-semantics extraction",
       "retire_by_stage": "Stage 4-6",

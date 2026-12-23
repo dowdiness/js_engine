@@ -24,22 +24,12 @@ on:
   push:
     branches: [main]
     paths:
-      - "benchmarks/**"
-      - "interpreter/**"
-      - "lexer/**"
-      - "parser/**"
-      - "compiler/**"
-      - "ast/**"
+      - "src/**"
       - "scripts/*numeric_update*.cjs"
   pull_request:
     branches: [main]
     paths:
-      - "benchmarks/**"
-      - "interpreter/**"
-      - "lexer/**"
-      - "parser/**"
-      - "compiler/**"
-      - "ast/**"
+      - "src/**"
       - ".github/workflows/bench.yml"
       - "scripts/render-benchmark-summary.py"
       - "scripts/*numeric_update*.cjs"
@@ -94,10 +84,10 @@ jobs:
       # wrong result aborts with a clear diagnostic rather than producing fast-
       # but-wrong timings.  Covers: lexer/small, lexer/large, exec/*, pipeline/*.
       - name: Run @bench.T suite
-        run: moon test benchmarks/ --target js
+        run: moon test src/internal/benchmarks/ --target js
 
       # ── CSV baseline snapshot / PR report source ──────────────────────────
-      # The CLI runner (benchmarks/main.mbt) measures the same workloads with fixed
+      # The CLI runner (src/internal/benchmarks/main.mbt) measures the same workloads with fixed
       # iteration counts and emits machine-readable CSV rows.  Scheduled/manual
       # runs update long-term history; same-repository PRs measure base and head
       # in the same read-only CI job for reporting-only comments without updating
@@ -106,9 +96,9 @@ jobs:
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         run: |
           set -o pipefail
-          moon run benchmarks --target js --build-only
+          moon run src/internal/benchmarks --target js --build-only
           node --stack-size=8192 --enable-source-maps \
-            ./_build/js/debug/build/benchmarks/benchmarks.js --all --csv \
+            ./_build/js/debug/build/internal/benchmarks/benchmarks.js --all --csv \
             | tee bench-results.csv
 
       - name: Generate PR base/head CSV baselines
@@ -121,18 +111,30 @@ jobs:
           result_dir="$RUNNER_TEMP/bench-pr-results"
           mkdir -p "$result_dir"
           git fetch --no-tags --depth=1 origin "$BASE_SHA" "$HEAD_SHA"
+          run_bench_csv() {
+            local out_csv="$1"
+            local bench_pkg=""
+            local bench_js=""
+            if [ -f src/internal/benchmarks/moon.pkg ]; then
+              bench_pkg="src/internal/benchmarks"
+              bench_js="./_build/js/debug/build/internal/benchmarks/benchmarks.js"
+            elif [ -f benchmarks/moon.pkg ]; then
+              bench_pkg="benchmarks"
+              bench_js="./_build/js/debug/build/benchmarks/benchmarks.js"
+            else
+              echo "error: could not locate benchmarks MoonBit package" >&2
+              return 1
+            fi
+            moon update
+            moon run "$bench_pkg" --target js --build-only
+            node --stack-size=8192 --enable-source-maps \
+              "$bench_js" --all --csv \
+              | tee "$out_csv"
+          }
           git checkout --force "$BASE_SHA"
-          moon update
-          moon run benchmarks --target js --build-only
-          node --stack-size=8192 --enable-source-maps \
-            ./_build/js/debug/build/benchmarks/benchmarks.js --all --csv \
-            | tee "$result_dir/bench-base-results.csv"
+          run_bench_csv "$result_dir/bench-base-results.csv"
           git checkout --force "$HEAD_SHA"
-          moon update
-          moon run benchmarks --target js --build-only
-          node --stack-size=8192 --enable-source-maps \
-            ./_build/js/debug/build/benchmarks/benchmarks.js --all --csv \
-            | tee "$result_dir/bench-head-results.csv"
+          run_bench_csv "$result_dir/bench-head-results.csv"
           # Restore the workflow checkout before rendering, so old PR branches
           # still use the renderer from the tested merge ref.
           git checkout --force "$GITHUB_SHA"
@@ -241,7 +243,7 @@ jobs:
       # Scheduled / manual runs publish GitHub Pages benchmark history through
       # benchmark-action/github-action-benchmark, then replace the generated
       # index.html with the source-controlled dashboard template while keeping
-      # benchmarks/data.js from benchmark-action as the data source.  Same-
+      # gh-pages benchmarks/data.js (published Pages URL path) as the data source.  Same-
       # repository PRs get a reporting-only benchmark comment and job summary,
       # but do not save data or push to gh-pages.  Fork PRs are skipped for
       # token/write-safety.
@@ -299,6 +301,7 @@ jobs:
           dashboard_template="$RUNNER_TEMP/benchmark-dashboard-index.html"
           git fetch --no-tags origin gh-pages:refs/remotes/origin/gh-pages
           git switch --force-create gh-pages refs/remotes/origin/gh-pages
+          # Keep published gh-pages path at benchmarks/ for historical URL compatibility.
           mkdir -p benchmarks
           cp "$dashboard_template" benchmarks/index.html
           git config user.name "github-actions[bot]"

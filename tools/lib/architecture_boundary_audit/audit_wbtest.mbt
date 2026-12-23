@@ -460,7 +460,7 @@ test "direct-return result pipeline boundary rejects runtime coupling" {
   let root = "_build/architecture-boundary-audit-direct-return-pipeline-test-\{@env.now()}"
   ensure_dir("_build")
   ensure_dir(root)
-  let rel_path = "interpreter/runtime/activation_dispatch_result_pipeline.mbt"
+  let rel_path = "src/internal/vm/runtime/activation_dispatch_result_pipeline.mbt"
   write_file(root, rel_path, "fn start() -> Unit { () }")
 
   let (stdout_lines, stderr_lines, code) = run_direct_return_result_pipeline_boundary(
@@ -490,10 +490,10 @@ test "direct-return result pipeline boundary rejects runtime coupling" {
 test "receiver-call ownership is represented by one closed slot" {
   let repo_root = @path_utils.find_repo_root()
   let shell_path = @path_utils.join_path(
-    repo_root, "interpreter/runtime/activation_dispatch_shell.mbt",
+    repo_root, "src/internal/vm/runtime/activation_dispatch_shell.mbt",
   )
   let ownership_path = @path_utils.join_path(
-    repo_root, "interpreter/runtime/activation_dispatch_receiver_ownership.mbt",
+    repo_root, "src/internal/vm/runtime/activation_dispatch_receiver_ownership.mbt",
   )
   assert_true(@fs.path_exists(shell_path))
   assert_true(@fs.path_exists(ownership_path))

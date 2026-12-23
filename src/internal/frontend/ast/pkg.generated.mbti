@@ -1,0 +1,432 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "dowdiness/js_engine/internal/frontend/ast"
+
+import {
+  "dowdiness/js_engine/internal/frontend/token",
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn expr_immediate_children_any(Expr, (Expr) -> Bool) -> Bool
+
+pub fn pattern_immediate_children_any(Pattern, (Pattern) -> Bool, (Expr) -> Bool) -> Bool
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum AccessorKind {
+  Get
+  Set
+}
+pub fn AccessorKind::equal(Self, Self) -> Bool
+pub fn AccessorKind::not_equal(Self, Self) -> Bool
+pub fn AccessorKind::output(Self, &Logger) -> Unit
+pub fn AccessorKind::to_repr(Self) -> @debug.Repr
+pub fn AccessorKind::to_string(Self) -> String
+pub impl Show for AccessorKind
+
+#derive(Eq, @debug.Debug)
+pub(all) enum BinOp {
+  Add
+  Sub
+  Mul
+  Div
+  Mod
+  EqEq
+  EqEqEq
+  NotEq
+  NotEqEq
+  Lt
+  Gt
+  LtEq
+  GtEq
+  And
+  Or
+  NullishCoalesce
+  BitAnd
+  BitOr
+  BitXor
+  LShift
+  RShift
+  URShift
+  Exp
+  In
+  Instanceof
+}
+pub fn BinOp::equal(Self, Self) -> Bool
+pub fn BinOp::not_equal(Self, Self) -> Bool
+pub fn BinOp::output(Self, &Logger) -> Unit
+pub fn BinOp::to_repr(Self) -> @debug.Repr
+pub fn BinOp::to_string(Self) -> String
+pub impl Show for BinOp
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ClassField {
+  key : Expr
+  initializer : Expr?
+  computed : Bool
+  is_static : Bool
+  is_private : Bool
+}
+pub fn ClassField::equal(Self, Self) -> Bool
+pub fn ClassField::not_equal(Self, Self) -> Bool
+pub fn ClassField::output(Self, &Logger) -> Unit
+pub fn ClassField::to_repr(Self) -> @debug.Repr
+pub fn ClassField::to_string(Self) -> String
+pub impl Show for ClassField
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ClassMember {
+  Method(ClassMethod)
+  Field(ClassField)
+  StaticBlock(Array[Stmt], @token.Loc)
+}
+pub fn ClassMember::equal(Self, Self) -> Bool
+pub fn ClassMember::not_equal(Self, Self) -> Bool
+pub fn ClassMember::output(Self, &Logger) -> Unit
+pub fn ClassMember::to_repr(Self) -> @debug.Repr
+pub fn ClassMember::to_string(Self) -> String
+pub impl Show for ClassMember
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ClassMethod {
+  key : Expr
+  value : Expr
+  kind : PropKind
+  computed : Bool
+  is_static : Bool
+  is_private : Bool
+}
+pub fn ClassMethod::equal(Self, Self) -> Bool
+pub fn ClassMethod::not_equal(Self, Self) -> Bool
+pub fn ClassMethod::output(Self, &Logger) -> Unit
+pub fn ClassMethod::to_repr(Self) -> @debug.Repr
+pub fn ClassMethod::to_string(Self) -> String
+pub impl Show for ClassMethod
+
+#derive(Eq, @debug.Debug)
+pub(all) enum CompoundOp {
+  AddAssign
+  SubAssign
+  MulAssign
+  DivAssign
+  ModAssign
+  ExpAssign
+  BitAndAssign
+  BitOrAssign
+  BitXorAssign
+  LShiftAssign
+  RShiftAssign
+  URShiftAssign
+  LogicalAndAssign
+  LogicalOrAssign
+  NullishAssign
+}
+pub fn CompoundOp::equal(Self, Self) -> Bool
+pub fn CompoundOp::not_equal(Self, Self) -> Bool
+pub fn CompoundOp::output(Self, &Logger) -> Unit
+pub fn CompoundOp::to_repr(Self) -> @debug.Repr
+pub fn CompoundOp::to_string(Self) -> String
+pub impl Show for CompoundOp
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ExportSpecifier {
+  local_name : String
+  exported : String
+}
+pub fn ExportSpecifier::equal(Self, Self) -> Bool
+pub fn ExportSpecifier::not_equal(Self, Self) -> Bool
+pub fn ExportSpecifier::output(Self, &Logger) -> Unit
+pub fn ExportSpecifier::to_repr(Self) -> @debug.Repr
+pub fn ExportSpecifier::to_string(Self) -> String
+pub impl Show for ExportSpecifier
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Expr {
+  NumberLit(Double, @token.LexForm, @token.Loc)
+  StringLit(String, Bool, @token.LexForm, @token.Loc)
+  BoolLit(Bool, @token.Loc)
+  NullLit(@token.Loc)
+  UndefinedLit(@token.Loc)
+  ArrayHole(@token.Loc)
+  Ident(String, @token.Loc)
+  Binary(BinOp, Expr, Expr, @token.Loc)
+  Unary(UnaryOp, Expr, @token.Loc)
+  Assign(String, Expr, @token.Loc)
+  Call(Expr, Array[Expr], @token.Loc)
+  Member(Expr, String, @token.Loc)
+  Ternary(Expr, Expr, Expr, @token.Loc)
+  FuncExpr(String?, Array[String], Array[Stmt], @token.Loc, String?)
+  FuncExprExt(String?, Array[Param], String?, Array[Stmt], @token.Loc, String?)
+  Grouping(Expr, @token.Loc)
+  ObjectLit(Array[Property], @token.Loc)
+  ArrayLit(Array[Expr], @token.Loc)
+  ComputedMember(Expr, Expr, @token.Loc)
+  MemberAssign(Expr, String, Expr, @token.Loc)
+  PrivateMemberAssign(Expr, String, Expr, @token.Loc)
+  ComputedAssign(Expr, Expr, Expr, @token.Loc)
+  NewExpr(Expr, Array[Expr], @token.Loc)
+  ThisExpr(@token.Loc)
+  UpdateExpr(UpdateOp, Expr, Bool, @token.Loc)
+  CompoundAssign(CompoundOp, Expr, Expr, @token.Loc)
+  Comma(Expr, Expr, @token.Loc)
+  TemplateLit(Array[(String, String?)], Array[Expr], @token.Loc)
+  ArrowFunc(Array[String], Array[Stmt], @token.Loc, String?)
+  ArrowFuncExt(Array[Param], String?, Array[Stmt], @token.Loc, String?)
+  SpreadExpr(Expr, @token.Loc)
+  RegexLit(String, String, @token.Loc)
+  DestructureAssign(Pattern, Expr, @token.Loc)
+  OptionalMember(Expr, String, @token.Loc)
+  OptionalComputedMember(Expr, Expr, @token.Loc)
+  OptionalCall(Expr, Array[Expr], @token.Loc)
+  ChainMember(Expr, String, @token.Loc)
+  ChainComputedMember(Expr, Expr, @token.Loc)
+  ClassExpr(String?, Expr?, Array[ClassMember], @token.Loc, String?)
+  SuperCall(Array[Expr], @token.Loc)
+  SuperMember(String, @token.Loc)
+  SuperComputedMember(Expr, @token.Loc)
+  SuperMemberAssign(String, Expr, @token.Loc)
+  SuperComputedAssign(Expr, Expr, @token.Loc)
+  NewTargetExpr(@token.Loc)
+  TaggedTemplate(Expr, Array[(String, String?)], Array[Expr], @token.Loc)
+  GeneratorExpr(String?, Array[String], Array[Stmt], @token.Loc, String?)
+  GeneratorExprExt(String?, Array[Param], String?, Array[Stmt], @token.Loc, String?)
+  YieldExpr(Expr?, Bool, @token.Loc)
+  AsyncFuncExpr(String?, Array[String], Array[Stmt], @token.Loc, String?)
+  AsyncFuncExprExt(String?, Array[Param], String?, Array[Stmt], @token.Loc, String?)
+  AsyncArrowFunc(Array[String], Array[Stmt], @token.Loc, String?)
+  AsyncArrowFuncExt(Array[Param], String?, Array[Stmt], @token.Loc, String?)
+  AsyncGeneratorExpr(String?, Array[String], Array[Stmt], @token.Loc, String?)
+  AsyncGeneratorExprExt(String?, Array[Param], String?, Array[Stmt], @token.Loc, String?)
+  AwaitExpr(Expr, @token.Loc)
+  WebCompatCallAssign(Expr, Expr, @token.Loc)
+  PrivateIdent(String, @token.Loc)
+  PrivateMember(Expr, String, @token.Loc)
+  OptionalPrivateMember(Expr, String, @token.Loc)
+  ChainPrivateMember(Expr, String, @token.Loc)
+}
+pub fn Expr::equal(Self, Self) -> Bool
+pub fn Expr::not_equal(Self, Self) -> Bool
+pub fn Expr::output(Self, &Logger) -> Unit
+pub fn Expr::to_repr(Self) -> @debug.Repr
+pub fn Expr::to_string(Self) -> String
+pub impl Show for Expr
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ImportSpecifier {
+  local_name : String
+  imported : String
+}
+pub fn ImportSpecifier::equal(Self, Self) -> Bool
+pub fn ImportSpecifier::not_equal(Self, Self) -> Bool
+pub fn ImportSpecifier::output(Self, &Logger) -> Unit
+pub fn ImportSpecifier::to_repr(Self) -> @debug.Repr
+pub fn ImportSpecifier::to_string(Self) -> String
+pub impl Show for ImportSpecifier
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Param {
+  name : String
+  default_val : Expr?
+  pattern : Pattern?
+  is_rest_pattern : Bool
+}
+pub fn Param::equal(Self, Self) -> Bool
+pub fn Param::not_equal(Self, Self) -> Bool
+pub fn Param::output(Self, &Logger) -> Unit
+pub fn Param::to_repr(Self) -> @debug.Repr
+pub fn Param::to_string(Self) -> String
+pub impl Show for Param
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Pattern {
+  IdentPat(String)
+  ArrayPat(Array[Pattern?], Pattern?)
+  ObjectPat(Array[PropPat], Pattern?)
+  DefaultPat(Pattern, Expr)
+  AssignTarget(Expr)
+}
+pub fn Pattern::equal(Self, Self) -> Bool
+pub fn Pattern::not_equal(Self, Self) -> Bool
+pub fn Pattern::output(Self, &Logger) -> Unit
+pub fn Pattern::to_repr(Self) -> @debug.Repr
+pub fn Pattern::to_string(Self) -> String
+pub impl Show for Pattern
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Program {
+  stmts : Array[Stmt]
+}
+pub fn Program::equal(Self, Self) -> Bool
+pub fn Program::not_equal(Self, Self) -> Bool
+pub fn Program::output(Self, &Logger) -> Unit
+pub fn Program::to_repr(Self) -> @debug.Repr
+pub fn Program::to_string(Self) -> String
+pub impl Show for Program
+
+#derive(Eq, @debug.Debug)
+pub(all) enum PropKey {
+  Static(String, @token.LexForm, @token.Loc)
+  Computed(Expr)
+}
+pub fn PropKey::equal(Self, Self) -> Bool
+pub fn PropKey::not_equal(Self, Self) -> Bool
+pub fn PropKey::output(Self, &Logger) -> Unit
+pub fn PropKey::to_repr(Self) -> @debug.Repr
+pub fn PropKey::to_string(Self) -> String
+pub impl Show for PropKey
+
+#derive(Eq, @debug.Debug)
+pub(all) enum PropKind {
+  Init
+  Get
+  Set
+  Spread
+}
+pub fn PropKind::equal(Self, Self) -> Bool
+pub fn PropKind::not_equal(Self, Self) -> Bool
+pub fn PropKind::output(Self, &Logger) -> Unit
+pub fn PropKind::to_repr(Self) -> @debug.Repr
+pub fn PropKind::to_string(Self) -> String
+pub impl Show for PropKind
+
+#derive(Eq, @debug.Debug)
+pub(all) struct PropPat {
+  key : String
+  key_lex_form : @token.LexForm
+  key_loc : @token.Loc
+  value : Pattern
+  default_val : Expr?
+  computed_key : Expr?
+}
+pub fn PropPat::equal(Self, Self) -> Bool
+pub fn PropPat::not_equal(Self, Self) -> Bool
+pub fn PropPat::output(Self, &Logger) -> Unit
+pub fn PropPat::to_repr(Self) -> @debug.Repr
+pub fn PropPat::to_string(Self) -> String
+pub impl Show for PropPat
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Property {
+  Shorthand(String, Expr, @token.Loc)
+  ProtoSetter(Expr, @token.LexForm, @token.Loc)
+  KeyValue(PropKey, Expr)
+  Method(PropKey, Expr)
+  Accessor(PropKey, AccessorKind, Expr)
+  Spread(Expr)
+}
+pub fn Property::equal(Self, Self) -> Bool
+pub fn Property::not_equal(Self, Self) -> Bool
+pub fn Property::output(Self, &Logger) -> Unit
+pub fn Property::to_repr(Self) -> @debug.Repr
+pub fn Property::to_string(Self) -> String
+pub impl Show for Property
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Stmt {
+  ExprStmt(Expr, @token.Loc)
+  VarDecl(VarKind, String, Expr?, @token.Loc)
+  Block(Array[Stmt], @token.Loc)
+  StmtList(Array[Stmt], @token.Loc)
+  IfStmt(Expr, Stmt, Stmt?, @token.Loc)
+  WhileStmt(Expr, Stmt, @token.Loc)
+  ForStmt(Stmt?, Expr?, Expr?, Stmt, @token.Loc)
+  FuncDecl(String, Array[String], Array[Stmt], @token.Loc, String?)
+  FuncDeclExt(String, Array[Param], String?, Array[Stmt], @token.Loc, String?)
+  ReturnStmt(Expr?, @token.Loc)
+  BreakStmt(String?, @token.Loc)
+  ContinueStmt(String?, @token.Loc)
+  ThrowStmt(Expr, @token.Loc)
+  TryCatchStmt(Array[Stmt], Pattern?, Array[Stmt]?, Array[Stmt]?, @token.Loc)
+  SwitchStmt(Expr, Array[SwitchCase], @token.Loc)
+  DoWhileStmt(Stmt, Expr, @token.Loc)
+  ForInStmt(VarKind?, String, Expr, Stmt, @token.Loc)
+  ForOfStmt(VarKind?, String, Expr, Stmt, @token.Loc)
+  ForInStmtPat(VarKind?, Pattern, Expr, Stmt, @token.Loc)
+  ForOfStmtPat(VarKind?, Pattern, Expr, Stmt, @token.Loc)
+  ForInExpr(Expr, Expr, Stmt, @token.Loc)
+  ForOfExpr(Expr, Expr, Stmt, @token.Loc)
+  AsyncForOfStmt(VarKind?, String, Expr, Stmt, @token.Loc)
+  AsyncForOfStmtPat(VarKind?, Pattern, Expr, Stmt, @token.Loc)
+  AsyncForOfExpr(Expr, Expr, Stmt, @token.Loc)
+  DestructureDecl(VarKind, Pattern, Expr, @token.Loc)
+  LabeledStmt(String, Stmt, @token.Loc)
+  GeneratorDecl(String, Array[String], Array[Stmt], @token.Loc, String?)
+  GeneratorDeclExt(String, Array[Param], String?, Array[Stmt], @token.Loc, String?)
+  AsyncFuncDecl(String, Array[String], Array[Stmt], @token.Loc, String?)
+  AsyncFuncDeclExt(String, Array[Param], String?, Array[Stmt], @token.Loc, String?)
+  AsyncGeneratorDecl(String, Array[String], Array[Stmt], @token.Loc, String?)
+  AsyncGeneratorDeclExt(String, Array[Param], String?, Array[Stmt], @token.Loc, String?)
+  ClassDecl(String, Expr?, Array[ClassMember], @token.Loc, String?)
+  WithStmt(Expr, Stmt, @token.Loc)
+  ImportDecl(String?, Array[ImportSpecifier], String?, String, @token.LexForm, @token.Loc)
+  ExportNamedDecl(Stmt?, Array[ExportSpecifier], String?, @token.LexForm, @token.Loc)
+  ExportDefaultDecl(Expr, @token.Loc)
+  ExportAllDecl(String?, String, @token.LexForm, @token.Loc)
+}
+pub fn Stmt::equal(Self, Self) -> Bool
+pub fn Stmt::loc(Self) -> @token.Loc
+pub fn Stmt::not_equal(Self, Self) -> Bool
+pub fn Stmt::output(Self, &Logger) -> Unit
+pub fn Stmt::to_repr(Self) -> @debug.Repr
+pub fn Stmt::to_string(Self) -> String
+pub impl Show for Stmt
+
+#derive(Eq, @debug.Debug)
+pub(all) struct SwitchCase {
+  condition : Expr?
+  body : Array[Stmt]
+}
+pub fn SwitchCase::equal(Self, Self) -> Bool
+pub fn SwitchCase::not_equal(Self, Self) -> Bool
+pub fn SwitchCase::output(Self, &Logger) -> Unit
+pub fn SwitchCase::to_repr(Self) -> @debug.Repr
+pub fn SwitchCase::to_string(Self) -> String
+pub impl Show for SwitchCase
+
+#derive(Eq, @debug.Debug)
+pub(all) enum UnaryOp {
+  Neg
+  Pos
+  Not
+  Typeof
+  Void
+  Delete
+  BitNot
+}
+pub fn UnaryOp::equal(Self, Self) -> Bool
+pub fn UnaryOp::not_equal(Self, Self) -> Bool
+pub fn UnaryOp::output(Self, &Logger) -> Unit
+pub fn UnaryOp::to_repr(Self) -> @debug.Repr
+pub fn UnaryOp::to_string(Self) -> String
+pub impl Show for UnaryOp
+
+#derive(Eq, @debug.Debug)
+pub(all) enum UpdateOp {
+  Increment
+  Decrement
+}
+pub fn UpdateOp::equal(Self, Self) -> Bool
+pub fn UpdateOp::not_equal(Self, Self) -> Bool
+pub fn UpdateOp::output(Self, &Logger) -> Unit
+pub fn UpdateOp::to_repr(Self) -> @debug.Repr
+pub fn UpdateOp::to_string(Self) -> String
+pub impl Show for UpdateOp
+
+#derive(Eq, @debug.Debug)
+pub(all) enum VarKind {
+  LetKind
+  ConstKind
+  VarKind
+}
+pub fn VarKind::equal(Self, Self) -> Bool
+pub fn VarKind::not_equal(Self, Self) -> Bool
+pub fn VarKind::output(Self, &Logger) -> Unit
+pub fn VarKind::to_repr(Self) -> @debug.Repr
+pub fn VarKind::to_string(Self) -> String
+pub impl Show for VarKind
+
+// Type aliases
+
+// Traits

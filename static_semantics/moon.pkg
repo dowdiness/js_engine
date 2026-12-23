@@ -1,9 +1,0 @@
-import {
-  "dowdiness/js_engine/ast",
-  "dowdiness/js_engine/errors",
-}
-
-import {
-  "dowdiness/js_engine/parser",
-  "dowdiness/js_engine/token",
-} for "test"

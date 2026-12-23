@@ -61,7 +61,7 @@ and MoonBit terms for contributors reading the source code.
 | Term | Aliases / Related | Definition |
 |------|-------------------|------------|
 | **bytecode VM** | `compiler/` | Default execution path for eligible code: lowers AST to bytecode and executes it on a register/stack VM, falling back to the tree-walking evaluator for unsupported syntax. |
-| **tree-walking evaluator** | `interpreter/runtime/` | Evaluator that traverses AST nodes directly; serves as the fallback path alongside the bytecode VM. |
+| **tree-walking evaluator** | `src/internal/vm/runtime/` | Evaluator that traverses AST nodes directly; serves as the fallback path alongside the bytecode VM. |
 | **Interpreter** | — | Internal runtime struct holding a realm's global environment, `globalThis`, `RealmState`, and reference to its `AgentState`. |
 | **Value** (internal) | `@runtime.Value` | Internal sum type representing all JS values: primitives (`Number`, `String_`, `Bool`, `Null`, `Undefined`, `Symbol`) and object/exotic variants (`Object`, `Array`, `Map`, `Set`, `Promise`, `Proxy`). |
 | **ObjectData** & **ObjectKind** | — | Internal struct for JS objects (`PropertyBag`, `prototype`, `extensible`, `class_name`) paired with an `ObjectKind` ADT distinguishing `Ordinary` objects and typed variants (`Callable`, `ArrayBuffer`, `TypedArray`, `DataView`, `Generator`, boxed primitives, `Date`, `RegExp`, iterators, etc.). |

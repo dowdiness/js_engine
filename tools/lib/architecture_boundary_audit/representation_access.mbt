@@ -546,10 +546,11 @@ fn discover_representation_accesses(
 
 ///|
 fn representation_area(path : String) -> String {
-  if path.has_prefix("compiler/") || path == "compiler" {
+  if path.has_prefix("src/internal/vm/compiler/") ||
+    path == "src/internal/vm/compiler" {
     "compiler"
-  } else if path.has_prefix("interpreter/stdlib/") ||
-    path == "interpreter/stdlib" {
+  } else if path.has_prefix("src/internal/builtins/") ||
+    path == "src/internal/builtins" {
     "stdlib"
   } else {
     "unknown"

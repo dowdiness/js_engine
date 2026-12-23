@@ -72,10 +72,10 @@ stack-safety-test:
 		*) echo "PROFILE must be debug or release (got $(PROFILE))" >&2; exit 2;; \
 	esac; \
 	moon test --target "$(TARGET)" $$release \
-		interpreter/stack_safety_test.mbt \
-		interpreter/runtime/activation_dispatch_stack_safety_wbtest.mbt \
-		interpreter/runtime/activation_dispatch_numeric_activation_wbtest.mbt \
-		interpreter/runtime/execution_control_dispatch_wbtest.mbt && \
+		src/internal/builtins/stack_safety_test.mbt \
+		src/internal/vm/runtime/activation_dispatch_stack_safety_wbtest.mbt \
+		src/internal/vm/runtime/activation_dispatch_numeric_activation_wbtest.mbt \
+		src/internal/vm/runtime/execution_control_dispatch_wbtest.mbt && \
 	(cd tests && \
 		moon check --deny-warn --target "$(TARGET)" harness budget_suite default candidate && \
 		moon test --target "$(TARGET)" $$release candidate/repeat_guardrail_test.mbt default/stack_safety_test.mbt default/bounded_eval_test.mbt default/bounded_call_json_test.mbt default/repeat_guardrail_test.mbt)
@@ -105,7 +105,7 @@ microtask-graduation-test:
 		*) echo "PROFILE must be debug or release (got $(PROFILE))" >&2; exit 2;; \
 	esac; \
 	moon test --target "$(TARGET)" $$release \
-		compiler/promise_microtasks_wbtest.mbt
+		src/internal/vm/compiler/promise_microtasks_wbtest.mbt
 
 # Reproduce the stable embedding usage baselines with recorded run metadata.
 embedding-baseline:
@@ -284,7 +284,7 @@ jetstream3-reference-experiment-test:
 # Measurement-only experiment. The workflow acquires the pinned jsvu payloads;
 # this target builds js_engine once and retains both mirrored passes as evidence.
 jetstream3-reference-experiment: jetstream3-reference-experiment-test jetstream3-source native-core-bundle
-	moon build --target native --release cmd/main
+	moon build --target native --release src/cmd/main
 	node scripts/jetstream3_reference_experiment.js \
 		--jetstream "$(JETSTREAM3_DIR)" \
 		--engine ./_build/native/release/build/cmd/main/main.exe \
@@ -297,7 +297,7 @@ jetstream3-reference-experiment: jetstream3-reference-experiment-test jetstream3
 # JSON artifact without failing this target; acquisition or runner
 # infrastructure failures still fail it.
 jetstream3-admission: jetstream3-admission-test jetstream3-source native-core-bundle
-	moon build --target native --release cmd/main
+	moon build --target native --release src/cmd/main
 	node scripts/jetstream3_admission.js \
 		--jetstream "$(JETSTREAM3_DIR)" \
 		--jetstream-commit "$(JETSTREAM3_COMMIT)" \
@@ -351,7 +351,7 @@ compat-table-test:
 # Run feature-coverage diagnostics. Expected feature failures are report data;
 # only runner/infrastructure failures make this target fail.
 compat-table: compat-table-test compat-table-download native-core-bundle
-	moon build --target native --release cmd/main
+	moon build --target native --release src/cmd/main
 	node scripts/compat_table_runner.js \
 		--compat-table "$(COMPAT_TABLE_DIR)" \
 		--compat-table-commit "$(COMPAT_TABLE_COMMIT)" \
@@ -412,7 +412,7 @@ test262-runner-mbt: test262-runner-mbt-test
 test262: build test262-download
 	(cd tools && moon build --target native cmd/test262_runner)
 	./tools/_build/native/debug/build/cmd/test262_runner/test262_runner.exe \
-		--engine "moon run cmd/main -- -e" \
+		--engine "moon run src/cmd/main -- -e" \
 		--test262 ./test262 \
 		--output test262-results.json
 
@@ -420,7 +420,7 @@ test262: build test262-download
 test262-quick: build test262-download
 	(cd tools && moon build --target native cmd/test262_runner)
 	./tools/_build/native/debug/build/cmd/test262_runner/test262_runner.exe \
-		--engine "moon run cmd/main -- -e" \
+		--engine "moon run src/cmd/main -- -e" \
 		--test262 ./test262 \
 		--filter "language/literals" \
 		--timeout 120 \
@@ -431,7 +431,7 @@ test262-quick: build test262-download
 test262-filter: build test262-download
 	(cd tools && moon build --target native cmd/test262_runner)
 	./tools/_build/native/debug/build/cmd/test262_runner/test262_runner.exe \
-		--engine "moon run cmd/main -- -e" \
+		--engine "moon run src/cmd/main -- -e" \
 		--test262 ./test262 \
 		--filter "$(FILTER)" \
 		--timeout 120 \
@@ -516,7 +516,7 @@ validate-docs-skip-policy: validate-docs-skip-policy-test
 validate-docs-skip-policy-test:
 	python3 -m unittest scripts/test_validate_docs_skip_policy.py -v
 
-# Regenerate lexer/unicode_id.mbt and interpreter/stdlib/unicode_case_folding.mbt
+# Regenerate src/internal/frontend/lexer/unicode_id.mbt and src/internal/builtins/unicode_case_folding.mbt
 # from DerivedCoreProperties.txt and CaseFolding.txt.
 # Pass UNICODE_VERSION=X.Y.Z to target a specific Unicode release (default: 17.0.0).
 # MoonBit native is authoritative.

@@ -27,8 +27,8 @@ shared. Static facts such as strictness, declaration plans, early errors,
 capture analysis, dynamic-scope analysis, and source identity belong in
 `static_semantics` preparation products. JavaScript internal methods belong
 behind runtime-operation interfaces. The dependency remains `compiler` →
-`runtime`: `compiler/moon.pkg` imports `interpreter/runtime`, while
-`interpreter/runtime/moon.pkg` does not import `compiler`.
+`runtime`: `src/internal/vm/src/internal/vm/compiler/moon.pkg` imports `src/internal/vm/runtime`, while
+`src/internal/vm/runtime/moon.pkg` does not import `src/internal/vm/compiler`.
 
 That leaves a narrower question. Does another executable layer remove complexity
 from more than one current consumer, or does it merely translate once into the
@@ -434,7 +434,7 @@ executable language.
 
 This decision was checked against `compiler/bytecode_ir.mbt`,
 `compiler/bytecode_lower.mbt`, `compiler/bytecode_vm.mbt`,
-`compiler/closure_conversion.mbt`, `compiler/moon.pkg`, and
-`interpreter/runtime/moon.pkg`;
+`compiler/closure_conversion.mbt`, `src/internal/vm/compiler/moon.pkg`, and
+`src/internal/vm/runtime/moon.pkg`;
 and the activation continuation contract
 ([engine-activation-continuation-contract.md](engine-activation-continuation-contract.md)).

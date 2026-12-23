@@ -89,7 +89,7 @@ def ignored(path: str, globs: list[str]) -> bool:
 def compiler_sources(root: Path, data: dict[str, Any]) -> Iterator[Path]:
     globs = data.get("ignore_globs", [])
     for scan_root in data.get("scan_roots", []):
-        if scan_root != "compiler":
+        if scan_root != "src/internal/vm/compiler":
             continue
         for path in sorted((root / scan_root).rglob("*.mbt")):
             rel = path.relative_to(root).as_posix()
@@ -126,7 +126,7 @@ def member_owner(root: Path, rel: str, line: int, column: int, field: str) -> st
     definition_path = (
         reported_path if reported_path.is_absolute() else root / reported_path
     ).resolve()
-    runtime_root = (root / "interpreter/runtime").resolve()
+    runtime_root = (root / "src/internal/vm/runtime").resolve()
     if not definition_path.is_relative_to(runtime_root):
         return None
     return f"@runtime.{struct_match.group(1)}"
@@ -239,8 +239,8 @@ pub fn runtime_representation_audit_wrapper_tmp(
 
 @contextmanager
 def fixture(root: Path) -> Iterator[Path]:
-    path = root / "compiler/runtime_representation_audit_fixture_tmp.mbt"
-    wrapper = root / "compiler/runtime_representation_audit_wrapper_tmp.mbt"
+    path = root / "src/internal/vm/compiler/runtime_representation_audit_fixture_tmp.mbt"
+    wrapper = root / "src/internal/vm/compiler/runtime_representation_audit_wrapper_tmp.mbt"
     path.unlink(missing_ok=True)
     wrapper.unlink(missing_ok=True)
     try:
@@ -280,7 +280,7 @@ def self_test(root: Path) -> None:
             check=False,
         )
         expected_failure = (
-            "compiler/runtime_representation_audit_fixture_tmp.mbt"
+            "src/internal/vm/compiler/runtime_representation_audit_fixture_tmp.mbt"
             in from_non_root.stderr
             and "runtime-environment-bindings-field" in from_non_root.stderr
         )
@@ -292,7 +292,7 @@ def self_test(root: Path) -> None:
             )
     resolution_failed_closed = False
     try:
-        member_owner(root, "compiler/bytecode_vm.mbt", 1, 1, "bindings")
+        member_owner(root, "src/internal/vm/compiler/bytecode_vm.mbt", 1, 1, "bindings")
     except RuntimeError:
         resolution_failed_closed = True
     if not resolution_failed_closed:

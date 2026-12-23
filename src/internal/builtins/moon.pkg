@@ -1,0 +1,21 @@
+import {
+  "dowdiness/js_engine/internal/vm/runtime",
+  "dowdiness/js_engine/internal/frontend/static_semantics",
+  "dowdiness/js_engine/internal/frontend/ast",
+  "dowdiness/js_engine/internal/frontend/token",
+  "dowdiness/js_engine/internal/errors",
+  "dowdiness/js_engine/internal/frontend/regexp_syntax",
+  "dowdiness/js_engine/internal/frontend/parser",
+  "moonbitlang/core/string",
+  "moonbitlang/core/math",
+  "moonbitlang/core/env",
+  "moonbitlang/core/set",
+  "moonbit-community/normalization",
+}
+
+import {
+  "dowdiness/js_engine/internal/errors",
+  "dowdiness/js_engine/internal/frontend/parser",
+  "dowdiness/js_engine/internal/frontend/token",
+  "dowdiness/js_engine/internal/vm/runtime",
+} for "test"

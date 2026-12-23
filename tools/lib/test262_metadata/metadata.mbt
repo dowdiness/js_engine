@@ -7,10 +7,10 @@ const SKIP_METADATA_SCHEMA_VERSION = 1
 /// Keep the fields private so consumers use `skip_reason` instead of copying
 /// classification logic.
 #derive(Debug)
-pub struct SkipMetadata {
-  priv features : @set.Set[String]
-  priv flags : @set.Set[String]
-  priv path_suffixes : Map[String, String]
+struct SkipMetadata {
+  features : @set.Set[String]
+  flags : @set.Set[String]
+  path_suffixes : Map[String, String]
 }
 
 ///|

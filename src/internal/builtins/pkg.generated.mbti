@@ -1,0 +1,118 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "dowdiness/js_engine/internal/builtins"
+
+import {
+  "dowdiness/js_engine/internal/vm/runtime",
+}
+
+// Values
+pub fn create_list_from_array_like(@runtime.Interpreter, @runtime.Value) -> Array[@runtime.Value] raise
+
+pub fn get_array_method(@runtime.ArrayData, String, @runtime.RealmState) -> @runtime.Value
+
+pub fn get_array_method_with_interp(@runtime.ArrayData, String, @runtime.RealmState) -> @runtime.Value
+
+pub fn get_map_method(@runtime.MapData, String, @runtime.RealmState) -> @runtime.Value
+
+pub fn get_number_method(@runtime.Value, String, @runtime.RealmState) -> @runtime.Value
+
+pub fn get_promise_method(@runtime.PromiseData, String, @runtime.RealmState) -> @runtime.Value
+
+pub fn get_regexp_string_iterator_proto(@runtime.RealmState) -> @runtime.Value
+
+pub fn get_set_method(@runtime.SetData, String, @runtime.RealmState) -> @runtime.Value
+
+pub fn get_string_method(String, String, @runtime.RealmState, annex_b? : Bool) -> @runtime.Value
+
+pub fn get_typedarray_prop(@runtime.ObjectData, String) -> @runtime.Value
+
+pub fn get_weakmap_method(String, @runtime.RealmState) -> @runtime.Value
+
+pub fn get_weakset_method(String, @runtime.RealmState) -> @runtime.Value
+
+pub fn make_accessor_desc_obj(@runtime.Value, @runtime.Value, Bool, Bool, realm_state? : @runtime.RealmState?) -> @runtime.Value
+
+pub fn make_arraybuffer_object(Int32, @runtime.Value) -> @runtime.Value raise
+
+pub fn make_data_desc_obj(@runtime.Value, Bool, Bool, Bool, realm_state? : @runtime.RealmState?) -> @runtime.Value
+
+pub fn make_regex_match_array(RegexMatch, String) -> @runtime.Value
+
+pub fn make_regexp_object(String, String) -> @runtime.Value raise
+
+pub fn make_regexp_object_with_realm_state(String, String, @runtime.RealmState) -> @runtime.Value raise
+
+pub fn make_typedarray_object(@runtime.TypedArrayKind, Int32, @runtime.Value, @runtime.Environment) -> @runtime.Value raise
+
+pub fn new_interpreter(annex_b? : Bool, agent? : @runtime.AgentState, setup_test262_harness? : Bool) -> @runtime.Interpreter
+
+pub fn profile_setup_builtins_with_realm_state(@runtime.Environment, @runtime.RealmState, annex_b? : Bool) -> Array[(String, Double)]
+
+pub fn regex_match_at(String, String, String, Int32) -> RegexMatch? raise
+
+pub fn regex_search(String, String, String, start_pos? : Int32) -> RegexMatch? raise
+
+pub fn regex_search_all(String, String, String) -> Array[RegexMatch] raise
+
+pub fn same_value(@runtime.Value, @runtime.Value) -> Bool
+
+pub fn same_value_zero(@runtime.Value, @runtime.Value) -> Bool
+
+pub fn setup_arraybuffer_builtins(@runtime.Environment, @runtime.WellKnownSymbols, @runtime.RealmState) -> Unit
+
+pub fn setup_builtins_with_realm_state(@runtime.Environment, @runtime.RealmState, annex_b? : Bool) -> Unit
+
+pub fn setup_dataview_builtins(@runtime.Environment, @runtime.WellKnownSymbols, @runtime.RealmState) -> Unit
+
+pub fn setup_date_builtins(@runtime.Environment, @runtime.WellKnownSymbols, @runtime.RealmState) -> Unit
+
+pub fn setup_harness_builtins(@runtime.Environment, @runtime.Value) -> Unit
+
+pub fn setup_map_set_builtins(@runtime.Environment, @runtime.RealmState) -> Unit
+
+pub fn setup_object_builtins(@runtime.Environment, @runtime.RealmState) -> Unit
+
+pub fn setup_promise(@runtime.Environment, @runtime.RealmState) -> Unit
+
+pub fn setup_string_prototype(@runtime.Value, @runtime.RealmState, annex_b? : Bool) -> Unit
+
+pub fn setup_typedarray_builtins(@runtime.Environment, @runtime.WellKnownSymbols, @runtime.RealmState) -> Unit
+
+pub fn setup_weakmap_set_builtins(@runtime.Environment, @runtime.WellKnownSymbols, @runtime.RealmState) -> Unit
+
+pub fn strict_equal_val(@runtime.Value, @runtime.Value) -> Bool
+
+pub fn string_match_regex(String, String, String) -> @runtime.Value
+
+pub fn string_replace_regex(String, String, String, String) -> @runtime.Value
+
+pub fn string_replace_regex_func(String, String, String, @runtime.Value) -> @runtime.Value raise
+
+pub fn string_search_regex(String, String, String) -> @runtime.Value
+
+pub fn substring(Array[Char], Int32, Int32) -> String
+
+pub fn this_to_string(@runtime.Value) -> String raise
+
+pub fn typed_array_species_create(@runtime.Interpreter, @runtime.Value, Array[@runtime.Value]) -> @runtime.Value raise
+
+pub fn typedarray_get_index(@runtime.ObjectData, Int32) -> @runtime.Value
+
+pub fn typedarray_is_valid_index(@runtime.ObjectData, Int32) -> Bool
+
+pub fn typedarray_set_index(@runtime.ObjectData, Int32, Double) -> Unit
+
+pub fn utf16_length(String) -> Int32
+
+pub fn validate_typed_array(@runtime.Value, String) -> (@runtime.ObjectData, @runtime.TypedArrayData) raise
+
+pub fn validate_typedarray_buffer(@runtime.ObjectData) -> Unit raise
+
+// Errors
+
+// Types and methods
+type RegexMatch
+
+// Type aliases
+
+// Traits

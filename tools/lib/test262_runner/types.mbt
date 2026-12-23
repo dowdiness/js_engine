@@ -132,9 +132,9 @@ pub extend ProcessCapture with @debug.Debug::{to_repr}
 
 ///|
 #derive(Debug)
-pub struct HarnessOptions {
-  priv helpers : Array[String]
-  priv atomics_timeout_profile : String
+struct HarnessOptions {
+  helpers : Array[String]
+  atomics_timeout_profile : String
 }
 
 ///|
@@ -291,25 +291,25 @@ fn HarnessOptions::transform_include(
 
 ///|
 #derive(Debug)
-pub struct RunnerConfig {
-  priv engine : String?
-  priv test262 : String
-  priv filter : String
-  priv tests_file : String
-  priv start : Int32
-  priv count : Int32?
-  priv shard : (Int32, Int32)?
-  priv resume_from : String
-  priv log : String
-  priv merged_log : String
-  priv timeout : Int32
-  priv threads : Int32?
-  priv output : String
-  priv summary : Bool
-  priv verbose : Bool
-  priv mode : String
-  priv harness_options : HarnessOptions
-  priv repo_root : String
+struct RunnerConfig {
+  engine : String?
+  test262 : String
+  filter : String
+  tests_file : String
+  start : Int32
+  count : Int32?
+  shard : (Int32, Int32)?
+  resume_from : String
+  log : String
+  merged_log : String
+  timeout : Int32
+  threads : Int32?
+  output : String
+  summary : Bool
+  verbose : Bool
+  mode : String
+  harness_options : HarnessOptions
+  repo_root : String
 }
 
 ///|

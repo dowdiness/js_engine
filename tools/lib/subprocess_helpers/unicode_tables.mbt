@@ -103,11 +103,11 @@ const CASE_FOLD_LOOKUP_FNS =
 
 ///|
 #derive(Debug)
-pub struct UnicodeConfig {
-  priv unicode_version : String
-  priv output : String
-  priv case_fold_output : String?
-  priv fetch_timeout_ms : Int32
+struct UnicodeConfig {
+  unicode_version : String
+  output : String
+  case_fold_output : String?
+  fetch_timeout_ms : Int32
 }
 
 ///|

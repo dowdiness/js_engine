@@ -7,7 +7,7 @@ CONSUMER_MOD="$REPO_ROOT/tests/moon.mod"
 WORKLOADS_MOD="$REPO_ROOT/workloads/moon.mod"
 EXAMPLES_MOD="$REPO_ROOT/examples/moon.mod"
 PLAYGROUND_MOD="$REPO_ROOT/playground/moon.mod"
-CLI_MAIN="$REPO_ROOT/cmd/main/main.mbt"
+CLI_MAIN="$REPO_ROOT/src/cmd/main/main.mbt"
 CHANGELOG="$REPO_ROOT/CHANGELOG.md"
 
 VERSION=$(sed -nE 's/^version = "([0-9]+\.[0-9]+\.[0-9]+)"$/\1/p' "$ROOT_MOD")

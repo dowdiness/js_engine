@@ -87,7 +87,7 @@ jobs:
         run: moon update
 
       - name: Build js_engine CLI
-        run: moon build cmd/main --target js --release
+        run: moon build src/cmd/main --target js --release
 
       - name: Verify benchmark commands
         run: |
