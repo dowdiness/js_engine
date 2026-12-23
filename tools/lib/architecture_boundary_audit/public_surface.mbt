@@ -1,35 +1,25 @@
 ///|
-#derive(Debug)
-enum MbtiSurface {
+priv enum MbtiSurface {
   Missing
   InvalidHeader(String)
   Present(Array[String])
 }
 
 ///|
-pub extend MbtiSurface with @debug.Debug::{to_repr}
-
-///|
-#derive(Debug)
-struct PublicPackageSurface {
+priv struct PublicPackageSurface {
   pkg : String
   mbti_path : String
   mbti : MbtiSurface
 }
 
 ///|
-pub extend PublicPackageSurface with @debug.Debug::{to_repr}
-
-///|
 fn is_executable_manifest(source : String) -> Bool {
   for raw_line in source.split("\n") {
-    let owned = raw_line.to_owned()
-    let no_comment = match owned.find("//") {
-      Some(idx) => owned[:idx].to_owned()
-      None => owned
+    let line = match raw_line.find("//") {
+      Some(idx) => raw_line[:idx].trim()
+      None => raw_line.trim()
     }
-    let line = no_comment.trim().to_owned()
-    if line.contains("pkgtype") && line.contains("\"executable\"") {
+    if line =~ re"pkgtype[ \t]*\([ \t]*kind[ \t]*:[ \t]*\"executable\"[ \t]*\)" {
       return true
     }
   }
@@ -37,26 +27,34 @@ fn is_executable_manifest(source : String) -> Bool {
 }
 
 ///|
-fn parse_mbti_header(source : String) -> (String, Array[String]) {
+fn first_quoted_string(view : StringView) -> String? {
+  lexmatch view {
+    (re"\"[^\"]*\"" as quoted, before=_, after=_) =>
+      Some(quoted[1:quoted.length() - 1].to_owned())
+    _ => None
+  }
+}
+
+///|
+fn parse_mbti_header(source : String) -> (String?, Array[String]) {
   let imports : Array[String] = []
-  let mut pkg_name = ""
+  let mut pkg_name : String? = None
   let mut in_import_block = false
   for raw_line in source.split("\n") {
-    let line = raw_line.trim().to_owned()
-    if line.has_prefix("package ") {
-      let strings = quoted_strings(line)
-      if strings.length() > 0 {
-        pkg_name = strings[0]
+    let line = raw_line.trim()
+    if in_import_block {
+      match line {
+        ['}', ..] => in_import_block = false
+        _ => if first_quoted_string(line) is Some(imp) { imports.push(imp) }
       }
-    } else if line.has_prefix("import {") {
-      in_import_block = true
-    } else if in_import_block {
-      if line.has_prefix("}") {
-        in_import_block = false
-      } else {
-        for s in quoted_strings(line) {
-          imports.push(s)
-        }
+    } else {
+      match line {
+        [.. "package ", .. rest] =>
+          if first_quoted_string(rest) is Some(name) {
+            pkg_name = Some(name)
+          }
+        [.. "import {", ..] => in_import_block = true
+        _ => ()
       }
     }
   }
@@ -87,10 +85,7 @@ fn discover_public_library_surfaces(
   mod_name : String,
 ) -> Array[PublicPackageSurface] raise {
   let source_dir = module_source_dir(root)
-  let scan_root = match source_dir {
-    Some(src) => src
-    None => "."
-  }
+  let scan_root = source_dir.unwrap_or(".")
   let manifest_dirs : Array[String] = []
   collect_manifest_dirs(root, scan_root, manifest_dirs)
   manifest_dirs.sort()
@@ -102,9 +97,7 @@ fn discover_public_library_surfaces(
     }
     let manifest_path = @path_utils.join_path(root, manifest_rel_path(rel_dir))
     let manifest_source = @fs.read_file_to_string(manifest_path)
-    if is_executable_manifest(manifest_source) {
-      continue
-    }
+    guard !is_executable_manifest(manifest_source) else { continue }
     let pkg = full_package_name(mod_name, logical_rel)
     let mbti_rel = mbti_path_for_dir(rel_dir)
     let mbti_full = @path_utils.join_path(root, mbti_rel)
@@ -114,14 +107,13 @@ fn discover_public_library_surfaces(
       let (parsed_pkg, imports) = parse_mbti_header(
         @fs.read_file_to_string(mbti_full),
       )
-      if parsed_pkg == "" {
-        MbtiSurface::InvalidHeader("missing package declaration")
-      } else if parsed_pkg != pkg {
-        MbtiSurface::InvalidHeader(
-          "declared package \"\{parsed_pkg}\" does not match expected \"\{pkg}\"",
-        )
-      } else {
-        MbtiSurface::Present(imports)
+      match parsed_pkg {
+        None => MbtiSurface::InvalidHeader("missing package declaration")
+        Some(declared) if declared != pkg =>
+          MbtiSurface::InvalidHeader(
+            "declared package \"\{declared}\" does not match expected \"\{pkg}\"",
+          )
+        Some(_) => MbtiSurface::Present(imports)
       }
     }
     surfaces.push({ pkg, mbti_path: mbti_rel, mbti, })
@@ -153,12 +145,14 @@ fn render_public_surface_report(
       }
     }
   }
+  let expected_set = Set::from_array(expected_public_pkgs)
+  let discovered_set = Set::from_array(surfaces.map(s => s.pkg))
   let unexpected_pkgs : Array[String] = []
   let missing_mbti : Array[String] = []
   let invalid_mbti : Array[String] = []
   let leaked_imports : Array[String] = []
   for surface in surfaces {
-    if !expected_public_pkgs.contains(surface.pkg) {
+    if !expected_set.contains(surface.pkg) {
       unexpected_pkgs.push("\{surface.pkg} (\{surface.mbti_path})")
     }
     match surface.mbti {
@@ -178,7 +172,7 @@ fn render_public_surface_report(
   }
   let missing_pkgs : Array[String] = []
   for expected in expected_public_pkgs {
-    if !surfaces.any(s => s.pkg == expected) {
+    if !discovered_set.contains(expected) {
       missing_pkgs.push(expected)
     }
   }

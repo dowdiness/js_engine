@@ -14,6 +14,13 @@ fn remove_path_recursive(path : String) -> Unit raise {
 }
 
 ///|
+fn with_temp_repo(root : String, body : (String) -> Unit raise) -> Unit raise {
+  remove_path_recursive(root)
+  defer remove_path_recursive(root)
+  body(root)
+}
+
+///|
 fn write_public_surface_fixture(
   root : String,
   rel_path : String,
@@ -59,7 +66,6 @@ fn public_surface_rules_json() -> String {
 
 ///|
 fn create_valid_public_surface_repo(root : String) -> Unit raise {
-  remove_path_recursive(root)
   ensure_public_surface_dirs(root, [
     "scripts", "src", "src/shell", "src/web_apis", "src/cmd", "src/cmd/main", "src/internal",
     "src/internal/vm", "src/internal/vm/runtime",
@@ -153,136 +159,140 @@ test "current repo public surface contract passes" {
 
 ///|
 test "unexpected public library package is rejected" {
-  let root = "/tmp/js_engine_public_surface_unexpected_pkg"
-  create_valid_public_surface_repo(root)
-  ensure_public_surface_dirs(root, ["src/extra"])
-  write_public_surface_fixture(root, "src/extra/moon.pkg", "import {}\n")
-  write_public_surface_fixture(
-    root, "src/extra/pkg.generated.mbti", "package \"dowdiness/js_engine/extra\"\n",
-  )
-  let (_stdout, stderr_lines, code) = run_public_surface_contract(
-    root~,
-    list_surfaces=false,
-  )
-  assert_eq(code, 1)
-  assert_true(
-    stderr_lines.any(line => {
-      line.contains("unexpected public library packages:")
-    }),
-  )
-  assert_true(
-    stderr_lines.any(line => line.contains("dowdiness/js_engine/extra")),
-  )
+  with_temp_repo("/tmp/js_engine_public_surface_unexpected_pkg", root => {
+    create_valid_public_surface_repo(root)
+    ensure_public_surface_dirs(root, ["src/extra"])
+    write_public_surface_fixture(root, "src/extra/moon.pkg", "import {}\n")
+    write_public_surface_fixture(
+      root, "src/extra/pkg.generated.mbti", "package \"dowdiness/js_engine/extra\"\n",
+    )
+    let (_stdout, stderr_lines, code) = run_public_surface_contract(
+      root~,
+      list_surfaces=false,
+    )
+    assert_eq(code, 1)
+    assert_true(
+      stderr_lines.any(line => {
+        line.contains("unexpected public library packages:")
+      }),
+    )
+    assert_true(
+      stderr_lines.any(line => line.contains("dowdiness/js_engine/extra")),
+    )
+  })
 }
 
 ///|
 test "leaked internal import in public mbti is rejected" {
-  let root = "/tmp/js_engine_public_surface_internal_leak"
-  create_valid_public_surface_repo(root)
-  write_public_surface_fixture(
-    root,
-    "src/pkg.generated.mbti",
-    (
-      #|package "dowdiness/js_engine"
-      #|
-      #|import {
-      #|  "dowdiness/js_engine/internal/vm/runtime",
-      #|}
-      #|
-      #|type Agent
-      #|
-    ),
-  )
-  let (_stdout, stderr_lines, code) = run_public_surface_contract(
-    root~,
-    list_surfaces=false,
-  )
-  assert_eq(code, 1)
-  assert_true(
-    stderr_lines.any(line => {
-      line.contains("public .mbti files leaking internal packages:")
-    }),
-  )
-  assert_true(
-    stderr_lines.any(line => {
-      line.contains("dowdiness/js_engine/internal/vm/runtime")
-    }),
-  )
+  with_temp_repo("/tmp/js_engine_public_surface_internal_leak", root => {
+    create_valid_public_surface_repo(root)
+    write_public_surface_fixture(
+      root,
+      "src/pkg.generated.mbti",
+      (
+        #|package "dowdiness/js_engine"
+        #|
+        #|import {
+        #|  "dowdiness/js_engine/internal/vm/runtime",
+        #|}
+        #|
+        #|type Agent
+        #|
+      ),
+    )
+    let (_stdout, stderr_lines, code) = run_public_surface_contract(
+      root~,
+      list_surfaces=false,
+    )
+    assert_eq(code, 1)
+    assert_true(
+      stderr_lines.any(line => {
+        line.contains("public .mbti files leaking internal packages:")
+      }),
+    )
+    assert_true(
+      stderr_lines.any(line => {
+        line.contains("dowdiness/js_engine/internal/vm/runtime")
+      }),
+    )
+  })
 }
 
 ///|
 test "mismatched package declaration in public mbti is rejected" {
-  let root = "/tmp/js_engine_public_surface_header_mismatch"
-  create_valid_public_surface_repo(root)
-  write_public_surface_fixture(
-    root, "src/shell/pkg.generated.mbti", "package \"dowdiness/js_engine/wrong_name\"\n",
-  )
-  let (_stdout, stderr_lines, code) = run_public_surface_contract(
-    root~,
-    list_surfaces=false,
-  )
-  assert_eq(code, 1)
-  assert_true(
-    stderr_lines.any(line => line.contains("public .mbti header mismatches:")),
-  )
-  assert_true(
-    stderr_lines.any(line => line.contains("dowdiness/js_engine/wrong_name")),
-  )
+  with_temp_repo("/tmp/js_engine_public_surface_header_mismatch", root => {
+    create_valid_public_surface_repo(root)
+    write_public_surface_fixture(
+      root, "src/shell/pkg.generated.mbti", "package \"dowdiness/js_engine/wrong_name\"\n",
+    )
+    let (_stdout, stderr_lines, code) = run_public_surface_contract(
+      root~,
+      list_surfaces=false,
+    )
+    assert_eq(code, 1)
+    assert_true(
+      stderr_lines.any(line => line.contains("public .mbti header mismatches:")),
+    )
+    assert_true(
+      stderr_lines.any(line => line.contains("dowdiness/js_engine/wrong_name")),
+    )
+  })
 }
 
 ///|
 test "missing expected public package is rejected" {
-  let root = "/tmp/js_engine_public_surface_missing_pkg"
-  remove_path_recursive(root)
-  ensure_public_surface_dirs(root, ["scripts", "src"])
-  write_public_surface_fixture(
-    root, "moon.mod", "name = \"dowdiness/js_engine\"\nsource = \"src\"\n",
-  )
-  write_public_surface_fixture(
-    root,
-    "scripts/architecture_boundary_rules.json",
-    public_surface_rules_json(),
-  )
-  write_public_surface_fixture(root, "src/moon.pkg", "import {}\n")
-  write_public_surface_fixture(
-    root, "src/pkg.generated.mbti", "package \"dowdiness/js_engine\"\n",
-  )
-  let (_stdout, stderr_lines, code) = run_public_surface_contract(
-    root~,
-    list_surfaces=false,
-  )
-  assert_eq(code, 1)
-  assert_true(
-    stderr_lines.any(line => {
-      line.contains("missing expected public library packages:")
-    }),
-  )
-  assert_true(
-    stderr_lines.any(line => line.contains("dowdiness/js_engine/web_apis")),
-  )
+  with_temp_repo("/tmp/js_engine_public_surface_missing_pkg", root => {
+    ensure_public_surface_dirs(root, ["scripts", "src"])
+    write_public_surface_fixture(
+      root, "moon.mod", "name = \"dowdiness/js_engine\"\nsource = \"src\"\n",
+    )
+    write_public_surface_fixture(
+      root,
+      "scripts/architecture_boundary_rules.json",
+      public_surface_rules_json(),
+    )
+    write_public_surface_fixture(root, "src/moon.pkg", "import {}\n")
+    write_public_surface_fixture(
+      root, "src/pkg.generated.mbti", "package \"dowdiness/js_engine\"\n",
+    )
+    let (_stdout, stderr_lines, code) = run_public_surface_contract(
+      root~,
+      list_surfaces=false,
+    )
+    assert_eq(code, 1)
+    assert_true(
+      stderr_lines.any(line => {
+        line.contains("missing expected public library packages:")
+      }),
+    )
+    assert_true(
+      stderr_lines.any(line => line.contains("dowdiness/js_engine/web_apis")),
+    )
+  })
 }
 
 ///|
 test "list_surfaces prints public packages and their mbti imports" {
-  let root = "/tmp/js_engine_public_surface_list"
-  create_valid_public_surface_repo(root)
-  let (stdout_lines, stderr_lines, code) = run_public_surface_contract(
-    root~,
-    list_surfaces=true,
-  )
-  assert_eq(code, 0)
-  assert_eq(stderr_lines.length(), 0)
-  assert_true(
-    stdout_lines.any(line => {
-      line == "dowdiness/js_engine (src/pkg.generated.mbti)"
-    }),
-  )
-  assert_true(
-    stdout_lines.any(line => line == "  import moonbitlang/core/json"),
-  )
-  assert_true(
-    stdout_lines.any(line => {
-      line == "dowdiness/js_engine/web_apis (src/web_apis/pkg.generated.mbti)"
-    }),
-  )
+  with_temp_repo("/tmp/js_engine_public_surface_list", root => {
+    create_valid_public_surface_repo(root)
+    let (stdout_lines, stderr_lines, code) = run_public_surface_contract(
+      root~,
+      list_surfaces=true,
+    )
+    assert_eq(code, 0)
+    assert_eq(stderr_lines.length(), 0)
+    assert_true(
+      stdout_lines.any(line => {
+        line == "dowdiness/js_engine (src/pkg.generated.mbti)"
+      }),
+    )
+    assert_true(
+      stdout_lines.any(line => line == "  import moonbitlang/core/json"),
+    )
+    assert_true(
+      stdout_lines.any(line => {
+        line == "dowdiness/js_engine/web_apis (src/web_apis/pkg.generated.mbti)"
+      }),
+    )
+  })
 }

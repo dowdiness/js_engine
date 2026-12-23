@@ -6,9 +6,7 @@ let host_slot_id_counter : Ref[Int32] = { val: 0, }
 ///|
 /// Embedder-owned slot identity. Construct only via `HostSlotKey::reserve`.
 #derive(Eq, Hash, Debug)
-struct HostSlotKey {
-  id : Int32
-}
+struct HostSlotKey(Int32)
 
 ///|
 pub extend HostSlotKey with Eq::{equal, not_equal}
@@ -27,7 +25,7 @@ pub fn HostSlotKey::reserve() -> HostSlotKey {
   // Last valid id is 0x7FFFFFFE; refuse to wrap into negatives / reuse.
   guard id < 0x7FFFFFFF else { abort("HostSlotKey::reserve: exhausted") }
   host_slot_id_counter.val = id + 1
-  { id, }
+  HostSlotKey(id)
 }
 
 ///|
@@ -36,7 +34,7 @@ pub fn PropertyBag::get_host_slot(
   key : HostSlotKey,
 ) -> Value? {
   match self.aux {
-    Some({ host_slots: Some(m), .. }) => m.get(key.id)
+    Some({ host_slots: Some(m), .. }) => m.get(key.0)
     _ => None
   }
 }
@@ -56,7 +54,7 @@ pub fn PropertyBag::set_host_slot(
       m
     }
   }
-  m[key.id] = value
+  m[key.0] = value
 }
 
 ///|
@@ -65,7 +63,7 @@ pub fn PropertyBag::delete_host_slot(
   key : HostSlotKey,
 ) -> Unit {
   if self.aux is Some({ host_slots: Some(m), .. }) {
-    m.remove(key.id)
+    m.remove(key.0)
   }
 }
 
@@ -75,7 +73,7 @@ pub fn PropertyBag::has_host_slot(
   key : HostSlotKey,
 ) -> Bool {
   match self.aux {
-    Some({ host_slots: Some(m), .. }) => m.contains(key.id)
+    Some({ host_slots: Some(m), .. }) => m.contains(key.0)
     _ => false
   }
 }
