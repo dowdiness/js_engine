@@ -46,14 +46,17 @@ fn install_test_global(
 fn new_test_interpreter(
   annex_b~ : Bool = false,
 ) -> (@runtime.Interpreter, TestHost) {
-  let interp = @builtins.new_interpreter(annex_b~, source_parser={
-    parse_script: fn(code) raise {
-      @parser.parse(code, goal=@token.Script).stmts
-    },
-    parse_dynamic_function: fn(params, body, is_async, is_generator) raise {
-      @parser.parse_dynamic_function(params, body, is_async~, is_generator~)
-    },
-  })
+  let interp = @builtins.new_interpreter(
+    annex_b~,
+    agent=@runtime.AgentState::new(source_parser={
+      parse_script: fn(code) raise {
+        @parser.parse(code, goal=@token.Script).stmts
+      },
+      parse_dynamic_function: fn(params, body, kind) raise {
+        @parser.parse_dynamic_function(params, body, kind~)
+      },
+    }),
+  )
   let output : Array[String] = []
   let timers : Array[TestTimer] = []
   let cancelled : Map[Int32, Bool] = Map([])

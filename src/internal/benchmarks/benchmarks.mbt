@@ -1,4 +1,18 @@
 ///|
+fn bench_new_interpreter() -> @runtime.Interpreter {
+  @builtins.new_interpreter(
+    agent=@runtime.AgentState::new(source_parser={
+      parse_script: fn(code) raise {
+        @parser.parse(code, goal=@token.Script).stmts
+      },
+      parse_dynamic_function: fn(params, body, kind) raise {
+        @parser.parse_dynamic_function(params, body, kind~)
+      },
+    }),
+  )
+}
+
+///|
 fn bench_run(source : String) -> (Array[String], String) raise @lib.EngineError {
   let agent = @lib.Agent()
   let realm = agent.create_realm()
@@ -105,7 +119,7 @@ test "issue924/bytecode_primitive_subtraction" (b : @bench.T) {
   let source = "5 - 2;"
   let program = @parser.parse(source, goal=@token.Script)
   let bytecode = @compiler.compile_script_to_bytecode(program.stmts)
-  let interp = @builtins.new_interpreter()
+  let interp = bench_new_interpreter()
   let result = bytecode.run(interp)
   guard result.to_string() == "3" else {
     abort("[issue924/bytecode_primitive_subtraction] correctness check failed")
@@ -126,7 +140,7 @@ test "issue925/bytecode_primitive_relational_comparison" (b : @bench.T) {
   let source = "1 <= 2;"
   let program = @parser.parse(source, goal=@token.Script)
   let bytecode = @compiler.compile_script_to_bytecode(program.stmts)
-  let interp = @builtins.new_interpreter()
+  let interp = bench_new_interpreter()
   let result = bytecode.run(interp) catch {
     _ =>
       abort(
@@ -482,7 +496,7 @@ test "pipeline/exec/evaluate" (b : @bench.T) {
     _ => abort("pipeline/exec/evaluate: parse pre-check raised")
   }
   try {
-    let interp = @builtins.new_interpreter()
+    let interp = bench_new_interpreter()
     let got = interp.run(prog.stmts).to_string()
     if got != PIPELINE_EXEC_EXPECTED {
       abort(
@@ -492,7 +506,7 @@ test "pipeline/exec/evaluate" (b : @bench.T) {
   } catch {
     _ => abort("pipeline/exec/evaluate: evaluation pre-check raised")
   }
-  let interp = @builtins.new_interpreter()
+  let interp = bench_new_interpreter()
   b.bench(fn() {
     try {
       let result = interp.run(prog.stmts)

@@ -130,8 +130,8 @@ test "isolate/activation/update_local_numeric_loop" (b : @bench.T) {
   let call_program = @compiler.compile_script_to_bytecode(
     @parser.parse(UPDATE_LOCAL_CALL_SOURCE, goal=@token.Script).stmts,
   )
-  let update_interp = @builtins.new_interpreter()
-  let bytecode_interp = @builtins.new_interpreter()
+  let update_interp = bench_new_interpreter()
+  let bytecode_interp = bench_new_interpreter()
   let _ = update_definition.run(update_interp)
   let _ = bytecode_definition.run(bytecode_interp)
   let update_result = call_program.run(update_interp)
@@ -199,7 +199,7 @@ test "isolate/activation/conditional_computed_property_numeric_array" (
   let call_program = @compiler.compile_script_to_bytecode(
     @parser.parse(COMPUTED_READ_CALL_SOURCE, goal=@token.Script).stmts,
   )
-  let interp = @builtins.new_interpreter()
+  let interp = bench_new_interpreter()
   let _ = definition.run(interp)
   let result = call_program.run(interp)
   guard result.to_string() == COMPUTED_READ_EXPECTED_RESULT else {
@@ -246,7 +246,7 @@ test "isolate/activation/navier_lin_solve_route" (b : @bench.T) {
   let call_program = @compiler.compile_script_to_bytecode(
     @parser.parse(NAVIER_LIN_SOLVE_CALL_SOURCE, goal=@token.Script).stmts,
   )
-  let interp = @builtins.new_interpreter()
+  let interp = bench_new_interpreter()
   let _ = definition.run(interp)
   let result = call_program.run(interp)
   guard result is @runtime.Value::Number(checksum) else {

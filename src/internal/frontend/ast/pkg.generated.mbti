@@ -135,6 +135,13 @@ pub(all) struct DynamicFunctionAst {
   body : Array[Stmt]
 }
 
+pub(all) enum DynamicFunctionKind {
+  Ordinary
+  Generator
+  Async
+  AsyncGenerator
+}
+
 pub(all) enum DynamicFunctionParams {
   Simple(Array[String])
   Extended(Array[Param], String?)

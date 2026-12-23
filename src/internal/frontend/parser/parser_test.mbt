@@ -1204,25 +1204,25 @@ test "parse_dynamic_function: rejects hashbang and delimiter breakout, allows HT
 
   // Async and generator parameter restrictions enforced directly
   let async_await_default : Result[@ast.DynamicFunctionAst, Unit] = Ok(
-    @parser.parse_dynamic_function("a = await 1", "return a", is_async=true),
+    @parser.parse_dynamic_function("a = await 1", "return a", kind=Async),
   ) catch {
     _ => Err(())
   }
   expect_err(async_await_default)
   let async_await_name : Result[@ast.DynamicFunctionAst, Unit] = Ok(
-    @parser.parse_dynamic_function("await", "return 1", is_async=true),
+    @parser.parse_dynamic_function("await", "return 1", kind=Async),
   ) catch {
     _ => Err(())
   }
   expect_err(async_await_name)
   let gen_yield_default : Result[@ast.DynamicFunctionAst, Unit] = Ok(
-    @parser.parse_dynamic_function("a = yield 1", "yield a", is_generator=true),
+    @parser.parse_dynamic_function("a = yield 1", "yield a", kind=Generator),
   ) catch {
     _ => Err(())
   }
   expect_err(gen_yield_default)
   let gen_yield_name : Result[@ast.DynamicFunctionAst, Unit] = Ok(
-    @parser.parse_dynamic_function("yield", "yield 1", is_generator=true),
+    @parser.parse_dynamic_function("yield", "yield 1", kind=Generator),
   ) catch {
     _ => Err(())
   }

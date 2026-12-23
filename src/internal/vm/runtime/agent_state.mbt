@@ -61,14 +61,12 @@ pub enum ActiveExecutionControl {
 }
 
 ///|
-
-///|
 /// Injected parser port for ECMA-262 dynamic source compilation (`eval`,
 /// `Function`, `GeneratorFunction`, `AsyncFunction`, `AsyncGeneratorFunction`).
 /// Keeps `runtime` and `builtins` decoupled from `internal/frontend/parser`.
 pub(all) struct SourceParser {
   parse_script : (String) -> Array[@ast.Stmt] raise
-  parse_dynamic_function : (String, String, Bool, Bool) -> @ast.DynamicFunctionAst raise
+  parse_dynamic_function : (String, String, @ast.DynamicFunctionKind) -> @ast.DynamicFunctionAst raise
 }
 
 ///|
@@ -105,15 +103,14 @@ pub fn Interpreter::parse_dynamic_function(
   self : Interpreter,
   params : String,
   body : String,
-  is_async~ : Bool = false,
-  is_generator~ : Bool = false,
+  kind~ : @ast.DynamicFunctionKind = Ordinary,
 ) -> @ast.DynamicFunctionAst raise Error {
   guard self.agent.source_parser is Some(parser) else {
     raise @errors.InternalError(
       message="Dynamic function parsing requires a configured SourceParser on AgentState",
     )
   }
-  (parser.parse_dynamic_function)(params, body, is_async, is_generator)
+  (parser.parse_dynamic_function)(params, body, kind)
 }
 
 ///|

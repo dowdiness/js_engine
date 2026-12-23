@@ -1,13 +1,15 @@
 ///|
 fn new_closure_test_interpreter() -> @runtime.Interpreter {
-  @builtins.new_interpreter(source_parser={
-    parse_script: fn(code) raise {
-      @parser.parse(code, goal=@token.Script).stmts
-    },
-    parse_dynamic_function: fn(params, body, is_async, is_generator) raise {
-      @parser.parse_dynamic_function(params, body, is_async~, is_generator~)
-    },
-  })
+  @builtins.new_interpreter(
+    agent=@runtime.AgentState::new(source_parser={
+      parse_script: fn(code) raise {
+        @parser.parse(code, goal=@token.Script).stmts
+      },
+      parse_dynamic_function: fn(params, body, kind) raise {
+        @parser.parse_dynamic_function(params, body, kind~)
+      },
+    }),
+  )
 }
 
 // Tests for the legacy closure-conversion path. See closure_conversion.mbt for

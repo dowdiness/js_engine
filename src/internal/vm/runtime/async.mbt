@@ -818,7 +818,7 @@ pub fn setup_async_function_constructor(
       let parsed = interp.parse_dynamic_function(
         params_str,
         body_str,
-        is_async=true,
+        kind=Async,
       )
       let body = parsed.body
       let source_text = Some(
@@ -1045,8 +1045,7 @@ pub fn setup_async_generator_function_constructor(
       let parsed = interp.parse_dynamic_function(
         params_str,
         body_str,
-        is_async=true,
-        is_generator=true,
+        kind=AsyncGenerator,
       )
       let body = parsed.body
       let source_text = Some(

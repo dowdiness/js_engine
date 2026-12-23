@@ -1093,7 +1093,7 @@ pub fn Interpreter::new(annex_b? : Bool, agent? : AgentState, setup_builtins? : 
 pub fn Interpreter::observe_execution_step(Self) -> Unit raise
 pub fn Interpreter::ordinary_define_own_property(Self, Value, Value, PartialDescriptor, @token.Loc) -> Bool raise
 pub fn Interpreter::own_property_keys(Self, Value) -> Array[Value] raise
-pub fn Interpreter::parse_dynamic_function(Self, String, String, is_async? : Bool, is_generator? : Bool) -> @ast.DynamicFunctionAst raise
+pub fn Interpreter::parse_dynamic_function(Self, String, String, kind? : @ast.DynamicFunctionKind) -> @ast.DynamicFunctionAst raise
 pub fn Interpreter::parse_script(Self, String) -> Array[@ast.Stmt] raise
 pub fn Interpreter::partial_descriptor_from_attrs(Self, Value, @token.Loc) -> PartialDescriptor raise
 pub fn Interpreter::perform_eval(Self, String, Environment, Bool, caller_strict? : Bool) -> Value raise
@@ -1442,7 +1442,7 @@ pub fn SourceObservedFailure::source_identity(Self) -> String?
 
 pub(all) struct SourceParser {
   parse_script : (String) -> Array[@ast.Stmt] raise
-  parse_dynamic_function : (String, String, Bool, Bool) -> @ast.DynamicFunctionAst raise
+  parse_dynamic_function : (String, String, @ast.DynamicFunctionKind) -> @ast.DynamicFunctionAst raise
 }
 
 pub(all) struct StdlibHooks {

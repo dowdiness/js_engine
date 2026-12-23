@@ -545,9 +545,14 @@ fn parse_dynamic_function_body_located(
 pub fn parse_dynamic_function(
   params_src : String,
   body_src : String,
-  is_async~ : Bool = false,
-  is_generator~ : Bool = false,
+  kind~ : @ast.DynamicFunctionKind = Ordinary,
 ) -> @ast.DynamicFunctionAst raise Error {
+  let (is_async, is_generator) = match kind {
+    Ordinary => (false, false)
+    Generator => (false, true)
+    Async => (true, false)
+    AsyncGenerator => (true, true)
+  }
   let param_tokens = @lexer.tokenize(params_src, goal=@token.FormalParameters)
   let params = parse_dynamic_function_params_located(
     param_tokens,

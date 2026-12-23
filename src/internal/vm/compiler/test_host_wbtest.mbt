@@ -4,15 +4,17 @@ fn compiler_test_source_parser() -> @runtime.SourceParser {
     parse_script: fn(code) raise {
       @parser.parse(code, goal=@token.Script).stmts
     },
-    parse_dynamic_function: fn(params, body, is_async, is_generator) raise {
-      @parser.parse_dynamic_function(params, body, is_async~, is_generator~)
+    parse_dynamic_function: fn(params, body, kind) raise {
+      @parser.parse_dynamic_function(params, body, kind~)
     },
   }
 }
 
 ///|
 fn new_compiler_wbtest_interpreter() -> @runtime.Interpreter {
-  @builtins.new_interpreter(source_parser=compiler_test_source_parser())
+  @builtins.new_interpreter(
+    agent=@runtime.AgentState::new(source_parser=compiler_test_source_parser()),
+  )
 }
 
 ///|

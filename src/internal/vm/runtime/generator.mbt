@@ -428,7 +428,7 @@ pub fn setup_generator_function_constructor(
       let parsed = interp.parse_dynamic_function(
         params_str,
         body_str,
-        is_generator=true,
+        kind=Generator,
       )
       let body = parsed.body
       let source_text = Some(

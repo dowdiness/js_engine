@@ -44,7 +44,7 @@ pub fn make_regexp_object_with_realm_state(String, String, @runtime.RealmState) 
 
 pub fn make_typedarray_object(@runtime.TypedArrayKind, Int32, @runtime.Value, @runtime.Environment) -> @runtime.Value raise
 
-pub fn new_interpreter(annex_b? : Bool, agent? : @runtime.AgentState, source_parser? : @runtime.SourceParser, setup_test262_harness? : Bool) -> @runtime.Interpreter
+pub fn new_interpreter(annex_b? : Bool, agent? : @runtime.AgentState, setup_test262_harness? : Bool) -> @runtime.Interpreter
 
 pub fn profile_setup_builtins_with_realm_state(@runtime.Environment, @runtime.RealmState, annex_b? : Bool) -> Array[(String, Double)]
 

@@ -732,6 +732,14 @@ pub fn Stmt::loc(self : Stmt) -> @token.Loc noraise {
 }
 
 ///|
+pub(all) enum DynamicFunctionKind {
+  Ordinary
+  Generator
+  Async
+  AsyncGenerator
+}
+
+///|
 pub(all) enum DynamicFunctionParams {
   Simple(Array[String])
   Extended(Array[Param], String?)

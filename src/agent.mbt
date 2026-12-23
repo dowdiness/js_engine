@@ -121,8 +121,8 @@ fn default_source_parser() -> @runtime.SourceParser {
     parse_script: fn(code) raise {
       @parser.parse(code, goal=@token.Script).stmts
     },
-    parse_dynamic_function: fn(params, body, is_async, is_generator) raise {
-      @parser.parse_dynamic_function(params, body, is_async~, is_generator~)
+    parse_dynamic_function: fn(params, body, kind) raise {
+      @parser.parse_dynamic_function(params, body, kind~)
     },
   }
 }
