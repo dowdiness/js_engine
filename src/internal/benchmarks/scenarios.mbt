@@ -69,7 +69,7 @@ pub fn bench_startup_tiny() -> BenchResult raise {
 ///|
 pub fn bench_startup_parse_tiny() -> BenchResult raise {
   let prog = @parser.parse(STARTUP_TINY_SRC, goal=@token.Script)
-  let interp = @builtins.new_interpreter()
+  let interp = bench_new_interpreter()
   let got = interp.run(prog.stmts).to_string()
   if got != "2" {
     abort(
@@ -87,12 +87,12 @@ pub fn bench_startup_parse_tiny() -> BenchResult raise {
 
 ///|
 pub fn bench_startup_new_interpreter() -> BenchResult raise {
-  let _ = @builtins.new_interpreter()
+  let _ = bench_new_interpreter()
   run_bench(
     "startup/phase/new_interpreter",
     Component,
     { warmup: 5, iterations: 50, group_size: 10, },
-    fn() { let _ = @builtins.new_interpreter() },
+    fn() { let _ = bench_new_interpreter() },
     stage=Startup,
   )
 }
@@ -100,14 +100,14 @@ pub fn bench_startup_new_interpreter() -> BenchResult raise {
 ///|
 pub fn bench_startup_execute_preparsed_tiny() -> BenchResult raise {
   let prog = @parser.parse(STARTUP_TINY_SRC, goal=@token.Script)
-  let precheck_interp = @builtins.new_interpreter()
+  let precheck_interp = bench_new_interpreter()
   let got = precheck_interp.run(prog.stmts).to_string()
   if got != "2" {
     abort(
       "bench correctness check failed\n  source:   STARTUP_TINY_SRC preparsed\n  expected: 2\n  got:      \{got}",
     )
   }
-  let interp = @builtins.new_interpreter()
+  let interp = bench_new_interpreter()
   run_bench(
     "startup/phase/execute_preparsed_tiny",
     Component,
@@ -119,7 +119,7 @@ pub fn bench_startup_execute_preparsed_tiny() -> BenchResult raise {
 ///|
 pub fn bench_startup_event_loop_drain_empty() -> BenchResult raise {
   let prog = @parser.parse(STARTUP_TINY_SRC, goal=@token.Script)
-  let interp = @builtins.new_interpreter()
+  let interp = bench_new_interpreter()
   let got = interp.run(prog.stmts).to_string()
   if got != "2" {
     abort(
@@ -139,7 +139,7 @@ pub fn bench_startup_event_loop_drain_empty() -> BenchResult raise {
 ///|
 pub fn bench_startup_result_stringify_output() -> BenchResult raise {
   let prog = @parser.parse(STARTUP_TINY_SRC, goal=@token.Script)
-  let interp = @builtins.new_interpreter()
+  let interp = bench_new_interpreter()
   let result = interp.run(prog.stmts)
   let got = result.to_string()
   if got != "2" {
@@ -239,7 +239,7 @@ pub fn bench_closure_legacy_closure_factory() -> BenchResult raise {
   verify(CLOSURE_FACTORY_SRC, "500500")
   let prog = @parser.parse(CLOSURE_FACTORY_SRC, goal=@token.Script)
   let compiled = @compiler.compile_script_to_closure(prog.stmts)
-  let precheck_interp = @builtins.new_interpreter()
+  let precheck_interp = bench_new_interpreter()
   let got = compiled(precheck_interp).to_string()
   if got != "500500" {
     abort(
@@ -251,7 +251,7 @@ pub fn bench_closure_legacy_closure_factory() -> BenchResult raise {
     Component,
     { warmup: 3, iterations: 20, group_size: 3, },
     fn() raise {
-      let interp = @builtins.new_interpreter()
+      let interp = bench_new_interpreter()
       let _ = compiled(interp)
     },
   )
@@ -262,7 +262,7 @@ pub fn bench_bytecode_closure_factory() -> BenchResult raise {
   verify(CLOSURE_FACTORY_SRC, "500500")
   let prog = @parser.parse(CLOSURE_FACTORY_SRC, goal=@token.Script)
   let bytecode = @compiler.compile_script_to_bytecode(prog.stmts)
-  let got = bytecode.run(@builtins.new_interpreter()).to_string()
+  let got = bytecode.run(bench_new_interpreter()).to_string()
   if got != "500500" {
     abort(
       "bench correctness check failed\n  source:   CLOSURE_FACTORY_SRC bytecode\n  expected: 500500\n  got:      \{got}",
@@ -273,7 +273,7 @@ pub fn bench_bytecode_closure_factory() -> BenchResult raise {
     Component,
     { warmup: 3, iterations: 20, group_size: 3, },
     fn() raise {
-      let interp = @builtins.new_interpreter()
+      let interp = bench_new_interpreter()
       let _ = bytecode.run(interp)
     },
   )
@@ -288,7 +288,7 @@ fn prechecked_bytecode_program(
   verify(src, expected)
   let prog = @parser.parse(src, goal=@token.Script)
   let bytecode = @compiler.compile_script_to_bytecode(prog.stmts)
-  let got = bytecode.run(@builtins.new_interpreter()).to_string()
+  let got = bytecode.run(bench_new_interpreter()).to_string()
   if got != expected {
     abort(
       "bench correctness check failed\n  source:   \{name} bytecode\n  expected: \{expected}\n  got:      \{got}",
@@ -304,7 +304,7 @@ fn bench_bytecode_micro(
   expected : String,
 ) -> BenchResult raise {
   let bytecode = prechecked_bytecode_program(name, src, expected)
-  let interp = @builtins.new_interpreter()
+  let interp = bench_new_interpreter()
   run_bench(name, Component, { warmup: 3, iterations: 15, group_size: 3, }, fn() raise {
     let _ = bytecode.run(interp)
   })
@@ -483,14 +483,14 @@ pub fn bench_pipeline_exec_parse() -> BenchResult raise {
 pub fn bench_pipeline_exec_evaluate() -> BenchResult raise {
   verify(PIPELINE_EXEC_SRC, PIPELINE_EXEC_EXPECTED)
   let prog = @parser.parse(PIPELINE_EXEC_SRC, goal=@token.Script)
-  let precheck_interp = @builtins.new_interpreter()
+  let precheck_interp = bench_new_interpreter()
   let got = precheck_interp.run(prog.stmts).to_string()
   if got != PIPELINE_EXEC_EXPECTED {
     abort(
       "bench correctness check failed\n  source:   PIPELINE_EXEC_SRC\n  expected: \{PIPELINE_EXEC_EXPECTED}\n  got:      \{got}",
     )
   }
-  let interp = @builtins.new_interpreter()
+  let interp = bench_new_interpreter()
   run_bench(
     "pipeline/exec/evaluate",
     Workflow,
@@ -504,14 +504,14 @@ pub fn bench_pipeline_closure_legacy_evaluate() -> BenchResult raise {
   verify(PIPELINE_EXEC_SRC, PIPELINE_EXEC_EXPECTED)
   let prog = @parser.parse(PIPELINE_EXEC_SRC, goal=@token.Script)
   let compiled = @compiler.compile_script_to_closure(prog.stmts)
-  let precheck_interp = @builtins.new_interpreter()
+  let precheck_interp = bench_new_interpreter()
   let got = compiled(precheck_interp).to_string()
   if got != PIPELINE_EXEC_EXPECTED {
     abort(
       "bench correctness check failed\n  source:   PIPELINE_EXEC_SRC compiled\n  expected: \{PIPELINE_EXEC_EXPECTED}\n  got:      \{got}",
     )
   }
-  let interp = @builtins.new_interpreter()
+  let interp = bench_new_interpreter()
   run_bench(
     "pipeline/closure_legacy/evaluate",
     Workflow,
@@ -525,7 +525,7 @@ pub fn bench_pipeline_bytecode_compile() -> BenchResult raise {
   verify(PIPELINE_EXEC_SRC, PIPELINE_EXEC_EXPECTED)
   let prog = @parser.parse(PIPELINE_EXEC_SRC, goal=@token.Script)
   let bytecode = @compiler.compile_script_to_bytecode(prog.stmts)
-  let got = bytecode.run(@builtins.new_interpreter()).to_string()
+  let got = bytecode.run(bench_new_interpreter()).to_string()
   if got != PIPELINE_EXEC_EXPECTED {
     abort(
       "bench correctness check failed\n  source:   PIPELINE_EXEC_SRC bytecode compile\n  expected: \{PIPELINE_EXEC_EXPECTED}\n  got:      \{got}",
@@ -545,14 +545,14 @@ pub fn bench_pipeline_bytecode_evaluate() -> BenchResult raise {
   verify(PIPELINE_EXEC_SRC, PIPELINE_EXEC_EXPECTED)
   let prog = @parser.parse(PIPELINE_EXEC_SRC, goal=@token.Script)
   let bytecode = @compiler.compile_script_to_bytecode(prog.stmts)
-  let precheck_interp = @builtins.new_interpreter()
+  let precheck_interp = bench_new_interpreter()
   let got = bytecode.run(precheck_interp).to_string()
   if got != PIPELINE_EXEC_EXPECTED {
     abort(
       "bench correctness check failed\n  source:   PIPELINE_EXEC_SRC bytecode\n  expected: \{PIPELINE_EXEC_EXPECTED}\n  got:      \{got}",
     )
   }
-  let interp = @builtins.new_interpreter()
+  let interp = bench_new_interpreter()
   run_bench(
     "pipeline/bytecode/evaluate",
     Workflow,

@@ -486,24 +486,12 @@ pub fn parse(
 }
 
 ///|
-pub(all) enum DynamicFunctionParams {
-  Simple(Array[String])
-  Extended(Array[@ast.Param], String?)
-}
-
-///|
-pub(all) struct DynamicFunctionAst {
-  params : DynamicFunctionParams
-  body : Array[@ast.Stmt]
-}
-
-///|
 fn parse_dynamic_function_params_located(
   tokens : Array[@token.Token],
   source : String,
   is_async~ : Bool,
   is_generator~ : Bool,
-) -> DynamicFunctionParams raise LocatedParserError {
+) -> @ast.DynamicFunctionParams raise LocatedParserError {
   let parser = Parser::new(tokens, source)
   parser.allow_import_export = false
   parser.push_generator_context(is_generator)
@@ -557,9 +545,14 @@ fn parse_dynamic_function_body_located(
 pub fn parse_dynamic_function(
   params_src : String,
   body_src : String,
-  is_async~ : Bool = false,
-  is_generator~ : Bool = false,
-) -> DynamicFunctionAst raise Error {
+  kind~ : @ast.DynamicFunctionKind = Ordinary,
+) -> @ast.DynamicFunctionAst raise Error {
+  let (is_async, is_generator) = match kind {
+    Ordinary => (false, false)
+    Generator => (false, true)
+    Async => (true, false)
+    AsyncGenerator => (true, true)
+  }
   let param_tokens = @lexer.tokenize(params_src, goal=@token.FormalParameters)
   let params = parse_dynamic_function_params_located(
     param_tokens,

@@ -1162,13 +1162,13 @@ test "parse: FunctionBody rejects hashbang structurally and allows HTML comments
 ///|
 test "parse_dynamic_function: rejects hashbang and delimiter breakout, allows HTML comments" {
   // Hashbang rejected structurally in both body_src and params_src
-  let hb_body : Result[@parser.DynamicFunctionAst, Unit] = Ok(
+  let hb_body : Result[@ast.DynamicFunctionAst, Unit] = Ok(
     @parser.parse_dynamic_function("", "#!foo\nreturn 1"),
   ) catch {
     _ => Err(())
   }
   expect_err(hb_body)
-  let hb_params : Result[@parser.DynamicFunctionAst, Unit] = Ok(
+  let hb_params : Result[@ast.DynamicFunctionAst, Unit] = Ok(
     @parser.parse_dynamic_function("#!foo\na", "return a"),
   ) catch {
     _ => Err(())
@@ -1176,13 +1176,13 @@ test "parse_dynamic_function: rejects hashbang and delimiter breakout, allows HT
   expect_err(hb_params)
 
   // Stray delimiters cannot break out of params or body
-  let param_breakout : Result[@parser.DynamicFunctionAst, Unit] = Ok(
+  let param_breakout : Result[@ast.DynamicFunctionAst, Unit] = Ok(
     @parser.parse_dynamic_function("a) { return 1; } //", ""),
   ) catch {
     _ => Err(())
   }
   expect_err(param_breakout)
-  let body_breakout : Result[@parser.DynamicFunctionAst, Unit] = Ok(
+  let body_breakout : Result[@ast.DynamicFunctionAst, Unit] = Ok(
     @parser.parse_dynamic_function("", "return 1; } function evil() {"),
   ) catch {
     _ => Err(())
@@ -1203,33 +1203,33 @@ test "parse_dynamic_function: rejects hashbang and delimiter breakout, allows HT
   inspect(html_fn.body.length(), content="1")
 
   // Async and generator parameter restrictions enforced directly
-  let async_await_default : Result[@parser.DynamicFunctionAst, Unit] = Ok(
-    @parser.parse_dynamic_function("a = await 1", "return a", is_async=true),
+  let async_await_default : Result[@ast.DynamicFunctionAst, Unit] = Ok(
+    @parser.parse_dynamic_function("a = await 1", "return a", kind=Async),
   ) catch {
     _ => Err(())
   }
   expect_err(async_await_default)
-  let async_await_name : Result[@parser.DynamicFunctionAst, Unit] = Ok(
-    @parser.parse_dynamic_function("await", "return 1", is_async=true),
+  let async_await_name : Result[@ast.DynamicFunctionAst, Unit] = Ok(
+    @parser.parse_dynamic_function("await", "return 1", kind=Async),
   ) catch {
     _ => Err(())
   }
   expect_err(async_await_name)
-  let gen_yield_default : Result[@parser.DynamicFunctionAst, Unit] = Ok(
-    @parser.parse_dynamic_function("a = yield 1", "yield a", is_generator=true),
+  let gen_yield_default : Result[@ast.DynamicFunctionAst, Unit] = Ok(
+    @parser.parse_dynamic_function("a = yield 1", "yield a", kind=Generator),
   ) catch {
     _ => Err(())
   }
   expect_err(gen_yield_default)
-  let gen_yield_name : Result[@parser.DynamicFunctionAst, Unit] = Ok(
-    @parser.parse_dynamic_function("yield", "yield 1", is_generator=true),
+  let gen_yield_name : Result[@ast.DynamicFunctionAst, Unit] = Ok(
+    @parser.parse_dynamic_function("yield", "yield 1", kind=Generator),
   ) catch {
     _ => Err(())
   }
   expect_err(gen_yield_name)
 
   // import/export disallowed inside dynamic function body
-  let import_body : Result[@parser.DynamicFunctionAst, Unit] = Ok(
+  let import_body : Result[@ast.DynamicFunctionAst, Unit] = Ok(
     @parser.parse_dynamic_function("", "import x from 'y'"),
   ) catch {
     _ => Err(())

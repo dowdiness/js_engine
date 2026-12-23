@@ -48,8 +48,8 @@ test "isolate/bytecode/captured_binding_read" (b : @bench.T) {
   let local_program = @compiler.compile_script_to_bytecode(
     @parser.parse(LOCAL_READ_SOURCE, goal=@token.Script).stmts,
   )
-  let captured_interp = @builtins.new_interpreter()
-  let local_interp = @builtins.new_interpreter()
+  let captured_interp = bench_new_interpreter()
+  let local_interp = bench_new_interpreter()
   guard captured.run(captured_interp).to_string() == "1024" else {
     abort("captured binding benchmark pre-check failed")
   }

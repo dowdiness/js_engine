@@ -267,8 +267,30 @@ test "execution-control failure is not caught as a JavaScript exception" {
 }
 
 ///|
-test "dynamic eval shares the outer remaining counter" {
+test "dynamic eval without SourceParser fails closed" {
   let interp = Interpreter::new()
+  let outcome = try {
+    ignore(interp.perform_eval("1 + 1", interp.global, true))
+    "ok"
+  } catch {
+    @errors.InternalError(_) => "internal-error"
+    _ => "other"
+  }
+  inspect(outcome, content="internal-error")
+}
+
+///|
+test "dynamic eval shares the outer remaining counter" {
+  let interp = Interpreter::new(
+    agent=AgentState::new(source_parser={
+      parse_script: fn(code) raise {
+        @parser.parse(code, goal=@token.Script).stmts
+      },
+      parse_dynamic_function: fn(params, body, kind) raise {
+        @parser.parse_dynamic_function(params, body, kind~)
+      },
+    }),
+  )
   interp.global.def("counter", Number(0.0), VarBinding)
   let control = ExecutionControl(
     remaining_steps=2,

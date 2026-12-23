@@ -97,7 +97,7 @@ fn default_exec_ctx() -> ExecContext {
 
 ///|
 fn run_compiled_counter_factory() -> Value raise Error {
-  let interp = @builtins.new_interpreter()
+  let interp = bench_new_interpreter()
   let compiled = @compiler.compile_expr_to_closure(
     parse_single_expr(COMPILED_COUNTER_FACTORY_EXPR),
   )
@@ -211,13 +211,13 @@ test "baseline/closure_legacy/closure_factory" (b : @bench.T) {
     _ => abort("parse raised")
   }
   let compiled = @compiler.compile_script_to_closure(prog.stmts)
-  let precheck_interp = @builtins.new_interpreter()
+  let precheck_interp = bench_new_interpreter()
   let got = compiled(precheck_interp) catch {
     _ => abort("compiled program raised")
   }
   expect_value_string("baseline/closure_legacy/closure_factory", got, "500500")
   b.bench(fn() {
-    let interp = @builtins.new_interpreter()
+    let interp = bench_new_interpreter()
     let result = compiled(interp) catch {
       _ => abort("compiled closure_factory raised")
     }
@@ -236,12 +236,12 @@ test "baseline/bytecode/closure_factory" (b : @bench.T) {
   let compiled = compile_bytecode_closure_factory() catch {
     _ => abort("bytecode compile raised")
   }
-  let got = compiled.run(@builtins.new_interpreter()) catch {
+  let got = compiled.run(bench_new_interpreter()) catch {
     _ => abort("bytecode precheck raised")
   }
   expect_value_string("baseline/bytecode/closure_factory", got, "500500")
   b.bench(fn() {
-    let result = compiled.run(@builtins.new_interpreter()) catch {
+    let result = compiled.run(bench_new_interpreter()) catch {
       _ => abort("bytecode closure_factory raised")
     }
     b.keep(result)
@@ -300,10 +300,10 @@ test "isolate/closure_legacy/block_body_env" (b : @bench.T) {
   }
   let block_compiled = @compiler.compile_script_to_closure(block_prog.stmts)
   let bare_compiled = @compiler.compile_script_to_closure(bare_prog.stmts)
-  let block_precheck = block_compiled(@builtins.new_interpreter()) catch {
+  let block_precheck = block_compiled(bench_new_interpreter()) catch {
     _ => abort("block-body loop precheck raised")
   }
-  let bare_precheck = bare_compiled(@builtins.new_interpreter()) catch {
+  let bare_precheck = bare_compiled(bench_new_interpreter()) catch {
     _ => abort("bare-body loop precheck raised")
   }
   expect_value_string(
@@ -313,13 +313,13 @@ test "isolate/closure_legacy/block_body_env" (b : @bench.T) {
     "isolate/closure_legacy/block_body_env bare", bare_precheck, "199990000",
   )
   b.bench(name="braced body", fn() {
-    let result = block_compiled(@builtins.new_interpreter()) catch {
+    let result = block_compiled(bench_new_interpreter()) catch {
       _ => abort("compiled block-body loop raised")
     }
     b.keep(result)
   })
   b.bench(name="bare body", fn() {
-    let result = bare_compiled(@builtins.new_interpreter()) catch {
+    let result = bare_compiled(bench_new_interpreter()) catch {
       _ => abort("compiled bare-body loop raised")
     }
     b.keep(result)

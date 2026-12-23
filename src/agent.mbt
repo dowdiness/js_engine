@@ -116,6 +116,14 @@ struct Agent {
 }
 
 ///|
+let default_source_parser : @runtime.SourceParser = {
+  parse_script: fn(code) raise { @parser.parse(code, goal=@token.Script).stmts },
+  parse_dynamic_function: fn(params, body, kind) raise {
+    @parser.parse_dynamic_function(params, body, kind~)
+  },
+}
+
+///|
 /// Create a new ECMAScript Agent.
 pub fn Agent::Agent(
   hooks? : &HostHooks,
@@ -166,7 +174,10 @@ pub fn Agent::Agent(
       }
   }
   let agent : Agent = {
-    runtime_agent: @runtime.AgentState::new(host_hooks=runtime_hooks),
+    runtime_agent: @runtime.AgentState::new(
+      host_hooks=runtime_hooks,
+      source_parser=default_source_parser,
+    ),
     default_policy: policy,
     annex_b,
     lifecycle: AgentState::Available,

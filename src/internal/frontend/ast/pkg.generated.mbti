@@ -131,6 +131,26 @@ pub fn CompoundOp::to_string(Self) -> String
 pub impl Show for CompoundOp
 
 #derive(Eq, @debug.Debug)
+pub(all) struct DynamicFunctionAst {
+  params : DynamicFunctionParams
+  body : Array[Stmt]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum DynamicFunctionKind {
+  Ordinary
+  Generator
+  Async
+  AsyncGenerator
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum DynamicFunctionParams {
+  Simple(Array[String])
+  Extended(Array[Param], String?)
+}
+
+#derive(Eq, @debug.Debug)
 pub(all) struct ExportSpecifier {
   local_name : String
   exported : String

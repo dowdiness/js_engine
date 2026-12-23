@@ -425,10 +425,10 @@ pub fn setup_generator_function_constructor(
       }
       interp.ensure_can_compile_strings()
       let params_str = param_parts.join(",")
-      let parsed = @parser.parse_dynamic_function(
+      let parsed = interp.parse_dynamic_function(
         params_str,
         body_str,
-        is_generator=true,
+        kind=Generator,
       )
       let body = parsed.body
       let source_text = Some(

@@ -815,10 +815,10 @@ pub fn setup_async_function_constructor(
       }
       interp.ensure_can_compile_strings()
       let params_str = param_parts.join(",")
-      let parsed = @parser.parse_dynamic_function(
+      let parsed = interp.parse_dynamic_function(
         params_str,
         body_str,
-        is_async=true,
+        kind=Async,
       )
       let body = parsed.body
       let source_text = Some(
@@ -1042,11 +1042,10 @@ pub fn setup_async_generator_function_constructor(
       }
       interp.ensure_can_compile_strings()
       let params_str = param_parts.join(",")
-      let parsed = @parser.parse_dynamic_function(
+      let parsed = interp.parse_dynamic_function(
         params_str,
         body_str,
-        is_async=true,
-        is_generator=true,
+        kind=AsyncGenerator,
       )
       let body = parsed.body
       let source_text = Some(

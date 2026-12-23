@@ -2,7 +2,7 @@
 fn assert_loop_declaration_rejected_before_effect_for_wb(
   source : String,
 ) -> Unit raise Error {
-  let interp = @builtins.new_interpreter()
+  let interp = new_compiler_wbtest_interpreter()
   ignore(
     run_candidate_program(
       interp,
@@ -82,7 +82,7 @@ test "legal loop declarations preserve nested scopes and assignment targets" {
       "effect=1; for (let i=0; false;) { { let i; } } effect;", "effect=1; for (var i=0, i=1; false;) {} effect;",
       "effect=1; var target={}; for (target.x in {}) {} effect;",
     ] {
-    let interp = @builtins.new_interpreter()
+    let interp = new_compiler_wbtest_interpreter()
     let actual = interp.run(@parser.parse(source, goal=@token.Script).stmts)
     assert_eq(actual.to_string(), "1", msg=source)
     assert_eq(interp.global.get("effect").to_string(), "1", msg=source)
@@ -92,7 +92,7 @@ test "legal loop declarations preserve nested scopes and assignment targets" {
 ///|
 test "eval loop declaration errors reject before eval effects" {
   let source = "var effect=0; try { eval(\"effect=1; for (let i=0, i=1; false;) {}\"); } catch (e) { if (e.name !== \"SyntaxError\") throw e; } effect;"
-  let interp = @builtins.new_interpreter()
+  let interp = new_compiler_wbtest_interpreter()
   let actual = interp.run(@parser.parse(source, goal=@token.Script).stmts)
   assert_eq(actual.to_string(), "0")
   assert_eq(interp.global.get("effect").to_string(), "0")
@@ -109,7 +109,7 @@ test "valid lexical loop shadowing agrees across tree and candidate bytecode" {
     #|  return seen.join(",");
     #|}
     #|probe();
-  let tree_value = @builtins.new_interpreter().run(
+  let tree_value = new_compiler_wbtest_interpreter().run(
     @parser.parse(source, goal=@token.Script).stmts,
   )
   assert_eq(tree_value.to_string(), "9,9")

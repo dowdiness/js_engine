@@ -1,4 +1,19 @@
 ///|
+let compiler_test_source_parser : @runtime.SourceParser = {
+  parse_script: fn(code) raise { @parser.parse(code, goal=@token.Script).stmts },
+  parse_dynamic_function: fn(params, body, kind) raise {
+    @parser.parse_dynamic_function(params, body, kind~)
+  },
+}
+
+///|
+fn new_compiler_wbtest_interpreter() -> @runtime.Interpreter {
+  @builtins.new_interpreter(
+    agent=@runtime.AgentState::new(source_parser=compiler_test_source_parser),
+  )
+}
+
+///|
 /// Compact test-only host shim for `compiler` whitebox tests.
 /// Provides `console.*`, `queueMicrotask`, and `setTimeout`/`clearTimeout`
 /// on top of the pure ECMA-262 `@runtime.Interpreter`.
@@ -41,7 +56,7 @@ fn install_compiler_test_global(
 
 ///|
 fn new_compiler_test_interpreter() -> (Interpreter, CompilerTestHost) {
-  let interp = @builtins.new_interpreter()
+  let interp = new_compiler_wbtest_interpreter()
   let output : Array[String] = []
   let timers : Array[CompilerTestTimer] = []
   let cancelled : Map[Int32, Bool] = Map([])

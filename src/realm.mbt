@@ -286,14 +286,19 @@ pub fn Realm::evaluate_modules(
 ) -> Unit raise EngineError {
   self.agent.require_available(Operation::EvaluateModule)
   let eff_policy = self.agent.effective_policy(policy)
-  let pairs = modules.map(fn(m) { (m.specifier, m.source) })
   ignore(
     self.run_agent_turn(
       operation=Operation::EvaluateModule,
       phase=Phase::Execute,
-      source_name=pairs.last().map(fn(p) { p.0 }),
+      source_name=modules.last().map(fn(m) { m.specifier }),
       policy=eff_policy,
-      fn() raise { self.interp.run_modules(pairs) },
+      fn() raise {
+        self.interp.run_modules(
+          modules.map(m => {
+            (m.specifier, @parser.parse(m.source, goal=@token.Module).stmts)
+          }),
+        )
+      },
     ),
   )
 }

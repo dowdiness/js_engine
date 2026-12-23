@@ -1179,17 +1179,16 @@ pub fn Interpreter::run_module(
 /// letting self-imports and simple cyclic fixtures resolve through the registry.
 pub fn Interpreter::run_modules(
   self : Interpreter,
-  modules : Array[(String, String)],
+  modules : Array[(String, Array[@ast.Stmt])],
 ) -> Map[String, Value] raise Error {
   let records : Array[ModuleRunRecord] = []
   let registrations : Array[(String, Map[String, Value])] = []
   for pair in modules {
-    let (specifier, source) = pair
-    let prog = @parser.parse(source, goal=@token.Module)
+    let (specifier, stmts) = pair
     let exports : Map[String, Value] = Map([])
     let record = {
       specifier,
-      stmts: prog.stmts,
+      stmts,
       exports,
       env: self.new_module_environment(),
     }

@@ -24,8 +24,8 @@ test "bytecode_property_chain_vs_loop_control" (b : @bench.T) {
   let loop_control_bytecode = @compiler.compile_script_to_bytecode(
     loop_control_program.stmts,
   )
-  let property_chain_interp = @builtins.new_interpreter()
-  let loop_control_interp = @builtins.new_interpreter()
+  let property_chain_interp = bench_new_interpreter()
+  let loop_control_interp = bench_new_interpreter()
   let property_chain_result = property_chain_bytecode.run(property_chain_interp)
   let loop_control_result = loop_control_bytecode.run(loop_control_interp)
   guard property_chain_result.to_string() == "420000" else {

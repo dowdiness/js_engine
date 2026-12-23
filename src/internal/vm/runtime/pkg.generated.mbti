@@ -573,13 +573,14 @@ pub enum ActiveExecutionControl {
 pub(all) struct AgentState {
   job_queue : Array[Microtask]
   host_hooks : RuntimeHostHooks
+  source_parser : SourceParser?
   mut execution_control : ActiveExecutionControl?
 }
 pub fn AgentState::check_execution_step(Self) -> Unit raise
 pub fn AgentState::drain_jobs_observed(Self, on_enter_realm? : (Interpreter) -> Unit) -> Result[Unit, MicrotaskRunFailure] raise
 pub fn AgentState::ensure_can_compile_strings(Self) -> Unit raise
 pub fn AgentState::has_pending_jobs(Self) -> Bool
-pub fn AgentState::new(host_hooks? : RuntimeHostHooks) -> Self
+pub fn AgentState::new(host_hooks? : RuntimeHostHooks, source_parser? : SourceParser) -> Self
 pub fn AgentState::notify_promise_rejection(Self, Value, RejectionOperation) -> Unit
 pub fn[T] AgentState::with_execution_policy(Self, ExecutionPolicy, strict_hosted? : Bool, () -> T raise) -> T raise
 
@@ -1092,6 +1093,8 @@ pub fn Interpreter::new(annex_b? : Bool, agent? : AgentState, setup_builtins? : 
 pub fn Interpreter::observe_execution_step(Self) -> Unit raise
 pub fn Interpreter::ordinary_define_own_property(Self, Value, Value, PartialDescriptor, @token.Loc) -> Bool raise
 pub fn Interpreter::own_property_keys(Self, Value) -> Array[Value] raise
+pub fn Interpreter::parse_dynamic_function(Self, String, String, kind? : @ast.DynamicFunctionKind) -> @ast.DynamicFunctionAst raise
+pub fn Interpreter::parse_script(Self, String) -> Array[@ast.Stmt] raise
 pub fn Interpreter::partial_descriptor_from_attrs(Self, Value, @token.Loc) -> PartialDescriptor raise
 pub fn Interpreter::perform_eval(Self, String, Environment, Bool, caller_strict? : Bool) -> Value raise
 pub fn Interpreter::prepare_executor_callable_call(Self, ExecutorCallableData, Value, Value, Array[Value]) -> PreparedExecutorActivation raise
@@ -1103,7 +1106,7 @@ pub fn Interpreter::run_compiled_script(Self, Array[@ast.Stmt], (ExecContext, En
 pub fn Interpreter::run_executor_activation_coordinator(Self, &ExecutorActivationFrame) -> ExecutorActivationStep raise
 pub fn[T] Interpreter::run_materialized_function(Self, FunctionMaterializer?, () -> T raise) -> T raise
 pub fn Interpreter::run_module(Self, Array[@ast.Stmt]) -> Map[String, Value] raise
-pub fn Interpreter::run_modules(Self, Array[(String, String)]) -> Map[String, Value] raise
+pub fn Interpreter::run_modules(Self, Array[(String, Array[@ast.Stmt])]) -> Map[String, Value] raise
 pub fn Interpreter::run_prepared_compiled_script(Self, CompiledScriptPreparation, (ExecContext, Environment) -> Value raise) -> Value raise
 pub fn Interpreter::run_with_function_materializer(Self, Array[@ast.Stmt], FunctionMaterializer) -> Value raise
 pub fn Interpreter::set_computed_property(Self, Value, Value, Value, @token.Loc, strict? : Bool, receiver? : Value) -> Value raise
@@ -1436,6 +1439,11 @@ pub struct SourceObservedFailure {
 pub fn SourceObservedFailure::cause(Self) -> Error
 pub fn SourceObservedFailure::location(Self) -> @token.Loc?
 pub fn SourceObservedFailure::source_identity(Self) -> String?
+
+pub(all) struct SourceParser {
+  parse_script : (String) -> Array[@ast.Stmt] raise
+  parse_dynamic_function : (String, String, @ast.DynamicFunctionKind) -> @ast.DynamicFunctionAst raise
+}
 
 pub(all) struct StdlibHooks {
   get_string_method : (String, String, RealmState, Bool) -> Value

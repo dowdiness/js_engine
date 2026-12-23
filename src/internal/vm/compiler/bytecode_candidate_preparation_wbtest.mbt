@@ -1837,7 +1837,7 @@ test "issue 924 default and candidate Array subtraction hooks stay equivalent" {
     "own-string-value:true;own-string-toString:true;" +
     "inherited-symbol:number:true;inherited-value:true;" +
     "inherited-string-value:true;inherited-string-toString:true;"
-  let default_interp = @builtins.new_interpreter()
+  let default_interp = new_compiler_wbtest_interpreter()
   let default_value = default_interp.run(
     @parser.parse(source, goal=@token.Script).stmts,
   )
@@ -1870,7 +1870,7 @@ test "issue 924 candidate throwing Array subtraction stays bytecode and cleans u
     #|var throwing = [1];
     #|throwing.valueOf = function() { events = events + "throw;"; throw "guest"; };
     #|function arraySubtractionThrowing() { return throwing - 1; }
-  let default_interp = @builtins.new_interpreter()
+  let default_interp = new_compiler_wbtest_interpreter()
   let _ = default_interp.run(@parser.parse(source, goal=@token.Script).stmts)
   let default_error = try {
     ignore(
@@ -1886,7 +1886,7 @@ test "issue 924 candidate throwing Array subtraction stays bytecode and cleans u
     @runtime.JsException(value) => value.to_string()
     error => error.to_string()
   }
-  let interp = @builtins.new_interpreter()
+  let interp = new_compiler_wbtest_interpreter()
   let (_, evidence) = run_candidate_program_with_evidence(
     interp,
     @parser.parse(source, goal=@token.Script).stmts,
@@ -2166,7 +2166,7 @@ fn candidate_run_with_evidence_for_wb(
 fn candidate_run_with_summary_for_wb(
   source : String,
 ) -> (@runtime.Value, Ref[CandidateRouteEvidence]) raise Error {
-  let interp = @builtins.new_interpreter()
+  let interp = new_compiler_wbtest_interpreter()
   run_candidate_program_with_summary(
     interp,
     @parser.parse(source, goal=@token.Script).stmts,
@@ -2205,7 +2205,7 @@ test "production candidate recorder remains bounded across repeated calls" {
 
 ///|
 test "old candidate functions retain bounded summaries after later eval" {
-  let interp = @builtins.new_interpreter()
+  let interp = new_compiler_wbtest_interpreter()
   let (_, old_evidence) = run_candidate_program_with_summary(
     interp,
     @parser.parse("function oldFunction() { return 41; }", goal=@token.Script).stmts,
@@ -2507,7 +2507,7 @@ test "candidate frame startup error completes its route abruptly" {
     },
   }
   let execution = CandidateBytecodeExecution(bytecode, failing_children)
-  let interp = @builtins.new_interpreter()
+  let interp = new_compiler_wbtest_interpreter()
   ignore(
     interp.run_prepared_compiled_script(preparation, fn(ctx, env) raise {
       let frame = BytecodeFrame::candidate(execution, env, ctx, activation)
@@ -2563,7 +2563,7 @@ test "candidate function startup error completes its route abruptly" {
     },
   }
   let execution = CandidateBytecodeExecution(bytecode, failing_children)
-  let interp = @builtins.new_interpreter()
+  let interp = new_compiler_wbtest_interpreter()
   ignore(
     interp.run_prepared_compiled_script(preparation, fn(ctx, env) raise {
       let frame = BytecodeFrame::candidate(execution, env, ctx, activation)
@@ -2611,7 +2611,7 @@ test "candidate resume protocol error completes its route abruptly" {
     bytecode,
     candidate_child_materializer(program.root, bytecode, evidence),
   )
-  let interp = @builtins.new_interpreter()
+  let interp = new_compiler_wbtest_interpreter()
   ignore(
     interp.run_prepared_compiled_script(preparation, fn(ctx, env) raise {
       let frame = BytecodeFrame::candidate(execution, env, ctx, activation)

@@ -5,7 +5,6 @@ import {
   "dowdiness/js_engine/internal/frontend/token",
   "dowdiness/js_engine/internal/errors",
   "dowdiness/js_engine/internal/frontend/regexp_syntax",
-  "dowdiness/js_engine/internal/frontend/parser",
   "moonbitlang/core/string",
   "moonbitlang/core/math",
   "moonbitlang/core/env",
@@ -19,3 +18,7 @@ import {
   "dowdiness/js_engine/internal/frontend/token",
   "dowdiness/js_engine/internal/vm/runtime",
 } for "test"
+
+import {
+  "dowdiness/js_engine/internal/frontend/parser",
+} for "wbtest"
