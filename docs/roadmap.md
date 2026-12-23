@@ -55,7 +55,7 @@ skipped features.
 - **Pure ECMA-262 embedding API (`dowdiness/js_engine`):** `Agent` (shared Job Queue, `HostHooks`, `ExecutionPolicy`), `Realm` (isolated globals, intrinsics, scripts, and ES modules), opaque `Value` handles with `IntoValue` / `FromValue` and strict JSON conversion, `CallContext`, and structured `EngineError` / `Diagnostic` reporting.
 - **Companion host packages:** `dowdiness/js_engine/web_apis` for opt-in `console`, timers (`setTimeout` / `setInterval`), and `queueMicrotask`, and `dowdiness/js_engine/shell` for CLI/harness script loading.
 - **Bytecode VM + tree-walking fallback:** eligible activations execute on a verified bytecode VM by default and fall back seamlessly to the tree-walking evaluator for unsupported syntax.
-- **Four-target portability:** tested on `native`, `js`, `wasm`, and `wasm-gc` via the standalone [external-consumer module](../tests/external_consumer/).
+- **Four-target portability:** tested on `native`, `js`, `wasm`, and `wasm-gc` via the standalone [external-consumer module](../tests/default/).
 
 ---
 

@@ -1,5 +1,5 @@
 ///|
-using @budget_suite {
+using @harness {
   type TestHost,
   budget_policy,
   catch_engine_error,

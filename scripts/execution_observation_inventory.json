@@ -177,8 +177,8 @@
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
-        "tests/external_consumer/callable_and_iterator_budget_test.mbt#default general callable activations enforce stack-depth-limit without double-counting forwarding",
-        "tests/external_consumer_candidate/callable_and_iterator_budget_test.mbt#candidate general callable activations enforce stack-depth-limit without double-counting forwarding"
+        "tests/default/callable_and_iterator_budget_test.mbt#default general callable activations enforce stack-depth-limit without double-counting forwarding",
+        "tests/candidate/callable_and_iterator_budget_test.mbt#candidate general callable activations enforce stack-depth-limit without double-counting forwarding"
       ]
     },
     {
@@ -217,8 +217,8 @@
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
-        "tests/external_consumer/callable_and_iterator_budget_test.mbt#default constructor activations enforce stack-depth-limit without double-counting forwarding",
-        "tests/external_consumer_candidate/callable_and_iterator_budget_test.mbt#candidate constructor activations enforce stack-depth-limit without double-counting forwarding"
+        "tests/default/callable_and_iterator_budget_test.mbt#default constructor activations enforce stack-depth-limit without double-counting forwarding",
+        "tests/candidate/callable_and_iterator_budget_test.mbt#candidate constructor activations enforce stack-depth-limit without double-counting forwarding"
       ]
     },
     {
@@ -275,7 +275,7 @@
         "interpreter/runtime/microtask_policy.mbt#MicrotaskQueuePolicy::reject_dispatch_observation",
         "interpreter/runtime/promise_core.mbt#Interpreter::drain_jobs_observed",
         "interpreter/runtime/execution_control.mbt#Interpreter::observe_execution_step",
-        "tests/external_consumer/bounded_microtask_checkpoint_test.mbt#one microtask budget spans the complete drain"
+        "tests/default/bounded_microtask_checkpoint_test.mbt#one microtask budget spans the complete drain"
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
@@ -316,7 +316,7 @@
         "web_apis/web_apis.mbt#Timers::pop_earliest",
         "web_apis/web_apis.mbt#Timers::run_one_unscoped",
         "interpreter/runtime/execution_control.mbt#Interpreter::observe_execution_step",
-        "tests/external_consumer/bounded_timer_checkpoint_test.mbt#zero bounded timer budget retains a pending timeout"
+        "tests/default/bounded_timer_checkpoint_test.mbt#zero bounded timer budget retains a pending timeout"
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
@@ -363,8 +363,8 @@
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
-        "tests/external_consumer/callable_and_iterator_budget_test.mbt#default iterator and array-like traversal observes execution budget",
-        "tests/external_consumer_candidate/callable_and_iterator_budget_test.mbt#candidate iterator and array-like traversal observes execution budget"
+        "tests/default/callable_and_iterator_budget_test.mbt#default iterator and array-like traversal observes execution budget",
+        "tests/candidate/callable_and_iterator_budget_test.mbt#candidate iterator and array-like traversal observes execution budget"
       ]
     },
     {
@@ -431,10 +431,10 @@
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
-        "tests/external_consumer/array_budget_test.mbt#default residual Array methods observe logical index budget",
-        "tests/external_consumer_candidate/array_budget_test.mbt#candidate residual Array methods observe logical index budget",
-        "tests/external_consumer/typedarray_budget_test.mbt#default TypedArray methods observe logical element budget",
-        "tests/external_consumer_candidate/typedarray_budget_test.mbt#candidate TypedArray methods observe logical element budget"
+        "tests/default/array_budget_test.mbt#default residual Array methods observe logical index budget",
+        "tests/candidate/array_budget_test.mbt#candidate residual Array methods observe logical index budget",
+        "tests/default/typedarray_budget_test.mbt#default TypedArray methods observe logical element budget",
+        "tests/candidate/typedarray_budget_test.mbt#candidate TypedArray methods observe logical element budget"
       ]
     },
     {
@@ -458,12 +458,12 @@
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
-        "tests/external_consumer/array_budget_test.mbt#default Array.sort rejects unobserved collection progress",
-        "tests/external_consumer/array_budget_test.mbt#default Array.toSorted rejects unobserved collection progress",
-        "tests/external_consumer/array_budget_test.mbt#default Array.flat rejects unobserved collection progress",
-        "tests/external_consumer/array_budget_test.mbt#default Array.flatMap rejects unobserved collection progress",
-        "tests/external_consumer/array_budget_test.mbt#default Array.from rejects before the first iterator step",
-        "tests/external_consumer_candidate/array_budget_test.mbt#candidate Array complex guards reject before native work"
+        "tests/default/array_budget_test.mbt#default Array.sort rejects unobserved collection progress",
+        "tests/default/array_budget_test.mbt#default Array.toSorted rejects unobserved collection progress",
+        "tests/default/array_budget_test.mbt#default Array.flat rejects unobserved collection progress",
+        "tests/default/array_budget_test.mbt#default Array.flatMap rejects unobserved collection progress",
+        "tests/default/array_budget_test.mbt#default Array.from rejects before the first iterator step",
+        "tests/candidate/array_budget_test.mbt#candidate Array complex guards reject before native work"
       ]
     },
     {
@@ -485,8 +485,8 @@
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
-        "tests/external_consumer/typedarray_budget_test.mbt#default TypedArray complex guards reject before native work",
-        "tests/external_consumer_candidate/typedarray_budget_test.mbt#candidate TypedArray complex guards reject before native work"
+        "tests/default/typedarray_budget_test.mbt#default TypedArray complex guards reject before native work",
+        "tests/candidate/typedarray_budget_test.mbt#candidate TypedArray complex guards reject before native work"
       ]
     },
     {
@@ -507,8 +507,8 @@
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
-        "tests/external_consumer/array_budget_test.mbt#default Array.includes observes sparse traversal budget",
-        "tests/external_consumer_candidate/array_budget_test.mbt#candidate Array.includes observes sparse traversal budget"
+        "tests/default/array_budget_test.mbt#default Array.includes observes sparse traversal budget",
+        "tests/candidate/array_budget_test.mbt#candidate Array.includes observes sparse traversal budget"
       ]
     },
     {
@@ -529,8 +529,8 @@
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
-        "tests/external_consumer/array_budget_test.mbt#default Array.indexOf observes sparse traversal budget",
-        "tests/external_consumer_candidate/array_budget_test.mbt#candidate Array.indexOf observes sparse traversal budget"
+        "tests/default/array_budget_test.mbt#default Array.indexOf observes sparse traversal budget",
+        "tests/candidate/array_budget_test.mbt#candidate Array.indexOf observes sparse traversal budget"
       ]
     },
     {
@@ -551,8 +551,8 @@
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
-        "tests/external_consumer/array_budget_test.mbt#default Array.lastIndexOf observes sparse reverse traversal budget",
-        "tests/external_consumer_candidate/array_budget_test.mbt#candidate Array.lastIndexOf observes sparse reverse traversal budget"
+        "tests/default/array_budget_test.mbt#default Array.lastIndexOf observes sparse reverse traversal budget",
+        "tests/candidate/array_budget_test.mbt#candidate Array.lastIndexOf observes sparse reverse traversal budget"
       ]
     },
     {
@@ -577,8 +577,8 @@
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
-        "tests/external_consumer/keyed_collections_budget_test.mbt#default Map and Set direct entry operations observe budget",
-        "tests/external_consumer_candidate/keyed_collections_budget_test.mbt#candidate Map and Set direct entry operations observe budget"
+        "tests/default/keyed_collections_budget_test.mbt#default Map and Set direct entry operations observe budget",
+        "tests/candidate/keyed_collections_budget_test.mbt#candidate Map and Set direct entry operations observe budget"
       ]
     },
     {
@@ -601,8 +601,8 @@
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
-        "tests/external_consumer/keyed_collections_budget_test.mbt#default keyed collection guards cover frozen consumers",
-        "tests/external_consumer_candidate/keyed_collections_budget_test.mbt#candidate keyed collection guards cover frozen consumers"
+        "tests/default/keyed_collections_budget_test.mbt#default keyed collection guards cover frozen consumers",
+        "tests/candidate/keyed_collections_budget_test.mbt#candidate keyed collection guards cover frozen consumers"
       ]
     },
     {
@@ -623,11 +623,11 @@
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
-        "tests/external_consumer/json_budget_test.mbt#JSON.parse stops bounded execution before native parsing",
-        "tests/external_consumer/json_budget_test.mbt#JSON.stringify stops bounded execution before native escaping",
-        "tests/external_consumer/json_budget_test.mbt#JSON.stringify replacer list stops before first element Get",
-        "tests/external_consumer/json_budget_test.mbt#JSON.stringify root container stops bounded execution before traversal",
-        "tests/external_consumer_candidate/json_budget_test.mbt#candidate JSON.parse stops bounded execution before native parsing"
+        "tests/default/json_budget_test.mbt#JSON.parse stops bounded execution before native parsing",
+        "tests/default/json_budget_test.mbt#JSON.stringify stops bounded execution before native escaping",
+        "tests/default/json_budget_test.mbt#JSON.stringify replacer list stops before first element Get",
+        "tests/default/json_budget_test.mbt#JSON.stringify root container stops bounded execution before traversal",
+        "tests/candidate/json_budget_test.mbt#candidate JSON.parse stops bounded execution before native parsing"
       ]
     },
     {
@@ -646,12 +646,12 @@
         "interpreter/stdlib/builtins_promise.mbt#run_promise_combinator",
         "interpreter/runtime/execution_control.mbt#Interpreter::reject_unobserved_native_progress",
         "compiler/promise_microtasks_wbtest.mbt#candidate Promise combinator guards preserve Bytecode route integrity",
-        "tests/external_consumer/promise_budget_test.mbt#default Promise combinators fail closed before native iteration"
+        "tests/default/promise_budget_test.mbt#default Promise combinators fail closed before native iteration"
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
-        "tests/external_consumer/promise_budget_test.mbt#default Promise combinators fail closed before native iteration",
-        "tests/external_consumer_candidate/promise_budget_test.mbt#candidate Promise combinators fail closed before native iteration"
+        "tests/default/promise_budget_test.mbt#default Promise combinators fail closed before native iteration",
+        "tests/candidate/promise_budget_test.mbt#candidate Promise combinators fail closed before native iteration"
       ]
     },
     {
@@ -673,8 +673,8 @@
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
-        "tests/external_consumer/string_budget_test.mbt#default residual String methods observe code-unit and output budget",
-        "tests/external_consumer_candidate/string_budget_test.mbt#candidate residual String methods observe code-unit and output budget"
+        "tests/default/string_budget_test.mbt#default residual String methods observe code-unit and output budget",
+        "tests/candidate/string_budget_test.mbt#candidate residual String methods observe code-unit and output budget"
       ]
     },
     {
@@ -693,13 +693,13 @@
         "interpreter/stdlib/string_builtins_wbtest.mbt#String.localeCompare observes before opaque comparison",
         "interpreter/stdlib/string_builtins_wbtest.mbt#String.normalize uses the normalization library",
         "interpreter/interpreter_test.mbt#String symbol methods route Proxy patterns through GetMethod",
-        "tests/external_consumer/string_budget_test.mbt#default String RegExp symbol protocols remain custom-dispatchable",
+        "tests/default/string_budget_test.mbt#default String RegExp symbol protocols remain custom-dispatchable",
         "compiler/string_builtins_wbtest.mbt#candidate String.localeCompare guard stays on Bytecode"
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
-        "tests/external_consumer/string_budget_test.mbt#default String.localeCompare fails closed before opaque comparison",
-        "tests/external_consumer_candidate/string_budget_test.mbt#candidate String.localeCompare fails closed before opaque comparison"
+        "tests/default/string_budget_test.mbt#default String.localeCompare fails closed before opaque comparison",
+        "tests/candidate/string_budget_test.mbt#candidate String.localeCompare fails closed before opaque comparison"
       ]
     },
     {
@@ -719,8 +719,8 @@
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
-        "tests/external_consumer/string_budget_test.mbt#default String.normalize rejects unobserved native progress",
-        "tests/external_consumer/string_budget_test.mbt#default String.normalize validates form before bounded guard"
+        "tests/default/string_budget_test.mbt#default String.normalize rejects unobserved native progress",
+        "tests/default/string_budget_test.mbt#default String.normalize validates form before bounded guard"
       ]
     },
     {
@@ -742,8 +742,8 @@
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
-        "tests/external_consumer/string_budget_test.mbt#default String.includes observes the bounded execution budget",
-        "tests/external_consumer_candidate/string_budget_test.mbt#candidate String.includes observes the bounded execution budget"
+        "tests/default/string_budget_test.mbt#default String.includes observes the bounded execution budget",
+        "tests/candidate/string_budget_test.mbt#candidate String.includes observes the bounded execution budget"
       ]
     },
     {
@@ -766,8 +766,8 @@
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
-        "tests/external_consumer/string_budget_test.mbt#default String.indexOf observes the bounded execution budget",
-        "tests/external_consumer_candidate/string_budget_test.mbt#candidate String.indexOf observes the bounded execution budget"
+        "tests/default/string_budget_test.mbt#default String.indexOf observes the bounded execution budget",
+        "tests/candidate/string_budget_test.mbt#candidate String.indexOf observes the bounded execution budget"
       ]
     },
     {
@@ -789,8 +789,8 @@
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
-        "tests/external_consumer/repeat_guardrail_test.mbt#default String.repeat observes the bounded execution budget",
-        "tests/external_consumer_candidate/repeat_guardrail_test.mbt#candidate String.repeat observes the bounded execution budget"
+        "tests/default/repeat_guardrail_test.mbt#default String.repeat observes the bounded execution budget",
+        "tests/candidate/repeat_guardrail_test.mbt#candidate String.repeat observes the bounded execution budget"
       ]
     },
     {
@@ -812,8 +812,8 @@
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
-        "tests/external_consumer/string_budget_test.mbt#default String.lastIndexOf observes the bounded execution budget",
-        "tests/external_consumer_candidate/string_budget_test.mbt#candidate String.lastIndexOf observes the bounded execution budget"
+        "tests/default/string_budget_test.mbt#default String.lastIndexOf observes the bounded execution budget",
+        "tests/candidate/string_budget_test.mbt#candidate String.lastIndexOf observes the bounded execution budget"
       ]
     },
     {
@@ -835,8 +835,8 @@
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
-        "tests/external_consumer/string_budget_test.mbt#default String.startsWith search reaches execution limit",
-        "tests/external_consumer_candidate/string_budget_test.mbt#candidate String.startsWith observes the bounded execution budget"
+        "tests/default/string_budget_test.mbt#default String.startsWith search reaches execution limit",
+        "tests/candidate/string_budget_test.mbt#candidate String.startsWith observes the bounded execution budget"
       ]
     },
     {
@@ -859,8 +859,8 @@
       ],
       "public_facade_evidence_required": true,
       "public_facade_evidence": [
-        "tests/external_consumer/string_budget_test.mbt#default String.endsWith search reaches execution limit",
-        "tests/external_consumer_candidate/string_budget_test.mbt#candidate String.endsWith observes the bounded execution budget"
+        "tests/default/string_budget_test.mbt#default String.endsWith search reaches execution limit",
+        "tests/candidate/string_budget_test.mbt#candidate String.endsWith observes the bounded execution budget"
       ]
     },
     {

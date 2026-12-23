@@ -53,7 +53,7 @@ make embedding-baseline
 
 ## 1. Usage Baselines
 
-From `tests/external_consumer/embedding_benchmarks_test.mbt` (indices `0-2`).
+From `tests/default/embedding_benchmarks_test.mbt` (indices `0-2`).
 Do not divide one row by the other: `one_shot/run_rule` creates a fresh runtime,
 installs Web APIs, parses, evaluates, and formats to string; `persistent/call_json_rule`
 reuses a loaded `Realm` and measures one synchronous call plus strict `Json` conversion
@@ -102,7 +102,7 @@ Deterministic pure-ASCII JavaScript IIFE sources constructed to exact byte lengt
 
 ## 5. Application Workload (Pinned Hono 4.12.31)
 
-Pinned `hono@4.12.31` IIFE bundle (`65,441 B`, SHA-256 `124d47855cb3c634399e04819f8bdeb5da8848b17d989d9099b98bd3e2f16603`, built with `esbuild 0.27.7 --bundle --format=iife --platform=neutral --target=esnext`), shared directly with `tests/external_consumer/hono_acceptance_test.mbt` and its minimal `Headers`/`Request`/`Response` shims. A Marked workload will be added once `#571` provides a passing four-target scenario.
+Pinned `hono@4.12.31` IIFE bundle (`65,441 B`, SHA-256 `124d47855cb3c634399e04819f8bdeb5da8848b17d989d9099b98bd3e2f16603`, built with `esbuild 0.27.7 --bundle --format=iife --platform=neutral --target=esnext`), shared directly with `tests/default/hono_acceptance_test.mbt` and its minimal `Headers`/`Request`/`Response` shims. A Marked workload will be added once `#571` provides a passing four-target scenario.
 
 | Row | What it measures | `native` | `js` | `wasm` | `wasm-gc` |
 |---|---|---:|---:|---:|---:|

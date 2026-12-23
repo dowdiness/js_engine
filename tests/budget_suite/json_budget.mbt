@@ -175,3 +175,132 @@ pub fn assert_json_stringify_observes_boxed_string_toprimitive_before_native_esc
   json_inspect(engine.call_json("fallbackBoxUsesReplacement", []), content=true)
   json_inspect(engine.call_json("readFallbackBoxEvents", []), content="t")
 }
+
+///|
+pub fn assert_json_stringify_preserves_root_protocol_ordering_before_execution_control() -> Unit raise Error {
+  let engine = TestHost::new()
+  engine.eval(
+    "var prebuiltStringValue = 'a'.repeat(100000); " +
+    "var root = { toJSON() { console.log('t'); " +
+    "return prebuiltStringValue; } }; " +
+    "function stringifyPrelude() { " +
+    "return JSON.stringify(root, function(key, value) { " +
+    "console.log('r'); return value; }); }",
+  )
+  let stopped = match
+    catch_engine_error(() => {
+      engine.call_json("stringifyPrelude", [], policy=budget_policy(1000L))
+    }) {
+    Ok(_) => false
+    Err(diagnostic) => {
+      inspect(diagnostic.kind, content="execution-limit")
+      true
+    }
+  }
+  assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
+  json_inspect(engine.console.take_output(), content=["t", "r"])
+  assert_true(stopped)
+}
+
+///|
+pub fn assert_json_stringify_trivial_primitive_remains_bounded() -> Unit raise Error {
+  let engine = TestHost::new()
+  engine.eval(
+    "function candidateStringifyNumber() { return JSON.stringify(1); }",
+  )
+  match
+    catch_engine_error(() => {
+      engine.call_json(
+        "candidateStringifyNumber",
+        [],
+        policy=budget_policy(1000L),
+      )
+    }) {
+    Ok(value) => json_inspect(value, content="1")
+    Err(diagnostic) => fail(diagnostic.message)
+  }
+}
+
+///|
+pub fn assert_json_parse_execution_control_stop_faults_agent() -> Unit raise Error {
+  let engine = TestHost::new()
+  engine.eval(
+    "var candidateReusableText = '\"' + 'a'.repeat(100000) + '\"'; " +
+    "function candidateParseReusableLarge() { " +
+    "return JSON.parse(candidateReusableText); } " +
+    "function candidateParseReusableSmall() { return JSON.parse('3'); }",
+  )
+  match
+    catch_engine_error(() => {
+      engine.call_json(
+        "candidateParseReusableLarge",
+        [],
+        policy=budget_policy(1000L),
+      )
+    }) {
+    Ok(_) => fail("candidate JSON.parse unexpectedly completed")
+    Err(diagnostic) => inspect(diagnostic.kind, content="execution-limit")
+  }
+  assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
+  match
+    catch_engine_error(() => engine.call_json("candidateParseReusableSmall", [])) {
+    Ok(_) => fail("expected faulted Agent to reject follow-up call")
+    Err(diagnostic) => inspect(diagnostic.kind, content="invalid-state")
+  }
+  let fresh = TestHost::new()
+  fresh.eval(
+    "function candidateParseReusableSmall() { return JSON.parse('3'); }",
+  )
+  json_inspect(fresh.call_json("candidateParseReusableSmall", []), content=3)
+}
+
+///|
+pub fn assert_json_stringify_replacer_list_stops_before_first_get() -> Unit raise Error {
+  let engine = TestHost::new()
+  engine.eval(
+    "var listTarget = ['x']; " +
+    "var list = new Proxy(listTarget, { get(t, k) { " +
+    "if (k === 'length') console.log('l'); " +
+    "if (k === '0') console.log('g'); return t[k]; } }); " +
+    "var listRoot = { toJSON() { console.log('t'); " +
+    "return { x: 1 }; } }; " +
+    "function stringifyList() { " +
+    "return JSON.stringify(listRoot, list); }",
+  )
+  let stopped = match
+    catch_engine_error(() => {
+      engine.call_json("stringifyList", [], policy=budget_policy(1000L))
+    }) {
+    Ok(_) => false
+    Err(diagnostic) => {
+      inspect(diagnostic.kind, content="execution-limit")
+      true
+    }
+  }
+  assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
+  json_inspect(engine.console.take_output(), content=["l"])
+  assert_true(stopped)
+}
+
+///|
+pub fn assert_json_parse_conversion_throws_before_execution_control() -> Unit raise Error {
+  let engine = TestHost::new()
+  engine.eval(
+    "var candidateBadParseInput = { " +
+    "toString() { throw new Error('input'); } }; " +
+    "function candidateParseConversionThrows() { " +
+    "return JSON.parse(candidateBadParseInput); }",
+  )
+  match
+    catch_engine_error(() => {
+      engine.call_json(
+        "candidateParseConversionThrows",
+        [],
+        policy=budget_policy(1000L),
+      )
+    }) {
+    Ok(_) =>
+      fail("candidate JSON.parse conversion must precede execution control")
+    Err(diagnostic) => inspect(diagnostic.kind, content="javascript-exception")
+  }
+}

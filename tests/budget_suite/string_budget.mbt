@@ -756,3 +756,238 @@ pub fn assert_string_normalize_rejects_unobserved_native_progress() -> Unit rais
     }
   }
 }
+
+///|
+pub fn assert_string_indexof_preserves_boundaries_and_utf16_positions() -> Unit raise Error {
+  let engine = TestHost::new()
+  engine.eval(
+    "function firstHit() { return \"abc\".indexOf(\"a\"); } " +
+    "function nearEndHit() { return \"abc\".indexOf(\"bc\"); } " +
+    "function miss() { return \"abc\".indexOf(\"z\"); } " +
+    "function emptySearch() { return \"abc\".indexOf(\"\", 99); } " +
+    "function impossible() { return \"abc\".indexOf(\"abcd\"); } " +
+    "function clampedStart() { return \"abc\".indexOf(\"a\", 99); } " +
+    "function negativeStart() { return \"abc\".indexOf(\"b\", -3); } " +
+    "function regexpSearch() { return \"abc\".indexOf(/b/); } " +
+    "function utf16Position() { return \"😀x\".indexOf(\"x\"); }",
+  )
+  expect_int32_result(
+    catch_engine_error(() => {
+      engine.call_json("firstHit", [], policy=budget_policy(1000L))
+    }),
+    0,
+  )
+  expect_int32_result(
+    catch_engine_error(() => {
+      engine.call_json("nearEndHit", [], policy=budget_policy(1000L))
+    }),
+    1,
+  )
+  expect_int32_result(
+    catch_engine_error(() => {
+      engine.call_json("miss", [], policy=budget_policy(1000L))
+    }),
+    -1,
+  )
+  expect_int32_result(
+    catch_engine_error(() => {
+      engine.call_json("emptySearch", [], policy=budget_policy(1000L))
+    }),
+    3,
+  )
+  expect_int32_result(
+    catch_engine_error(() => {
+      engine.call_json("impossible", [], policy=budget_policy(1000L))
+    }),
+    -1,
+  )
+  expect_int32_result(
+    catch_engine_error(() => {
+      engine.call_json("clampedStart", [], policy=budget_policy(1000L))
+    }),
+    -1,
+  )
+  expect_int32_result(
+    catch_engine_error(() => {
+      engine.call_json("negativeStart", [], policy=budget_policy(1000L))
+    }),
+    1,
+  )
+  expect_int32_result(
+    catch_engine_error(() => {
+      engine.call_json("regexpSearch", [], policy=budget_policy(1000L))
+    }),
+    -1,
+  )
+  expect_int32_result(
+    catch_engine_error(() => {
+      engine.call_json("utf16Position", [], policy=budget_policy(1000L))
+    }),
+    2,
+  )
+}
+
+///|
+pub fn assert_string_indexof_interrupts_long_common_prefix_comparisons() -> Unit raise Error {
+  let engine = TestHost::new()
+  engine.eval(
+    "var haystack = \"a\".repeat(2000) + \"b\"; " +
+    "var needle = \"a\".repeat(2000) + \"c\"; " +
+    "function lateMismatch() { return haystack.indexOf(needle); }",
+  )
+  match
+    catch_engine_error(() => {
+      engine.call_json("lateMismatch", [], policy=budget_policy(1000L))
+    }) {
+    Ok(_) => fail("long String.indexOf comparison unexpectedly completed")
+    Err(diagnostic) => {
+      inspect(diagnostic.kind, content="execution-limit")
+      assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
+    }
+  }
+}
+
+///|
+pub fn assert_string_lastindexof_preserves_boundaries_and_utf16_positions() -> Unit raise Error {
+  let engine = TestHost::new()
+  engine.eval(
+    "function firstHit() { return \"abc\".lastIndexOf(\"a\"); } " +
+    "function nearEndHit() { return \"abcabc\".lastIndexOf(\"bc\"); } " +
+    "function miss() { return \"abc\".lastIndexOf(\"z\"); } " +
+    "function emptySearch() { return \"abc\".lastIndexOf(\"\", -Infinity); } " +
+    "function emptyClamped() { return \"abc\".lastIndexOf(\"\", Infinity); } " +
+    "function impossible() { return \"abc\".lastIndexOf(\"abcd\"); } " +
+    "function negativeStart() { return \"abc\".lastIndexOf(\"b\", -3); } " +
+    "function positiveClamp() { return \"abc\".lastIndexOf(\"a\", 99); } " +
+    "function regexpSearch() { return \"abc\".lastIndexOf(/b/); } " +
+    "function utf16Position() { return \"😀x\".lastIndexOf(\"x\"); }",
+  )
+  expect_int32_result(
+    catch_engine_error(() => {
+      engine.call_json("firstHit", [], policy=budget_policy(1000L))
+    }),
+    0,
+  )
+  expect_int32_result(
+    catch_engine_error(() => {
+      engine.call_json("nearEndHit", [], policy=budget_policy(1000L))
+    }),
+    4,
+  )
+  expect_int32_result(
+    catch_engine_error(() => {
+      engine.call_json("miss", [], policy=budget_policy(1000L))
+    }),
+    -1,
+  )
+  expect_int32_result(
+    catch_engine_error(() => {
+      engine.call_json("emptySearch", [], policy=budget_policy(1000L))
+    }),
+    0,
+  )
+  expect_int32_result(
+    catch_engine_error(() => {
+      engine.call_json("emptyClamped", [], policy=budget_policy(1000L))
+    }),
+    3,
+  )
+  expect_int32_result(
+    catch_engine_error(() => {
+      engine.call_json("impossible", [], policy=budget_policy(1000L))
+    }),
+    -1,
+  )
+  expect_int32_result(
+    catch_engine_error(() => {
+      engine.call_json("negativeStart", [], policy=budget_policy(1000L))
+    }),
+    -1,
+  )
+  expect_int32_result(
+    catch_engine_error(() => {
+      engine.call_json("positiveClamp", [], policy=budget_policy(1000L))
+    }),
+    0,
+  )
+  expect_int32_result(
+    catch_engine_error(() => {
+      engine.call_json("regexpSearch", [], policy=budget_policy(1000L))
+    }),
+    -1,
+  )
+  expect_int32_result(
+    catch_engine_error(() => {
+      engine.call_json("utf16Position", [], policy=budget_policy(1000L))
+    }),
+    2,
+  )
+}
+
+///|
+pub fn assert_string_startswith_observes_the_bounded_execution_budget() -> Unit raise Error {
+  let engine = TestHost::new()
+  engine.eval(
+    "var large = \"a\".repeat(100000) + \"b\"; " +
+    "var needle = \"a\".repeat(100000) + \"c\"; " +
+    "function startsWithLateMismatch() { return large.startsWith(needle); }",
+  )
+  match
+    catch_engine_error(() => {
+      engine.call_json(
+        "startsWithLateMismatch",
+        [],
+        policy=budget_policy(1000L),
+      )
+    }) {
+    Ok(_) => fail("expected candidate String.startsWith to exhaust the budget")
+    Err(diagnostic) => {
+      inspect(diagnostic.kind, content="execution-limit")
+      inspect(diagnostic.operation, content="call")
+      inspect(diagnostic.phase, content="execute")
+      assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
+    }
+  }
+}
+
+///|
+pub fn assert_string_endswith_observes_the_bounded_execution_budget() -> Unit raise Error {
+  let engine = TestHost::new()
+  engine.eval(
+    "var large = \"a\".repeat(100000) + \"b\"; " +
+    "var needle = \"a\".repeat(100000) + \"c\"; " +
+    "function endsWithLateMismatch() { return large.endsWith(needle); }",
+  )
+  match
+    catch_engine_error(() => {
+      engine.call_json("endsWithLateMismatch", [], policy=budget_policy(1000L))
+    }) {
+    Ok(_) => fail("expected candidate String.endsWith to exhaust the budget")
+    Err(diagnostic) => {
+      inspect(diagnostic.kind, content="execution-limit")
+      inspect(diagnostic.operation, content="call")
+      inspect(diagnostic.phase, content="execute")
+      assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
+    }
+  }
+}
+
+///|
+pub fn assert_string_localecompare_preserves_coercion_order() -> Unit raise Error {
+  let engine = TestHost::new()
+  engine.eval(
+    "var receiver = { toString() { console.log('r'); return 'a'; } }; " +
+    "var argument = { toString() { console.log('a'); return 'b'; } }; " +
+    "function compareCoercions() { " +
+    "return String.prototype.localeCompare.call(receiver, argument); }",
+  )
+  match
+    catch_engine_error(() => {
+      engine.call_json("compareCoercions", [], policy=budget_policy(1000L))
+    }) {
+    Ok(_) => fail("localeCompare guard must run after both conversions")
+    Err(diagnostic) => inspect(diagnostic.kind, content="execution-limit")
+  }
+  assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
+  json_inspect(engine.console.take_output(), content=["r", "a"])
+}

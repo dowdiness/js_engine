@@ -2,7 +2,7 @@
 """Reproducible cross-target embedding benchmark, artifact footprint, and memory harness.
 
 Covers Issue #1137:
-  - All 19 embedding benchmarks in tests/external_consumer/embedding_benchmarks_test.mbt
+  - All 19 embedding benchmarks in tests/default/embedding_benchmarks_test.mbt
   - Release artifact size delta (matched minimal vs embedded moon.work probes,
     resolved via `moon build --output-json`)
   - Process startup and live-Realm memory (0 / 1 / 10 Realms where measurable)
@@ -212,7 +212,7 @@ def run_moon_benchmarks(repo_root: Path, targets: list[str]) -> dict[str, Any]:
             "moon",
             "bench",
             "-p",
-            "dowdiness/js_engine_tests/external_consumer",
+            "dowdiness/js_engine_tests/default",
             "-f",
             "embedding_benchmarks_test.mbt",
             "--target",

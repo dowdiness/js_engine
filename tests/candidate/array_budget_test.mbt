@@ -10,56 +10,7 @@ test "candidate Array.includes preserves SameValueZero and fromIndex semantics" 
 
 ///|
 test "candidate Array.includes preserves generic getter and length semantics" {
-  let engine = TestHost::new()
-  engine.eval(
-    (
-      #|var later = { length: 2, 0: 0, 1: 0 };
-      #|Object.defineProperty(later, "0", {
-      #|  get() { later[1] = 1; later.length = 0; return 0; }
-      #|});
-      #|function mutation() {
-      #|  return [Array.prototype.includes.call(later, 1), later.length];
-      #|}
-      #|var thrownEvents = "";
-      #|var thrown = [0, 0];
-      #|Object.defineProperty(thrown, "0", {
-      #|  get() { thrownEvents += "a"; throw "boom"; }
-      #|});
-      #|Object.defineProperty(thrown, "1", {
-      #|  get() { thrownEvents += "b"; return 1; }
-      #|});
-      #|function getterThrow() {
-      #|  try { thrown.includes(1); } catch (_) {}
-      #|  return thrownEvents;
-      #|}
-      #|var lengthReads = 0;
-      #|var arrayLike = { 0: 1 };
-      #|Object.defineProperty(arrayLike, "length", {
-      #|  get() { lengthReads += 1; return 1; }
-      #|});
-      #|function lengthOnce() {
-      #|  return [Array.prototype.includes.call(arrayLike, 1), lengthReads];
-      #|}
-    ),
-  )
-  expect_json_result(
-    catch_engine_error(() => {
-      engine.call_json("mutation", [], policy=budget_policy(1000L))
-    }),
-    [true, 0],
-  )
-  expect_json_result(
-    catch_engine_error(() => {
-      engine.call_json("getterThrow", [], policy=budget_policy(1000L))
-    }),
-    "a",
-  )
-  expect_json_result(
-    catch_engine_error(() => {
-      engine.call_json("lengthOnce", [], policy=budget_policy(1000L))
-    }),
-    [true, 1],
-  )
+  @budget_suite.assert_array_includes_snapshots_length_and_observes_indexed_effects()
 }
 
 ///|
@@ -94,31 +45,7 @@ test "candidate Array.lastIndexOf preserves strict equality and fromIndex" {
 
 ///|
 test "candidate Array.lastIndexOf preserves generic proxy order" {
-  let engine = TestHost::new()
-  engine.eval(
-    (
-      #|var events = [];
-      #|var proxy = new Proxy({ 0: 1, 1: 2, length: 2 }, {
-      #|  has: function(target, key) {
-      #|    events.push("has:" + key);
-      #|    return key === "1";
-      #|  },
-      #|  get: function(target, key, receiver) {
-      #|    if (key !== "length") events.push("get:" + key);
-      #|    return Reflect.get(target, key, receiver);
-      #|  }
-      #|});
-      #|function proxyIndex() {
-      #|  return [Array.prototype.lastIndexOf.call(proxy, 2), events.join("|")];
-      #|}
-    ),
-  )
-  expect_json_result(
-    catch_engine_error(() => {
-      engine.call_json("proxyIndex", [], policy=budget_policy(1000L))
-    }),
-    [1, "has:1|get:1"],
-  )
+  @budget_suite.assert_array_lastindexof_preserves_inherited_proxy_and_abrupt_semantics()
 }
 
 ///|

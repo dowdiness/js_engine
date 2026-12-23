@@ -1,13 +1,13 @@
 // Cross-target embedding benchmarks (Issue #1137).
 //
-// All 19 embedding benchmark rows live here in `tests/external_consumer`:
+// All 19 embedding benchmark rows live here in `tests/default`:
 //   - Indices 0..2 (`make embedding-baseline`): one-shot vs. persistent rule
 //     usage baselines (measure different usage envelopes; do not divide one by
 //     the other to claim a speedup).
 //   - Indices 2..19: startup, deterministic script loading (parse vs. eval),
 //     interop, and pinned Hono 4.12.31 application workloads.
 //
-// Hosting in `tests/external_consumer` enforces strictly public
+// Hosting in `tests/default` enforces strictly public
 // `dowdiness/js_engine` facade usage, shares `HONO_4_12_31_BUNDLE`, `WEB_SHIM`,
 // and `HONO_DIRECT_PROMISE_SCENARIO` directly with `hono_acceptance_test.mbt`,
 // and leaves `moon test` unaffected (`@bench.T` entries run only under

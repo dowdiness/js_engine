@@ -165,25 +165,31 @@
       "reason": "Web playground bridge consumes the stable root facade"
     },
     {
+      "from": "tests/harness",
+      "to": ".",
+      "scope": "prod",
+      "reason": "shared external-consumer test harness consumes only the stable root facade"
+    },
+    {
       "from": "tests/budget_suite",
       "to": ".",
       "scope": "prod",
-      "reason": "shared external-consumer budget test harness and scenarios consume only the stable root facade"
+      "reason": "shared external-consumer budget test scenarios consume only the stable root facade"
     },
     {
-      "from": "tests/external_consumer",
+      "from": "tests/default",
       "to": ".",
       "scope": "test",
-      "reason": "external-consumer acceptance fixture imports only the stable root facade"
+      "reason": "default-mode external-consumer acceptance fixture imports only the stable root facade"
     },
     {
-      "from": "tests/external_consumer_candidate",
+      "from": "tests/candidate",
       "to": ".",
       "scope": "test",
       "reason": "candidate-mode external-consumer tests and benchmarks exercise the stable root facade under a virtual override"
     },
     {
-      "from": "tests/external_consumer_treewalker",
+      "from": "tests/treewalker",
       "to": ".",
       "scope": "test",
       "reason": "explicit Tree-walker oracle tests exercise the stable root facade under a private virtual override"
@@ -489,16 +495,16 @@
       "reason": "Diago candidate readiness fixture installs public console and timer web_apis"
     },
     {
-      "from": "tests/budget_suite",
+      "from": "tests/harness",
       "to": "web_apis",
       "scope": "prod",
       "reason": "shared external-consumer test harness installs public web_apis alongside root facade"
     },
     {
-      "from": "tests/external_consumer",
+      "from": "tests/default",
       "to": "web_apis",
       "scope": "test",
-      "reason": "external consumer tests exercise public web_apis alongside root facade"
+      "reason": "default-mode external-consumer tests exercise public web_apis alongside root facade"
     },
     {
       "from": "shell",
