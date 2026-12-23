@@ -769,12 +769,11 @@ fn render_representation_report(
 
 ///|
 fn run_import_boundary(
-  root~ : String,
+  ctx : RepoContext,
   list_imports~ : Bool,
-) -> (Array[String], Array[String], Int32) raise {
-  let rules = load_rules(root)
-  let edges = discover_import_edges(root)
-  render_import_report(edges, rules, list_imports~)
+) -> (Array[String], Array[String], Int32) {
+  let edges = discover_import_edges_from_context(ctx)
+  render_import_report(edges, ctx.rules, list_imports~)
 }
 
 ///|

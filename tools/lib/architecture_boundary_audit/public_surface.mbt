@@ -80,28 +80,35 @@ fn full_package_name(mod_name : String, logical_rel : String) -> String {
 }
 
 ///|
+fn is_internal_package(pkg : String, internal_root : String) -> Bool {
+  pkg == internal_root || pkg.has_prefix("\{internal_root}/")
+}
+
+///|
+fn in_module_source_dir(rel_dir : String, source_dir : String?) -> Bool {
+  match source_dir {
+    None => true
+    Some(src) => rel_dir == src || rel_dir.has_prefix("\{src}/")
+  }
+}
+
+///|
 fn discover_public_library_surfaces(
-  root : String,
-  mod_name : String,
+  ctx : RepoContext,
 ) -> Array[PublicPackageSurface] raise {
-  let source_dir = module_source_dir(root)
-  let scan_root = source_dir.unwrap_or(".")
-  let manifest_dirs : Array[String] = []
-  collect_manifest_dirs(root, scan_root, manifest_dirs)
-  manifest_dirs.sort()
   let surfaces : Array[PublicPackageSurface] = []
-  for rel_dir in manifest_dirs {
-    let logical_rel = package_rel_path(rel_dir, source_dir)
-    if logical_rel == "internal" || logical_rel.has_prefix("internal/") {
+  for manifest in ctx.manifests {
+    guard in_module_source_dir(manifest.rel_dir, ctx.source_dir) else {
       continue
     }
-    let manifest_path = @path_utils.join_path(root, manifest_rel_path(rel_dir))
-    let manifest_source = @fs.read_file_to_string(manifest_path)
-    guard !is_executable_manifest(manifest_source) else { continue }
-    let pkg = full_package_name(mod_name, logical_rel)
-    let mbti_rel = mbti_path_for_dir(rel_dir)
-    let mbti_full = @path_utils.join_path(root, mbti_rel)
-    let mbti = if !@fs.is_file(mbti_full) {
+    guard !is_internal_package(manifest.logical_rel, "internal") else {
+      continue
+    }
+    guard !is_executable_manifest(manifest.source) else { continue }
+    let pkg = full_package_name(ctx.mod_name, manifest.logical_rel)
+    let mbti_rel = mbti_path_for_dir(manifest.rel_dir)
+    let mbti_full = @path_utils.join_path(ctx.root, mbti_rel)
+    let mbti = if !@fs.path_exists(mbti_full) || !@fs.is_file(mbti_full) {
       MbtiSurface::Missing
     } else {
       let (parsed_pkg, imports) = parse_mbti_header(
@@ -126,7 +133,7 @@ fn discover_public_library_surfaces(
 fn render_public_surface_report(
   surfaces : Array[PublicPackageSurface],
   expected_public_pkgs : Array[String],
-  internal_prefix : String,
+  internal_root : String,
   list_surfaces~ : Bool,
 ) -> (Array[String], Array[String], Int32) {
   let stdout_lines : Array[String] = []
@@ -162,7 +169,7 @@ fn render_public_surface_report(
         invalid_mbti.push("\{surface.pkg} (\{surface.mbti_path}): \{reason}")
       Present(imports) =>
         for imp in imports {
-          if imp.has_prefix(internal_prefix) {
+          if is_internal_package(imp, internal_root) {
             leaked_imports.push(
               "\{surface.pkg} (\{surface.mbti_path}) imports \{imp}",
             )
@@ -176,45 +183,23 @@ fn render_public_surface_report(
       missing_pkgs.push(expected)
     }
   }
-  if unexpected_pkgs.length() > 0 ||
-    missing_pkgs.length() > 0 ||
-    missing_mbti.length() > 0 ||
-    invalid_mbti.length() > 0 ||
-    leaked_imports.length() > 0 {
+  let sections = [
+    ("unexpected public library packages:", unexpected_pkgs),
+    ("missing expected public library packages:", missing_pkgs),
+    ("public packages missing pkg.generated.mbti:", missing_mbti),
+    ("public .mbti header mismatches:", invalid_mbti),
+    ("public .mbti files leaking internal packages:", leaked_imports),
+  ]
+  if sections.any(section => section.1.length() > 0) {
     stderr_lines.push("public surface contract failed:")
-    if unexpected_pkgs.length() > 0 {
-      stderr_lines.push("")
-      stderr_lines.push("unexpected public library packages:")
-      for item in unexpected_pkgs {
-        stderr_lines.push("- \{item}")
-      }
-    }
-    if missing_pkgs.length() > 0 {
-      stderr_lines.push("")
-      stderr_lines.push("missing expected public library packages:")
-      for item in missing_pkgs {
-        stderr_lines.push("- \{item}")
-      }
-    }
-    if missing_mbti.length() > 0 {
-      stderr_lines.push("")
-      stderr_lines.push("public packages missing pkg.generated.mbti:")
-      for item in missing_mbti {
-        stderr_lines.push("- \{item}")
-      }
-    }
-    if invalid_mbti.length() > 0 {
-      stderr_lines.push("")
-      stderr_lines.push("public .mbti header mismatches:")
-      for item in invalid_mbti {
-        stderr_lines.push("- \{item}")
-      }
-    }
-    if leaked_imports.length() > 0 {
-      stderr_lines.push("")
-      stderr_lines.push("public .mbti files leaking internal packages:")
-      for item in leaked_imports {
-        stderr_lines.push("- \{item}")
+    for section in sections {
+      let (heading, items) = section
+      if items.length() > 0 {
+        stderr_lines.push("")
+        stderr_lines.push(heading)
+        for item in items {
+          stderr_lines.push("- \{item}")
+        }
       }
     }
     (stdout_lines, stderr_lines, 1)
@@ -228,20 +213,18 @@ fn render_public_surface_report(
 
 ///|
 fn run_public_surface_contract(
-  root~ : String,
+  ctx : RepoContext,
   list_surfaces~ : Bool,
 ) -> (Array[String], Array[String], Int32) raise {
-  let mod_name = module_name(root)
-  let rules = load_rules(root)
-  let expected_public_pkgs = rules.public_packages.map(rel => {
-    full_package_name(mod_name, rel)
+  let expected_public_pkgs = ctx.rules.public_packages.map(rel => {
+    full_package_name(ctx.mod_name, rel)
   })
   expected_public_pkgs.sort()
-  let surfaces = discover_public_library_surfaces(root, mod_name)
+  let surfaces = discover_public_library_surfaces(ctx)
   render_public_surface_report(
     surfaces,
     expected_public_pkgs,
-    "\{mod_name}/internal/",
+    "\{ctx.mod_name}/internal",
     list_surfaces~,
   )
 }

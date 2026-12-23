@@ -538,20 +538,52 @@ fn parse_manifest_import_edges(
 }
 
 ///|
-fn discover_import_edges(root : String) -> Array[ImportEdge] raise {
-  let module_path = module_name(root)
+priv struct PackageManifest {
+  rel_dir : String
+  logical_rel : String
+  manifest_path : String
+  source : String
+}
+
+///|
+priv struct RepoContext {
+  root : String
+  mod_name : String
+  source_dir : String?
+  rules : BoundaryRules
+  manifests : Array[PackageManifest]
+}
+
+///|
+fn load_repo_context(root : String) -> RepoContext raise {
+  let mod_name = module_name(root)
+  let rules = load_rules(root)
   let source_dir = module_source_dir(root)
-  let edges : Array[ImportEdge] = []
+  let manifests : Array[PackageManifest] = []
   for rel_dir in discover_manifest_dirs(root) {
     let manifest_path = manifest_rel_path(rel_dir)
     let full_path = @path_utils.join_path(root, manifest_path)
     let source = @fs.read_file_to_string(full_path)
+    manifests.push({
+      rel_dir,
+      logical_rel: package_rel_path(rel_dir, source_dir),
+      manifest_path,
+      source,
+    })
+  }
+  { root, mod_name, source_dir, rules, manifests, }
+}
+
+///|
+fn discover_import_edges_from_context(ctx : RepoContext) -> Array[ImportEdge] {
+  let edges : Array[ImportEdge] = []
+  for manifest in ctx.manifests {
     for
       edge in parse_manifest_import_edges(
-        source,
-        package_rel_path(rel_dir, source_dir),
-        manifest_path,
-        module_path,
+        manifest.source,
+        manifest.logical_rel,
+        manifest.manifest_path,
+        ctx.mod_name,
       ) {
       edges.push(edge)
     }
@@ -785,10 +817,11 @@ pub fn run(
   list_representation~ : Bool = false,
   list_surfaces~ : Bool = false,
 ) -> (Array[String], Array[String], Int32) raise {
+  let ctx = load_repo_context(root)
   let stdout_lines : Array[String] = []
   let stderr_lines : Array[String] = []
   let (import_stdout, import_stderr, import_code) = run_import_boundary(
-    root~,
+    ctx,
     list_imports~,
   )
   append_lines(stdout_lines, import_stdout)
@@ -802,7 +835,7 @@ pub fn run(
   append_lines(stderr_lines, rep_stderr)
 
   let (surf_stdout, surf_stderr, surface_code) = run_public_surface_contract(
-    root~,
+    ctx,
     list_surfaces~,
   )
   append_lines(stdout_lines, surf_stdout)

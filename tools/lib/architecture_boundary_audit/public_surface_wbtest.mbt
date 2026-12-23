@@ -143,7 +143,7 @@ fn create_valid_public_surface_repo(root : String) -> Unit raise {
 test "current repo public surface contract passes" {
   let root = @path_utils.find_repo_root()
   let (stdout_lines, stderr_lines, code) = run_public_surface_contract(
-    root~,
+    load_repo_context(root),
     list_surfaces=false,
   )
   assert_eq(code, 0)
@@ -167,7 +167,7 @@ test "unexpected public library package is rejected" {
       root, "src/extra/pkg.generated.mbti", "package \"dowdiness/js_engine/extra\"\n",
     )
     let (_stdout, stderr_lines, code) = run_public_surface_contract(
-      root~,
+      load_repo_context(root),
       list_surfaces=false,
     )
     assert_eq(code, 1)
@@ -194,6 +194,7 @@ test "leaked internal import in public mbti is rejected" {
         #|
         #|import {
         #|  "dowdiness/js_engine/internal/vm/runtime",
+        #|  "dowdiness/js_engine/internal",
         #|}
         #|
         #|type Agent
@@ -201,7 +202,7 @@ test "leaked internal import in public mbti is rejected" {
       ),
     )
     let (_stdout, stderr_lines, code) = run_public_surface_contract(
-      root~,
+      load_repo_context(root),
       list_surfaces=false,
     )
     assert_eq(code, 1)
@@ -215,6 +216,11 @@ test "leaked internal import in public mbti is rejected" {
         line.contains("dowdiness/js_engine/internal/vm/runtime")
       }),
     )
+    assert_true(
+      stderr_lines.any(line => {
+        line.contains("imports dowdiness/js_engine/internal")
+      }),
+    )
   })
 }
 
@@ -226,7 +232,7 @@ test "mismatched package declaration in public mbti is rejected" {
       root, "src/shell/pkg.generated.mbti", "package \"dowdiness/js_engine/wrong_name\"\n",
     )
     let (_stdout, stderr_lines, code) = run_public_surface_contract(
-      root~,
+      load_repo_context(root),
       list_surfaces=false,
     )
     assert_eq(code, 1)
@@ -256,7 +262,7 @@ test "missing expected public package is rejected" {
       root, "src/pkg.generated.mbti", "package \"dowdiness/js_engine\"\n",
     )
     let (_stdout, stderr_lines, code) = run_public_surface_contract(
-      root~,
+      load_repo_context(root),
       list_surfaces=false,
     )
     assert_eq(code, 1)
@@ -276,7 +282,7 @@ test "list_surfaces prints public packages and their mbti imports" {
   with_temp_repo("/tmp/js_engine_public_surface_list", root => {
     create_valid_public_surface_repo(root)
     let (stdout_lines, stderr_lines, code) = run_public_surface_contract(
-      root~,
+      load_repo_context(root),
       list_surfaces=true,
     )
     assert_eq(code, 0)
@@ -293,6 +299,27 @@ test "list_surfaces prints public packages and their mbti imports" {
       stdout_lines.any(line => {
         line == "dowdiness/js_engine/web_apis (src/web_apis/pkg.generated.mbti)"
       }),
+    )
+  })
+}
+
+///|
+test "missing pkg.generated.mbti in public package is rejected" {
+  with_temp_repo("/tmp/js_engine_public_surface_missing_mbti", root => {
+    create_valid_public_surface_repo(root)
+    @fs.remove_file(@path_utils.join_path(root, "src/shell/pkg.generated.mbti"))
+    let (_stdout, stderr_lines, code) = run_public_surface_contract(
+      load_repo_context(root),
+      list_surfaces=false,
+    )
+    assert_eq(code, 1)
+    assert_true(
+      stderr_lines.any(line => {
+        line.contains("public packages missing pkg.generated.mbti:")
+      }),
+    )
+    assert_true(
+      stderr_lines.any(line => line.contains("dowdiness/js_engine/shell")),
     )
   })
 }
