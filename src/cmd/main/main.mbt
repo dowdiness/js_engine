@@ -145,7 +145,7 @@ fn main {
       ),
     ],
     about="JavaScript interpreter",
-    version="0.10.2",
+    version="0.10.3",
   )
   let matches = cmd.parse(argv=command_args[:], env=Map([])) catch {
     err => {
