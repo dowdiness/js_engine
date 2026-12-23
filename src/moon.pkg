@@ -1,0 +1,16 @@
+import {
+  "moonbitlang/core/debug",
+  "dowdiness/js_engine/internal/frontend/ast",
+  "dowdiness/js_engine/internal/frontend/parser",
+  "dowdiness/js_engine/internal/builtins",
+  "dowdiness/js_engine/internal/vm/runtime",
+  "dowdiness/js_engine/internal/vm/compiler",
+  "dowdiness/js_engine/internal/vm/mode",
+  "dowdiness/js_engine/internal/errors",
+  "dowdiness/js_engine/internal/frontend/token",
+}
+
+import {
+  "moonbitlang/core/json",
+  "moonbitlang/core/string",
+} for "test"

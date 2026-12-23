@@ -4,6 +4,8 @@ version = "0.10.2"
 
 readme = "README.mbt.md"
 
+source = "src"
+
 repository = "https://github.com/dowdiness/js_engine"
 
 license = "Apache-2.0"

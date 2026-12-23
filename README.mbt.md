@@ -12,12 +12,12 @@ A pure [MoonBit](https://www.moonbitlang.com/), cross-target embedded JavaScript
 ### CLI
 
 ```sh
-moon run cmd/main -- -e 'console.log(1 + 2)'
+moon run src/cmd/main -- -e 'console.log(1 + 2)'
 # 3
 ```
 
 ```sh
-moon run cmd/main -- -e '
+moon run src/cmd/main -- -e '
 function fib(n) {
   if (n <= 1) { return n; }
   return fib(n - 1) + fib(n - 2);
@@ -30,7 +30,7 @@ console.log(fib(10));
 Pass a script filename to run a file, and put script arguments after `--`:
 
 ```sh
-moon run cmd/main -- path/to/script.js -- first --second
+moon run src/cmd/main -- path/to/script.js -- first --second
 ```
 
 The CLI shell provides `load()`, `read()` / `readFile()`, `print()`, `console`,
@@ -144,24 +144,21 @@ See [docs/supported-features.md](docs/supported-features.md) for the full per-ed
 ## Package Structure
 
 ```
-./              Root ECMA-262 facade (`Agent`, `Realm`, `Value`, `HostHooks`, `Diagnostic`)
-web_apis/       Optional WHATWG `console`, timers, and `queueMicrotask` installers
-shell/          CLI and test-harness `Shell` host
-token/          Token types and source locations
-errors/         JavaScript error variants and formatting helpers
-lexer/          Tokenizer
-ast/            AST node definitions
-parser/         Recursive descent parser with Pratt precedence
-static_semantics/  Early-error and declaration-fact analysis
-compiler/       Verified bytecode VM, compiler, and candidate routing
-interpreter/    Wiring layer for runtime + standard library
-interpreter/runtime/  Tree-walking evaluator, value model, host state
-interpreter/stdlib/   JavaScript built-ins
-cmd/main/       CLI entry point
-cmd/test262_runner/  Native test262 runner
-cmd/report_test262/  CI artifact report generator
-benchmarks/     Benchmark workloads and runner
-examples/rule_engine/ Canonical stateful `Agent`/`Realm` rule-engine embedding
+src/                         Root ECMA-262 facade (`Agent`, `Realm`, `Value`, `HostHooks`, `ExecutionPolicy`, `Diagnostic`)
+src/web_apis/                Optional WHATWG `console`, timers, and `queueMicrotask` installers
+src/shell/                   CLI and test-harness `Shell` host
+src/cmd/main/                CLI entry point (`js_engine`)
+src/internal/errors/         JavaScript error variants and formatting helpers
+src/internal/frontend/       Frontend pipeline (`token`, `lexer`, `ast`, `regexp_syntax`, `parser`, `static_semantics`)
+src/internal/vm/             Execution engine (`runtime`, `compiler`, virtual `mode` / `mode_enabled` / `mode_disabled`)
+src/internal/builtins/       JavaScript built-ins and runtime wiring
+src/internal/benchmarks/     Benchmark workloads (`workloads/`) and runner
+src/internal/probes/         Maintainer diagnostic probes (`candidate_route/`)
+tests/                       External-consumer test module (`harness`, `budget_suite`, `default`, `candidate`, `treewalker`)
+workloads/                   Real-world readiness workloads (`diago`)
+examples/                    Runnable embedding examples (`rule_engine`)
+playground/                  Browser JS bridge & playground module
+tools/                       Maintainer CLI tools (Test262 runner/analyzer, architecture audits, codegen)
 ```
 
 ## Development

@@ -246,7 +246,7 @@ esac
 js_engine_cli="_build/js/release/build/cmd/main/main.js"
 
 if ((do_build)); then
-  moon build cmd/main --target js --release
+  moon build src/cmd/main --target js --release
 fi
 
 [[ -f "$js_engine_cli" ]] || die "release JS CLI bundle not found: $js_engine_cli"

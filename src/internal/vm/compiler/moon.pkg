@@ -1,0 +1,21 @@
+import {
+  "dowdiness/js_engine/internal/frontend/ast",
+  "dowdiness/js_engine/internal/errors",
+  "dowdiness/js_engine/internal/vm/runtime",
+  "dowdiness/js_engine/internal/frontend/static_semantics",
+  "dowdiness/js_engine/internal/frontend/token",
+}
+
+import {
+  "dowdiness/js_engine/internal/builtins",
+  "dowdiness/js_engine/internal/frontend/parser",
+} for "test"
+
+import {
+  "dowdiness/js_engine/internal/builtins",
+  "dowdiness/js_engine/internal/benchmarks/workloads",
+  "dowdiness/js_engine/internal/frontend/parser",
+  "moonbitlang/core/bench",
+  "moonbitlang/x/crypto",
+  "moonbitlang/x/encoding",
+} for "wbtest"

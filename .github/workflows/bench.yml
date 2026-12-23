@@ -24,22 +24,12 @@ on:
   push:
     branches: [main]
     paths:
-      - "benchmarks/**"
-      - "interpreter/**"
-      - "lexer/**"
-      - "parser/**"
-      - "compiler/**"
-      - "ast/**"
+      - "src/**"
       - "scripts/*numeric_update*.cjs"
   pull_request:
     branches: [main]
     paths:
-      - "benchmarks/**"
-      - "interpreter/**"
-      - "lexer/**"
-      - "parser/**"
-      - "compiler/**"
-      - "ast/**"
+      - "src/**"
       - ".github/workflows/bench.yml"
       - "scripts/render-benchmark-summary.py"
       - "scripts/*numeric_update*.cjs"
@@ -94,7 +84,7 @@ jobs:
       # wrong result aborts with a clear diagnostic rather than producing fast-
       # but-wrong timings.  Covers: lexer/small, lexer/large, exec/*, pipeline/*.
       - name: Run @bench.T suite
-        run: moon test benchmarks/ --target js
+        run: moon test src/internal/benchmarks/ --target js
 
       # ── CSV baseline snapshot / PR report source ──────────────────────────
       # The CLI runner (benchmarks/main.mbt) measures the same workloads with fixed
@@ -106,9 +96,9 @@ jobs:
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         run: |
           set -o pipefail
-          moon run benchmarks --target js --build-only
+          moon run src/internal/benchmarks --target js --build-only
           node --stack-size=8192 --enable-source-maps \
-            ./_build/js/debug/build/benchmarks/benchmarks.js --all --csv \
+            ./_build/js/debug/build/internal/benchmarks/benchmarks.js --all --csv \
             | tee bench-results.csv
 
       - name: Generate PR base/head CSV baselines
@@ -123,15 +113,15 @@ jobs:
           git fetch --no-tags --depth=1 origin "$BASE_SHA" "$HEAD_SHA"
           git checkout --force "$BASE_SHA"
           moon update
-          moon run benchmarks --target js --build-only
+          moon run src/internal/benchmarks --target js --build-only
           node --stack-size=8192 --enable-source-maps \
-            ./_build/js/debug/build/benchmarks/benchmarks.js --all --csv \
+            ./_build/js/debug/build/internal/benchmarks/benchmarks.js --all --csv \
             | tee "$result_dir/bench-base-results.csv"
           git checkout --force "$HEAD_SHA"
           moon update
-          moon run benchmarks --target js --build-only
+          moon run src/internal/benchmarks --target js --build-only
           node --stack-size=8192 --enable-source-maps \
-            ./_build/js/debug/build/benchmarks/benchmarks.js --all --csv \
+            ./_build/js/debug/build/internal/benchmarks/benchmarks.js --all --csv \
             | tee "$result_dir/bench-head-results.csv"
           # Restore the workflow checkout before rendering, so old PR branches
           # still use the renderer from the tested merge ref.
@@ -278,7 +268,7 @@ jobs:
 
       - name: Prepare custom benchmark dashboard template
         if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
-        run: cp benchmarks/dashboard/index.html "$RUNNER_TEMP/benchmark-dashboard-index.html"
+        run: cp src/internal/benchmarks/dashboard/index.html "$RUNNER_TEMP/benchmark-dashboard-index.html"
 
       - name: Publish benchmark history
         if: steps.convert-csv.outputs.has-data == 'true' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))

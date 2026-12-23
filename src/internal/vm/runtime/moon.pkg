@@ -1,0 +1,11 @@
+import {
+  "moonbitlang/core/debug",
+  "dowdiness/js_engine/internal/frontend/ast",
+  "dowdiness/js_engine/internal/frontend/token",
+  "dowdiness/js_engine/internal/errors",
+  "dowdiness/js_engine/internal/frontend/parser",
+  "dowdiness/js_engine/internal/frontend/static_semantics",
+  "moonbitlang/core/string",
+  "moonbitlang/core/math",
+  "moonbitlang/core/set",
+}

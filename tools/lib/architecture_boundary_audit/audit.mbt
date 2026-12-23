@@ -265,6 +265,47 @@ fn module_name(root : String) -> String raise {
 }
 
 ///|
+fn module_source_dir(root : String) -> String? raise {
+  let path = @path_utils.join_path(root, "moon.mod")
+  let lines = @fs.read_file_to_string(path)
+    .split("\n")
+    .map(line => line.to_owned())
+    .to_array()
+  for line in lines {
+    let trimmed = line.trim().to_owned()
+    if trimmed.has_prefix("source") {
+      let strings = quoted_strings(trimmed)
+      guard strings.length() > 0 else {
+        schema_error(path, "moon.mod source must be quoted")
+      }
+      let normalized = normalize_rel_path(strings[0])
+      if normalized != "." {
+        return Some(normalized)
+      }
+    }
+  }
+  None
+}
+
+///|
+fn package_rel_path(rel_dir : String, source_dir : String?) -> String {
+  let normalized = normalize_rel_path(rel_dir)
+  match source_dir {
+    Some(src) => {
+      let prefix = "\{src}/"
+      if normalized == src {
+        "."
+      } else if normalized.has_prefix(prefix) {
+        normalized[prefix.length():].to_owned()
+      } else {
+        normalized
+      }
+    }
+    None => normalized
+  }
+}
+
+///|
 fn is_skipped_dir_segment(segment : String) -> Bool {
   match segment {
     ".git" | ".mooncakes" | "_build" | "target" | "test262" | "graphify-out" =>
@@ -480,6 +521,7 @@ fn parse_manifest_import_edges(
 ///|
 fn discover_import_edges(root : String) -> Array[ImportEdge] raise {
   let module_path = module_name(root)
+  let source_dir = module_source_dir(root)
   let edges : Array[ImportEdge] = []
   for rel_dir in discover_manifest_dirs(root) {
     let manifest_path = manifest_rel_path(rel_dir)
@@ -488,7 +530,7 @@ fn discover_import_edges(root : String) -> Array[ImportEdge] raise {
     for
       edge in parse_manifest_import_edges(
         source,
-        normalize_rel_path(rel_dir),
+        package_rel_path(rel_dir, source_dir),
         manifest_path,
         module_path,
       ) {
@@ -686,7 +728,7 @@ fn append_lines(target : Array[String], source : Array[String]) -> Unit {
 }
 
 ///|
-const DIRECT_RETURN_RESULT_PIPELINE_REL_PATH = "interpreter/runtime/activation_dispatch_result_pipeline.mbt"
+const DIRECT_RETURN_RESULT_PIPELINE_REL_PATH = "src/internal/vm/runtime/activation_dispatch_result_pipeline.mbt"
 
 ///|
 fn run_direct_return_result_pipeline_boundary(

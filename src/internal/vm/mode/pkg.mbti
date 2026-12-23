@@ -1,0 +1,3 @@
+package "dowdiness/js_engine/internal/vm/mode"
+
+fn candidate_mode_enabled() -> Bool

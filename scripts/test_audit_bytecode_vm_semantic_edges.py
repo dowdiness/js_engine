@@ -43,7 +43,7 @@ def candidate(
     call_syntax: bool = True,
 ) -> Candidate:
     return Candidate(
-        path="compiler/fixture.mbt",
+        path="src/internal/vm/compiler/fixture.mbt",
         line=12,
         column=9,
         enclosing="fixture_root",
@@ -56,8 +56,8 @@ def candidate(
 def compiler_entry(identity: str) -> dict[str, object]:
     return {
         "kind": ["Sym", identity],
-        "pkg": "dowdiness/js_engine/compiler",
-        "path": "compiler/fixture.mbt",
+        "pkg": "dowdiness/js_engine/internal/vm/compiler",
+        "path": "src/internal/vm/compiler/fixture.mbt",
         "range": [1, 1, 2, 2],
         "name_range": [1, 4, 1, 10],
     }
@@ -66,8 +66,8 @@ def compiler_entry(identity: str) -> dict[str, object]:
 def runtime_entry(identity: str) -> dict[str, object]:
     return {
         "kind": ["Sym", identity],
-        "pkg": "dowdiness/js_engine/interpreter/runtime",
-        "path": "interpreter/runtime/fixture.mbt",
+        "pkg": "dowdiness/js_engine/internal/vm/runtime",
+        "path": "src/internal/vm/runtime/fixture.mbt",
         "range": [1, 1, 2, 2],
         "name_range": [1, 4, 1, 10],
     }
@@ -75,7 +75,7 @@ def runtime_entry(identity: str) -> dict[str, object]:
 
 def raw_edge(
     enclosing: str = "Root",
-    path: str = "compiler/a.mbt",
+    path: str = "src/internal/vm/compiler/a.mbt",
     line: int = 10,
     column: int = 3,
     kind: str = "compiler",
@@ -172,7 +172,7 @@ class ResolverOutcomeTests(unittest.TestCase):
         )
         root_entry = {
             "kind": ["Sym", "root"],
-            "pkg": "dowdiness/js_engine/compiler",
+            "pkg": "dowdiness/js_engine/internal/vm/compiler",
             "path": "fixture.mbt",
             "range": [1, 1, 4, 2],
             "name_range": [1, 4, 1, 8],
@@ -252,7 +252,7 @@ class ResolverOutcomeTests(unittest.TestCase):
                         (
                             "root",
                             "runtime",
-                            "@dowdiness/js_engine/interpreter/runtime.make_array",
+                            "@dowdiness/js_engine/internal/vm/runtime.make_array",
                         ),
                         {
                             (edge["enclosing"], edge["kind"], edge["target"])
@@ -271,7 +271,7 @@ class ResolverOutcomeTests(unittest.TestCase):
         )
         root_entry = {
             "kind": ["Sym", "root"],
-            "pkg": "dowdiness/js_engine/compiler",
+            "pkg": "dowdiness/js_engine/internal/vm/compiler",
             "path": "fixture.mbt",
             "range": [1, 1, 5, 2],
             "name_range": [1, 4, 1, 8],
@@ -328,7 +328,7 @@ class ResolverOutcomeTests(unittest.TestCase):
             (
                 "root",
                 "runtime",
-                "@dowdiness/js_engine/interpreter/runtime.make_array",
+                "@dowdiness/js_engine/internal/vm/runtime.make_array",
             ),
             {
                 (edge["enclosing"], edge["kind"], edge["target"])
@@ -349,14 +349,14 @@ class ResolverOutcomeTests(unittest.TestCase):
         )
         root_entry = {
             "kind": ["Sym", "root"],
-            "pkg": "dowdiness/js_engine/compiler",
+            "pkg": "dowdiness/js_engine/internal/vm/compiler",
             "path": "fixture.mbt",
             "range": [1, 1, 4, 2],
             "name_range": [1, 4, 1, 8],
         }
         helper_entry = {
             "kind": ["Sym", "helper"],
-            "pkg": "dowdiness/js_engine/compiler",
+            "pkg": "dowdiness/js_engine/internal/vm/compiler",
             "path": "fixture.mbt",
             "range": [5, 1, 7, 2],
             "name_range": [5, 4, 5, 10],
@@ -416,7 +416,7 @@ class ResolverOutcomeTests(unittest.TestCase):
         }
         self.assertIn(("root", "compiler", "helper"), observed)
         self.assertIn(
-            ("helper", "runtime", "@dowdiness/js_engine/interpreter/runtime.make_array"),
+            ("helper", "runtime", "@dowdiness/js_engine/internal/vm/runtime.make_array"),
             observed,
         )
 
@@ -432,7 +432,7 @@ class ResolverOutcomeTests(unittest.TestCase):
         )
         root_entry = {
             "kind": ["Sym", "root"],
-            "pkg": "dowdiness/js_engine/compiler",
+            "pkg": "dowdiness/js_engine/internal/vm/compiler",
             "path": "fixture.mbt",
             "range": [1, 1, 7, 2],
             "name_range": [1, 4, 1, 8],
@@ -502,7 +502,7 @@ class ResolverOutcomeTests(unittest.TestCase):
             (
                 "root",
                 "runtime",
-                "@dowdiness/js_engine/interpreter/runtime.make_array",
+                "@dowdiness/js_engine/internal/vm/runtime.make_array",
             ),
             {
                 (edge["enclosing"], edge["kind"], edge["target"])
@@ -520,7 +520,7 @@ class ResolverOutcomeTests(unittest.TestCase):
         )
         root_entry = {
             "kind": ["Sym", "root"],
-            "pkg": "dowdiness/js_engine/compiler",
+            "pkg": "dowdiness/js_engine/internal/vm/compiler",
             "path": "fixture.mbt",
             "range": [1, 1, 4, 2],
             "name_range": [1, 4, 1, 8],
@@ -592,7 +592,7 @@ class ResolverOutcomeTests(unittest.TestCase):
         )
         root_entry = {
             "kind": ["Sym", "root"],
-            "pkg": "dowdiness/js_engine/compiler",
+            "pkg": "dowdiness/js_engine/internal/vm/compiler",
             "path": "fixture.mbt",
             "range": [1, 1, 3, 2],
             "name_range": [1, 4, 1, 8],
@@ -647,7 +647,7 @@ class ResolverOutcomeTests(unittest.TestCase):
         )
         root_entry = {
             "kind": ["Sym", "root"],
-            "pkg": "dowdiness/js_engine/compiler",
+            "pkg": "dowdiness/js_engine/internal/vm/compiler",
             "path": "fixture.mbt",
             "range": [1, 1, 5, 2],
             "name_range": [1, 4, 1, 8],
@@ -787,7 +787,7 @@ class ResolverOutcomeTests(unittest.TestCase):
             )
             root_entry = {
                 "kind": ["Sym", "root"],
-                "pkg": "dowdiness/js_engine/compiler",
+                "pkg": "dowdiness/js_engine/internal/vm/compiler",
                 "path": "fixture.mbt",
                 "range": [1, 1, 4, 2],
                 "name_range": [1, 4, 1, 8],
@@ -1012,7 +1012,7 @@ class ResolverOutcomeTests(unittest.TestCase):
         ambiguous = classify_hover_identity(candidate(), "shared", symbols, by_name)
         unresolved = classify_hover_result(
             Candidate(
-                path="compiler/a.mbt",
+                path="src/internal/vm/compiler/a.mbt",
                 line=3,
                 column=2,
                 enclosing="a",
@@ -1031,8 +1031,8 @@ class ResolverOutcomeTests(unittest.TestCase):
 
         self.assertIn("unresolved=1 ambiguous=1", rendered)
         self.assertLess(
-            rendered.index("compiler/a.mbt:3:2"),
-            rendered.index("compiler/fixture.mbt:12:9"),
+            rendered.index("src/internal/vm/compiler/a.mbt:3:2"),
+            rendered.index("src/internal/vm/compiler/fixture.mbt:12:9"),
         )
 
     def test_comments_raw_and_escaped_text_are_not_executable_candidates(self) -> None:
@@ -1049,7 +1049,7 @@ class ResolverOutcomeTests(unittest.TestCase):
             )
             entry = {
                 "kind": ["Sym", "fixture_root"],
-                "pkg": "dowdiness/js_engine/compiler",
+                "pkg": "dowdiness/js_engine/internal/vm/compiler",
                 "path": "fixture.mbt",
                 "range": [1, 1, 6, 2],
                 "name_range": [1, 4, 1, 16],
@@ -1076,7 +1076,7 @@ class ResolverOutcomeTests(unittest.TestCase):
     def test_dollar_fallback_without_symbol_match_is_unresolved(self) -> None:
         entry = {
             "kind": ["Sym", "fixture_root"],
-            "pkg": "dowdiness/js_engine/compiler",
+            "pkg": "dowdiness/js_engine/internal/vm/compiler",
             "path": "fixture.mbt",
             "range": [1, 1, 1, 30],
             "name_range": [1, 4, 1, 16],
@@ -1137,7 +1137,7 @@ class ConstructorResolutionTests(unittest.TestCase):
     ) -> dict[str, object]:
         return {
             "kind": ["Sym", name],
-            "pkg": "dowdiness/js_engine/compiler",
+            "pkg": "dowdiness/js_engine/internal/vm/compiler",
             "tag": "0x1001",
             "path": "fixture.mbt",
             "range": [start_line, 1, end_line, 2],
@@ -1399,11 +1399,11 @@ class ConstructorResolutionTests(unittest.TestCase):
                 expected_target = (
                     target
                     if "::" in target
-                    else "@dowdiness/js_engine/interpreter/runtime.make_array"
+                    else "@dowdiness/js_engine/internal/vm/runtime.make_array"
                 )
                 runtime = {
                     "kind": identity,
-                    "pkg": "dowdiness/js_engine/interpreter/runtime",
+                    "pkg": "dowdiness/js_engine/internal/vm/runtime",
                     "tag": "0x1001",
                     "path": "fixture.mbt",
                     "range": [1, 1, 1, 12],
@@ -1444,7 +1444,7 @@ class MultigraphTests(unittest.TestCase):
         before = [raw_edge(reachable_from=["Root"])]
         after = [
             raw_edge(
-                path="compiler/moved_same_symbol.mbt",
+                path="src/internal/vm/compiler/moved_same_symbol.mbt",
                 line=99,
                 column=41,
                 reachable_from=["Root"],
@@ -1516,14 +1516,14 @@ class MultigraphTests(unittest.TestCase):
     def test_arrow_callback_keeps_wrapper_and_downstream_runtime_edges(self) -> None:
         root_entry = {
             "kind": ["Sym", "root"],
-            "pkg": "dowdiness/js_engine/compiler",
+            "pkg": "dowdiness/js_engine/internal/vm/compiler",
             "path": "root.mbt",
             "range": [1, 1, 1, 31],
             "name_range": [1, 4, 1, 8],
         }
         wrapper_entry = {
             "kind": ["Sym", "wrapper"],
-            "pkg": "dowdiness/js_engine/compiler",
+            "pkg": "dowdiness/js_engine/internal/vm/compiler",
             "path": "wrapper.mbt",
             "range": [1, 1, 1, 100],
             "name_range": [1, 4, 1, 11],
@@ -1588,14 +1588,14 @@ class MultigraphTests(unittest.TestCase):
         )
         root_entry = {
             "kind": ["Sym", "root"],
-            "pkg": "dowdiness/js_engine/compiler",
+            "pkg": "dowdiness/js_engine/internal/vm/compiler",
             "path": "root.mbt",
             "range": [1, 1, 1, len(source)],
             "name_range": [1, 4, 1, 8],
         }
         wrapper_entry = {
             "kind": ["Sym", "wrapper"],
-            "pkg": "dowdiness/js_engine/compiler",
+            "pkg": "dowdiness/js_engine/internal/vm/compiler",
             "path": "wrapper.mbt",
             "range": [1, 1, 1, 26],
             "name_range": [1, 4, 1, 11],
@@ -1666,7 +1666,7 @@ class MultigraphTests(unittest.TestCase):
         symbols = {
             name: {
                 "kind": ["Sym", name],
-                "pkg": "dowdiness/js_engine/compiler",
+                "pkg": "dowdiness/js_engine/internal/vm/compiler",
                 "path": f"{name}.mbt",
                 "range": [
                     1,
@@ -1754,7 +1754,7 @@ class CandidateScannerTests(unittest.TestCase):
             lines = source.splitlines()
             entry = {
                 "kind": ["Sym", "root"],
-                "pkg": "dowdiness/js_engine/compiler",
+                "pkg": "dowdiness/js_engine/internal/vm/compiler",
                 "path": "fixture.mbt",
                 "range": [1, 1, len(lines), len(lines[-1]) + 1],
                 "name_range": [1, 4, 1, 8],
@@ -1930,7 +1930,7 @@ class CandidateScannerTests(unittest.TestCase):
             (root / "fixture.mbt").write_text(source)
             entry = {
                 "kind": ["Sym", "Type::method"],
-                "pkg": "dowdiness/js_engine/compiler",
+                "pkg": "dowdiness/js_engine/internal/vm/compiler",
                 "path": "fixture.mbt",
                 "range": [1, 1, 1, len(source)],
                 "name_range": [1, 10, 1, 16],

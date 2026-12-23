@@ -1,0 +1,9 @@
+import {
+  "dowdiness/js_engine/internal/frontend/ast",
+  "dowdiness/js_engine/internal/errors",
+}
+
+import {
+  "dowdiness/js_engine/internal/frontend/parser",
+  "dowdiness/js_engine/internal/frontend/token",
+} for "test"

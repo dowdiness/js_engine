@@ -1,0 +1,13 @@
+import {
+  "dowdiness/js_engine/shell",
+  "moonbitlang/core/env",
+  "moonbitlang/core/set",
+  "moonbitlang/core/argparse",
+  "moonbitlang/core/bench",
+  "moonbitlang/x/fs",
+  "moonbitlang/x/path",
+  "dowdiness/js_engine/internal/vm/runtime",
+  "dowdiness/js_engine/internal/errors",
+}
+
+pkgtype(kind: "executable")

@@ -27,29 +27,22 @@ workflow changes.
 Run `scripts/package-overview.sh` for a live package list, or inspect any
 package's public API with `moon ide outline <package>` / `pkg.generated.mbti`.
 
-| Package | Responsibility |
+| Path | Responsibility |
 |---|---|
-| `.` | Root pure ECMA-262 embedding facade (`Agent`, `Realm`, `Value`, `HostHooks`, `Diagnostic`). |
-| `web_apis` | Optional WHATWG `console`, timers (`setTimeout`/`setInterval`), and `queueMicrotask` installers. |
-| `shell` | Script-loading and CLI-harness `Shell` host. |
-| `token` | Token kinds, source locations, and literal provenance tags. |
-| `errors` | JavaScript error variants and formatting helpers. |
-| `ast` | Public AST node definitions consumed by parser, static semantics, compiler, and runtime. |
-| `lexer` | Source text to token stream. |
-| `parser` | Token stream to AST. |
-| `static_semantics` | Early-error checks and declaration-fact analysis. |
-| `compiler` | Default verified bytecode VM, compiler, and candidate routing. |
-| `interpreter` | Wiring layer that creates a runtime interpreter with stdlib hooks. |
-| `interpreter/runtime` | Tree-walking evaluator, value model, environments, property dispatch, modules, job queue state. |
-| `interpreter/stdlib` | JavaScript built-ins and stdlib/runtime hook implementations. |
-| `benchmarks` | Benchmark workloads, benchmark tests, and benchmark CLI. |
-| `cmd/main` | User-facing CLI executable. |
-| `cmd/test262_runner` | Authoritative native Test262 runner. |
-| `cmd/report_test262` | CI-artifact conformance report generator. |
-| `cmd/test262_analyze`, `cmd/test262_validate_skips`, `cmd/classify_by_edition` | Test262 metadata, skip validation, and edition-classification helpers. |
-| `cmd/architecture_*`, `tooling/architecture_*` | Architecture state and boundary audit CLIs and libraries. |
-| `cmd/bench_focus` | Native repeated-benchmark helper for lower-noise local timing. |
-| `tooling/test262_*`, `tooling/subprocess_helpers` | Shared native tooling libraries for Test262 and subprocess handling. |
+| `src/` (`.`) | Root pure ECMA-262 embedding facade (`Agent`, `Realm`, `Value`, `HostHooks`, `ExecutionPolicy`, `Diagnostic`). |
+| `src/web_apis/` | Optional WHATWG `console`, timers (`setTimeout`/`setInterval`), and `queueMicrotask` installers. |
+| `src/shell/` | Script-loading and CLI-harness `Shell` host. |
+| `src/cmd/main/` | User-facing CLI executable. |
+| `src/internal/errors/` | JavaScript error variants and formatting helpers. |
+| `src/internal/frontend/{token,lexer,ast,regexp_syntax,parser,static_semantics}/` | Lexer, parser, RegExp syntax, AST, and static semantics. |
+| `src/internal/vm/runtime/` | Tree-walking evaluator, value model, environments, property dispatch, modules, job queue state. |
+| `src/internal/vm/compiler/` | Default verified bytecode VM, compiler, and candidate routing. |
+| `src/internal/vm/{mode,mode_enabled,mode_disabled}/` | Virtual package controlling candidate execution mode overrides. |
+| `src/internal/builtins/` | JavaScript built-ins and runtime wiring (`new_interpreter`). |
+| `src/internal/benchmarks/` | Benchmark workloads (`workloads/`), benchmark tests, and benchmark CLI. |
+| `src/internal/probes/candidate_route/` | Native candidate-route diagnostic probe CLI. |
+| `tests/` | External-consumer test module (`harness`, `budget_suite`, `default`, `candidate`, `treewalker`). |
+| `tools/` | Maintainer CLI tools (`cmd/test262_*`, `cmd/architecture_*`, `cmd/bench_focus`, `lib/*`). |
 
 ## Routine Commands
 
@@ -134,7 +127,7 @@ Useful focused helpers:
   ```
 - **Bytecode route inspection (native):**
   ```bash
-  moon run cmd/candidate_route_probe --target native -- path/to/script.js
+  moon run src/internal/probes/candidate_route --target native -- path/to/script.js
   ```
 - **JetStream 3 admission diagnostic:**
   ```bash

@@ -29,14 +29,14 @@ ROOT_SYMBOLS = (
     "BytecodeFrame::deliver_activation_completion",
     "run_bytecode_function",
 )
-COMPILER_PACKAGE = "dowdiness/js_engine/compiler"
+COMPILER_PACKAGE = "dowdiness/js_engine/internal/vm/compiler"
 RUNTIME_PREFIXES = (
     "@runtime.",
-    "@dowdiness/js_engine/interpreter/runtime.",
+    "@dowdiness/js_engine/internal/vm/runtime.",
 )
 BASELINE = Path("scripts/bytecode_vm_semantic_edges.json")
 
-RUNTIME_PACKAGE = "dowdiness/js_engine/interpreter/runtime"
+RUNTIME_PACKAGE = "dowdiness/js_engine/internal/vm/runtime"
 MOON_IDE_CALLABLE_TAGS = {"0x1000", "0x1001", "0x4000", "0x4001"}
 MOON_IDE_VALUE_TAGS = {
     "0x10",
@@ -332,7 +332,7 @@ def _runtime_target(query: str, identity: str) -> str:
         return identity
     if "::" in identity:
         return query
-    return "@dowdiness/js_engine/interpreter/runtime." + identity
+    return "@dowdiness/js_engine/internal/vm/runtime." + identity
 
 
 def _is_runtime_query(query: str, entry: dict[str, Any]) -> bool:
@@ -375,7 +375,7 @@ def classify_hover_identity(
                 query,
                 target,
                 "@runtime." + target_identity,
-                "@dowdiness/js_engine/interpreter/runtime." + target_identity,
+                "@dowdiness/js_engine/internal/vm/runtime." + target_identity,
             }
             for alias in aliases:
                 runtime_matches[alias] = (target, entry)
@@ -586,9 +586,9 @@ def ensure_semantic_index(root: Path) -> None:
 @contextmanager
 def semantic_fixture_sources(root: Path):
     fixtures = {
-        root / "compiler/semantic_edge_audit_ordinary_fixture_tmp.mbt": ORDINARY_FIXTURE,
-        root / "compiler/semantic_edge_audit_fixture_tmp.mbt": COMBINED_FIXTURE,
-        root / "compiler/semantic_edge_audit_wrapper_tmp.mbt": WRAPPER_FIXTURE,
+        root / "src/internal/vm/compiler/semantic_edge_audit_ordinary_fixture_tmp.mbt": ORDINARY_FIXTURE,
+        root / "src/internal/vm/compiler/semantic_edge_audit_fixture_tmp.mbt": COMBINED_FIXTURE,
+        root / "src/internal/vm/compiler/semantic_edge_audit_wrapper_tmp.mbt": WRAPPER_FIXTURE,
     }
     preexisting = [path for path in fixtures if path.exists()]
     if preexisting:
@@ -2123,15 +2123,15 @@ def _main() -> int:
                     ("runtime", "@runtime.Interpreter::observe_execution_step"),
                     (
                         "runtime",
-                        "@dowdiness/js_engine/interpreter/runtime.make_array",
+                        "@dowdiness/js_engine/internal/vm/runtime.make_array",
                     ),
                     (
                         "runtime",
-                        "@dowdiness/js_engine/interpreter/runtime.make_array",
+                        "@dowdiness/js_engine/internal/vm/runtime.make_array",
                     ),
                     (
                         "runtime",
-                        "@dowdiness/js_engine/interpreter/runtime.make_array",
+                        "@dowdiness/js_engine/internal/vm/runtime.make_array",
                     ),
                 ],
             )
@@ -2173,7 +2173,7 @@ def _main() -> int:
             (
                 "semantic_edge_audit_completion_fixture_root",
                 "runtime",
-                "@dowdiness/js_engine/interpreter/runtime.make_array",
+                "@dowdiness/js_engine/internal/vm/runtime.make_array",
             ),
         }
         completion_call_line, completion_call_column = next(
@@ -2187,7 +2187,7 @@ def _main() -> int:
             if edge["enclosing"] == "semantic_edge_audit_completion_fixture_root"
             and edge["kind"] == "runtime"
             and edge["target"]
-            == "@dowdiness/js_engine/interpreter/runtime.make_array"
+            == "@dowdiness/js_engine/internal/vm/runtime.make_array"
             and edge["line"] == completion_call_line
             and edge["column"] == completion_call_column
         ]
@@ -2202,7 +2202,7 @@ def _main() -> int:
             enclosing == "semantic_edge_audit_fixture_root"
             and kind == "runtime"
             and target
-            == "@dowdiness/js_engine/interpreter/runtime.make_array"
+            == "@dowdiness/js_engine/internal/vm/runtime.make_array"
             for enclosing, kind, target in observed
         )
         forbidden_literal_edges = [

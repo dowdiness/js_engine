@@ -23,13 +23,13 @@ import sys
 
 
 VM_PATHS = (
-    Path("compiler/bytecode_ir.mbt"),
-    Path("compiler/bytecode_frame_transition.mbt"),
-    Path("compiler/bytecode_vm.mbt"),
+    Path("src/internal/vm/compiler/bytecode_ir.mbt"),
+    Path("src/internal/vm/compiler/bytecode_frame_transition.mbt"),
+    Path("src/internal/vm/compiler/bytecode_vm.mbt"),
 )
 FORBIDDEN_MARKERS = ("@ast.Stmt", "@ast.Pattern", "@ast.Expr")
 IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
-FIXTURE_PREFIX = "compiler/bytecode_vm_ast_boundary_fixture_"
+FIXTURE_PREFIX = "src/internal/vm/compiler/bytecode_vm_ast_boundary_fixture_"
 FIXTURE_BASENAME_PREFIX = Path(FIXTURE_PREFIX).name
 
 # These are syntax words, not executable identifiers. Every other identifier

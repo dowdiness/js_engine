@@ -1,6 +1,6 @@
 ///|
 fn scan_dirs() -> Array[String] {
-  ["interpreter/runtime", "interpreter/stdlib"]
+  ["src/internal/vm/runtime", "src/internal/builtins"]
 }
 
 ///|

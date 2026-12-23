@@ -12,9 +12,9 @@ BOUNDED_SUITE="$ROOT_DIR/tests/default/bounded_eval_test.mbt"
 BOUNDED_CALL_SUITE="$ROOT_DIR/tests/default/bounded_call_json_test.mbt"
 REPEAT_SUITE="$ROOT_DIR/tests/default/repeat_guardrail_test.mbt"
 CANDIDATE_REPEAT_SUITE="$ROOT_DIR/tests/candidate/repeat_guardrail_test.mbt"
-ACTIVATION_SUITE="$ROOT_DIR/interpreter/runtime/activation_dispatch_numeric_activation_wbtest.mbt"
-RESULT_PIPELINE_SOURCE="$ROOT_DIR/interpreter/runtime/activation_dispatch_result_pipeline.mbt"
-COMPOSITION_SOURCE="$ROOT_DIR/interpreter/runtime/activation_dispatch_composition.mbt"
+ACTIVATION_SUITE="$ROOT_DIR/src/internal/vm/runtime/activation_dispatch_numeric_activation_wbtest.mbt"
+RESULT_PIPELINE_SOURCE="$ROOT_DIR/src/internal/vm/runtime/activation_dispatch_result_pipeline.mbt"
+COMPOSITION_SOURCE="$ROOT_DIR/src/internal/vm/runtime/activation_dispatch_composition.mbt"
 CHECK_ONLY=false
 
 if [[ ${1:-} == "--check-only" ]]; then
@@ -124,10 +124,10 @@ if ! diff -u <(printf '%s\n' "$expected_pairs") <(printf '%s\n' "$actual_pairs")
 fi
 
 selected_suites=(
-  "$ROOT_DIR/interpreter/stack_safety_test.mbt"
-  "$ROOT_DIR/interpreter/runtime/activation_dispatch_stack_safety_wbtest.mbt"
+  "$ROOT_DIR/src/internal/builtins/stack_safety_test.mbt"
+  "$ROOT_DIR/src/internal/vm/runtime/activation_dispatch_stack_safety_wbtest.mbt"
   "$ACTIVATION_SUITE"
-  "$ROOT_DIR/interpreter/runtime/execution_control_dispatch_wbtest.mbt"
+  "$ROOT_DIR/src/internal/vm/runtime/execution_control_dispatch_wbtest.mbt"
   "$CONSUMER_SUITE"
   "$BOUNDED_SUITE"
   "$BOUNDED_CALL_SUITE"
@@ -141,19 +141,19 @@ for suite in "${selected_suites[@]}"; do
   fi
 done
 
-grep -Fq 'nested_comma_source(512, "7")' "$ROOT_DIR/interpreter/stack_safety_test.mbt" ||
+grep -Fq 'nested_comma_source(512, "7")' "$ROOT_DIR/src/internal/builtins/stack_safety_test.mbt" ||
   fail 'engine selected suite omits the required 512-comma workload'
 grep -Fq 'nested_comma_source(512, "7")' "$CONSUMER_SUITE" ||
   fail 'external-consumer selected suite omits the required 512-comma workload'
-grep -Fq 'retained_numeric_argument_source' "$ROOT_DIR/interpreter/stack_safety_test.mbt" ||
+grep -Fq 'retained_numeric_argument_source' "$ROOT_DIR/src/internal/builtins/stack_safety_test.mbt" ||
   fail 'engine selected suite omits the retained numeric argument workload'
 grep -Fq 'retained_numeric_argument_source' "$CONSUMER_SUITE" ||
   fail 'external-consumer selected suite omits the retained numeric argument workload'
-grep -Fq 'step(256,(' "$ROOT_DIR/interpreter/stack_safety_test.mbt" ||
+grep -Fq 'step(256,(' "$ROOT_DIR/src/internal/builtins/stack_safety_test.mbt" ||
   fail 'engine retained workload does not preserve the exact two-argument root call'
 grep -Fq 'step(256,(' "$CONSUMER_SUITE" ||
   fail 'external-consumer retained workload does not preserve the exact two-argument root call'
-grep -Fq 'Value::Number(263.0)' "$ROOT_DIR/interpreter/stack_safety_test.mbt" ||
+grep -Fq 'Value::Number(263.0)' "$ROOT_DIR/src/internal/builtins/stack_safety_test.mbt" ||
   fail 'engine retained workload does not assert the exact result 263'
 grep -Fq 'content="263"' "$CONSUMER_SUITE" ||
   fail 'external-consumer retained workload does not assert the exact result 263'
@@ -175,7 +175,7 @@ require_mixed_ordered_argument_result_workload() {
 }
 
 require_mixed_ordered_argument_result_workload \
-  "$ROOT_DIR/interpreter/stack_safety_test.mbt" \
+  "$ROOT_DIR/src/internal/builtins/stack_safety_test.mbt" \
   'engine' \
   'Value::String_("done")'
 require_mixed_ordered_argument_result_workload \
@@ -203,7 +203,7 @@ require_two_helper_result_workload() {
 }
 
 require_two_helper_result_workload \
-  "$ROOT_DIR/interpreter/stack_safety_test.mbt" \
+  "$ROOT_DIR/src/internal/builtins/stack_safety_test.mbt" \
   'engine' \
   'Value::String_("done")' \
   'expected two-helper result-fed direct return done, got'
@@ -235,7 +235,7 @@ require_three_helper_result_workload() {
 }
 
 require_three_helper_result_workload \
-  "$ROOT_DIR/interpreter/stack_safety_test.mbt" \
+  "$ROOT_DIR/src/internal/builtins/stack_safety_test.mbt" \
   'engine' \
   'Value::String_("done")' \
   'expected three-helper result-fed direct return done, got'
@@ -263,7 +263,7 @@ require_one_helper_result_workload() {
 }
 
 require_one_helper_result_workload \
-  "$ROOT_DIR/interpreter/stack_safety_test.mbt" \
+  "$ROOT_DIR/src/internal/builtins/stack_safety_test.mbt" \
   'engine' \
   'Value::String_("done")' \
   'expected result-fed direct return done, got'
@@ -274,10 +274,10 @@ require_one_helper_result_workload \
   'expected result-fed direct return done, got'
 
 for suite in \
-  'interpreter/stack_safety_test.mbt' \
-  'interpreter/runtime/activation_dispatch_stack_safety_wbtest.mbt' \
-  'interpreter/runtime/activation_dispatch_numeric_activation_wbtest.mbt' \
-  'interpreter/runtime/execution_control_dispatch_wbtest.mbt'; do
+  'src/internal/builtins/stack_safety_test.mbt' \
+  'src/internal/vm/runtime/activation_dispatch_stack_safety_wbtest.mbt' \
+  'src/internal/vm/runtime/activation_dispatch_numeric_activation_wbtest.mbt' \
+  'src/internal/vm/runtime/execution_control_dispatch_wbtest.mbt'; do
   grep -Fq "$suite" "$MAKEFILE" ||
     fail "focused Make target omits the $suite suite"
 done
@@ -312,7 +312,7 @@ fake_moon="$fake_moon_dir/moon"
 printf '%s\n' \
   '#!/usr/bin/env bash' \
   'for arg in "$@"; do' \
-  '  if [[ "$arg" == "interpreter/stack_safety_test.mbt" ]]; then' \
+  '  if [[ "$arg" == "src/internal/builtins/stack_safety_test.mbt" ]]; then' \
   '    exit 42' \
   '  fi' \
   'done' \
@@ -354,7 +354,8 @@ copy_fixture() {
   mkdir -p \
     "$fixture/.github/workflows" \
     "$fixture/docs" \
-    "$fixture/interpreter/runtime" \
+    "$fixture/src/internal/vm/runtime" \
+    "$fixture/src/internal/builtins" \
     "$fixture/tests/default" \
     "$fixture/tests/candidate"
   cp "$MAKEFILE" "$fixture/Makefile"
@@ -366,16 +367,16 @@ copy_fixture() {
   cp "$BOUNDED_CALL_SUITE" "$fixture/tests/default/bounded_call_json_test.mbt"
   cp "$REPEAT_SUITE" "$fixture/tests/default/repeat_guardrail_test.mbt"
   cp "$CANDIDATE_REPEAT_SUITE" "$fixture/tests/candidate/repeat_guardrail_test.mbt"
-  cp "$ROOT_DIR/interpreter/stack_safety_test.mbt" "$fixture/interpreter/stack_safety_test.mbt"
-  cp "$RESULT_PIPELINE_SOURCE" "$fixture/interpreter/runtime/activation_dispatch_result_pipeline.mbt"
-  cp "$COMPOSITION_SOURCE" "$fixture/interpreter/runtime/activation_dispatch_composition.mbt"
+  cp "$ROOT_DIR/src/internal/builtins/stack_safety_test.mbt" "$fixture/src/internal/builtins/stack_safety_test.mbt"
+  cp "$RESULT_PIPELINE_SOURCE" "$fixture/src/internal/vm/runtime/activation_dispatch_result_pipeline.mbt"
+  cp "$COMPOSITION_SOURCE" "$fixture/src/internal/vm/runtime/activation_dispatch_composition.mbt"
   cp \
-    "$ROOT_DIR/interpreter/runtime/activation_dispatch_stack_safety_wbtest.mbt" \
-    "$fixture/interpreter/runtime/activation_dispatch_stack_safety_wbtest.mbt"
-  cp "$ACTIVATION_SUITE" "$fixture/interpreter/runtime/activation_dispatch_numeric_activation_wbtest.mbt"
+    "$ROOT_DIR/src/internal/vm/runtime/activation_dispatch_stack_safety_wbtest.mbt" \
+    "$fixture/src/internal/vm/runtime/activation_dispatch_stack_safety_wbtest.mbt"
+  cp "$ACTIVATION_SUITE" "$fixture/src/internal/vm/runtime/activation_dispatch_numeric_activation_wbtest.mbt"
   cp \
-    "$ROOT_DIR/interpreter/runtime/execution_control_dispatch_wbtest.mbt" \
-    "$fixture/interpreter/runtime/execution_control_dispatch_wbtest.mbt"
+    "$ROOT_DIR/src/internal/vm/runtime/execution_control_dispatch_wbtest.mbt" \
+    "$fixture/src/internal/vm/runtime/execution_control_dispatch_wbtest.mbt"
 }
 
 expect_fixture_failure() {
@@ -432,19 +433,19 @@ expect_fixture_failure "$fixture" 'decoy-pair'
 fixture="$GATE_TMP_ROOT/pipeline-capability-leak"
 copy_fixture "$fixture"
 sed -i '$a // @ast' \
-  "$fixture/interpreter/runtime/activation_dispatch_result_pipeline.mbt"
+  "$fixture/src/internal/vm/runtime/activation_dispatch_result_pipeline.mbt"
 expect_fixture_failure "$fixture" 'pipeline-capability-leak'
 
 fixture="$GATE_TMP_ROOT/composition-direct-return-lowering"
 copy_fixture "$fixture"
 sed -i '$a // result_argument_index' \
-  "$fixture/interpreter/runtime/activation_dispatch_composition.mbt"
+  "$fixture/src/internal/vm/runtime/activation_dispatch_composition.mbt"
 expect_fixture_failure "$fixture" 'composition-direct-return-lowering'
 
 fixture="$GATE_TMP_ROOT/missing-engine-comma-workload"
 copy_fixture "$fixture"
 sed -i '/nested_comma_source(512, "7")/d' \
-  "$fixture/interpreter/stack_safety_test.mbt"
+  "$fixture/src/internal/builtins/stack_safety_test.mbt"
 expect_fixture_failure "$fixture" 'missing-engine-comma-workload'
 
 fixture="$GATE_TMP_ROOT/missing-facade-comma-workload"
@@ -456,13 +457,13 @@ expect_fixture_failure "$fixture" 'missing-facade-comma-workload'
 fixture="$GATE_TMP_ROOT/missing-retained-result"
 copy_fixture "$fixture"
 sed -i 's/Value::Number(263.0)/Value::Number(262.0)/' \
-  "$fixture/interpreter/stack_safety_test.mbt"
+  "$fixture/src/internal/builtins/stack_safety_test.mbt"
 expect_fixture_failure "$fixture" 'missing-retained-result'
 
 fixture="$GATE_TMP_ROOT/missing-engine-mixed-ordered-source"
 copy_fixture "$fixture"
 sed -i '/return leaf("ignored", f(n - 1));/d' \
-  "$fixture/interpreter/stack_safety_test.mbt"
+  "$fixture/src/internal/builtins/stack_safety_test.mbt"
 expect_fixture_failure "$fixture" 'missing-engine-mixed-ordered-source'
 
 fixture="$GATE_TMP_ROOT/missing-facade-mixed-done-evidence"
@@ -474,19 +475,19 @@ expect_fixture_failure "$fixture" 'missing-facade-mixed-done-evidence'
 fixture="$GATE_TMP_ROOT/missing-engine-two-helper-workload"
 copy_fixture "$fixture"
 sed -i '/return outer("ignored", inner(f(n - 1)));/d' \
-  "$fixture/interpreter/stack_safety_test.mbt"
+  "$fixture/src/internal/builtins/stack_safety_test.mbt"
 expect_fixture_failure "$fixture" 'missing-engine-two-helper-workload'
 
 fixture="$GATE_TMP_ROOT/missing-engine-two-helper-success-assertion"
 copy_fixture "$fixture"
 sed -i 's/Value::String_("done") => ()/Value::String_("not-done") => ()/' \
-  "$fixture/interpreter/stack_safety_test.mbt"
+  "$fixture/src/internal/builtins/stack_safety_test.mbt"
 expect_fixture_failure "$fixture" 'missing-engine-two-helper-success-assertion'
 
 fixture="$GATE_TMP_ROOT/missing-engine-one-helper-workload"
 copy_fixture "$fixture"
 sed -i '/return id(f(n - 1));/d' \
-  "$fixture/interpreter/stack_safety_test.mbt"
+  "$fixture/src/internal/builtins/stack_safety_test.mbt"
 expect_fixture_failure "$fixture" 'missing-engine-one-helper-workload'
 
 fixture="$GATE_TMP_ROOT/missing-facade-two-helper-done-evidence"
@@ -498,13 +499,13 @@ expect_fixture_failure "$fixture" 'missing-facade-two-helper-done-evidence'
 fixture="$GATE_TMP_ROOT/missing-engine-three-helper-workload"
 copy_fixture "$fixture"
 sed -i '/middle(inner(f(n - 1))));/d' \
-  "$fixture/interpreter/stack_safety_test.mbt"
+  "$fixture/src/internal/builtins/stack_safety_test.mbt"
 expect_fixture_failure "$fixture" 'missing-engine-three-helper-workload'
 
 fixture="$GATE_TMP_ROOT/missing-engine-three-helper-success-assertion"
 copy_fixture "$fixture"
 sed -i 's/expected three-helper result-fed direct return done, got/expected changed result/' \
-  "$fixture/interpreter/stack_safety_test.mbt"
+  "$fixture/src/internal/builtins/stack_safety_test.mbt"
 expect_fixture_failure "$fixture" 'missing-engine-three-helper-success-assertion'
 
 fixture="$GATE_TMP_ROOT/missing-facade-three-helper-done-evidence"

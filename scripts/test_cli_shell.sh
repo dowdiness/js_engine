@@ -8,7 +8,7 @@ trap 'rm -rf "$fixture_root"' EXIT
 printf '%s\n' 'console.log(40 + 2);' >"$fixture_root/main.js"
 
 cd "$repo_root"
-moon build --target native cmd/main
+moon build --target native src/cmd/main
 
 actual="$(_build/native/debug/build/cmd/main/main.exe "$fixture_root/main.js")"
 if [[ "$actual" != "42" ]]; then

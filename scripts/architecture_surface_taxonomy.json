@@ -2,66 +2,6 @@
   "version": 1,
   "package_defaults": [
     {
-      "package": "dowdiness/js_engine/token",
-      "category": "internal_api",
-      "reason": "lexer token types are implementation details of the frontend layer"
-    },
-    {
-      "package": "dowdiness/js_engine/errors",
-      "category": "internal_api",
-      "reason": "JS error types surface through the root facade; direct package access is not the stable contract"
-    },
-    {
-      "package": "dowdiness/js_engine/ast",
-      "category": "internal_api",
-      "reason": "AST types are implementation details of the parse stage"
-    },
-    {
-      "package": "dowdiness/js_engine/lexer",
-      "category": "internal_api",
-      "reason": "tokenize is an implementation detail; users call the root facade"
-    },
-    {
-      "package": "dowdiness/js_engine/regexp_syntax",
-      "category": "internal_api",
-      "reason": "shared RegExp syntax operations are interpreter implementation details"
-    },
-    {
-      "package": "dowdiness/js_engine/parser",
-      "category": "internal_api",
-      "reason": "parser types and functions are implementation details"
-    },
-    {
-      "package": "dowdiness/js_engine/interpreter",
-      "category": "internal_api",
-      "reason": "interpreter wiring layer; stable types re-exported via root facade"
-    },
-    {
-      "package": "dowdiness/js_engine/interpreter/runtime",
-      "category": "internal_api",
-      "reason": "runtime representation and interpreter state are not a stable user facade"
-    },
-    {
-      "package": "dowdiness/js_engine/interpreter/stdlib",
-      "category": "internal_api",
-      "reason": "built-in helpers are implementation details"
-    },
-    {
-      "package": "dowdiness/js_engine/static_semantics",
-      "category": "internal_api",
-      "reason": "static semantics helpers are consumed by the runtime and compiler; not a stable user-facing API"
-    },
-    {
-      "package": "dowdiness/js_engine/compiler",
-      "category": "experimental_public",
-      "reason": "compiler entry points are opt-in experiments until a supported execution mode is declared"
-    },
-    {
-      "package": "dowdiness/js_engine/benchmarks",
-      "category": "benchmark_tooling_hook",
-      "reason": "benchmark source strings and runner infrastructure are not library APIs"
-    },
-    {
       "package": "dowdiness/js_engine/cmd/*",
       "category": "benchmark_tooling_hook",
       "reason": "command entry points are not library APIs"
@@ -69,7 +9,7 @@
     {
       "package": "dowdiness/js_engine/internal/*",
       "category": "internal_api",
-      "reason": "module-private release and maintainer contracts are not library APIs"
+      "reason": "compiler-enforced module-private implementation, benchmarks, and maintainer probes"
     },
     {
       "package": "dowdiness/js_engine/shell",
@@ -426,40 +366,40 @@
       "reason": "documented root embedding API surface"
     },
     {
-      "package": "dowdiness/js_engine/interpreter/runtime",
+      "package": "dowdiness/js_engine",
       "symbol": "ExecutionPolicy::new",
       "category": "stable_embedding",
-      "reason": "validated constructor available through the stable facade policy re-export"
+      "reason": "documented root embedding API surface"
     },
     {
-      "package": "dowdiness/js_engine/interpreter/runtime",
+      "package": "dowdiness/js_engine",
       "symbol": "ExecutionPolicyError::message",
       "category": "stable_embedding",
-      "reason": "validation detail available through the stable facade error re-export"
+      "reason": "documented root embedding API surface"
     },
     {
-      "package": "dowdiness/js_engine/interpreter/runtime",
+      "package": "dowdiness/js_engine",
       "symbol": "ExecutionPolicyError::parameter_code",
       "category": "stable_embedding",
-      "reason": "validation classification available through the stable facade error re-export"
+      "reason": "documented root embedding API surface"
     },
     {
-      "package": "dowdiness/js_engine/interpreter/runtime",
+      "package": "dowdiness/js_engine",
       "symbol": "InterruptionHandle::InterruptionHandle",
       "category": "stable_embedding",
-      "reason": "constructor available through the stable facade interruption re-export"
+      "reason": "documented root embedding API surface"
     },
     {
-      "package": "dowdiness/js_engine/interpreter/runtime",
+      "package": "dowdiness/js_engine",
       "symbol": "InterruptionHandle::is_requested",
       "category": "stable_embedding",
-      "reason": "monotonic interruption status available through the stable facade re-export"
+      "reason": "documented root embedding API surface"
     },
     {
-      "package": "dowdiness/js_engine/interpreter/runtime",
+      "package": "dowdiness/js_engine",
       "symbol": "InterruptionHandle::request",
       "category": "stable_embedding",
-      "reason": "monotonic interruption request available through the stable facade re-export"
+      "reason": "documented root embedding API surface"
     },
     {
       "package": "dowdiness/js_engine",
@@ -1018,6 +958,36 @@
       "symbol": "Value::as_int64",
       "category": "stable_embedding",
       "reason": "documented root embedding API surface"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "RejectionOperation::equal",
+      "category": "public_api",
+      "reason": "ECMA-262 root embedding API"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "RejectionOperation::not_equal",
+      "category": "public_api",
+      "reason": "ECMA-262 root embedding API"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "RejectionOperation::output",
+      "category": "public_api",
+      "reason": "ECMA-262 root embedding API"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "RejectionOperation::to_repr",
+      "category": "public_api",
+      "reason": "ECMA-262 root embedding API"
+    },
+    {
+      "package": "dowdiness/js_engine",
+      "symbol": "RejectionOperation::to_string",
+      "category": "public_api",
+      "reason": "ECMA-262 root embedding API"
     }
   ]
 }

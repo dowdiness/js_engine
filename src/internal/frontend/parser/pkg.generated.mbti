@@ -1,0 +1,62 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "dowdiness/js_engine/internal/frontend/parser"
+
+import {
+  "dowdiness/js_engine/internal/frontend/ast",
+  "dowdiness/js_engine/internal/frontend/token",
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn parse(String, goal~ : @token.ParseGoal) -> @ast.Program raise
+
+pub fn parse_diagnostic(String, goal~ : @token.ParseGoal) -> Result[@ast.Program, ParseFailure]
+
+pub fn parse_dynamic_function(String, String, is_async? : Bool, is_generator? : Bool) -> DynamicFunctionAst raise
+
+pub fn parse_tokens(Array[@token.Token], source? : String) -> @ast.Program raise
+
+// Errors
+
+// Types and methods
+pub(all) struct DynamicFunctionAst {
+  params : DynamicFunctionParams
+  body : Array[@ast.Stmt]
+}
+
+pub(all) enum DynamicFunctionParams {
+  Simple(Array[String])
+  Extended(Array[@ast.Param], String?)
+}
+
+pub struct ParseFailure {
+  cause_ : Error
+  location_ : ParseLocation
+}
+pub fn ParseFailure::location(Self) -> ParseLocation
+pub fn ParseFailure::message(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub enum ParseLocation {
+  Span(@token.SourceSpan)
+  Point(@token.Loc)
+}
+pub fn ParseLocation::equal(Self, Self) -> Bool
+pub fn ParseLocation::not_equal(Self, Self) -> Bool
+
+pub(all) struct Parser {
+  tokens : Array[@token.Token]
+  source : String
+  mut pos : Int32
+  mut last_end : Int32
+  mut allow_import_export : Bool
+  generator_depth : Array[Bool]
+  async_depth : Array[Bool]
+  yield_identifier_depth : Array[Bool]
+  mut class_body_depth : Int32
+}
+pub fn Parser::new(Array[@token.Token], String) -> Self
+
+// Type aliases
+
+// Traits

@@ -14,14 +14,14 @@ EXAMPLES_VERSION_LINE=$(grep -E '^version = "[0-9]+\.[0-9]+\.[0-9]+"$' \
 PLAYGROUND_VERSION_LINE=$(grep -E '^version = "[0-9]+\.[0-9]+\.[0-9]+"$' \
   "$ROOT_DIR/playground/moon.mod")
 
-mkdir -p "$TEMP_DIR/tests" "$TEMP_DIR/workloads" "$TEMP_DIR/examples" "$TEMP_DIR/playground" "$TEMP_DIR/cmd/main"
+mkdir -p "$TEMP_DIR/tests" "$TEMP_DIR/workloads" "$TEMP_DIR/examples" "$TEMP_DIR/playground" "$TEMP_DIR/src/cmd/main"
 cp "$ROOT_DIR/moon.mod" "$TEMP_DIR/moon.mod"
 cp "$ROOT_DIR/tests/moon.mod" \
   "$TEMP_DIR/tests/moon.mod"
 cp "$ROOT_DIR/workloads/moon.mod" "$TEMP_DIR/workloads/moon.mod"
 cp "$ROOT_DIR/examples/moon.mod" "$TEMP_DIR/examples/moon.mod"
 cp "$ROOT_DIR/playground/moon.mod" "$TEMP_DIR/playground/moon.mod"
-cp "$ROOT_DIR/cmd/main/main.mbt" "$TEMP_DIR/cmd/main/main.mbt"
+cp "$ROOT_DIR/src/cmd/main/main.mbt" "$TEMP_DIR/src/cmd/main/main.mbt"
 
 TAGPR_NEXT_VERSION=v9.8.7 "$ROOT_DIR/scripts/sync_release_version.sh" "$TEMP_DIR"
 
@@ -35,32 +35,32 @@ grep -Fx "$EXAMPLES_VERSION_LINE" "$TEMP_DIR/examples/moon.mod"
 grep -Fx '  "dowdiness/js_engine@9.8.7",' "$TEMP_DIR/examples/moon.mod"
 grep -Fx "$PLAYGROUND_VERSION_LINE" "$TEMP_DIR/playground/moon.mod"
 grep -Fx '  "dowdiness/js_engine@9.8.7",' "$TEMP_DIR/playground/moon.mod"
-grep -Fx '    version="9.8.7",' "$TEMP_DIR/cmd/main/main.mbt"
+grep -Fx '    version="9.8.7",' "$TEMP_DIR/src/cmd/main/main.mbt"
 
-cp "$ROOT_DIR/cmd/main/main.mbt" "$TEMP_DIR/cmd/main/main.mbt"
-printf '\n// version="1.2.3"\n' >> "$TEMP_DIR/cmd/main/main.mbt"
+cp "$ROOT_DIR/src/cmd/main/main.mbt" "$TEMP_DIR/src/cmd/main/main.mbt"
+printf '\n// version="1.2.3"\n' >> "$TEMP_DIR/src/cmd/main/main.mbt"
 TAGPR_NEXT_VERSION=v9.8.7 "$ROOT_DIR/scripts/sync_release_version.sh" "$TEMP_DIR"
-grep -Fx '    version="9.8.7",' "$TEMP_DIR/cmd/main/main.mbt"
-grep -Fx '// version="1.2.3"' "$TEMP_DIR/cmd/main/main.mbt"
+grep -Fx '    version="9.8.7",' "$TEMP_DIR/src/cmd/main/main.mbt"
+grep -Fx '// version="1.2.3"' "$TEMP_DIR/src/cmd/main/main.mbt"
 
-cp "$ROOT_DIR/cmd/main/main.mbt" "$TEMP_DIR/cmd/main/main.mbt"
+cp "$ROOT_DIR/src/cmd/main/main.mbt" "$TEMP_DIR/src/cmd/main/main.mbt"
 sed -i -E '/^[[:space:]]*version="[0-9]+\.[0-9]+\.[0-9]+",$/d' \
-  "$TEMP_DIR/cmd/main/main.mbt"
+  "$TEMP_DIR/src/cmd/main/main.mbt"
 if TAGPR_NEXT_VERSION=v9.8.7 \
   "$ROOT_DIR/scripts/sync_release_version.sh" "$TEMP_DIR"; then
   echo 'expected a missing CLI version to fail synchronization' >&2
   exit 1
 fi
 
-cp "$ROOT_DIR/cmd/main/main.mbt" "$TEMP_DIR/cmd/main/main.mbt"
-printf '\n    version="1.2.3",\n' >> "$TEMP_DIR/cmd/main/main.mbt"
+cp "$ROOT_DIR/src/cmd/main/main.mbt" "$TEMP_DIR/src/cmd/main/main.mbt"
+printf '\n    version="1.2.3",\n' >> "$TEMP_DIR/src/cmd/main/main.mbt"
 if TAGPR_NEXT_VERSION=v9.8.7 \
   "$ROOT_DIR/scripts/sync_release_version.sh" "$TEMP_DIR"; then
   echo 'expected multiple CLI versions to fail synchronization' >&2
   exit 1
 fi
 
-cp "$ROOT_DIR/cmd/main/main.mbt" "$TEMP_DIR/cmd/main/main.mbt"
+cp "$ROOT_DIR/src/cmd/main/main.mbt" "$TEMP_DIR/src/cmd/main/main.mbt"
 cp "$ROOT_DIR/tests/moon.mod" \
   "$TEMP_DIR/tests/moon.mod"
 printf '\n// "dowdiness/js_engine@1.2.3",\n' >> \
