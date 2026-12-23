@@ -40,6 +40,7 @@ pub extend ImportDebt with @debug.Debug::{to_repr}
 ///|
 #derive(Debug)
 struct BoundaryRules {
+  public_packages : Array[String]
   groups : Array[PackageGroup]
   allowed_imports : Array[ImportRule]
   allowlisted_import_debt : Array[ImportDebt]
@@ -232,12 +233,16 @@ fn load_rules(root : String) -> BoundaryRules raise {
   let path = rules_path(root)
   let data = decode_object(@json.parse(@fs.read_file_to_string(path)), path)
   validate_schema_version(data, path)
+  let public_packages = decode_string_array_field(data, "public_packages", path).map(
+    normalize_rel_path,
+  )
   let raw_groups = decode_object_array_field(data, "package_groups", path)
   let raw_allowed = decode_object_array_field(data, "allowed_imports", path)
   let raw_debt = decode_object_array_field(
     data, "allowlisted_import_debt", path,
   )
   {
+    public_packages,
     groups: raw_groups.map(group => decode_package_group(group, path)),
     allowed_imports: raw_allowed.map(rule => decode_import_rule(rule, path)),
     allowlisted_import_debt: raw_debt.map(debt => decode_import_debt(debt, path)),
@@ -533,20 +538,52 @@ fn parse_manifest_import_edges(
 }
 
 ///|
-fn discover_import_edges(root : String) -> Array[ImportEdge] raise {
-  let module_path = module_name(root)
+priv struct PackageManifest {
+  rel_dir : String
+  logical_rel : String
+  manifest_path : String
+  source : String
+}
+
+///|
+priv struct RepoContext {
+  root : String
+  mod_name : String
+  source_dir : String?
+  rules : BoundaryRules
+  manifests : Array[PackageManifest]
+}
+
+///|
+fn load_repo_context(root : String) -> RepoContext raise {
+  let mod_name = module_name(root)
+  let rules = load_rules(root)
   let source_dir = module_source_dir(root)
-  let edges : Array[ImportEdge] = []
+  let manifests : Array[PackageManifest] = []
   for rel_dir in discover_manifest_dirs(root) {
     let manifest_path = manifest_rel_path(rel_dir)
     let full_path = @path_utils.join_path(root, manifest_path)
     let source = @fs.read_file_to_string(full_path)
+    manifests.push({
+      rel_dir,
+      logical_rel: package_rel_path(rel_dir, source_dir),
+      manifest_path,
+      source,
+    })
+  }
+  { root, mod_name, source_dir, rules, manifests, }
+}
+
+///|
+fn discover_import_edges_from_context(ctx : RepoContext) -> Array[ImportEdge] {
+  let edges : Array[ImportEdge] = []
+  for manifest in ctx.manifests {
     for
       edge in parse_manifest_import_edges(
-        source,
-        package_rel_path(rel_dir, source_dir),
-        manifest_path,
-        module_path,
+        manifest.source,
+        manifest.logical_rel,
+        manifest.manifest_path,
+        ctx.mod_name,
       ) {
       edges.push(edge)
     }
@@ -780,10 +817,11 @@ pub fn run(
   list_representation~ : Bool = false,
   list_surfaces~ : Bool = false,
 ) -> (Array[String], Array[String], Int32) raise {
+  let ctx = load_repo_context(root)
   let stdout_lines : Array[String] = []
   let stderr_lines : Array[String] = []
   let (import_stdout, import_stderr, import_code) = run_import_boundary(
-    root~,
+    ctx,
     list_imports~,
   )
   append_lines(stdout_lines, import_stdout)
@@ -796,8 +834,8 @@ pub fn run(
   append_lines(stdout_lines, rep_stdout)
   append_lines(stderr_lines, rep_stderr)
 
-  let (surf_stdout, surf_stderr, surface_code) = run_surface_taxonomy(
-    root~,
+  let (surf_stdout, surf_stderr, surface_code) = run_public_surface_contract(
+    ctx,
     list_surfaces~,
   )
   append_lines(stdout_lines, surf_stdout)

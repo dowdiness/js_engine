@@ -757,9 +757,7 @@ pub(all) struct ExecContext {
   current_generator : GeneratorObject?
 }
 
-pub(all) struct ExecutionControl {
-  // private fields
-}
+type ExecutionControl
 
 pub(all) enum ExecutionControlSignal {
   Step
@@ -768,14 +766,10 @@ pub(all) enum ExecutionControlSignal {
   UnobservedNativeProgress
 }
 
-pub(all) struct ExecutionPolicy {
-  // private fields
-}
+type ExecutionPolicy
 pub fn ExecutionPolicy::new(Int64, Int64, InterruptionHandle) -> Result[Self, ExecutionPolicyError]
 
-pub(all) struct ExecutionPolicyError {
-  // private fields
-}
+type ExecutionPolicyError
 pub fn ExecutionPolicyError::message(Self) -> String
 pub fn ExecutionPolicyError::parameter_code(Self) -> String
 
@@ -1026,9 +1020,7 @@ pub fn FunctionRealmProtos::FunctionRealmProtos(function_proto? : Value?, object
 type GeneratorObject
 
 #derive(Eq, Hash, @debug.Debug)
-pub(all) struct HostSlotKey {
-  // private fields
-}
+type HostSlotKey
 pub fn HostSlotKey::equal(Self, Self) -> Bool
 pub fn HostSlotKey::hash(Self) -> Int32
 pub fn HostSlotKey::hash_combine(Self, Hasher) -> Unit
@@ -1132,9 +1124,7 @@ pub fn Interpreter::with_active_value(Self, () -> Value raise) -> Value raise
 pub fn[T] Interpreter::with_execution_policy(Self, ExecutionPolicy, strict_hosted? : Bool, () -> T raise) -> T raise
 pub fn[T] Interpreter::with_function_materializer(Self, FunctionMaterializer?, () -> T raise) -> T raise
 
-pub(all) struct InterruptionHandle {
-  // private fields
-}
+type InterruptionHandle
 pub fn InterruptionHandle::InterruptionHandle() -> Self
 pub fn InterruptionHandle::is_requested(Self) -> Bool
 pub fn InterruptionHandle::request(Self) -> Unit

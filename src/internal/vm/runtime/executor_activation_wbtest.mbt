@@ -713,7 +713,7 @@ fn make_direct_property_getter_target(
     None => ()
   }
   match host_slot {
-    Some((key, value)) => bag.set_host_slot({ id: key, }, value)
+    Some((key, value)) => bag.set_host_slot(HostSlotKey(key), value)
     None => ()
   }
   Object({ bag, prototype: Null, kind, class_name: "Object", extensible: true, })
@@ -739,7 +739,7 @@ fn make_direct_property_setter_target(
     None => ()
   }
   match host_slot {
-    Some((key, value)) => bag.set_host_slot({ id: key, }, value)
+    Some((key, value)) => bag.set_host_slot(HostSlotKey(key), value)
     None => ()
   }
   Object({ bag, prototype: Null, kind, class_name: "Object", extensible: true, })

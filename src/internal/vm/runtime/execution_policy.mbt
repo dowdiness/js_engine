@@ -1,23 +1,23 @@
 ///|
 /// Public, immutable policy inputs for an explicitly bounded evaluation.
 /// The fields remain private so callers can only obtain validated values.
-pub(all) struct ExecutionPolicy {
-  priv step_budget_ : Int64
-  priv stack_depth_limit_ : Int64
-  priv interruption_ : InterruptionHandle
+struct ExecutionPolicy {
+  step_budget_ : Int64
+  stack_depth_limit_ : Int64
+  interruption_ : InterruptionHandle
 }
 
 ///|
 /// Opaque validation details for an invalid bounded-evaluation policy.
-pub(all) struct ExecutionPolicyError {
-  priv parameter_code_ : String
-  priv message_ : String
+struct ExecutionPolicyError {
+  parameter_code_ : String
+  message_ : String
 }
 
 ///|
 /// A monotonic, shared host interruption request.
-pub(all) struct InterruptionHandle {
-  priv request_ : ExecutionInterruptionRequest
+struct InterruptionHandle {
+  request_ : ExecutionInterruptionRequest
 }
 
 ///|

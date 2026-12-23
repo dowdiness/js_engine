@@ -42,6 +42,7 @@ fn base_rules_json(allowed : String, debt : String) -> String {
   let prefix =
     #|{
     #|  "version": 1,
+    #|  "public_packages": [],
     #|  "package_groups": [
     #|    { "name": "frontend-core", "packages": ["token", "parser"] },
     #|    { "name": "runtime", "packages": ["interpreter/runtime"] },
@@ -133,7 +134,7 @@ test "current import debt is allowlisted and listable" {
   )
 
   let (stdout_lines, stderr_lines, code) = run_import_boundary(
-    root~,
+    load_repo_context(root),
     list_imports=true,
   )
   assert_eq(code, 0)
@@ -176,7 +177,7 @@ test "forbidden production import fails" {
   )
 
   let (_stdout_lines, stderr_lines, code) = run_import_boundary(
-    root~,
+    load_repo_context(root),
     list_imports=false,
   )
   assert_eq(code, 1)
@@ -207,7 +208,7 @@ test "classified external imports are ignored" {
   )
 
   let (stdout_lines, stderr_lines, code) = run_import_boundary(
-    root~,
+    load_repo_context(root),
     list_imports=true,
   )
   assert_eq(code, 0)
@@ -239,7 +240,7 @@ test "unclassified external imports fail" {
   )
 
   let (_stdout_lines, stderr_lines, code) = run_import_boundary(
-    root~,
+    load_repo_context(root),
     list_imports=false,
   )
   assert_eq(code, 1)
@@ -271,7 +272,7 @@ test "runtime to stdlib production import fails" {
   )
 
   let (_stdout_lines, stderr_lines, code) = run_import_boundary(
-    root~,
+    load_repo_context(root),
     list_imports=false,
   )
   assert_eq(code, 1)
@@ -304,7 +305,7 @@ test "commented-out imports do not satisfy allowlisted debt" {
   )
 
   let (_stdout_lines, stderr_lines, code) = run_import_boundary(
-    root~,
+    load_repo_context(root),
     list_imports=false,
   )
   assert_eq(code, 1)
@@ -334,7 +335,7 @@ test "commented-out forbidden imports are ignored" {
   )
 
   let (_stdout_lines, stderr_lines, code) = run_import_boundary(
-    root~,
+    load_repo_context(root),
     list_imports=false,
   )
   assert_eq(code, 0)
@@ -355,7 +356,7 @@ test "stale allowlisted import debt fails" {
   )
 
   let (_stdout_lines, stderr_lines, code) = run_import_boundary(
-    root~,
+    load_repo_context(root),
     list_imports=false,
   )
   assert_eq(code, 1)
@@ -383,7 +384,7 @@ test "trailing comments do not reclassify production import scope" {
   )
 
   let (stdout_lines, stderr_lines, code) = run_import_boundary(
-    root~,
+    load_repo_context(root),
     list_imports=true,
   )
   assert_eq(code, 1)
@@ -412,7 +413,7 @@ test "nested generated directories are skipped" {
   )
 
   let (_stdout_lines, stderr_lines, code) = run_import_boundary(
-    root~,
+    load_repo_context(root),
     list_imports=false,
   )
   assert_eq(code, 0)
@@ -439,7 +440,7 @@ test "test-only allow rule does not mask production import" {
   )
 
   let (stdout_lines, stderr_lines, code) = run_import_boundary(
-    root~,
+    load_repo_context(root),
     list_imports=true,
   )
   assert_eq(code, 1)
