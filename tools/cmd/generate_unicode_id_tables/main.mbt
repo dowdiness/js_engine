@@ -73,7 +73,11 @@ async fn main {
   }
   let output = match optional_value(matches.values, "output") {
     Some(path) => path
-    None => @helpers.repo_default_path(argv0(raw_args), "src/internal/frontend/lexer/unicode_id.mbt")
+    None =>
+      @helpers.repo_default_path(
+        argv0(raw_args),
+        "src/internal/frontend/lexer/unicode_id.mbt",
+      )
   }
   let case_fold_output = match
     optional_value(matches.values, "case-fold-output") {
