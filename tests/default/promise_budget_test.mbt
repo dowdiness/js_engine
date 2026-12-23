@@ -1,31 +1,98 @@
 ///|
-test "default Promise.all fails closed before first iterator step" {
-  let engine = TestHost::new()
-  engine.eval(
+test "default Promise.all stops mid-iteration on bounded budget without bypassing step limit on close" {
+  let src = "var stepCount = 0; " +
     "var iterator = { " +
-    "next() { console.log('next'); return { done: true }; }, " +
+    "next() { stepCount += 1; console.log('step:' + stepCount); " +
+    "return { done: false, value: stepCount }; }, " +
     "return() { console.log('close'); return {}; } }; " +
     "var iterable = { " +
     "[Symbol.iterator]() { return iterator; } }; " +
-    "function promiseAllLarge() { return Promise.all(iterable); }",
-  )
-  match
-    catch_engine_error(() => {
-      engine.call_json("promiseAllLarge", [], policy=budget_policy(1000L))
-    }) {
-    Ok(_) => fail("Promise.all silently bypassed bounded execution control")
-    Err(diagnostic) => {
-      inspect(diagnostic.kind, content="execution-limit")
-      assert_true(diagnostic.pending_jobs is @js_engine.PendingJobs::None)
+    "function promiseAllLarge() { return Promise.all(iterable); }"
+  fn run_with_budget(budget : Int64) -> Array[String] raise Error {
+    let engine = TestHost::new()
+    engine.eval(src)
+    guard catch_engine_error(() => {
+        engine.call_json("promiseAllLarge", [], policy=budget_policy(budget))
+      })
+      is Err(diagnostic) else {
+      fail("Promise.all silently bypassed bounded execution control")
     }
+    inspect(diagnostic.kind, content="execution-limit")
+    assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
+    let output = engine.console.take_output()
+    assert_true(!output.contains("close"))
+    output
   }
-  assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
-  json_inspect(engine.console.take_output(), content=["close"])
+  let out_50 = run_with_budget(50L)
+  let out_100 = run_with_budget(100L)
+  assert_true(out_50.length() > 0 && out_50.length() < 50)
+  assert_true(out_100.length() > out_50.length() && out_100.length() < 100)
 }
 
 ///|
-test "default Promise combinators fail closed before native iteration" {
-  @budget_suite.assert_promise_combinators_fail_closed_before_native_iteration()
+test "default Promise combinators exhaust bounded budget during native iteration" {
+  @budget_suite.assert_promise_combinators_exhaust_bounded_budget()
+}
+
+///|
+test "default Promise combinators complete finite iterables within bounded budget" {
+  @budget_suite.assert_promise_combinators_complete_finite_iterables()
+}
+
+///|
+test "default Promise combinators handle empty iterables within bounded budget" {
+  let engine = TestHost::new()
+  engine.eval(
+    "var emptyEvents = []; " +
+    "function emptyAll() { Promise.all([]).then(v => " +
+    "emptyEvents.push('all:' + v.length)); return 1; } " +
+    "function emptyRace() { Promise.race([]).then(() => " +
+    "emptyEvents.push('race-settled')); return 1; } " +
+    "function emptyAllSettled() { Promise.allSettled([]).then(v => " +
+    "emptyEvents.push('settled:' + v.length)); return 1; } " +
+    "function emptyAny() { Promise.any([]).catch(e => " +
+    "emptyEvents.push('any:' + e.name)); return 1; } " +
+    "function emptySnapshot() { return emptyEvents; }",
+  )
+  for function_name in ["emptyAll", "emptyRace", "emptyAllSettled", "emptyAny"] {
+    json_inspect(
+      engine.call_json(function_name, [], policy=budget_policy(1000L)),
+      content=1,
+    )
+    assert_eq(engine.agent.state(), @js_engine.AgentState::Available)
+  }
+  inspect(engine.drain_microtasks(), content="false")
+  json_inspect(engine.call_json("emptySnapshot", []), content=[
+    "all:0", "settled:0", "any:AggregateError",
+  ])
+}
+
+///|
+test "default Promise combinator budget scales monotonically with iterable length" {
+  let small_engine = TestHost::new()
+  small_engine.eval(
+    "var smallArr = new Array(8); " +
+    "function runSmall() { Promise.all(smallArr); return 1; }",
+  )
+  json_inspect(
+    small_engine.call_json("runSmall", [], policy=budget_policy(150L)),
+    content=1,
+  )
+  assert_eq(small_engine.agent.state(), @js_engine.AgentState::Available)
+
+  let larger_engine = TestHost::new()
+  larger_engine.eval(
+    "var largerArr = new Array(64); " +
+    "function runLarger() { Promise.all(largerArr); return 1; }",
+  )
+  guard catch_engine_error(() => {
+      larger_engine.call_json("runLarger", [], policy=budget_policy(150L))
+    })
+    is Err(diagnostic) else {
+    fail("larger array must exhaust the same bounded step budget")
+  }
+  inspect(diagnostic.kind, content="execution-limit")
+  assert_eq(larger_engine.agent.state(), @js_engine.AgentState::Faulted)
 }
 
 ///|
@@ -100,20 +167,22 @@ test "default Promise combinators reject iterator abrupt completion without clos
 }
 
 ///|
-test "default Promise.all runs capability and iterator prelude before guard" {
+test "default Promise.all runs capability and iterator prelude before iteration exhaustion" {
   let engine = TestHost::new()
   engine.eval(
+    "var preludeLoggedNext = false; " +
     "function preludeConstructor(executor) { " +
     "console.log('c'); return new Promise(executor); } " +
     "Object.defineProperty(preludeConstructor, 'resolve', { " +
     "configurable: true, get() { console.log('r'); " +
-    "return function() {}; } }); " +
+    "return function(v) { return Promise.resolve(v); }; } }); " +
     "preludeConstructor.all = Promise.all; " +
     "var preludeIterator = {}; " +
     "Object.defineProperty(preludeIterator, 'next', { " +
     "configurable: true, get() { console.log('n'); " +
-    "return function() { console.log('N'); " +
-    "return { done: true }; }; } }); " +
+    "return function() { if (!preludeLoggedNext) { " +
+    "preludeLoggedNext = true; console.log('N'); } " +
+    "return { done: false, value: 1 }; }; } }); " +
     "Object.defineProperty(preludeIterator, 'return', { " +
     "configurable: true, get() { console.log('g'); " +
     "return function() { console.log('R'); return {}; }; } }); " +
@@ -125,16 +194,16 @@ test "default Promise.all runs capability and iterator prelude before guard" {
     "function preludeAll() { return preludeConstructor.all(" +
     "preludeIterable); }",
   )
-  match
-    catch_engine_error(() => {
-      engine.call_json("preludeAll", [], policy=budget_policy(1000L))
-    }) {
-    Ok(_) => fail("Promise guard must run after the iterator prelude")
-    Err(diagnostic) => inspect(diagnostic.kind, content="execution-limit")
+  guard catch_engine_error(() => {
+      engine.call_json("preludeAll", [], policy=budget_policy(100L))
+    })
+    is Err(diagnostic) else {
+    fail("Promise combinator must exhaust on infinite iterable")
   }
+  inspect(diagnostic.kind, content="execution-limit")
   assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
   json_inspect(engine.console.take_output(), content=[
-    "c", "r", "i", "I", "n", "g", "R",
+    "c", "r", "i", "I", "n", "N",
   ])
 }
 
@@ -180,19 +249,27 @@ test "default Promise combinators preserve pre-iterator errors without close" {
 test "default Promise guard preserves control failure when IteratorClose throws" {
   let engine = TestHost::new()
   engine.eval(
+    "function closeBlow(n) { return n > 0 ? closeBlow(n - 1) : 1; } " +
+    "function closeCtor(executor) { return new Promise(executor); } " +
+    "closeCtor.resolve = function() { return closeBlow(20); }; " +
+    "closeCtor.all = Promise.all; " +
     "var closeThrowSource = { [Symbol.iterator]() { return { " +
-    "next() { console.log('N'); return { done: true }; }, " +
+    "next() { return { done: false, value: 1 }; }, " +
     "get return() { console.log('g'); return function() { " +
     "console.log('R'); throw new Error('close'); }; } }; } }; " +
-    "function closeThrow() { return Promise.all(closeThrowSource); }",
+    "function closeThrow() { return closeCtor.all(closeThrowSource); }",
   )
-  match
-    catch_engine_error(() => {
-      engine.call_json("closeThrow", [], policy=budget_policy(1000L))
-    }) {
-    Ok(_) => fail("IteratorClose failure must not replace execution control")
-    Err(diagnostic) => inspect(diagnostic.kind, content="execution-limit")
+  guard catch_engine_error(() => {
+      engine.call_json(
+        "closeThrow",
+        [],
+        policy=budget_policy(1000L, stack_depth_limit=12L),
+      )
+    })
+    is Err(diagnostic) else {
+    fail("IteratorClose failure must not replace execution control")
   }
+  inspect(diagnostic.kind, content="stack-depth-limit")
   assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
   json_inspect(engine.console.take_output(), content=["g", "R"])
 }
@@ -281,4 +358,77 @@ test "default Promise combinators preserve unbounded settlement behavior" {
   json_inspect(engine.call_json("normalSnapshot", []), content=[
     "all:2", "race:1", "settled:1", "any:1",
   ])
+}
+
+///|
+test "default Promise combinators complete custom finite iterator within bounded budget" {
+  let engine = TestHost::new()
+  engine.eval(
+    "var customEvents = []; " +
+    "var customCalls = 0; " +
+    "var customIterable = { [Symbol.iterator]() { " +
+    "var i = 0; return { next() { customCalls += 1; " +
+    "if (i < 3) { i += 1; return { done: false, value: i * 10 }; } " +
+    "return { done: true, value: undefined }; } }; } }; " +
+    "function customAll() { Promise.all(customIterable).then(v => " +
+    "customEvents.push(v.join(','))); return 1; } " +
+    "function customResult() { return [customCalls, customEvents]; }",
+  )
+  json_inspect(
+    engine.call_json("customAll", [], policy=budget_policy(1000L)),
+    content=1,
+  )
+  assert_eq(engine.agent.state(), @js_engine.AgentState::Available)
+  inspect(engine.drain_microtasks(), content="false")
+  json_inspect(engine.call_json("customResult", []), content=[4, ["10,20,30"]])
+}
+
+///|
+test "default Promise combinator propagates execution-control failure from resolve_combinator_result" {
+  let engine = TestHost::new()
+  engine.eval(
+    "var resolveRejectCalls = 0; " +
+    "function resolveBlowStack(n) { " +
+    "return n > 0 ? resolveBlowStack(n - 1) : 1; } " +
+    "function resolveControlCtor(executor) { " +
+    "executor(() => resolveBlowStack(20), () => { resolveRejectCalls += 1; }); } " +
+    "resolveControlCtor.resolve = v => v; " +
+    "resolveControlCtor.all = Promise.all; " +
+    "function runResolveControl() { return resolveControlCtor.all([]); }",
+  )
+  guard catch_engine_error(() => {
+      engine.call_json(
+        "runResolveControl",
+        [],
+        policy=budget_policy(1000L, stack_depth_limit=12L),
+      )
+    })
+    is Err(diagnostic) else {
+    fail("stack-depth-limit in resolve must propagate")
+  }
+  inspect(diagnostic.kind, content="stack-depth-limit")
+  assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
+}
+
+///|
+test "default Promise.all stops on interruption handle request" {
+  let engine = TestHost::new()
+  engine.eval(
+    "var interruptIterable = { [Symbol.iterator]() { " +
+    "return { next() { return { done: false, value: 1 }; }, " +
+    "return() { console.log('close'); return {}; } }; } }; " +
+    "function runInterrupt() { return Promise.all(interruptIterable); }",
+  )
+  let interruption = @js_engine.InterruptionHandle()
+  interruption.request()
+  guard @js_engine.ExecutionPolicy::new(1000L, 100L, interruption) is Ok(policy) else {
+    fail("expected valid policy")
+  }
+  guard catch_engine_error(() => engine.call_json("runInterrupt", [], policy~))
+    is Err(diagnostic) else {
+    fail("interrupted Promise.all must stop")
+  }
+  inspect(diagnostic.kind, content="interrupted")
+  assert_eq(engine.agent.state(), @js_engine.AgentState::Faulted)
+  json_inspect(engine.console.take_output(), content=[])
 }
