@@ -2,7 +2,7 @@
 """Reproducible cross-target embedding benchmark, artifact footprint, and memory harness.
 
 Covers Issue #1137:
-  - All 19 embedding benchmarks in integration/external_consumer/embedding_benchmarks_test.mbt
+  - All 19 embedding benchmarks in tests/default/embedding_benchmarks_test.mbt
   - Release artifact size delta (matched minimal vs embedded moon.work probes,
     resolved via `moon build --output-json`)
   - Process startup and live-Realm memory (0 / 1 / 10 Realms where measurable)
@@ -144,7 +144,7 @@ def parse_moon_bench_output(output: str) -> dict[str, dict[str, Any]]:
 
 
 def parse_hono_provenance(repo_root: Path) -> dict[str, Any]:
-    bundle_file = repo_root / "integration" / "external_consumer" / "hono_4_12_31_bundle_test.mbt"
+    bundle_file = repo_root / "tests" / "external_consumer" / "hono_4_12_31_bundle_test.mbt"
     header = "\n".join(bundle_file.read_text(encoding="utf-8").splitlines()[:10])
     m_ver = re.search(r"hono-([0-9]+\.[0-9]+\.[0-9]+)\.tgz", header)
     m_bytes = re.search(r"Bundle bytes:\s*(\d+)", header)
@@ -204,7 +204,7 @@ def collect_metadata(repo_root: Path, targets: list[str]) -> dict[str, Any]:
 
 
 def run_moon_benchmarks(repo_root: Path, targets: list[str]) -> dict[str, Any]:
-    consumer_dir = repo_root / "integration" / "external_consumer"
+    consumer_dir = repo_root / "tests"
     results: dict[str, Any] = {}
     for target in targets:
         print(f"[bench] Running moon bench ({target}, --release)...", file=sys.stderr)
@@ -212,7 +212,7 @@ def run_moon_benchmarks(repo_root: Path, targets: list[str]) -> dict[str, Any]:
             "moon",
             "bench",
             "-p",
-            "dowdiness/js_engine_external_consumer",
+            "dowdiness/js_engine_tests/default",
             "-f",
             "embedding_benchmarks_test.mbt",
             "--target",

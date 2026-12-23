@@ -3,7 +3,7 @@ set -euo pipefail
 
 REPO_ROOT=${1:-"$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"}
 ROOT_MOD="$REPO_ROOT/moon.mod"
-CONSUMER_MOD="$REPO_ROOT/integration/external_consumer/moon.mod"
+CONSUMER_MOD="$REPO_ROOT/tests/moon.mod"
 WORKLOADS_MOD="$REPO_ROOT/workloads/moon.mod"
 EXAMPLES_MOD="$REPO_ROOT/examples/moon.mod"
 PLAYGROUND_MOD="$REPO_ROOT/playground/moon.mod"

@@ -462,7 +462,7 @@ let outcome = try {
 
 Observable lifecycle and integrity behavior is verified across `native`, `js`,
 `wasm`, and `wasm-gc` in [agent_realm_test.mbt](../agent_realm_test.mbt) and
-[integration/external_consumer/bounded_eval_test.mbt](../integration/external_consumer/bounded_eval_test.mbt).
+[tests/default/bounded_eval_test.mbt](../tests/default/bounded_eval_test.mbt).
 
 ## Four-target support
 

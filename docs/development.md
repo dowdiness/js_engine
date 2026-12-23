@@ -120,7 +120,7 @@ Useful focused helpers:
   ```bash
   make bench-focus ARGS="--runs 5 --rows isolate/bytecode/property_get,pipeline/bytecode/evaluate"
   ```
-- **Embedding usage baselines (`integration/external_consumer/embedding_benchmarks_test.mbt`):**
+- **Embedding usage baselines (`tests/default/embedding_benchmarks_test.mbt`):**
   ```bash
   make embedding-baseline
   ```
