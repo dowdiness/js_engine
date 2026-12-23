@@ -36,7 +36,7 @@ fn main {
       ),
       @argparse.FlagArg(
         "list-surfaces",
-        about="Print classified public package surfaces.",
+        about="Print verified public library packages and their .mbti imports.",
       ),
     ],
     options=[

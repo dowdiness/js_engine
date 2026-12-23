@@ -204,11 +204,11 @@ fn ExecutionInterruptionRequest::is_requested(
 
 ///|
 /// Internal shared carrier for one execution operation.
-pub(all) struct ExecutionControl {
-  priv mut state : ExecutionControlState
-  priv interruption : ExecutionInterruptionRequest
-  priv strict_hosted : Bool
-  priv mut terminal_cause : Error?
+struct ExecutionControl {
+  mut state : ExecutionControlState
+  interruption : ExecutionInterruptionRequest
+  strict_hosted : Bool
+  mut terminal_cause : Error?
 }
 
 ///|

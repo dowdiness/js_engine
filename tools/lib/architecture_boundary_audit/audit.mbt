@@ -796,7 +796,7 @@ pub fn run(
   append_lines(stdout_lines, rep_stdout)
   append_lines(stderr_lines, rep_stderr)
 
-  let (surf_stdout, surf_stderr, surface_code) = run_surface_taxonomy(
+  let (surf_stdout, surf_stderr, surface_code) = run_public_surface_contract(
     root~,
     list_surfaces~,
   )
