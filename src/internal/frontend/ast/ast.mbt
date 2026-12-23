@@ -732,6 +732,7 @@ pub fn Stmt::loc(self : Stmt) -> @token.Loc noraise {
 }
 
 ///|
+#derive(Debug, Eq)
 pub(all) enum DynamicFunctionKind {
   Ordinary
   Generator
@@ -740,12 +741,14 @@ pub(all) enum DynamicFunctionKind {
 }
 
 ///|
+#derive(Debug, Eq)
 pub(all) enum DynamicFunctionParams {
   Simple(Array[String])
   Extended(Array[Param], String?)
 }
 
 ///|
+#derive(Debug, Eq)
 pub(all) struct DynamicFunctionAst {
   params : DynamicFunctionParams
   body : Array[Stmt]

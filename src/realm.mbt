@@ -293,12 +293,11 @@ pub fn Realm::evaluate_modules(
       source_name=modules.last().map(fn(m) { m.specifier }),
       policy=eff_policy,
       fn() raise {
-        let parsed_modules : Array[(String, Array[@ast.Stmt])] = []
-        for m in modules {
-          let prog = @parser.parse(m.source, goal=@token.Module)
-          parsed_modules.push((m.specifier, prog.stmts))
-        }
-        self.interp.run_modules(parsed_modules)
+        self.interp.run_modules(
+          modules.map(m => {
+            (m.specifier, @parser.parse(m.source, goal=@token.Module).stmts)
+          }),
+        )
       },
     ),
   )

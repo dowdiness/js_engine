@@ -130,11 +130,13 @@ pub fn CompoundOp::to_repr(Self) -> @debug.Repr
 pub fn CompoundOp::to_string(Self) -> String
 pub impl Show for CompoundOp
 
+#derive(Eq, @debug.Debug)
 pub(all) struct DynamicFunctionAst {
   params : DynamicFunctionParams
   body : Array[Stmt]
 }
 
+#derive(Eq, @debug.Debug)
 pub(all) enum DynamicFunctionKind {
   Ordinary
   Generator
@@ -142,6 +144,7 @@ pub(all) enum DynamicFunctionKind {
   AsyncGenerator
 }
 
+#derive(Eq, @debug.Debug)
 pub(all) enum DynamicFunctionParams {
   Simple(Array[String])
   Extended(Array[Param], String?)

@@ -43,19 +43,20 @@ fn install_test_global(
 }
 
 ///|
+let builtins_test_source_parser : @runtime.SourceParser = {
+  parse_script: fn(code) raise { @parser.parse(code, goal=@token.Script).stmts },
+  parse_dynamic_function: fn(params, body, kind) raise {
+    @parser.parse_dynamic_function(params, body, kind~)
+  },
+}
+
+///|
 fn new_test_interpreter(
   annex_b~ : Bool = false,
 ) -> (@runtime.Interpreter, TestHost) {
   let interp = @builtins.new_interpreter(
     annex_b~,
-    agent=@runtime.AgentState::new(source_parser={
-      parse_script: fn(code) raise {
-        @parser.parse(code, goal=@token.Script).stmts
-      },
-      parse_dynamic_function: fn(params, body, kind) raise {
-        @parser.parse_dynamic_function(params, body, kind~)
-      },
-    }),
+    agent=@runtime.AgentState::new(source_parser=builtins_test_source_parser),
   )
   let output : Array[String] = []
   let timers : Array[TestTimer] = []

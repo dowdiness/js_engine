@@ -1,14 +1,15 @@
 ///|
+let bench_source_parser : @runtime.SourceParser = {
+  parse_script: fn(code) raise { @parser.parse(code, goal=@token.Script).stmts },
+  parse_dynamic_function: fn(params, body, kind) raise {
+    @parser.parse_dynamic_function(params, body, kind~)
+  },
+}
+
+///|
 fn bench_new_interpreter() -> @runtime.Interpreter {
   @builtins.new_interpreter(
-    agent=@runtime.AgentState::new(source_parser={
-      parse_script: fn(code) raise {
-        @parser.parse(code, goal=@token.Script).stmts
-      },
-      parse_dynamic_function: fn(params, body, kind) raise {
-        @parser.parse_dynamic_function(params, body, kind~)
-      },
-    }),
+    agent=@runtime.AgentState::new(source_parser=bench_source_parser),
   )
 }
 
