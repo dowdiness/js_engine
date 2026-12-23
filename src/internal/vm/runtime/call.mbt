@@ -451,8 +451,7 @@ fn Interpreter::perform_eval_unscoped(
 ) -> Value raise Error {
   self.ensure_can_compile_strings()
   // Parse the code — syntax errors propagate as SyntaxError
-  let prog = @parser.parse(code, goal=@token.Script)
-  let stmts = prog.stmts
+  let stmts = self.parse_script(code)
   if stmts.length() == 0 {
     return Undefined
   }

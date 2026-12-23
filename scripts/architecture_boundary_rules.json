@@ -511,24 +511,13 @@
       "to": "internal/vm/runtime",
       "scope": "test",
       "reason": "builtins tests inspect runtime interpreter state"
-    }
-  ],
-  "allowlisted_import_debt": [
+    },
     {
       "from": "internal/vm/runtime",
       "to": "internal/frontend/parser",
-      "scope": "prod",
-      "owner": "static-semantics extraction",
-      "retire_by_stage": "Stage 4-6",
-      "reason": "eval/function/module paths still parse source inside runtime before the preparation boundary exists"
-    },
-    {
-      "from": "internal/builtins",
-      "to": "internal/frontend/parser",
-      "scope": "prod",
-      "owner": "static-semantics extraction",
-      "retire_by_stage": "Stage 4-6",
-      "reason": "Function-family builtin paths still parse source before the preparation boundary exists"
+      "scope": "wbtest",
+      "reason": "runtime white-box tests parse source fixtures to construct AST inputs"
     }
-  ]
+  ],
+  "allowlisted_import_debt": []
 }

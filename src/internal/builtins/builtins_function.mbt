@@ -389,7 +389,7 @@ fn setup_function_builtins(
           }
         }
         interp.ensure_can_compile_strings()
-        let parsed = @parser.parse_dynamic_function(params_str, body_str)
+        let parsed = interp.parse_dynamic_function(params_str, body_str)
         let body = parsed.body
         let source_text = Some(
           "function anonymous(" + params_str + "\n) {\n" + body_str + "\n}",

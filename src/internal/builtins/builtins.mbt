@@ -1740,8 +1740,7 @@ fn make_realm_dollar262(ri : Interpreter) -> Value raise Error {
         } else {
           ""
         }
-        let prog = @parser.parse(code, goal=@token.Script)
-        ri.run(prog.stmts)
+        ri.run(ri.parse_script(code))
       },
     )
     realm_props["createRealm"] = @runtime.make_native_func(
@@ -1889,8 +1888,7 @@ pub fn setup_harness_builtins(env : Environment, global_this : Value) -> Unit {
       } else {
         ""
       }
-      let prog = @parser.parse(code, goal=@token.Script)
-      interp.run(prog.stmts)
+      interp.run(interp.parse_script(code))
     },
   )
   dollar262_props["detachArrayBuffer"] = @runtime.make_native_func(

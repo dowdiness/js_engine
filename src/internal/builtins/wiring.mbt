@@ -6,9 +6,14 @@
 /// Create a new pure ECMA-262 interpreter wired with the standard library.
 pub fn new_interpreter(
   annex_b~ : Bool = false,
-  agent~ : @runtime.AgentState = @runtime.AgentState::new(),
+  agent? : @runtime.AgentState,
+  source_parser? : @runtime.SourceParser,
   setup_test262_harness~ : Bool = true,
 ) -> @runtime.Interpreter {
+  let agent = match agent {
+    Some(existing) => existing
+    None => @runtime.AgentState::new(source_parser?)
+  }
   @runtime.Interpreter::new(
     annex_b~,
     agent~,

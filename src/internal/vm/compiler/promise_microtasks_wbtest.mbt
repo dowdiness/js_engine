@@ -633,7 +633,7 @@ fn assert_candidate_promise_guard(
 
 ///|
 test "candidate Promise combinator guards preserve Bytecode route integrity" {
-  let interp = @builtins.new_interpreter()
+  let interp = new_compiler_wbtest_interpreter()
   ignore(
     run_executor_neutral_bytecode(
       interp,

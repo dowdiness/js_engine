@@ -583,7 +583,7 @@ fn synthetic_completed_outcome_for_wb(
 
 ///|
 fn synthetic_runtime_defect_outcome_for_wb() -> ExecutorOutcome {
-  let interp = @builtins.new_interpreter()
+  let interp = new_compiler_wbtest_interpreter()
   observe_execution(interp, BytecodeRuntimeDefect, () => {
     raise EquivalenceSyntheticRuntimeDefect("synthetic runtime invariant")
   })

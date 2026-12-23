@@ -31,7 +31,7 @@ test "try completion precedence preserves loops and catch environments" {
       body +
       "} JSON.stringify([probe(),log]);"
     let actual = run_bytecode_script(
-      @builtins.new_interpreter(),
+      new_compiler_wbtest_interpreter(),
       @parser.parse(source, goal=@token.Script).stmts,
     )
     assert_eq(actual.to_string(), expected, msg=source)
@@ -102,7 +102,7 @@ test "try bodies participate in function binding preparation" {
       ),
     ] {
     let actual = run_bytecode_script(
-      @builtins.new_interpreter(),
+      new_compiler_wbtest_interpreter(),
       @parser.parse(source, goal=@token.Script).stmts,
     )
     assert_eq(actual.to_string(), expected, msg=source)
@@ -125,7 +125,7 @@ test "finally overriding a labeled exit preserves enclosing enumeration" {
     #|}
     #|JSON.stringify(probe());
   let actual = run_bytecode_script(
-    @builtins.new_interpreter(),
+    new_compiler_wbtest_interpreter(),
     @parser.parse(source, goal=@token.Script).stmts,
   )
   assert_eq(actual.to_string(), "[\"a\",\"b\"]")

@@ -1,3 +1,15 @@
+///|
+fn new_closure_test_interpreter() -> @runtime.Interpreter {
+  @builtins.new_interpreter(source_parser={
+    parse_script: fn(code) raise {
+      @parser.parse(code, goal=@token.Script).stmts
+    },
+    parse_dynamic_function: fn(params, body, is_async, is_generator) raise {
+      @parser.parse_dynamic_function(params, body, is_async~, is_generator~)
+    },
+  })
+}
+
 // Tests for the legacy closure-conversion path. See closure_conversion.mbt for
 // the policy note: do not add new syntax coverage or semantic special cases here.
 
@@ -89,7 +101,7 @@ fn run_expr_with_ctx(
 ///|
 fn run_program(src : String) -> Value raise Error {
   let prog = @parser.parse(src, goal=@token.Script)
-  let interp = @builtins.new_interpreter()
+  let interp = new_closure_test_interpreter()
   let compiled = @compiler.compile_program_to_closure(prog.stmts)
   compiled(interp, default_ctx(), interp.global)
 }
@@ -97,7 +109,7 @@ fn run_program(src : String) -> Value raise Error {
 ///|
 fn run_script(src : String) -> Value raise Error {
   let prog = @parser.parse(src, goal=@token.Script)
-  let interp = @builtins.new_interpreter()
+  let interp = new_closure_test_interpreter()
   let compiled = @compiler.compile_script_to_closure(prog.stmts)
   compiled(interp)
 }
@@ -106,7 +118,7 @@ fn run_script(src : String) -> Value raise Error {
 fn run_interpreter_outcome(src : String) -> String {
   try {
     let prog = @parser.parse(src, goal=@token.Script)
-    let interp = @builtins.new_interpreter()
+    let interp = new_closure_test_interpreter()
     "value:" + interp.run(prog.stmts).to_string()
   } catch {
     @runtime.JsException(value) => "throw:" + value.to_string()
@@ -160,7 +172,7 @@ fn expect_true(actual : Bool, label : String) -> Unit raise Error {
 
 ///|
 test "closure conversion evaluates identifiers and binary expressions" {
-  let interp = @builtins.new_interpreter()
+  let interp = new_closure_test_interpreter()
   interp.global.def("x", Value::Number(41.0), BindingKind::VarBinding)
   let result = run_expr("x + 1", interp, interp.global)
   expect_value(result, "42", "identifier binary expression result")
@@ -168,7 +180,7 @@ test "closure conversion evaluates identifiers and binary expressions" {
 
 ///|
 test "closure conversion captures function expression environment" {
-  let interp = @builtins.new_interpreter()
+  let interp = new_closure_test_interpreter()
   interp.global.def("x", Value::Number(40.0), BindingKind::VarBinding)
   let fn_value = run_expr(
     "(function(y) { return x + y; })",
@@ -186,7 +198,7 @@ test "closure conversion captures function expression environment" {
 
 ///|
 test "closure conversion direct function expressions use provided interpreter prototypes" {
-  let interp = @builtins.new_interpreter()
+  let interp = new_closure_test_interpreter()
   let fn_value = run_expr("(function() {})", interp, interp.global)
   let function_proto = interp.realm_state.get_func_proto()
   let object_proto = interp.realm_state.get_obj_proto()
@@ -211,7 +223,7 @@ test "closure conversion direct function expressions use provided interpreter pr
 
 ///|
 test "closure conversion preserves callee realm for foreign compiled functions" {
-  let foreign_interp = @builtins.new_interpreter()
+  let foreign_interp = new_closure_test_interpreter()
   let prog = @parser.parse(
     "function outer() { return function inner() {}; }",
     goal=@token.Script,
@@ -219,7 +231,7 @@ test "closure conversion preserves callee realm for foreign compiled functions" 
   let compiled = @compiler.compile_script_to_closure(prog.stmts)
   let _ = compiled(foreign_interp)
   let outer = foreign_interp.global.get("outer")
-  let local_interp = @builtins.new_interpreter()
+  let local_interp = new_closure_test_interpreter()
   let inner = local_interp.call_value(
     outer,
     Value::Undefined,
@@ -260,7 +272,7 @@ test "closure conversion preserves callee realm for foreign compiled functions" 
 
 ///|
 test "closure conversion executes compiled function bodies" {
-  let interp = @builtins.new_interpreter()
+  let interp = new_closure_test_interpreter()
   let make_counter = run_expr(
     "(function(start) { var count = start; return function() { count = count + 1; return count; }; })",
     interp,
@@ -289,7 +301,7 @@ test "closure conversion executes compiled function bodies" {
 
 ///|
 test "closure conversion creates callable arrow functions" {
-  let interp = @builtins.new_interpreter()
+  let interp = new_closure_test_interpreter()
   let fn_value = run_expr("(x => x + 1)", interp, interp.global)
   let result = interp.call_value(
     fn_value,
@@ -302,7 +314,7 @@ test "closure conversion creates callable arrow functions" {
 
 ///|
 test "closure conversion evaluates bare calls" {
-  let interp = @builtins.new_interpreter()
+  let interp = new_closure_test_interpreter()
   let result = run_expr(
     "(function(value) { return value + 1; })(41)",
     interp,
@@ -313,7 +325,7 @@ test "closure conversion evaluates bare calls" {
 
 ///|
 test "closure conversion expands spread call arguments" {
-  let interp = @builtins.new_interpreter()
+  let interp = new_closure_test_interpreter()
   interp.global.def(
     "sum",
     run_expr("(function(a, b) { return a + b; })", interp, interp.global),
@@ -330,7 +342,7 @@ test "closure conversion expands spread call arguments" {
 
 ///|
 test "closure conversion preserves direct eval lexical scope" {
-  let interp = @builtins.new_interpreter()
+  let interp = new_closure_test_interpreter()
   interp.global.def("x", Value::Number(1.0), BindingKind::VarBinding)
   let lexical_env = @runtime.Environment::new(parent=Some(interp.global))
   lexical_env.def("x", Value::Number(42.0), BindingKind::VarBinding)
@@ -340,7 +352,7 @@ test "closure conversion preserves direct eval lexical scope" {
 
 ///|
 test "closure conversion preserves direct eval caller strictness" {
-  let interp = @builtins.new_interpreter()
+  let interp = new_closure_test_interpreter()
   let result = run_expr_with_ctx(
     "eval(\"var arguments = 1;\")",
     interp,
@@ -355,7 +367,7 @@ test "closure conversion preserves direct eval caller strictness" {
 
 ///|
 test "closure conversion validates strict function signatures" {
-  let interp = @builtins.new_interpreter()
+  let interp = new_closure_test_interpreter()
   let result = run_expr(
     "(function(a, a) { \"use strict\"; })",
     interp,
@@ -390,7 +402,7 @@ test "closure conversion preserves block lexical declarations" {
 
 ///|
 test "closure conversion handles proxy rhs for instanceof" {
-  let interp = @builtins.new_interpreter()
+  let interp = new_closure_test_interpreter()
   let setup = @parser.parse(
     "function C() {} var proxyCtor = new Proxy(C, {}); var obj = new C();",
     goal=@token.Script,
@@ -743,7 +755,7 @@ test "closure conversion script wrapper validates strict declarations" {
 
 ///|
 test "closure conversion script wrapper installs current interpreter" {
-  let interp = @builtins.new_interpreter()
+  let interp = new_closure_test_interpreter()
   let value_of = run_expr("(function() { return 41; })", interp, interp.global)
   let obj = @runtime.make_plain_object()
   match obj {

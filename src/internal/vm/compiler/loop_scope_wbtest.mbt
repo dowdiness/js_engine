@@ -246,7 +246,7 @@ test "bytecode lexical for headers preserve initialization and completion semant
 ///|
 test "explicit bytecode eval uses the current for iteration binding" {
   let value = run_bytecode_script(
-    @builtins.new_interpreter(),
+    new_compiler_wbtest_interpreter(),
     @parser.parse(
       "var i=7,saved=[]; for(let i=0;i<3;i++) { eval('saved.push(()=>i)'); } JSON.stringify([i,saved.map(f=>f())]);",
       goal=@token.Script,

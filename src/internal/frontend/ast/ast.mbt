@@ -730,3 +730,15 @@ pub fn Stmt::loc(self : Stmt) -> @token.Loc noraise {
     | ExportAllDecl(_, _, _, loc) => loc
   }
 }
+
+///|
+pub(all) enum DynamicFunctionParams {
+  Simple(Array[String])
+  Extended(Array[Param], String?)
+}
+
+///|
+pub(all) struct DynamicFunctionAst {
+  params : DynamicFunctionParams
+  body : Array[Stmt]
+}

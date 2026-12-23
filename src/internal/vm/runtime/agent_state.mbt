@@ -61,17 +61,59 @@ pub enum ActiveExecutionControl {
 }
 
 ///|
+
+///|
+/// Injected parser port for ECMA-262 dynamic source compilation (`eval`,
+/// `Function`, `GeneratorFunction`, `AsyncFunction`, `AsyncGeneratorFunction`).
+/// Keeps `runtime` and `builtins` decoupled from `internal/frontend/parser`.
+pub(all) struct SourceParser {
+  parse_script : (String) -> Array[@ast.Stmt] raise
+  parse_dynamic_function : (String, String, Bool, Bool) -> @ast.DynamicFunctionAst raise
+}
+
+///|
 pub(all) struct AgentState {
   job_queue : Array[Microtask]
   host_hooks : RuntimeHostHooks
+  source_parser : SourceParser?
   mut execution_control : ActiveExecutionControl?
 }
 
 ///|
 pub fn AgentState::new(
   host_hooks~ : RuntimeHostHooks = RuntimeHostHooks::default(),
+  source_parser? : SourceParser,
 ) -> AgentState {
-  { job_queue: [], host_hooks, execution_control: None, }
+  { job_queue: [], host_hooks, source_parser, execution_control: None, }
+}
+
+///|
+pub fn Interpreter::parse_script(
+  self : Interpreter,
+  source : String,
+) -> Array[@ast.Stmt] raise Error {
+  guard self.agent.source_parser is Some(parser) else {
+    raise @errors.InternalError(
+      message="Dynamic script parsing requires a configured SourceParser on AgentState",
+    )
+  }
+  (parser.parse_script)(source)
+}
+
+///|
+pub fn Interpreter::parse_dynamic_function(
+  self : Interpreter,
+  params : String,
+  body : String,
+  is_async~ : Bool = false,
+  is_generator~ : Bool = false,
+) -> @ast.DynamicFunctionAst raise Error {
+  guard self.agent.source_parser is Some(parser) else {
+    raise @errors.InternalError(
+      message="Dynamic function parsing requires a configured SourceParser on AgentState",
+    )
+  }
+  (parser.parse_dynamic_function)(params, body, is_async, is_generator)
 }
 
 ///|

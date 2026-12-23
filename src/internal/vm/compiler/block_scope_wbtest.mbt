@@ -66,7 +66,7 @@ test "bytecode block scopes preserve bindings across completion changes" {
 ///|
 test "explicit bytecode eval resolves the active block environment" {
   let value = run_bytecode_script(
-    @builtins.new_interpreter(),
+    new_compiler_wbtest_interpreter(),
     @parser.parse(
       "let x=1; { let x=2; eval('x=3'); if(x!==3) throw x; } x;",
       goal=@token.Script,
@@ -78,7 +78,7 @@ test "explicit bytecode eval resolves the active block environment" {
 ///|
 test "explicit bytecode enumeration retains scope when finally replaces break" {
   let value = run_bytecode_script(
-    @builtins.new_interpreter(),
+    new_compiler_wbtest_interpreter(),
     @parser.parse(
       "var log=[],x=1,k; outer: for(k in {a:1,b:2}) { let x=k; try { break outer; } finally { log.push(x); continue outer; } } JSON.stringify([x,log]);",
       goal=@token.Script,
