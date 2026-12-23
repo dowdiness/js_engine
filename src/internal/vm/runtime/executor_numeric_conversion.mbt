@@ -2,9 +2,9 @@
 // Managed ToNumber for an already-evaluated value. Primitive values complete
 // immediately; object conversion remains resumable because user-defined
 // Symbol.toPrimitive, valueOf, or toString methods may execute guest code.
-pub struct ExecutorNumericConversionRequest {
-  priv value : Value
-  priv loc : @token.Loc
+struct ExecutorNumericConversionRequest {
+  value : Value
+  loc : @token.Loc
 }
 
 ///|

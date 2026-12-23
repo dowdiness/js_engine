@@ -25,9 +25,7 @@ pub fn run_candidate_program(@runtime.Interpreter, Array[@ast.Stmt]) -> @runtime
 // Errors
 
 // Types and methods
-pub struct BytecodeProgram {
-  // private fields
-}
+type BytecodeProgram
 pub fn BytecodeProgram::run(Self, @runtime.Interpreter) -> @runtime.Value raise
 
 // Type aliases

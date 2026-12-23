@@ -17,11 +17,11 @@ pub enum ExecutorCoercingMultiplicativeStart {
 }
 
 ///|
-pub struct ExecutorCoercingMultiplicativeRequest {
-  priv left : Value
-  priv right : Value
-  priv operator : ExecutorMultiplicativeOperator
-  priv loc : @token.Loc
+struct ExecutorCoercingMultiplicativeRequest {
+  left : Value
+  right : Value
+  operator : ExecutorMultiplicativeOperator
+  loc : @token.Loc
 }
 
 ///|

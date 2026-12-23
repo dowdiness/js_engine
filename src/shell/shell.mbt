@@ -218,15 +218,15 @@ fn install_test262_harness(
 ///|
 /// A persistent JavaScript shell realm built purely on the public ECMA-262
 /// `@js_engine` facade and `@web_apis`.
-pub struct Shell {
-  priv agent : @js_engine.Agent
-  priv realm : @js_engine.Realm
-  priv timers : @web_apis.Timers
-  priv output : Array[String]
-  priv module_sources : Map[String, String]
-  priv load_script : (String, String?) -> ScriptSource raise
-  priv read_bytes : ((String, String?) -> Bytes raise)?
-  priv load_stack : Array[String]
+struct Shell {
+  agent : @js_engine.Agent
+  realm : @js_engine.Realm
+  timers : @web_apis.Timers
+  output : Array[String]
+  module_sources : Map[String, String]
+  load_script : (String, String?) -> ScriptSource raise
+  read_bytes : ((String, String?) -> Bytes raise)?
+  load_stack : Array[String]
 }
 
 ///|

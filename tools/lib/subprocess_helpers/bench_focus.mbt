@@ -31,14 +31,14 @@ pub extend ProcessCapture with @debug.Debug::{to_repr}
 
 ///|
 #derive(Debug)
-pub struct BenchConfig {
-  priv runs : Int32
-  priv rows : Array[String]
-  priv command : String
-  priv output_root : String
-  priv timestamp : String?
-  priv fail_on_missing : Bool
-  priv command_timeout_ms : Int32
+struct BenchConfig {
+  runs : Int32
+  rows : Array[String]
+  command : String
+  output_root : String
+  timestamp : String?
+  fail_on_missing : Bool
+  command_timeout_ms : Int32
 }
 
 ///|

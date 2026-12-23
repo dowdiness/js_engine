@@ -12,12 +12,12 @@ priv enum ExecutorBindingOperation {
 }
 
 ///|
-pub struct ExecutorBindingRequest {
-  priv ctx : ExecContext
-  priv env : Environment
-  priv name : String
-  priv operation : ExecutorBindingOperation
-  priv loc : @token.Loc
+struct ExecutorBindingRequest {
+  ctx : ExecContext
+  env : Environment
+  name : String
+  operation : ExecutorBindingOperation
+  loc : @token.Loc
 }
 
 ///|

@@ -18,11 +18,11 @@ pub enum ExecutorCoercingRelationalStart {
 }
 
 ///|
-pub struct ExecutorCoercingRelationalRequest {
-  priv left : Value
-  priv right : Value
-  priv operator : ExecutorRelationalOperator
-  priv loc : @token.Loc
+struct ExecutorCoercingRelationalRequest {
+  left : Value
+  right : Value
+  operator : ExecutorRelationalOperator
+  loc : @token.Loc
 }
 
 ///|
@@ -218,10 +218,10 @@ pub enum ExecutorCoercingLessThanOrEqualStart {
 }
 
 ///|
-pub struct ExecutorCoercingLessThanOrEqualRequest {
-  priv left : Value
-  priv right : Value
-  priv loc : @token.Loc
+struct ExecutorCoercingLessThanOrEqualRequest {
+  left : Value
+  right : Value
+  loc : @token.Loc
 }
 
 ///|

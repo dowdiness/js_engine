@@ -68,64 +68,64 @@ priv struct AsyncGeneratorRequest {
 
 ///|
 /// Generator object stored as internal data on an ObjectData
-pub struct GeneratorObject {
-  priv kind : GeneratorKind
-  priv async_queue : Array[AsyncGeneratorRequest]
-  priv mut state : GenState
+struct GeneratorObject {
+  kind : GeneratorKind
+  async_queue : Array[AsyncGeneratorRequest]
+  mut state : GenState
   // The interpreter, body, params, closure, etc. needed to execute
-  priv body : Array[@ast.Stmt]
-  priv strict : Bool // strict mode flag captured from the defining function
-  priv params : Array[String] // simple params
-  priv params_ext : Array[@ast.Param]? // extended params (with defaults)
-  priv rest_param : String?
-  priv closure : Environment
-  priv name : String?
-  priv interpreter : Interpreter
-  priv args : Array[Value] // arguments passed when generator function was called
-  priv this_val : Value // this value at call time
+  body : Array[@ast.Stmt]
+  strict : Bool // strict mode flag captured from the defining function
+  params : Array[String] // simple params
+  params_ext : Array[@ast.Param]? // extended params (with defaults)
+  rest_param : String?
+  closure : Environment
+  name : String?
+  interpreter : Interpreter
+  args : Array[Value] // arguments passed when generator function was called
+  this_val : Value // this value at call time
   // Step engine state
-  priv mut env : Environment? // execution environment (created on first .next())
-  priv mut pc : Int32 // program counter: index into body
-  priv mut yield_value : Value // value to be returned by yield expression on resume
+  mut env : Environment? // execution environment (created on first .next())
+  mut pc : Int32 // program counter: index into body
+  mut yield_value : Value // value to be returned by yield expression on resume
   // Resume replay state
-  priv mut resuming : Bool // true when replaying a statement to deliver resume value
-  priv mut resume_action : ResumeAction // what to do when eval_yield is hit during replay
+  mut resuming : Bool // true when replaying a statement to deliver resume value
+  mut resume_action : ResumeAction // what to do when eval_yield is hit during replay
   // Try/catch/finally resume tracking
   // -1 = no saved phase, 0 = try body, 1 = catch body, 2 = finally body
-  priv mut try_resume_phase : Int32
-  priv mut try_resume_yield_base : Int32 // yield index at the start of the resumed try/catch/finally phase
-  priv mut try_resume_error : Value // saved error value when resuming in catch
-  priv mut try_resume_result : Signal // saved try/catch result when resuming in finally
-  priv mut try_resume_pending_error : Error? // saved non-catchable error for finally
+  mut try_resume_phase : Int32
+  mut try_resume_yield_base : Int32 // yield index at the start of the resumed try/catch/finally phase
+  mut try_resume_error : Value // saved error value when resuming in catch
+  mut try_resume_result : Signal // saved try/catch result when resuming in finally
+  mut try_resume_pending_error : Error? // saved non-catchable error for finally
   // Loop resume tracking — stack of saved loop envs (innermost first, outermost last)
-  priv loop_env_stack : Array[Environment]
-  priv loop_yield_base_stack : Array[Int32]
+  loop_env_stack : Array[Environment]
+  loop_yield_base_stack : Array[Int32]
   // Statement-list resume tracking. Frames are pushed while YieldSignal unwinds,
   // so the outermost frame is restored first and nested frames follow in LIFO order.
-  priv stmt_resume_index_stack : Array[Int32]
-  priv stmt_yield_base_stack : Array[Int32]
-  priv stmt_resume_env_stack : Array[Environment]
-  priv stmt_resume_value_stack : Array[Value]
+  stmt_resume_index_stack : Array[Int32]
+  stmt_yield_base_stack : Array[Int32]
+  stmt_resume_env_stack : Array[Environment]
+  stmt_resume_value_stack : Array[Value]
   // For-of resume state
-  priv mut for_of_iterator : Value // last saved iterator object (compat/debug)
-  priv mut for_of_next : Value // last saved next method (compat/debug)
-  priv for_of_iterator_stack : Array[Value]
-  priv for_of_next_stack : Array[Value]
-  priv for_of_resume_value_stack : Array[Value?]
-  priv mut for_of_resume : Bool // true if resuming inside for-of
+  mut for_of_iterator : Value // last saved iterator object (compat/debug)
+  mut for_of_next : Value // last saved next method (compat/debug)
+  for_of_iterator_stack : Array[Value]
+  for_of_next_stack : Array[Value]
+  for_of_resume_value_stack : Array[Value?]
+  mut for_of_resume : Bool // true if resuming inside for-of
   // For-await-of: flag to distinguish next-await from body-yield on resume.
   // The for_of_iterator/next stacks above are shared with sync for-of.
-  priv mut for_of_awaiting_next : Bool // true if resuming from an awaited next() call
+  mut for_of_awaiting_next : Bool // true if resuming from an awaited next() call
   // Inner iterators saved when YieldSignal escapes array destructuring inside for-of.
   // On abrupt resume (ReturnAction/ThrowAction), these are closed directly without
   // re-running assign_pattern (which would call iterator.next() again).
-  priv dstr_iterator_stack : Array[Value]
+  dstr_iterator_stack : Array[Value]
   // yield* delegation state
-  priv mut delegation : DelegationState
+  mut delegation : DelegationState
   // Yield index tracking for nested yields (e.g. yield yield 1)
-  priv mut yield_index : Int32 // counter incremented each time eval_yield is called
-  priv mut resume_at_yield : Int32 // index of the yield that was suspended
-  priv mut yield_resume_values : Map[Int32, Value] // yield_index -> resume value for replay
+  mut yield_index : Int32 // counter incremented each time eval_yield is called
+  mut resume_at_yield : Int32 // index of the yield that was suspended
+  mut yield_resume_values : Map[Int32, Value] // yield_index -> resume value for replay
 }
 
 ///|

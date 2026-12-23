@@ -2,8 +2,8 @@
 // An immutable, closed representation of the destructuring subset lowered by
 // bytecode. The fields are private and the constructors copy their input
 // arrays, so a verified plan cannot be mutated by its lowering caller.
-pub struct DestructurePlan {
-  priv node : DestructurePlanNode
+struct DestructurePlan {
+  node : DestructurePlanNode
 }
 
 ///|
@@ -14,9 +14,9 @@ priv enum DestructurePlanNode {
 }
 
 ///|
-pub struct DestructurePropertyPlan {
-  priv key : String
-  priv target : DestructurePlan
+struct DestructurePropertyPlan {
+  key : String
+  target : DestructurePlan
 }
 
 ///|

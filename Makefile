@@ -516,7 +516,7 @@ validate-docs-skip-policy: validate-docs-skip-policy-test
 validate-docs-skip-policy-test:
 	python3 -m unittest scripts/test_validate_docs_skip_policy.py -v
 
-# Regenerate lexer/unicode_id.mbt and interpreter/stdlib/unicode_case_folding.mbt
+# Regenerate src/internal/frontend/lexer/unicode_id.mbt and src/internal/builtins/unicode_case_folding.mbt
 # from DerivedCoreProperties.txt and CaseFolding.txt.
 # Pass UNICODE_VERSION=X.Y.Z to target a specific Unicode release (default: 17.0.0).
 # MoonBit native is authoritative.

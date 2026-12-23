@@ -25,9 +25,9 @@ fn executor_activation_call_name(
 }
 
 ///|
-pub struct ExecutorActivationCapabilitySummary {
-  priv parameter_count : Int32
-  priv direct_calls : Array[ExecutorActivationDirectCallRequirement]
+struct ExecutorActivationCapabilitySummary {
+  parameter_count : Int32
+  direct_calls : Array[ExecutorActivationDirectCallRequirement]
 }
 
 ///|

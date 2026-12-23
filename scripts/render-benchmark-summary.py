@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Render benchmark CSV output as GitHub-flavored Markdown.
 
-The benchmark runner emits CSV with columns from benchmarks/runner.mbt:
+The benchmark runner emits CSV with columns from src/internal/benchmarks/runner.mbt:
 name, category, stage, warmup, iterations, group_size, mean_ms, min_ms,
 max_ms, stddev_ms, cv_pct, noisy.
 

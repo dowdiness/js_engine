@@ -34,8 +34,8 @@ priv struct ObservedFailure {
 
 ///|
 /// Active source-failure observation scope owned by a RealmState.
-pub struct SourceFailureObserver {
-  priv mut observed : ObservedFailure?
+struct SourceFailureObserver {
+  mut observed : ObservedFailure?
 }
 
 ///|

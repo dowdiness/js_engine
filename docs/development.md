@@ -147,10 +147,10 @@ negative IDs. Reserve IDs in code comments before adding new hidden slots:
 
 | ID range | Purpose | Location |
 |---|---|---|
-| `-1..-2` | Array exotic length/prototype override slots | `interpreter/runtime/value.mbt` |
-| `-101` | Packed function metadata (realm prototypes, source identity) | `interpreter/runtime/factories.mbt` |
-| `-111` | Final realm-stamp traversal marker | `interpreter/stdlib/builtins.mbt` |
-| `-120..-122` | RegExp original source/flags and constructor slots | `interpreter/stdlib/builtins_regex.mbt` |
+| `-1..-2` | Array exotic length/prototype override slots | `src/internal/vm/runtime/value.mbt` |
+| `-101` | Packed function metadata (realm prototypes, source identity) | `src/internal/vm/runtime/factories.mbt` |
+| `-111` | Final realm-stamp traversal marker | `src/internal/builtins/builtins.mbt` |
+| `-120..-122` | RegExp original source/flags and constructor slots | `src/internal/builtins/builtins_regex.mbt` |
 
 ## Release Workflow
 

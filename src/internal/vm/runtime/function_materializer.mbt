@@ -40,9 +40,9 @@ pub struct FunctionMaterializationRequest {
 // Runtime-owned lifecycle hooks let a compiler-provided capability record
 // the actual activation boundary without exposing compiler representations to
 // this package.
-pub struct FunctionExecutionHooks {
-  priv start : () -> Unit raise Error
-  priv complete : (Bool) -> Unit raise Error
+struct FunctionExecutionHooks {
+  start : () -> Unit raise Error
+  complete : (Bool) -> Unit raise Error
 }
 
 ///|
@@ -68,10 +68,10 @@ pub fn FunctionMaterializationRequest::FunctionMaterializationRequest(
 }
 
 ///|
-pub struct FunctionMaterializer {
-  priv begin : () -> FunctionMaterializer
-  priv materialize : (Interpreter, FunctionMaterializationRequest) -> Value raise Error
-  priv hooks : FunctionExecutionHooks?
+struct FunctionMaterializer {
+  begin : () -> FunctionMaterializer
+  materialize : (Interpreter, FunctionMaterializationRequest) -> Value raise Error
+  hooks : FunctionExecutionHooks?
 }
 
 ///|

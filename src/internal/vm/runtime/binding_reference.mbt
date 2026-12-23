@@ -10,19 +10,19 @@ priv enum ResolvedBindingReferenceKind {
 }
 
 ///|
-pub struct ResolvedBindingReference {
-  priv kind : ResolvedBindingReferenceKind
-  priv name : String
-  priv strict : Bool
-  priv loc : @token.Loc
+struct ResolvedBindingReference {
+  kind : ResolvedBindingReferenceKind
+  name : String
+  strict : Bool
+  loc : @token.Loc
 }
 
 ///|
-pub struct ExecutorBindingReferenceRequest {
-  priv ctx : ExecContext
-  priv env : Environment
-  priv name : String
-  priv loc : @token.Loc
+struct ExecutorBindingReferenceRequest {
+  ctx : ExecContext
+  env : Environment
+  name : String
+  loc : @token.Loc
 }
 
 ///|
@@ -346,9 +346,9 @@ priv enum ExecutorBindingReferenceAccessKind {
 }
 
 ///|
-pub struct ExecutorBindingReferenceAccessRequest {
-  priv reference : ResolvedBindingReference
-  priv kind : ExecutorBindingReferenceAccessKind
+struct ExecutorBindingReferenceAccessRequest {
+  reference : ResolvedBindingReference
+  kind : ExecutorBindingReferenceAccessKind
 }
 
 ///|

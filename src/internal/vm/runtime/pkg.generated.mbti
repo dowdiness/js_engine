@@ -687,18 +687,12 @@ pub(all) enum CollectionIterationKind {
   Entries
 }
 
-pub struct CompiledScriptEarlyErrorSettlement {
-  // private fields
-}
+type CompiledScriptEarlyErrorSettlement
 
-pub struct CompiledScriptLexicalBinding {
-  // private fields
-}
+type CompiledScriptLexicalBinding
 pub fn CompiledScriptLexicalBinding::CompiledScriptLexicalBinding(kind~ : BindingKind, name~ : String) -> Self
 
-pub struct CompiledScriptPreparation {
-  // private fields
-}
+type CompiledScriptPreparation
 pub fn CompiledScriptPreparation::CompiledScriptPreparation(strict~ : Bool, var_names~ : Array[String], function_names~ : Array[String], lexical_bindings~ : Array[CompiledScriptLexicalBinding]) -> Self
 pub fn CompiledScriptPreparation::with_early_error_settlement(strict~ : Bool, var_names~ : Array[String], function_names~ : Array[String], lexical_bindings~ : Array[CompiledScriptLexicalBinding], settlement~ : CompiledScriptEarlyErrorSettlement) -> Self
 
@@ -720,13 +714,9 @@ pub(all) struct DerivedConstructorState {
   mut this_initialized_by_super : Bool
 }
 
-pub struct DestructurePlan {
-  // private fields
-}
+type DestructurePlan
 
-pub struct DestructurePropertyPlan {
-  // private fields
-}
+type DestructurePropertyPlan
 
 pub(all) struct Environment {
   bindings : Map[String, Binding]
@@ -757,9 +747,7 @@ pub fn Environment::initialize_in_chain(Self, String, Value) -> Unit raise
 pub fn Environment::new(parent? : Self?, scope_kind? : ScopeKind) -> Self
 pub fn Environment::resolve_slot(Self, String) -> EnvironmentSlot?
 
-pub struct EnvironmentSlot {
-  // private fields
-}
+type EnvironmentSlot
 pub fn EnvironmentSlot::assign(Self, Value, strict? : Bool) -> Unit raise
 pub fn EnvironmentSlot::initialize(Self, Value) -> Unit
 pub fn EnvironmentSlot::read(Self) -> Value raise
@@ -791,9 +779,7 @@ pub(all) struct ExecutionPolicyError {
 pub fn ExecutionPolicyError::message(Self) -> String
 pub fn ExecutionPolicyError::parameter_code(Self) -> String
 
-pub struct ExecutorActivationCapabilitySummary {
-  // private fields
-}
+type ExecutorActivationCapabilitySummary
 
 pub enum ExecutorActivationCompletion {
   ExecutorActivationCompletionNormal(Value)
@@ -827,84 +813,62 @@ pub enum ExecutorActivationStep {
   ExecutorActivationReference(ResolvedBindingReference)
 }
 
-pub struct ExecutorBindingReferenceAccessRequest {
-  // private fields
-}
+type ExecutorBindingReferenceAccessRequest
 
-pub struct ExecutorBindingReferenceRequest {
-  // private fields
-}
+type ExecutorBindingReferenceRequest
 
-pub struct ExecutorBindingRequest {
-  // private fields
-}
+type ExecutorBindingRequest
 
 pub enum ExecutorBindingStart {
   ExecutorBindingCompleted(Value)
   ExecutorBindingSuspended(ExecutorBindingRequest)
 }
 
-pub struct ExecutorBindingUpdateRequest {
-  // private fields
-}
+type ExecutorBindingUpdateRequest
 
 pub enum ExecutorBindingUpdateStart {
   ExecutorBindingUpdateCompleted(Value)
   ExecutorBindingUpdateSuspended(ExecutorBindingUpdateRequest)
 }
 
-pub struct ExecutorCallRequest {
-  // private fields
-}
+type ExecutorCallRequest
 
-pub struct ExecutorCallableData {
-  // private fields
-}
+type ExecutorCallableData
 pub fn ExecutorCallableData::is_constructable(Self) -> Bool
 pub fn ExecutorCallableData::length(Self) -> Int32
 pub fn ExecutorCallableData::name(Self) -> String
 pub fn ExecutorCallableData::source_text(Self) -> String?
 pub fn ExecutorCallableData::start_frame(Self, Interpreter, PreparedExecutorActivation) -> &ExecutorActivationFrame raise
 
-pub struct ExecutorCoercingAdditionRequest {
-  // private fields
-}
+type ExecutorCoercingAdditionRequest
 
 pub enum ExecutorCoercingAdditionStart {
   ExecutorCoercingAdditionCompleted(Value)
   ExecutorCoercingAdditionSuspended(ExecutorCoercingAdditionRequest)
 }
 
-pub struct ExecutorCoercingLessThanOrEqualRequest {
-  // private fields
-}
+type ExecutorCoercingLessThanOrEqualRequest
 
 pub enum ExecutorCoercingLessThanOrEqualStart {
   ExecutorCoercingLessThanOrEqualCompleted(Value)
   ExecutorCoercingLessThanOrEqualSuspended(ExecutorCoercingLessThanOrEqualRequest)
 }
 
-pub struct ExecutorCoercingMultiplicativeRequest {
-  // private fields
-}
+type ExecutorCoercingMultiplicativeRequest
 
 pub enum ExecutorCoercingMultiplicativeStart {
   ExecutorCoercingMultiplicativeCompleted(Value)
   ExecutorCoercingMultiplicativeSuspended(ExecutorCoercingMultiplicativeRequest)
 }
 
-pub struct ExecutorCoercingRelationalRequest {
-  // private fields
-}
+type ExecutorCoercingRelationalRequest
 
 pub enum ExecutorCoercingRelationalStart {
   ExecutorCoercingRelationalCompleted(Value)
   ExecutorCoercingRelationalSuspended(ExecutorCoercingRelationalRequest)
 }
 
-pub struct ExecutorCoercingSubtractionRequest {
-  // private fields
-}
+type ExecutorCoercingSubtractionRequest
 
 pub enum ExecutorCoercingSubtractionStart {
   ExecutorCoercingSubtractionCompleted(Value)
@@ -916,9 +880,7 @@ pub enum ExecutorComputedCallPreparationStart {
   ExecutorComputedCallPreparationSuspended(ExecutorComputedPropertyGetRequest)
 }
 
-pub struct ExecutorComputedPropertyGetRequest {
-  // private fields
-}
+type ExecutorComputedPropertyGetRequest
 
 pub enum ExecutorComputedPropertyGetStart {
   ExecutorComputedPropertyGetCompleted(Value)
@@ -930,22 +892,16 @@ pub enum ExecutorComputedPropertySetStart {
   ExecutorComputedPropertySetSuspended(ExecutorActivationStep)
 }
 
-pub struct ExecutorConstructRequest {
-  // private fields
-}
+type ExecutorConstructRequest
 
-pub struct ExecutorCopyDataPropertiesRequest {
-  // private fields
-}
+type ExecutorCopyDataPropertiesRequest
 
 pub enum ExecutorCopyDataPropertiesStart {
   ExecutorCopyDataPropertiesCompleted
   ExecutorCopyDataPropertiesSuspended(ExecutorCopyDataPropertiesRequest)
 }
 
-pub struct ExecutorIterableSpreadRequest {
-  // private fields
-}
+type ExecutorIterableSpreadRequest
 
 pub enum ExecutorIterableSpreadStart {
   ExecutorIterableSpreadCompleted(Array[Value])
@@ -958,44 +914,32 @@ pub(all) enum ExecutorMultiplicativeOperator {
   ExecutorMultiplicativeRemainder
 }
 
-pub struct ExecutorNumericConversionRequest {
-  // private fields
-}
+type ExecutorNumericConversionRequest
 
 pub enum ExecutorNumericConversionStart {
   ExecutorNumericConversionCompleted(Value)
   ExecutorNumericConversionSuspended(ExecutorNumericConversionRequest)
 }
 
-pub struct ExecutorPropertyDeleteRequest {
-  // private fields
-}
+type ExecutorPropertyDeleteRequest
 
 pub enum ExecutorPropertyDeleteStart {
   ExecutorPropertyDeleteCompleted(Value)
   ExecutorPropertyDeleteSuspended(ExecutorPropertyDeleteRequest)
 }
 
-pub struct ExecutorPropertyGetRequest {
-  // private fields
-}
+type ExecutorPropertyGetRequest
 
-pub struct ExecutorPropertyKeyRequest {
-  // private fields
-}
+type ExecutorPropertyKeyRequest
 
 pub enum ExecutorPropertyKeyStart {
   ExecutorPropertyKeyCompleted(Value)
   ExecutorPropertyKeySuspended(ExecutorPropertyKeyRequest)
 }
 
-pub struct ExecutorPropertySetRequest {
-  // private fields
-}
+type ExecutorPropertySetRequest
 
-pub struct ExecutorPropertyUpdateRequest {
-  // private fields
-}
+type ExecutorPropertyUpdateRequest
 
 pub(all) enum ExecutorRelationalOperator {
   ExecutorRelationalLessThan
@@ -1029,9 +973,7 @@ pub(all) struct FuncDataExt {
   materializer : FunctionMaterializer?
 }
 
-pub struct FunctionExecutionHooks {
-  // private fields
-}
+type FunctionExecutionHooks
 pub fn FunctionExecutionHooks::FunctionExecutionHooks(start~ : () -> Unit raise, complete~ : (Bool) -> Unit raise) -> Self
 
 #derive(Eq)
@@ -1063,9 +1005,7 @@ pub struct FunctionMaterializationRequest {
 }
 pub fn FunctionMaterializationRequest::FunctionMaterializationRequest(form~ : FunctionMaterializationForm, site~ : @token.Loc, name~ : String?, parameters~ : FunctionMaterializationParameters, body~ : Array[@ast.Stmt], closure~ : Environment, strict~ : Bool, source_text~ : String?) -> Self
 
-pub struct FunctionMaterializer {
-  // private fields
-}
+type FunctionMaterializer
 pub fn FunctionMaterializer::FunctionMaterializer(begin~ : () -> Self, materialize~ : (Interpreter, FunctionMaterializationRequest) -> Value raise, hooks? : FunctionExecutionHooks?) -> Self
 
 pub(all) struct FunctionRealmProtos {
@@ -1083,9 +1023,7 @@ pub(all) struct FunctionRealmProtos {
 }
 pub fn FunctionRealmProtos::FunctionRealmProtos(function_proto? : Value?, object_proto? : Value?, string_proto? : Value?, number_proto? : Value?, boolean_proto? : Value?, symbol_proto? : Value?, array_proto? : Value?, map_proto? : Value?, set_proto? : Value?, promise_proto? : Value?, constructor_prototype_registry? : Value?) -> Self
 
-pub struct GeneratorObject {
-  // private fields
-}
+type GeneratorObject
 
 #derive(Eq, Hash, @debug.Debug)
 pub(all) struct HostSlotKey {
@@ -1239,9 +1177,7 @@ pub fn MicrotaskRunFailure::interp(Self) -> Interpreter?
 pub fn MicrotaskRunFailure::location(Self) -> @token.Loc?
 pub fn MicrotaskRunFailure::source_identity(Self) -> String?
 
-pub struct NumericUpdatePlan {
-  // private fields
-}
+type NumericUpdatePlan
 pub fn NumericUpdatePlan::assigned_value(Self) -> Value
 pub fn NumericUpdatePlan::expression_value(Self) -> Value
 
@@ -1289,18 +1225,14 @@ pub fn PreparedExecutorActivation::arguments(Self) -> ArrayView[Value]
 pub fn PreparedExecutorActivation::context(Self) -> ExecContext
 pub fn PreparedExecutorActivation::environment(Self) -> Environment
 
-pub struct PromiseCapability {
-  // private fields
-}
+type PromiseCapability
 pub fn PromiseCapability::from_custom(promise~ : Value, resolve~ : Value, reject~ : Value) -> Self raise
 pub fn PromiseCapability::intrinsic(Interpreter, realm_state? : RealmState) -> Self
 pub fn PromiseCapability::promise(Self) -> Value
 pub fn PromiseCapability::reject_fn(Self) -> Value
 pub fn PromiseCapability::resolve_fn(Self) -> Value
 
-pub struct PromiseData {
-  // private fields
-}
+type PromiseData
 pub fn PromiseData::get_prototype(Self, RealmState) -> Value
 pub fn PromiseData::property_bag(Self) -> PropertyBag
 pub fn PromiseData::set_prototype(Self, Value) -> Unit
@@ -1449,9 +1381,7 @@ pub fn RejectionOperation::output(Self, &Logger) -> Unit
 pub fn RejectionOperation::to_string(Self) -> String
 pub impl Show for RejectionOperation
 
-pub struct ResolvedBindingReference {
-  // private fields
-}
+type ResolvedBindingReference
 
 pub(all) struct RuntimeHostHooks {
   load_imported_module : ((String?, String) -> Map[String, Value] raise)?
@@ -1506,9 +1436,7 @@ pub(all) enum Signal {
   ContinueSignal(Value?, String?)
 }
 
-pub struct SourceFailureObserver {
-  // private fields
-}
+type SourceFailureObserver
 
 pub struct SourceObservedFailure {
   cause_ : Error

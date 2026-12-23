@@ -272,16 +272,30 @@ fn module_source_dir(root : String) -> String? raise {
     .map(line => line.to_owned())
     .to_array()
   for line in lines {
-    let trimmed = line.trim().to_owned()
-    if trimmed.has_prefix("source") {
-      let strings = quoted_strings(trimmed)
-      guard strings.length() > 0 else {
-        schema_error(path, "moon.mod source must be quoted")
-      }
-      let normalized = normalize_rel_path(strings[0])
-      if normalized != "." {
-        return Some(normalized)
-      }
+    let no_comment = match line.find("//") {
+      Some(idx) => line[:idx].to_owned()
+      None => line
+    }
+    let trimmed = no_comment.trim().to_owned()
+    if trimmed == "" {
+      continue
+    }
+    let rest = if trimmed.has_prefix("source") {
+      trimmed[6:].trim().to_owned()
+    } else {
+      continue
+    }
+    if !(rest.has_prefix("=") || rest.has_prefix(":")) {
+      continue
+    }
+    let rhs = rest[1:].trim().to_owned()
+    let strings = quoted_strings(rhs)
+    guard strings.length() > 0 else {
+      schema_error(path, "moon.mod source must be quoted")
+    }
+    let normalized = normalize_rel_path(strings[0])
+    if normalized != "." {
+      return Some(normalized)
     }
   }
   None

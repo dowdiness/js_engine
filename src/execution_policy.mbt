@@ -1,20 +1,20 @@
 ///|
 /// Public, immutable policy inputs for an explicitly bounded evaluation.
 /// Fields remain private so callers can only obtain validated values.
-pub struct ExecutionPolicy {
-  priv inner : @runtime.ExecutionPolicy
+struct ExecutionPolicy {
+  inner : @runtime.ExecutionPolicy
 }
 
 ///|
 /// Opaque validation details for an invalid bounded-evaluation policy.
-pub struct ExecutionPolicyError {
-  priv inner : @runtime.ExecutionPolicyError
+struct ExecutionPolicyError {
+  inner : @runtime.ExecutionPolicyError
 }
 
 ///|
 /// A monotonic, shared host interruption request.
-pub struct InterruptionHandle {
-  priv inner : @runtime.InterruptionHandle
+struct InterruptionHandle {
+  inner : @runtime.InterruptionHandle
 }
 
 ///|

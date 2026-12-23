@@ -95,11 +95,11 @@ pub fn executor_activation_completion_abrupt(
 // A closed ordinary-call request. Runtime owns the request fields and the
 // coordinator is the only code that may inspect them; executors only create a
 // request and later consume its one-shot result through their frame.
-pub struct ExecutorCallRequest {
-  priv callee : Value
-  priv this_value : Value
-  priv args : Array[Value]
-  priv loc : @token.Loc
+struct ExecutorCallRequest {
+  callee : Value
+  this_value : Value
+  args : Array[Value]
+  loc : @token.Loc
 }
 
 ///|
@@ -127,9 +127,9 @@ pub fn executor_activation_call(
 // protocol step, validation, and abrupt completion. The executor supplies only
 // the already-evaluated iterable and source location; the eventual batch is
 // delivered through the neutral activation completion seam.
-pub struct ExecutorIterableSpreadRequest {
-  priv iterable : Value
-  priv loc : @token.Loc
+struct ExecutorIterableSpreadRequest {
+  iterable : Value
+  loc : @token.Loc
 }
 
 ///|
@@ -173,11 +173,11 @@ pub fn executor_activation_iterable_spread_request(
 // descriptor/enumerability checks, source reads, and incremental target
 // definitions. The compiler/VM supplies only the evaluated target/source and
 // an immutable exclusion snapshot.
-pub struct ExecutorCopyDataPropertiesRequest {
-  priv target : Value
-  priv source : Value
-  priv excluded_keys : Array[Value]
-  priv loc : @token.Loc
+struct ExecutorCopyDataPropertiesRequest {
+  target : Value
+  source : Value
+  excluded_keys : Array[Value]
+  loc : @token.Loc
 }
 
 ///|
@@ -236,21 +236,21 @@ priv enum ExecutorPropertyGetKey {
 // A closed property-get request. Runtime owns property lookup and accessor
 // admission; executors only provide an already-evaluated target and a sealed
 // string or symbol key.
-pub struct ExecutorPropertyGetRequest {
-  priv target : Value
-  priv key : ExecutorPropertyGetKey
-  priv receiver : Value
-  priv loc : @token.Loc
-  priv manage_proxy : Bool
-  priv admission : ExecutorPropertyGetAdmission?
+struct ExecutorPropertyGetRequest {
+  target : Value
+  key : ExecutorPropertyGetKey
+  receiver : Value
+  loc : @token.Loc
+  manage_proxy : Bool
+  admission : ExecutorPropertyGetAdmission?
 }
 
 ///|
 // A closed property-key request. Runtime owns resumable ToPropertyKey;
 // executors supply only the already-evaluated input.
-pub struct ExecutorPropertyKeyRequest {
-  priv raw_key : Value
-  priv loc : @token.Loc
+struct ExecutorPropertyKeyRequest {
+  raw_key : Value
+  loc : @token.Loc
 }
 
 ///|
@@ -270,10 +270,10 @@ priv enum ExecutorComputedPropertyGetKey {
 ///|
 // A closed computed-property-get request. Runtime owns ToPropertyKey and the
 // receiver-aware [[Get]]; executors supply only already-evaluated values.
-pub struct ExecutorComputedPropertyGetRequest {
-  priv target : Value
-  priv key : ExecutorComputedPropertyGetKey
-  priv loc : @token.Loc
+struct ExecutorComputedPropertyGetRequest {
+  target : Value
+  key : ExecutorComputedPropertyGetKey
+  loc : @token.Loc
 }
 
 ///|
@@ -736,14 +736,14 @@ priv enum ExecutorPropertySetKey {
 }
 
 ///|
-pub struct ExecutorPropertySetRequest {
-  priv target : Value
-  priv key : ExecutorPropertySetKey
-  priv value : Value
-  priv receiver : Value
-  priv loc : @token.Loc
-  priv strict : Bool
-  priv manage_proxy : Bool
+struct ExecutorPropertySetRequest {
+  target : Value
+  key : ExecutorPropertySetKey
+  value : Value
+  receiver : Value
+  loc : @token.Loc
+  strict : Bool
+  manage_proxy : Bool
 }
 
 ///|
@@ -1078,10 +1078,10 @@ fn executor_activation_managed_property_set_key_with_receiver(
 // A closed addition request. Runtime owns ToPrimitive ordering, conversion
 // hooks, final string-or-numeric addition, and abrupt completion; executors
 // supply only the already-evaluated operands and source location.
-pub struct ExecutorCoercingAdditionRequest {
-  priv left : Value
-  priv right : Value
-  priv loc : @token.Loc
+struct ExecutorCoercingAdditionRequest {
+  left : Value
+  right : Value
+  loc : @token.Loc
 }
 
 ///|
@@ -1115,10 +1115,10 @@ pub fn executor_activation_coercing_addition_request(
 // A closed subtraction request. Runtime owns ToPrimitive(number) ordering,
 // Number conversion, and abrupt completion; executors supply only the already-
 // evaluated operands and source location.
-pub struct ExecutorCoercingSubtractionRequest {
-  priv left : Value
-  priv right : Value
-  priv loc : @token.Loc
+struct ExecutorCoercingSubtractionRequest {
+  left : Value
+  right : Value
+  loc : @token.Loc
 }
 
 ///|
@@ -1216,11 +1216,11 @@ pub fn executor_activation_coercing_relational_request(
 // lookup/call, forwarding, invariants, and strict-result normalization. The
 // compiler supplies only an already-evaluated target and either a static key
 // or the raw computed key value.
-pub struct ExecutorPropertyDeleteRequest {
-  priv target : Value
-  priv key : ExecutorPropertyDeleteKey
-  priv strict : Bool
-  priv loc : @token.Loc
+struct ExecutorPropertyDeleteRequest {
+  target : Value
+  key : ExecutorPropertyDeleteKey
+  strict : Bool
+  loc : @token.Loc
 }
 
 ///|
@@ -1317,14 +1317,14 @@ pub fn executor_activation_property_delete_request(
 // A closed identifier-update request. Runtime retains the resolved binding
 // reference across read, Number-hint conversion, and write; the compiler and
 // VM provide only the source update operator and result destination.
-pub struct ExecutorBindingUpdateRequest {
-  priv ctx : ExecContext
-  priv env : Environment
-  priv name : String
-  priv operator : @ast.UpdateOp
-  priv prefix : Bool
-  priv loc : @token.Loc
-  priv mut phase : ExecutorBindingUpdatePhase
+struct ExecutorBindingUpdateRequest {
+  ctx : ExecContext
+  env : Environment
+  name : String
+  operator : @ast.UpdateOp
+  prefix : Bool
+  loc : @token.Loc
+  mut phase : ExecutorBindingUpdatePhase
 }
 
 ///|
@@ -1685,14 +1685,14 @@ impl ExecutorActivationFrame for ExecutorBindingUpdateFrame with fn deliver_acti
 // A closed static property-update request. Runtime owns the resumable
 // get/convert/set pipeline and prefix/postfix result selection; executors only
 // provide the already-evaluated target and update syntax.
-pub struct ExecutorPropertyUpdateRequest {
-  priv target : Value
-  priv property_name : String
-  priv operator : @ast.UpdateOp
-  priv prefix : Bool
-  priv member_loc : @token.Loc
-  priv loc : @token.Loc
-  priv strict : Bool
+struct ExecutorPropertyUpdateRequest {
+  target : Value
+  property_name : String
+  operator : @ast.UpdateOp
+  prefix : Bool
+  member_loc : @token.Loc
+  loc : @token.Loc
+  strict : Bool
 }
 
 ///|
@@ -1823,10 +1823,10 @@ fn ExecutorPropertyGetAdmission::ExecutorPropertyGetAdmission(
 // A closed direct-construction request. Runtime retains ownership of
 // constructability, prototype selection, instance allocation, new.target, and
 // constructor completion; executors only provide already-evaluated operands.
-pub struct ExecutorConstructRequest {
-  priv ctor : Value
-  priv args : Array[Value]
-  priv loc : @token.Loc
+struct ExecutorConstructRequest {
+  ctor : Value
+  args : Array[Value]
+  loc : @token.Loc
 }
 
 ///|
@@ -1920,24 +1920,24 @@ priv enum ExecutorCallableKind {
 // Runtime-owned metadata for a callable executor body. The code capability is
 // mode-neutral and remains recoverable before entry so a managed dispatcher can
 // start the private executor frame without invoking a final-value callback.
-pub struct ExecutorCallableData {
-  priv name : String
-  priv params : Array[String]
-  priv closure : Environment
-  priv strict : Bool
-  priv code : &ExecutorCode
-  priv rest_param : String?
-  priv constructable : Bool
-  priv self_name : String?
-  priv define_arguments_object : Bool
+struct ExecutorCallableData {
+  name : String
+  params : Array[String]
+  closure : Environment
+  strict : Bool
+  code : &ExecutorCode
+  rest_param : String?
+  constructable : Bool
+  self_name : String?
+  define_arguments_object : Bool
   // A compiler may prove that this callable has no observable activation
   // bindings. Such a callable can execute against its closure directly.
-  priv needs_own_environment : Bool
-  priv kind : ExecutorCallableKind
-  priv activation_capability_summary : ExecutorActivationCapabilitySummary?
+  needs_own_environment : Bool
+  kind : ExecutorCallableKind
+  activation_capability_summary : ExecutorActivationCapabilitySummary?
   // Exact parser text for prepared bytecode functions. This is source
   // metadata only and never participates in execution or capability checks.
-  priv source_text : String?
+  source_text : String?
 }
 
 ///|

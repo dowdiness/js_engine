@@ -1370,9 +1370,9 @@ fn BytecodeRootScriptProvenance::with_settlement(
 }
 
 ///|
-pub struct BytecodeProgram {
-  priv script_preparation : @runtime.CompiledScriptPreparation
-  priv verified_main : VerifiedBytecodeFunction
+struct BytecodeProgram {
+  script_preparation : @runtime.CompiledScriptPreparation
+  verified_main : VerifiedBytecodeFunction
 }
 
 ///|

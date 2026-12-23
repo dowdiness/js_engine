@@ -595,13 +595,13 @@ priv enum PromiseReactionType {
 
 ///|
 /// Promise data structure per ECMAScript spec (abstract outside runtime).
-pub struct PromiseData {
-  priv mut state : PromiseState
-  priv mut is_handled : Bool // Whether .catch or second arg to .then was provided
-  priv bag : PropertyBag
-  priv mut extensible : Bool
+struct PromiseData {
+  mut state : PromiseState
+  mut is_handled : Bool // Whether .catch or second arg to .then was provided
+  bag : PropertyBag
+  mut extensible : Bool
   // None = use realm's Promise.prototype; Some(Null) = explicit null; Some(v) = override
-  priv mut prototype : Value?
+  mut prototype : Value?
 }
 
 ///|

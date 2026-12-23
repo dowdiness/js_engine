@@ -98,14 +98,10 @@ pub fn EngineIntegrity::to_repr(Self) -> @debug.Repr
 pub fn EngineIntegrity::to_string(Self) -> String
 pub impl Show for EngineIntegrity
 
-pub struct ExecutionPolicy {
-  // private fields
-}
+type ExecutionPolicy
 pub fn ExecutionPolicy::new(Int64, Int64, InterruptionHandle) -> Result[Self, ExecutionPolicyError]
 
-pub struct ExecutionPolicyError {
-  // private fields
-}
+type ExecutionPolicyError
 pub fn ExecutionPolicyError::message(Self) -> String
 pub fn ExecutionPolicyError::parameter_code(Self) -> String
 
@@ -130,9 +126,7 @@ pub fn FailureKind::to_repr(Self) -> @debug.Repr
 pub fn FailureKind::to_string(Self) -> String
 pub impl Show for FailureKind
 
-pub struct InterruptionHandle {
-  // private fields
-}
+type InterruptionHandle
 pub fn InterruptionHandle::InterruptionHandle() -> Self
 pub fn InterruptionHandle::is_requested(Self) -> Bool
 pub fn InterruptionHandle::request(Self) -> Unit

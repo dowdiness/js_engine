@@ -1,8 +1,8 @@
 ///|
 #valtype
-pub struct NumericUpdatePlan {
-  priv assigned : Value
-  priv expression : Value
+struct NumericUpdatePlan {
+  assigned : Value
+  expression : Value
 }
 
 ///|

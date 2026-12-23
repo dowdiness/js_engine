@@ -3,9 +3,9 @@
 // The constructor accepts source AST only at the lowering boundary; the value
 // retained by a compiled program contains declaration facts and a settled
 // early-error result, never executable source nodes.
-pub struct CompiledScriptLexicalBinding {
-  priv kind : BindingKind
-  priv name : String
+struct CompiledScriptLexicalBinding {
+  kind : BindingKind
+  name : String
 }
 
 ///|
@@ -21,19 +21,19 @@ pub fn CompiledScriptLexicalBinding::CompiledScriptLexicalBinding(
 // identity binds the retained error (including its typed location data) to
 // the lowering operation that produced the preparation; callers cannot forge
 // a matching token by supplying an arbitrary Error value.
-pub struct CompiledScriptEarlyErrorSettlement {
-  priv token : Ref[Unit]
-  priv provenance_token : Ref[Unit]
-  priv error : Error?
+struct CompiledScriptEarlyErrorSettlement {
+  token : Ref[Unit]
+  provenance_token : Ref[Unit]
+  error : Error?
 }
 
 ///|
-pub struct CompiledScriptPreparation {
-  priv strict : Bool
-  priv var_names : Array[String]
-  priv function_names : Array[String]
-  priv lexical_bindings : Array[CompiledScriptLexicalBinding]
-  priv early_error_settlement : CompiledScriptEarlyErrorSettlement?
+struct CompiledScriptPreparation {
+  strict : Bool
+  var_names : Array[String]
+  function_names : Array[String]
+  lexical_bindings : Array[CompiledScriptLexicalBinding]
+  early_error_settlement : CompiledScriptEarlyErrorSettlement?
 }
 
 ///|

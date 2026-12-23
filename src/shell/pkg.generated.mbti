@@ -18,9 +18,7 @@ pub struct ScriptSource {
 }
 pub fn ScriptSource::ScriptSource(name~ : String, source~ : String) -> Self
 
-pub struct Shell {
-  // private fields
-}
+type Shell
 pub fn Shell::Shell(load_script~ : (String, String?) -> ScriptSource raise, read_bytes? : ((String, String?) -> Bytes raise)?, now_ms? : (() -> Double)?, annex_b? : Bool) -> Self
 pub fn Shell::drain_jobs(Self) -> Unit raise ShellError
 pub fn Shell::eval(Self, String) -> Unit raise ShellError

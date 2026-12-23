@@ -48,9 +48,9 @@ pub(all) struct Binding {
 /// An opaque capability for one local environment binding. The capability
 /// retains the binding cell itself, so captured activations and direct eval
 /// observe the same mutable identity without exposing Binding's fields.
-pub struct EnvironmentSlot {
-  priv name : String
-  priv binding : Binding
+struct EnvironmentSlot {
+  name : String
+  binding : Binding
 }
 
 ///|

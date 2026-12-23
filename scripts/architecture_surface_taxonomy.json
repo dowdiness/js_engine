@@ -19,7 +19,7 @@
     {
       "package": "dowdiness/js_engine/web_apis",
       "category": "internal_api",
-      "reason": "transitional internal WHATWG Web API package until Phase 3 exposes a Realm-based public API"
+      "reason": "Realm-based WHATWG Web API host helpers layered on top of the root facade"
     }
   ],
   "symbol_overrides": [
