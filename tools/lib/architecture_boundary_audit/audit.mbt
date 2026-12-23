@@ -40,6 +40,7 @@ pub extend ImportDebt with @debug.Debug::{to_repr}
 ///|
 #derive(Debug)
 struct BoundaryRules {
+  public_packages : Array[String]
   groups : Array[PackageGroup]
   allowed_imports : Array[ImportRule]
   allowlisted_import_debt : Array[ImportDebt]
@@ -232,12 +233,16 @@ fn load_rules(root : String) -> BoundaryRules raise {
   let path = rules_path(root)
   let data = decode_object(@json.parse(@fs.read_file_to_string(path)), path)
   validate_schema_version(data, path)
+  let public_packages = decode_string_array_field(data, "public_packages", path).map(
+    normalize_rel_path,
+  )
   let raw_groups = decode_object_array_field(data, "package_groups", path)
   let raw_allowed = decode_object_array_field(data, "allowed_imports", path)
   let raw_debt = decode_object_array_field(
     data, "allowlisted_import_debt", path,
   )
   {
+    public_packages,
     groups: raw_groups.map(group => decode_package_group(group, path)),
     allowed_imports: raw_allowed.map(rule => decode_import_rule(rule, path)),
     allowlisted_import_debt: raw_debt.map(debt => decode_import_debt(debt, path)),

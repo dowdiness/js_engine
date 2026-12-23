@@ -42,6 +42,7 @@ fn base_rules_json(allowed : String, debt : String) -> String {
   let prefix =
     #|{
     #|  "version": 1,
+    #|  "public_packages": [],
     #|  "package_groups": [
     #|    { "name": "frontend-core", "packages": ["token", "parser"] },
     #|    { "name": "runtime", "packages": ["interpreter/runtime"] },

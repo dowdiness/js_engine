@@ -1,5 +1,10 @@
 {
   "version": 1,
+  "public_packages": [
+    ".",
+    "shell",
+    "web_apis"
+  ],
   "package_groups": [
     {
       "name": "frontend-core",

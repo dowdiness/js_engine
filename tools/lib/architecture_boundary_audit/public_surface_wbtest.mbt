@@ -1,4 +1,19 @@
 ///|
+fn remove_path_recursive(path : String) -> Unit raise {
+  if !@fs.path_exists(path) {
+    return
+  }
+  if @fs.is_dir(path) {
+    for entry in @fs.read_dir(path) {
+      remove_path_recursive(@path_utils.join_path(path, entry))
+    }
+    @fs.remove_dir(path)
+  } else {
+    @fs.remove_file(path)
+  }
+}
+
+///|
 fn write_public_surface_fixture(
   root : String,
   rel_path : String,
@@ -29,13 +44,33 @@ fn ensure_public_surface_dirs(
 }
 
 ///|
+fn public_surface_rules_json() -> String {
+  (
+    #|{
+    #|  "version": 1,
+    #|  "public_packages": [".", "shell", "web_apis"],
+    #|  "package_groups": [],
+    #|  "allowed_imports": [],
+    #|  "allowlisted_import_debt": []
+    #|}
+    #|
+  )
+}
+
+///|
 fn create_valid_public_surface_repo(root : String) -> Unit raise {
+  remove_path_recursive(root)
   ensure_public_surface_dirs(root, [
-    "src", "src/shell", "src/web_apis", "src/cmd", "src/cmd/main", "src/internal",
+    "scripts", "src", "src/shell", "src/web_apis", "src/cmd", "src/cmd/main", "src/internal",
     "src/internal/vm", "src/internal/vm/runtime",
   ])
   write_public_surface_fixture(
     root, "moon.mod", "name = \"dowdiness/js_engine\"\nsource = \"src\"\n",
+  )
+  write_public_surface_fixture(
+    root,
+    "scripts/architecture_boundary_rules.json",
+    public_surface_rules_json(),
   )
   write_public_surface_fixture(root, "src/moon.pkg", "import {}\n")
   write_public_surface_fixture(
@@ -176,11 +211,37 @@ test "leaked internal import in public mbti is rejected" {
 }
 
 ///|
+test "mismatched package declaration in public mbti is rejected" {
+  let root = "/tmp/js_engine_public_surface_header_mismatch"
+  create_valid_public_surface_repo(root)
+  write_public_surface_fixture(
+    root, "src/shell/pkg.generated.mbti", "package \"dowdiness/js_engine/wrong_name\"\n",
+  )
+  let (_stdout, stderr_lines, code) = run_public_surface_contract(
+    root~,
+    list_surfaces=false,
+  )
+  assert_eq(code, 1)
+  assert_true(
+    stderr_lines.any(line => line.contains("public .mbti header mismatches:")),
+  )
+  assert_true(
+    stderr_lines.any(line => line.contains("dowdiness/js_engine/wrong_name")),
+  )
+}
+
+///|
 test "missing expected public package is rejected" {
   let root = "/tmp/js_engine_public_surface_missing_pkg"
-  ensure_public_surface_dirs(root, ["src"])
+  remove_path_recursive(root)
+  ensure_public_surface_dirs(root, ["scripts", "src"])
   write_public_surface_fixture(
     root, "moon.mod", "name = \"dowdiness/js_engine\"\nsource = \"src\"\n",
+  )
+  write_public_surface_fixture(
+    root,
+    "scripts/architecture_boundary_rules.json",
+    public_surface_rules_json(),
   )
   write_public_surface_fixture(root, "src/moon.pkg", "import {}\n")
   write_public_surface_fixture(
