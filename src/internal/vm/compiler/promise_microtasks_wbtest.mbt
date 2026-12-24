@@ -594,10 +594,13 @@ fn assert_candidate_promise_guard(
   interp : @runtime.Interpreter,
   call_source : String,
 ) -> Unit raise Error {
-  let policy = match
-    @runtime.ExecutionPolicy::new(1000L, 100L, @runtime.InterruptionHandle()) {
-    Ok(policy) => policy
-    Err(_) => fail("expected a valid Promise combinator guard policy")
+  guard @runtime.ExecutionPolicy::new(
+      1000L,
+      100L,
+      @runtime.InterruptionHandle(),
+    )
+    is Ok(policy) else {
+    fail("expected a valid Promise combinator guard policy")
   }
   let evidence : Ref[CandidateRouteEvidence] = {
     val: CandidateRouteEvidence(trace=true),
@@ -616,14 +619,45 @@ fn assert_candidate_promise_guard(
       error => Some(error)
     }
   })
-  match caught {
-    Some(error) =>
-      assert_eq(
-        @runtime.execution_control_failure_code(error),
-        Some("execution-limit"),
-      )
-    None => fail("Promise combinator native work must fail closed")
+  guard caught is Some(error) else {
+    fail("Promise combinator native work must exhaust bounded budget")
   }
+  assert_eq(
+    @runtime.execution_control_failure_code(error),
+    Some("execution-limit"),
+  )
+  assert_true(evidence.val.summary.bytecode_starts > 0)
+  assert_eq(evidence.val.summary.tree_starts, 0)
+  assert_eq(evidence.val.summary.fallback_violations, 0)
+  assert_eq(evidence.val.summary.replay_violations, 0)
+  assert_eq(evidence.val.summary.active_activations, 0)
+}
+
+///|
+fn assert_candidate_promise_finite(
+  interp : @runtime.Interpreter,
+  call_source : String,
+) -> Unit raise Error {
+  guard @runtime.ExecutionPolicy::new(
+      1000L,
+      100L,
+      @runtime.InterruptionHandle(),
+    )
+    is Ok(policy) else {
+    fail("expected a valid Promise combinator policy")
+  }
+  let evidence : Ref[CandidateRouteEvidence] = {
+    val: CandidateRouteEvidence(trace=true),
+  }
+  interp.with_execution_policy(policy, () => {
+    ignore(
+      run_candidate_program_with_recorder(
+        interp,
+        @parser.parse(call_source, goal=@token.Script).stmts,
+        evidence,
+      ),
+    )
+  })
   assert_true(evidence.val.summary.bytecode_starts > 0)
   assert_eq(evidence.val.summary.tree_starts, 0)
   assert_eq(evidence.val.summary.fallback_violations, 0)
@@ -651,4 +685,39 @@ test "candidate Promise combinator guards preserve Bytecode route integrity" {
   for call_source in ["all();", "race();", "allSettled();", "any();"] {
     assert_candidate_promise_guard(interp, call_source)
   }
+}
+
+///|
+test "candidate Promise combinators complete finite iterables on Bytecode route" {
+  let interp = @builtins.new_interpreter()
+  ignore(
+    run_executor_neutral_bytecode(
+      interp,
+      (
+        #|var smallArray = [1, 2];
+        #|var finiteLog = [];
+        #|function finiteAll() {
+        #|  return Promise.all(smallArray).then(v => finiteLog.push('all:' + v.join(',')));
+        #|}
+        #|function finiteRace() {
+        #|  return Promise.race(smallArray).then(v => finiteLog.push('race:' + v));
+        #|}
+        #|function finiteAllSettled() {
+        #|  return Promise.allSettled(smallArray).then(v => finiteLog.push('settled:' + v.length));
+        #|}
+        #|function finiteAny() {
+        #|  return Promise.any(smallArray).then(v => finiteLog.push('any:' + v));
+        #|}
+      ),
+    ),
+  )
+  for
+    call_source in [
+      "finiteAll();", "finiteRace();", "finiteAllSettled();", "finiteAny();",
+    ] {
+    assert_candidate_promise_finite(interp, call_source)
+  }
+  interp.drain_jobs()
+  let result = run_executor_neutral_bytecode(interp, "finiteLog.join('|');")
+  inspect(result, content="all:1,2|race:1|settled:2|any:1")
 }

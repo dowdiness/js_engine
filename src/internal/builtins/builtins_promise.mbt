@@ -65,6 +65,29 @@ fn get_promise_iterator_record(
 /// `iterable`, unifying capability creation, `Promise.resolve` lookup,
 /// `IteratorStepValue` iteration, abrupt-completion `IteratorClose`, and
 /// capability rejection with zero mutable iterator state.
+
+///|
+/// Run `body` and convert ordinary JavaScript errors into a `reject` call,
+/// while always re-raising typed execution-control failures without rejecting.
+fn reject_on_js_error(
+  interp : Interpreter,
+  reject : Value,
+  loc : @token.Loc,
+  body : () -> Unit raise Error,
+  on_ok? : () -> Unit raise Error,
+) -> Unit raise Error {
+  try body() catch {
+    e if @runtime.execution_control_failure_code(e) is Some(_) => raise e
+    e => {
+      let reason = @runtime.js_error_to_value_with_env(e, Some(interp.global))
+      let _ = interp.call_value(reject, Undefined, [reason], loc)
+    }
+  } noraise {
+    _ => if on_ok is Some(finish) { finish() }
+  }
+}
+
+///|
 fn run_promise_combinator(
   interp : Interpreter,
   ctor : Value,
@@ -74,34 +97,34 @@ fn run_promise_combinator(
   on_complete? : (@runtime.PromiseCapability) -> Unit raise Error,
 ) -> Value raise Error {
   let cap = create_promise_capability_from_constructor(interp, ctor, loc)
-  try {
-    let promise_resolve = get_promise_resolve_method(interp, ctor, loc)
-    let (iterator, next_method) = get_promise_iterator_record(
-      interp, iterable, loc,
-    )
-    {
-      errdefer interp.iterator_close_throw(iterator, loc)
-      interp.reject_unobserved_native_progress()
-    }
-    while interp.iterator_step_value(iterator, next_method, loc)
-          is Some(next_value) {
-      errdefer interp.iterator_close_throw(iterator, loc)
-      let next_promise = call_promise_resolve_method(
-        interp, promise_resolve, ctor, next_value, loc,
+  reject_on_js_error(
+    interp,
+    cap.reject_fn(),
+    loc,
+    () => {
+      let promise_resolve = get_promise_resolve_method(interp, ctor, loc)
+      let (iterator, next_method) = get_promise_iterator_record(
+        interp, iterable, loc,
       )
-      on_item(next_promise, cap)
-    }
-  } catch {
-    e => {
-      if @runtime.execution_control_failure_code(e) is Some(_) {
-        raise e
+      while true {
+        // Charge one step before IteratorStepValue so step-exhausted or
+        // observer-rejected loops halt without running JS in iterator.return().
+        interp.observe_execution_step()
+        // Keep IteratorStepValue outside errdefer: abrupt next() throws must
+        // not invoke IteratorClose (ECMA-262 §7.4.6 / §7.4.7).
+        guard interp.iterator_step_value(iterator, next_method, loc)
+          is Some(next_value) else {
+          break
+        }
+        errdefer interp.iterator_close_throw(iterator, loc)
+        let next_promise = call_promise_resolve_method(
+          interp, promise_resolve, ctor, next_value, loc,
+        )
+        on_item(next_promise, cap)
       }
-      let reason = @runtime.js_error_to_value_with_env(e, Some(interp.global))
-      let _ = interp.call_value(cap.reject_fn(), Undefined, [reason], loc)
-    }
-  } noraise {
-    _ => if on_complete is Some(finish) { finish(cap) }
-  }
+    },
+    on_ok=() => if on_complete is Some(finish) { finish(cap) },
+  )
   cap.promise()
 }
 
@@ -114,13 +137,9 @@ fn resolve_combinator_result(
   resolution : Value,
   loc : @token.Loc,
 ) -> Unit raise Error {
-  let _ = interp.call_value(resolve, Undefined, [resolution], loc) catch {
-    e => {
-      let reason = @runtime.js_error_to_value_with_env(e, Some(interp.global))
-      let _ = interp.call_value(reject, Undefined, [reason], loc)
-      Undefined
-    }
-  }
+  reject_on_js_error(interp, reject, loc, () => {
+    ignore(interp.call_value(resolve, Undefined, [resolution], loc))
+  })
 }
 
 ///|
